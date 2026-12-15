@@ -3,11 +3,11 @@ import { PLAIN_QUERY, supportsSvgBackdrop, type GlassTier } from './tier.ts'
 
 export type GlassOptions = {
   /**
-   * How far the very edge reads into the glass, in CSS pixels. Default 12. It is kept to at most
+   * How far the very edge reads into the glass, in CSS pixels. Default 24. It is kept to at most
    * half the bevel: beyond that the rim would show the page mirrored instead of bent.
    */
   refraction?: number
-  /** Width of the refracting band along the rim, in CSS pixels. Default 24. */
+  /** Width of the refracting band along the rim, in CSS pixels. Default 48. */
   bevel?: number
 }
 
@@ -40,8 +40,8 @@ let ids = 0
 export function createGlass(element: HTMLElement, options: GlassOptions = {}): Glass {
   const existing = glasses.get(element)
   if (existing !== undefined) return existing
-  const bevel = options.bevel ?? 24
-  const glass = makeGlass(element, Math.min(options.refraction ?? 12, bevel / 2), bevel)
+  const bevel = options.bevel ?? 48
+  const glass = makeGlass(element, Math.min(options.refraction ?? 24, bevel / 2), bevel)
   glasses.set(element, glass)
   return glass
 }

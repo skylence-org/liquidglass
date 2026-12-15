@@ -73,12 +73,12 @@ describe('parseRadius', () => {
 })
 
 describe('the defaults bend the rim without mirroring it', () => {
-  it('reads further in the further in you look (12 px over a 24 px bevel)', () => {
-    const shape = { width: 200, height: 100, radius: 20 }
+  it('reads further in the further in you look (24 px over a 48 px bevel)', () => {
+    const shape = { width: 200, height: 120, radius: 20 }
     let previous = -Infinity
-    for (let x = 0.5; x < 30; x += 0.5) {
-      const [dx] = displacementAt(x, 50, shape, 24)
-      const reads = x + 12 * dx
+    for (let x = 0.5; x < 60; x += 0.5) {
+      const [dx] = displacementAt(x, 50, shape, 48)
+      const reads = x + 24 * dx
       expect(reads).toBeGreaterThanOrEqual(previous)
       previous = reads
     }
