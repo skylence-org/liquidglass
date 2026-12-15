@@ -31,7 +31,7 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ['**/*.test.ts'],
+        files: ['**/*.test.ts', '**/e2e/**/*.ts'],
         plugins: ['vitest'],
         rules: {
           // A test double stands in for a browser object, which takes a cast.

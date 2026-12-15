@@ -39,6 +39,13 @@
       var(--glass-shadow);
   }
 
+  /* SVG tier (set by createGlass where the browser draws it): the rim refracts through the filter
+     createGlass made for this glass, then the material's blur and saturation apply as before. */
+  :where([data-glass][data-glass-tier='svg']) {
+    -webkit-backdrop-filter: var(--glass-refraction) blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: var(--glass-refraction) blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+
   /* Dark palette: from the system colour scheme... */
   @media (prefers-color-scheme: dark) {
     :where([data-glass]) {
