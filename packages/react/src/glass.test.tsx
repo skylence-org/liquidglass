@@ -37,6 +37,14 @@ afterEach(() => {
   host = null
 })
 
+/** Paints a canvas one colour. */
+function fill(canvas: HTMLCanvasElement, colour: string): void {
+  const ctx = canvas.getContext('2d')
+  if (ctx === null) return
+  ctx.fillStyle = colour
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+}
+
 const filters = (): number => document.querySelectorAll('svg[data-glass-filters] filter').length
 
 describe('Glass', () => {
@@ -113,5 +121,27 @@ describe('Glass', () => {
       }),
     )
     expect(seen).toBe(document.querySelector('#g'))
+  })
+
+  it('draws itself from a backdrop passed as a ref, and keeps its canvas when its text changes', async () => {
+    const scene = document.createElement('canvas')
+    scene.width = 200
+    scene.height = 200
+    scene.style.cssText = 'position:absolute;left:0;top:0;width:200px;height:200px'
+    fill(scene, '#ff0000')
+    document.body.append(scene)
+    const backdrop = { current: scene }
+    const style = { position: 'absolute', left: 20, top: 20, width: 120, height: 40 } as const
+    const container = await render(createElement(Glass, { id: 'b', backdrop, style }, 'Save'))
+    const glass = container.querySelector<HTMLElement>('#b')
+    await settle()
+    expect(glass?.dataset['glassTier']).toBe('webgl2')
+    expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
+    root?.render(createElement(Glass, { id: 'b', backdrop, style }, 'Saved'))
+    await settle()
+    expect(glass?.textContent).toBe('Saved')
+    expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
+    expect(glass?.dataset['glassTier']).toBe('webgl2')
+    scene.remove()
   })
 })

@@ -62,6 +62,7 @@ export function attachBackdrop(
 
   const draw = (): void => {
     frame = 0
+    if (canvas.parentElement !== element) element.prepend(canvas)
     if (options.live) renderer.invalidate(source)
     const result = render(renderer, element, source, canvas, options)
     refused = result === 'tainted' || result === 'failed'
@@ -96,6 +97,10 @@ export function attachBackdrop(
   }
 }
 
+/**
+ * The canvas the glass is drawn into, first in the glass. A framework that rewrites the glass's
+ * children (React setting a text child) takes it out with them: each draw puts it back first.
+ */
 function glassCanvas(element: HTMLElement): HTMLCanvasElement {
   const canvas = element.ownerDocument.createElement('canvas')
   canvas.dataset['glassCanvas'] = ''
@@ -117,7 +122,7 @@ function observe(element: HTMLElement, source: BackdropSource, moved: () => void
   const replaced = new MutationObserver(changed)
   resize.observe(element)
   resize.observe(source)
-  restyle.observe(element, { attributes: true, attributeFilter: ['class', 'style'] })
+  restyle.observe(element, { attributes: true, attributeFilter: ['class', 'style'], childList: true })
   restyle.observe(source, { attributes: true, attributeFilter: ['class', 'style'] })
   replaced.observe(source, { attributes: true, attributeFilter: ['src', 'srcset', 'width', 'height'] })
   return () => {
