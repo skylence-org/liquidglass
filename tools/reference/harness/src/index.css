@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+@source "./";
+@source inline("rounded-[28px] rounded-[24px] rounded-[12px]");
+html,
+body {
+  margin: 0;
+  background: #fff;
+}
+.scene {
+  position: absolute;
+  width: 200px;
+  height: 200px;
+}
