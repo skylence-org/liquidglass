@@ -13,10 +13,12 @@
     "lint": "vp lint .",
     "fmt": "vp fmt .",
     "test": "vp test",
+    "test:browser": "playwright test",
     "build": "npm run build --workspaces --if-present",
     "prepare": "lefthook install"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "lefthook": "2.3.3",
     "vite-plus": "1.10.0"
   },

@@ -1,0 +1,129 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** The kit's stylesheet, read by Playwright from the repository root and served to the page. */
+const KIT = 'packages/core/glass.css'
+const ORIGIN = 'https://liquidglass.test'
+
+/** Stripes behind the glass, so a blur has something to soften. */
+const BODY = `<body style="margin:0;min-height:100vh;background:repeating-linear-gradient(90deg,#ff5a36 0 20px,#2f6bff 20px 40px)">
+  <div id="glass" data-glass style="width:240px;height:120px;margin:40px">Glass</div>
+  <div id="user" data-glass class="user-round">User class</div>
+  <div id="user-var" data-glass class="user-var">User variable</div>
+  <div id="tw" data-glass class="rounded-none">Tailwind utility</div>
+  <script>document.body.dataset.js = 'ran'</script>
+</body>`
+
+/** Tailwind v4's own layer order, with one utility. */
+const TAILWIND = '@layer theme, base, components, utilities; @layer utilities { .rounded-none { border-radius: 0 } }'
+const USER = '.user-round { border-radius: 4px } .user-var { --glass-radius: 8px }'
+
+/**
+ * Serves a page that links the kit's stylesheet, with `before` and `after` CSS around the
+ * link. It is all markup, so it also works with scripts turned off.
+ */
+async function mount(page: Page, { before = '', after = '' } = {}): Promise<void> {
+  await page.route(`${ORIGIN}/glass.css`, (route) => route.fulfill({ path: KIT, contentType: 'text/css' }))
+  const head = `<style>${before}</style><link rel="stylesheet" href="/glass.css"><style>${after}</style>`
+  await page.route(`${ORIGIN}/`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head>${head}</head>${BODY}</html>` }),
+  )
+  await page.goto(`${ORIGIN}/`)
+}
+
+function read(page: Page, selector: string, property: string): Promise<string> {
+  return page.locator(selector).evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property)
+}
+
+/** The backdrop filter as computed, whichever spelling the engine reports. */
+async function backdrop(page: Page, selector = '#glass'): Promise<string> {
+  const plain = await read(page, selector, 'backdrop-filter')
+  return plain === '' ? read(page, selector, '-webkit-backdrop-filter') : plain
+}
+
+/** The channels of a computed colour such as `rgba(255, 255, 255, 0.24)`. */
+function channels(colour: string): number[] {
+  return (colour.match(/[\d.]+/gu) ?? []).map(Number)
+}
+
+/** Alpha of a computed colour (1 when it has none). */
+function alpha(colour: string): number {
+  return channels(colour)[3] ?? 1
+}
+
+function matches(page: Page, query: string): Promise<boolean> {
+  return page.evaluate((q) => matchMedia(q).matches, query)
+}
+
+test.describe('with scripts turned off', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('the material comes from CSS alone', async ({ page }) => {
+    await mount(page)
+    expect(await page.locator('body').getAttribute('data-js')).toBeNull()
+    expect(await backdrop(page)).toMatch(/blur\(12px\)/u)
+    expect(await read(page, '#glass', 'border-radius')).toBe('24px')
+    const tint = alpha(await read(page, '#glass', 'background-color'))
+    expect(tint).toBeGreaterThan(0.1)
+    expect(tint).toBeLessThan(0.5)
+  })
+})
+
+test.describe('your styles win over the defaults', () => {
+  for (const order of ['before', 'after'] as const) {
+    test(`an unlayered class, loaded ${order} the kit`, async ({ page }) => {
+      await mount(page, { [order]: USER })
+      expect(await read(page, '#user', 'border-radius')).toBe('4px')
+      expect(await read(page, '#user-var', 'border-radius')).toBe('8px')
+    })
+
+    test(`a Tailwind utility, loaded ${order} the kit`, async ({ page }) => {
+      await mount(page, { [order]: TAILWIND })
+      expect(await read(page, '#tw', 'border-radius')).toBe('0px')
+    })
+  }
+})
+
+test.describe('user preferences', () => {
+  test('a dark colour scheme darkens the tint', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await mount(page)
+    expect(channels(await read(page, '#glass', 'background-color'))[0]).toBeLessThan(100)
+  })
+
+  test('a dark class on an ancestor darkens the tint without the media query', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await mount(page)
+    await page.evaluate(() => {
+      document.documentElement.classList.add('dark')
+    })
+    expect(channels(await read(page, '#glass', 'background-color'))[0]).toBeLessThan(100)
+  })
+
+  test('more contrast turns the glass opaque', async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more' })
+    await mount(page)
+    test.skip(!(await matches(page, '(prefers-contrast: more)')), 'this engine cannot emulate prefers-contrast')
+    expect(await backdrop(page)).toBe('none')
+    expect(alpha(await read(page, '#glass', 'background-color'))).toBeGreaterThan(0.9)
+  })
+
+  test('forced colours drop every effect', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' })
+    await mount(page)
+    test.skip(!(await matches(page, '(forced-colors: active)')), 'this engine cannot emulate forced-colors')
+    expect(await backdrop(page)).toBe('none')
+    expect(await read(page, '#glass', 'box-shadow')).toBe('none')
+  })
+
+  test('reduced transparency turns the glass opaque', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium can emulate prefers-reduced-transparency (over CDP)')
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    })
+    await mount(page)
+    expect(await matches(page, '(prefers-reduced-transparency: reduce)')).toBe(true)
+    expect(await backdrop(page)).toBe('none')
+    expect(alpha(await read(page, '#glass', 'background-color'))).toBeGreaterThan(0.9)
+  })
+})
