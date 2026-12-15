@@ -6,16 +6,26 @@
  * against your own styles: an unlayered class of yours beats it in any order, and so does a
  * Tailwind utility (Tailwind keeps `components` below `utilities`, whichever file loads first).
  * Restyle through the custom properties below, or with plain properties on the element.
+ *
+ * The theme picks a palette (light or dark), and a user preference picks which colour of that
+ * palette the glass uses. So an opaque state stays in the page's theme: a dark page gets a dark
+ * opaque panel, whatever the system colour scheme says.
  */
 @layer components {
   :where([data-glass]) {
-    --glass-radius: 24px;
-    --glass-blur: 12px;
-    --glass-saturate: 180%;
-    --glass-tint: rgb(255 255 255 / 0.24);
+    /* Light palette. */
+    --glass-clear: rgb(255 255 255 / 0.24);
+    --glass-solid: rgb(242 242 247 / 0.97);
+    --glass-contrast: rgb(255 255 255 / 0.98);
+    --glass-contrast-edge: rgb(0 0 0 / 0.6);
     --glass-rim: rgb(255 255 255 / 0.5);
     --glass-edge: rgb(255 255 255 / 0.2);
     --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.12);
+
+    --glass-radius: 24px;
+    --glass-blur: 12px;
+    --glass-saturate: 180%;
+    --glass-tint: var(--glass-clear);
 
     position: relative;
     isolation: isolate;
@@ -29,61 +39,67 @@
       var(--glass-shadow);
   }
 
+  /* Dark palette: from the system colour scheme... */
   @media (prefers-color-scheme: dark) {
     :where([data-glass]) {
-      --glass-tint: rgb(30 30 32 / 0.36);
+      --glass-clear: rgb(30 30 32 / 0.36);
+      --glass-solid: rgb(28 28 30 / 0.97);
+      --glass-contrast: rgb(0 0 0 / 0.98);
+      --glass-contrast-edge: rgb(255 255 255 / 0.7);
       --glass-rim: rgb(255 255 255 / 0.22);
       --glass-edge: rgb(255 255 255 / 0.1);
       --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.36);
     }
   }
 
-  /* A dark theme chosen by the page (Tailwind's `dark` class, or data-theme). */
+  /* ...or from the page (Tailwind's `dark` class, or data-theme), which wins over the system. */
   :where(.dark, [data-theme='dark']) :where([data-glass]) {
-    --glass-tint: rgb(30 30 32 / 0.36);
+    --glass-clear: rgb(30 30 32 / 0.36);
+    --glass-solid: rgb(28 28 30 / 0.97);
+    --glass-contrast: rgb(0 0 0 / 0.98);
+    --glass-contrast-edge: rgb(255 255 255 / 0.7);
     --glass-rim: rgb(255 255 255 / 0.22);
     --glass-edge: rgb(255 255 255 / 0.1);
     --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.36);
   }
 
+  :where(.light, [data-theme='light']) :where([data-glass]) {
+    --glass-clear: rgb(255 255 255 / 0.24);
+    --glass-solid: rgb(242 242 247 / 0.97);
+    --glass-contrast: rgb(255 255 255 / 0.98);
+    --glass-contrast-edge: rgb(0 0 0 / 0.6);
+    --glass-rim: rgb(255 255 255 / 0.5);
+    --glass-edge: rgb(255 255 255 / 0.2);
+    --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.12);
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {
-      --glass-tint: rgb(242 242 247 / 0.97);
+      --glass-tint: var(--glass-solid);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
-    :where([data-glass]) {
-      --glass-tint: rgb(28 28 30 / 0.97);
     }
   }
 
   /* More contrast: opaque, with a visible edge. */
   @media (prefers-contrast: more) {
     :where([data-glass]) {
-      --glass-tint: rgb(255 255 255 / 0.98);
-      --glass-edge: rgb(0 0 0 / 0.6);
+      --glass-tint: var(--glass-contrast);
+      --glass-edge: var(--glass-contrast-edge);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
   }
 
-  @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-    :where([data-glass]) {
-      --glass-tint: rgb(0 0 0 / 0.98);
-      --glass-edge: rgb(255 255 255 / 0.7);
-    }
-  }
-
-  /* Forced colours (Windows high contrast): system colours only, no effects. */
+  /* Forced colours (Windows high contrast): system colours only, no effects. An outline drawn
+     inside the box marks the edge without changing the element's size. */
   @media (forced-colors: active) {
     :where([data-glass]) {
       background-color: Canvas;
       color: CanvasText;
-      border: 1px solid CanvasText;
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
       box-shadow: none;

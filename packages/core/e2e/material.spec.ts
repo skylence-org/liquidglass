@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 const KIT = 'packages/core/glass.css'
 const ORIGIN = 'https://liquidglass.test'
 
-/** Stripes behind the glass, so a blur has something to soften. */
-const BODY = `<body style="margin:0;min-height:100vh;background:repeating-linear-gradient(90deg,#ff5a36 0 20px,#2f6bff 20px 40px)">
+/** Stripes narrower than the blur radius behind the glass, so the blur has something to soften. */
+const BODY = `<body style="margin:0;min-height:100vh;background:repeating-linear-gradient(90deg,#ff5a36 0 6px,#2f6bff 6px 12px)">
   <div id="glass" data-glass style="width:240px;height:120px;margin:40px">Glass</div>
   <div id="user" data-glass class="user-round">User class</div>
   <div id="user-var" data-glass class="user-var">User variable</div>
@@ -126,4 +126,118 @@ test.describe('user preferences', () => {
     expect(await backdrop(page)).toBe('none')
     expect(alpha(await read(page, '#glass', 'background-color'))).toBeGreaterThan(0.9)
   })
+})
+
+/** Relative luminance of an sRGB colour. */
+function luminance(colour: number[]): number {
+  const [r = 0, g = 0, b = 0] = colour.slice(0, 3).map((v) => {
+    const s = v / 255
+    return s <= 0.039_28 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** WCAG contrast ratio between two opaque colours. */
+function contrast(a: number[], b: number[]): number {
+  const [x, y] = [luminance(a), luminance(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+/** Text over an opaque state stays readable: the tint and the text colour keep a 7:1 ratio. */
+async function expectReadable(page: Page): Promise<void> {
+  const tint = channels(await read(page, '#glass', 'background-color'))
+  const text = channels(await read(page, '#glass', 'color'))
+  expect(contrast(tint, text)).toBeGreaterThan(7)
+}
+
+async function darkPage(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.classList.add('dark')
+  })
+}
+
+test.describe('opaque states follow the page theme, not only the system', () => {
+  test('a dark page with more contrast gets a dark opaque panel', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'more' })
+    await mount(page, { before: 'html { color: #fff }' })
+    test.skip(!(await matches(page, '(prefers-contrast: more)')), 'this engine cannot emulate prefers-contrast')
+    await darkPage(page)
+    expect(channels(await read(page, '#glass', 'background-color'))[0]).toBeLessThan(100)
+    await expectReadable(page)
+  })
+
+  test('a dark page with reduced transparency gets a dark opaque panel', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium can emulate prefers-reduced-transparency (over CDP)')
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-transparency', value: 'reduce' },
+        { name: 'prefers-color-scheme', value: 'light' },
+      ],
+    })
+    await mount(page, { before: 'html { color: #fff }' })
+    await darkPage(page)
+    expect(channels(await read(page, '#glass', 'background-color'))[0]).toBeLessThan(100)
+    await expectReadable(page)
+  })
+
+  test('a light page on a dark system keeps the light glass', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await mount(page)
+    await page.evaluate(() => {
+      document.documentElement.dataset['theme'] = 'light'
+    })
+    expect(channels(await read(page, '#glass', 'background-color'))[0]).toBeGreaterThan(200)
+  })
+})
+
+test('forced colours do not change the size of the glass', async ({ page }) => {
+  await mount(page)
+  const before = await page.locator('#glass').boundingBox()
+  await page.emulateMedia({ forcedColors: 'active' })
+  test.skip(!(await matches(page, '(forced-colors: active)')), 'this engine cannot emulate forced-colors')
+  expect(await page.locator('#glass').boundingBox()).toEqual(before)
+})
+
+/** Spread (standard deviation) of the red channel along one row of the page, 160 px from x. */
+async function spread(page: Page, x: number, y: number): Promise<number> {
+  const shot = await page.screenshot({ clip: { x, y, width: 160, height: 1 } })
+  return page.evaluate(
+    async (bytes) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(image.width, 1)
+      const ctx = canvas.getContext('2d')
+      if (ctx === null) return 0
+      ctx.drawImage(image, 0, 0)
+      const d = ctx.getImageData(0, 0, image.width, 1).data
+      const values: number[] = []
+      // The red channel: the stripes differ most there (255 against 47).
+      for (let i = 0; i < d.length; i += 4) values.push(d[i] ?? 0)
+      const mean = values.reduce((s, v) => s + v, 0) / values.length
+      return Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length)
+    },
+    [...shot],
+  )
+}
+
+test('the glass softens the stripes behind it', async ({ page, browserName }) => {
+  // A plain backdrop-filter element is missing from WebKit's headless screenshots altogether, so
+  // its pixels prove nothing either way there.
+  test.skip(browserName === 'webkit', "WebKit's headless screenshots leave backdrop-filter out")
+  await mount(page)
+  const box = await page.locator('#glass').boundingBox()
+  if (box === null) throw new Error('the glass has no box')
+  const row = box.y + box.height / 2
+  const under = await spread(page, box.x + 40, row)
+  const beside = await spread(page, box.x + box.width + 40, row)
+  expect(under).toBeLessThan(beside * 0.6)
+})
+
+test('reports whether the engine knows prefers-reduced-transparency', async ({ page, browserName }) => {
+  await mount(page)
+  const known = await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').media !== 'not all')
+  test
+    .info()
+    .annotations.push({ type: 'prefers-reduced-transparency', description: browserName + ': ' + String(known) })
+  expect(typeof known).toBe('boolean')
 })

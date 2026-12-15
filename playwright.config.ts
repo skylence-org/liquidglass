@@ -1,6 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 
-/** Browser tests: every package's `e2e` folder, in the three engines. */
+/**
+ * Browser tests: every package's `e2e` folder, in the three engines.
+ *
+ * Playwright Test runs beside Vitest (vp test) on purpose: these tests need pages with scripts
+ * turned off and media features emulated per test, which Vitest's browser mode cannot do because
+ * it runs the tests inside the page.
+ */
 export default defineConfig({
   testMatch: '**/e2e/**/*.spec.ts',
   reporter: 'list',
