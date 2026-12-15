@@ -19,7 +19,7 @@ export type GlassEnvironment = {
 export function detectGlassTier(env: GlassEnvironment = globalThis): GlassTier {
   const { document, matchMedia } = env
   if (!document) return 'css'
-  if (matchMedia?.('(prefers-reduced-transparency: reduce), (prefers-contrast: more)').matches) return 'css'
+  if (matchMedia?.('(prefers-reduced-transparency: reduce), (prefers-contrast: more)').matches === true) return 'css'
   let gl: WebGL2RenderingContext | null = null
   try {
     gl = document.createElement('canvas').getContext('webgl2')

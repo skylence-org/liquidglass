@@ -12,6 +12,19 @@ export default defineConfig({
   lint: {
     ignorePatterns: ignored,
     plugins: ['typescript', 'unicorn', 'oxc', 'import'],
+    // Everything in these groups fails the check. `style` stays off (Oxfmt owns style) and
+    // `restriction` and `nursery` are opt-in per rule.
+    categories: {
+      correctness: 'error',
+      suspicious: 'error',
+      pedantic: 'error',
+      perf: 'error',
+    },
+    rules: {
+      // DOM types (Document, MediaQueryList) are not readonly, so every function that takes one
+      // would need a wrapper type.
+      'typescript/prefer-readonly-parameter-types': 'off',
+    },
     options: {
       typeAware: true,
       typeCheck: true,
@@ -20,6 +33,10 @@ export default defineConfig({
       {
         files: ['**/*.test.ts'],
         plugins: ['vitest'],
+        rules: {
+          // A test double stands in for a browser object, which takes a cast.
+          'typescript/no-unsafe-type-assertion': 'off',
+        },
       },
     ],
   },
