@@ -154,7 +154,12 @@ function placement(input: LookInput, unit: number): Record<string, Uniform> {
 
 /** The glass's own colour: white on a light page, black on a dark one. */
 function tintOf(surface: Rgb): Rgb {
-  return 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2] > 0.5 ? [1, 1, 1] : [0, 0, 0]
+  return toneOf(surface) === 'light' ? [1, 1, 1] : [0, 0, 0]
+}
+
+/** Whether the glass on this surface is light (white) or dark (black) glass: what text on it should follow. */
+export function toneOf(surface: Rgb): 'light' | 'dark' {
+  return 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2] > 0.5 ? 'light' : 'dark'
 }
 
 function material(input: LookInput, unit: number): Record<string, Uniform> {

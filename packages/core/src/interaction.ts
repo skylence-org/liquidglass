@@ -1,0 +1,247 @@
+/*!
+ * Ported from Liquid Glass UI's GlassLayer and engine (github.com/bilalgursen/liquid-glass,
+ * ce60ac1). MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen; full notice in glass-shader.ts.
+ */
+
+/**
+ * What the pointer and the keys do to interactive glass, heard as Liquid Glass UI hears them for
+ * its buttons. On the glass itself: a mouse over it is a hover, a pointer down on it a press (both
+ * end when the pointer leaves it). On the page: a press with the main button lights the innermost
+ * glass under it where it lands (the flash, held until that pointer is up), and the glass the held
+ * pointer is on takes the light under a press, until it is up; Space or Enter does both at the
+ * centre of the glass in the focused element. The mouse anywhere over the page brings the cursor
+ * light in.
+ */
+
+import type { FrameLoop } from './frames.ts'
+import type { Motion } from './motion.ts'
+
+/** An interactive glass: its element, its state, and what asks for its next frame. */
+export type Pressable = { element: HTMLElement; motion: Motion; wake: () => void }
+
+/** Glass that a hover or a press leaves alone. */
+const OFF = ':disabled, [aria-disabled="true"]'
+/** Glass that a press does not light. */
+const UNLIT = ':disabled, [data-disabled], [aria-disabled="true"]'
+
+const pages = new WeakMap<Document, PageInput>()
+
+/** Makes the glass answer the pointer and the keys. Returns what stops it. */
+export function interact(glass: Pressable, loop: FrameLoop): () => void {
+  const doc = glass.element.ownerDocument
+  let page = pages.get(doc)
+  if (page === undefined) {
+    page = new PageInput(doc, loop)
+    pages.set(doc, page)
+  }
+  const input = page
+  input.glasses.add(glass)
+  const stop = listenGlass(glass)
+  return () => {
+    stop()
+    input.glasses.delete(glass)
+    if (input.glasses.size > 0) return
+    input.stop()
+    pages.delete(doc)
+  }
+}
+
+/**
+ * The held pointer on this glass, from its centre on screen (`centre`), while it is over the glass
+ * and not over other interactive glass inside it; null otherwise.
+ */
+export function pressOn(glass: Pressable, centre: { x: number; y: number }): { dx: number; dy: number } | null {
+  const page = pages.get(glass.element.ownerDocument)
+  if (page === undefined || page.beam.id === -1) return null
+  const { over, x, y } = page.beam
+  if (!(over instanceof Node) || !glass.element.contains(over) || glass.element.matches(UNLIT)) return null
+  for (const other of page.glasses) {
+    if (other !== glass && glass.element.contains(other.element) && other.element.contains(over)) return null
+  }
+  return { dx: x - centre.x, dy: y - centre.y }
+}
+
+/** The hover and the press of one glass. */
+function listenGlass({ element, motion, wake }: Pressable): () => void {
+  const up = (): void => {
+    motion.pressed = false
+    wake()
+  }
+  const offs = [
+    on(element, 'pointerdown', () => {
+      if (element.matches(OFF)) return
+      motion.pressed = true
+      wake()
+    }),
+    on(element, 'pointerup', up),
+    on(element, 'pointercancel', up),
+    on(element, 'pointerenter', (event) => {
+      if (event.pointerType !== 'mouse' || element.matches(OFF)) return
+      motion.hovered = true
+      wake()
+    }),
+    on(element, 'pointerleave', () => {
+      motion.pressed = false
+      motion.hovered = false
+      wake()
+    }),
+  ]
+  return () => {
+    for (const off of offs) off()
+  }
+}
+
+/** The pointer and the keys over the whole page, for every interactive glass on it. */
+class PageInput {
+  readonly glasses = new Set<Pressable>()
+  /** The pointer held down, for the light under a press: where it is, what it is over, its id (-1: none). */
+  readonly beam: { x: number; y: number; over: EventTarget | null; id: number } = { x: 0, y: 0, over: null, id: -1 }
+  readonly #doc: Document
+  readonly #loop: FrameLoop
+  readonly #offs: (() => void)[]
+
+  constructor(doc: Document, loop: FrameLoop) {
+    this.#doc = doc
+    this.#loop = loop
+    const win = doc.defaultView
+    const options = { capture: true, passive: true }
+    this.#offs = [
+      on(doc.documentElement, 'pointerleave', this.#leave),
+      ...(win === null
+        ? []
+        : [
+            onWindow(win, 'pointermove', this.#move, options),
+            onWindow(win, 'pointerdown', this.#down, options),
+            onWindow(win, 'pointerup', this.#up, options),
+            onWindow(win, 'pointercancel', this.#up, options),
+            onWindow(win, 'keydown', this.#key, options),
+            onWindow(win, 'keyup', this.#key, options),
+            onWindow(win, 'focusout', this.#blur, options),
+          ]),
+    ]
+  }
+
+  stop(): void {
+    for (const off of this.#offs) off()
+  }
+
+  #wakeAll(): void {
+    for (const glass of this.glasses) glass.wake()
+  }
+
+  readonly #move = (event: PointerEvent): void => {
+    const { cursor } = this.#loop
+    if (event.pointerType === 'mouse') {
+      cursor.x = event.clientX
+      cursor.y = event.clientY
+      cursor.active = true
+      this.#loop.moved()
+    }
+    if (event.pointerId !== this.beam.id) return
+    this.beam.x = event.clientX
+    this.beam.y = event.clientY
+    this.beam.over = event.target
+    this.#loop.moved()
+  }
+
+  readonly #leave = (): void => {
+    this.#loop.cursor.active = false
+    this.#loop.moved()
+  }
+
+  /** A press with the main button: the light under it starts, and the innermost glass under it flashes where it lands. */
+  readonly #down = (event: PointerEvent): void => {
+    if (event.button !== 0) return
+    Object.assign(this.beam, { x: event.clientX, y: event.clientY, over: event.target, id: event.pointerId })
+    this.#loop.moved()
+    const hit = innermost(this.glasses, event.target)
+    if (hit === null) return
+    const rect = hit.element.getBoundingClientRect()
+    const box = {
+      halfWidth: rect.width / 2,
+      halfHeight: rect.height / 2,
+      width: hit.element.offsetWidth,
+      height: hit.element.offsetHeight,
+    }
+    const x = event.clientX - (rect.left + rect.width / 2)
+    const y = event.clientY - (rect.top + rect.height / 2)
+    hit.motion.flashAt(x, y, box, event.pointerId)
+    hit.wake()
+  }
+
+  readonly #up = (event: PointerEvent): void => {
+    if (event.pointerId === this.beam.id) {
+      this.beam.id = -1
+      for (const glass of this.glasses) glass.motion.light.press = false
+      this.#loop.moved()
+    }
+    for (const glass of this.glasses) glass.motion.release(event.pointerId)
+    this.#wakeAll()
+  }
+
+  /** Space or Enter: the glass in the focused element flashes at its centre and lights up while the key is down. */
+  readonly #key = (event: KeyboardEvent): void => {
+    if (event.key !== ' ' && event.key !== 'Enter') return
+    if (event.type === 'keyup') {
+      this.#blur()
+      return
+    }
+    if (event.repeat) return
+    const focused = this.#doc.activeElement
+    for (const { element, motion } of this.glasses) {
+      if (focused === null || !focused.contains(element) || element.matches(UNLIT)) {
+        motion.light.key = false
+        continue
+      }
+      motion.flashAt(
+        0,
+        0,
+        { halfWidth: 0, halfHeight: 0, width: element.offsetWidth, height: element.offsetHeight },
+        -1,
+      )
+      motion.lightKey()
+    }
+    this.#wakeAll()
+  }
+
+  /** Keys are up, or focus has gone: what they held lets go. */
+  readonly #blur = (): void => {
+    for (const glass of this.glasses) glass.motion.releaseKeys()
+    this.#wakeAll()
+  }
+}
+
+/** The innermost glass that `target` is in and a press lights. */
+function innermost(glasses: Set<Pressable>, target: EventTarget | null): Pressable | null {
+  if (!(target instanceof Node)) return null
+  let hit: Pressable | null = null
+  for (const glass of glasses) {
+    if (!glass.element.contains(target) || glass.element.matches(UNLIT)) continue
+    if (hit === null || hit.element.contains(glass.element)) hit = glass
+  }
+  return hit
+}
+
+function on<K extends keyof HTMLElementEventMap>(
+  target: HTMLElement,
+  type: K,
+  listener: (event: HTMLElementEventMap[K]) => void,
+  options?: AddEventListenerOptions,
+): () => void {
+  target.addEventListener(type, listener, options)
+  return () => {
+    target.removeEventListener(type, listener, options)
+  }
+}
+
+function onWindow<K extends keyof WindowEventMap>(
+  target: Window,
+  type: K,
+  listener: (event: WindowEventMap[K]) => void,
+  options?: AddEventListenerOptions,
+): () => void {
+  target.addEventListener(type, listener, options)
+  return () => {
+    target.removeEventListener(type, listener, options)
+  }
+}

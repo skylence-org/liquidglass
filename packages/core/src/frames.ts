@@ -34,6 +34,11 @@ export class FrameLoop {
     this.#still = still
   }
 
+  /** Whether the page asks for reduced motion now. */
+  get still(): boolean {
+    return this.#still()
+  }
+
   /** Calls `ticker` on the next frame. */
   request(ticker: Ticker): void {
     this.#due.add(ticker)
