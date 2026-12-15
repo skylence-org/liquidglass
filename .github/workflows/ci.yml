@@ -36,7 +36,16 @@ jobs:
   browser:
     name: Browser tests (Chromium, Firefox, WebKit)
     runs-on: ubuntu-latest
+    # Playwright's own image carries the three browsers, their system libraries and xvfb, at the
+    # version package.json pins: nothing is installed per run (the apt step used to hang at times).
+    # Keep the tag in step with @playwright/test.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
     timeout-minutes: 20
+    env:
+      # Firefox refuses a HOME it does not own; the runner sets one under /github.
+      HOME: /root
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: actions/setup-node@v6
@@ -44,7 +53,6 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx --no playwright install --with-deps chromium firefox webkit
       # The browser tests load the built package (dist), as a user's page would.
       - run: npm run build
       - run: npx --no vp test --project browser
