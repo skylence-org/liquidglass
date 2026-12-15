@@ -1,9 +1,25 @@
 {
-  "name": "@liquidglass/react",
-  "version": "0.0.0",
-  "private": true,
-  "description": "React binding for liquidglass: a Glass element that adds refraction where the browser draws it.",
+  "name": "@skylence-ai/liquidglass-react",
+  "version": "0.1.0",
+  "description": "React binding for liquidglass: a Glass element over an optional backdrop.",
+  "keywords": [
+    "glass",
+    "liquid glass",
+    "react",
+    "refraction",
+    "webgl2"
+  ],
+  "homepage": "https://github.com/skylence-org/liquidglass#readme",
+  "bugs": {
+    "url": "https://github.com/skylence-org/liquidglass/issues"
+  },
   "license": "MIT",
+  "author": "Skylence",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skylence-org/liquidglass.git",
+    "directory": "packages/react"
+  },
   "files": [
     "dist",
     "glass.css"
@@ -21,13 +37,20 @@
     "./glass.css": "./glass.css",
     "./package.json": "./package.json"
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "vp pack"
   },
   "dependencies": {
-    "@liquidglass/core": "0.0.0"
+    "@skylence-ai/liquidglass": "0.1.0"
   },
   "peerDependencies": {
     "react": ">=19"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

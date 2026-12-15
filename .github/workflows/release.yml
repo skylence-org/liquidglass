@@ -1,0 +1,45 @@
+name: Release
+
+# A tag v<version> publishes both packages at that version, from CI, with npm provenance: the
+# packages are linked to the commit and workflow that built them. Publishing uses npm's trusted
+# publishing (OIDC), so no token is stored here: each package names this workflow as its trusted
+# publisher on npmjs.com.
+
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: The tag matches both packages' version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for dir in packages/core packages/react; do
+            version=$(node -p "require('./$dir/package.json').version")
+            if [ "$version" != "$tag" ]; then echo "$dir is $version, the tag is $tag"; exit 1; fi
+          done
+      - run: npx --no vp check --deny-warnings
+      - run: npx --no vp test --project unit
+      - run: npm run build
+      # The core first: the React package depends on it.
+      - run: npm publish --workspace packages/core
+      - run: npm publish --workspace packages/react

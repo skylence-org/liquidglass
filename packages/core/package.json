@@ -1,12 +1,30 @@
 {
-  "name": "@liquidglass/core",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Framework-free core of liquidglass: capability detection, renderer and glass primitives.",
+  "name": "@skylence-ai/liquidglass",
+  "version": "0.1.0",
+  "description": "Liquid glass for the web: a CSS material first, refraction on top (SVG in Chromium, WebGL2 in every engine).",
+  "keywords": [
+    "css",
+    "glass",
+    "glassmorphism",
+    "liquid glass",
+    "refraction",
+    "webgl2"
+  ],
+  "homepage": "https://github.com/skylence-org/liquidglass#readme",
+  "bugs": {
+    "url": "https://github.com/skylence-org/liquidglass/issues"
+  },
   "license": "MIT",
+  "author": "Skylence",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skylence-org/liquidglass.git",
+    "directory": "packages/core"
+  },
   "files": [
     "dist",
-    "glass.css"
+    "glass.css",
+    "NOTICE"
   ],
   "type": "module",
   "sideEffects": [
@@ -21,7 +39,14 @@
     "./glass.css": "./glass.css",
     "./package.json": "./package.json"
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "vp pack"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
