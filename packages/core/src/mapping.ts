@@ -1,5 +1,5 @@
 /**
- * Where a backdrop's pixels are on the page: which part of the image, video or canvas sits behind
+ * Where a backdrop's pixels are on the page: which part of the image or canvas sits behind
  * a glass. Everything here works in page coordinates (CSS pixels, as getBoundingClientRect gives).
  */
 

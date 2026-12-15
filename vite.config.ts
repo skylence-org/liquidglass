@@ -41,6 +41,11 @@ export default defineConfig({
           'eslint/max-lines-per-function': 'off',
         },
       },
+      {
+        // Copied unchanged from Liquid Glass UI so the glass looks the same: its length is theirs.
+        files: ['packages/core/src/glass-shader.ts'],
+        rules: { 'eslint/max-lines': 'off' },
+      },
     ],
   },
   // Packages import each other from source (the `@liquidglass/source` export condition), so tests and type

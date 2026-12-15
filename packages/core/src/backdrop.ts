@@ -1,34 +1,41 @@
-import { displacementPixels, parseRadius, type GlassShape } from './displacement.ts'
+import { parseRadius } from './displacement.ts'
 import { contentRect, textureWindow, type Box, type Size } from './mapping.ts'
-import { Renderer, type BackdropSource, type GlassTextures, type RenderResult } from './webgl.ts'
+import { Renderer, type BackdropSource, type RenderResult } from './webgl.ts'
 
 /** The renderer of each document, shared by its glasses and given back when the last one goes. */
-const shared = new WeakMap<Document, { renderer: Renderer; users: number }>()
+const shared = new WeakMap<Document, { renderer: Renderer; users: number; timer: number }>()
 
-function acquire(doc: Document): Renderer | null {
+/** How long a renderer no glass uses is kept, so glass that comes and goes reuses one context. */
+const KEEP_MS = 1000
+
+function acquire(doc: Document, win: Window): Renderer | null {
   const entry = shared.get(doc)
   if (entry !== undefined) {
+    win.clearTimeout(entry.timer)
     entry.users++
     return entry.renderer
   }
   const renderer = Renderer.create(doc)
-  if (renderer !== null) shared.set(doc, { renderer, users: 1 })
+  if (renderer !== null) shared.set(doc, { renderer, users: 1, timer: 0 })
   return renderer
 }
 
-function release(doc: Document): void {
+function release(doc: Document, win: Window): void {
   const entry = shared.get(doc)
   if (entry === undefined) return
   entry.users--
   if (entry.users > 0) return
-  entry.renderer.dispose()
-  shared.delete(doc)
+  entry.timer = win.setTimeout(() => {
+    if (entry.users > 0) return
+    entry.renderer.dispose()
+    shared.delete(doc)
+  }, KEEP_MS)
 }
 
 export type BackdropOptions = {
   refraction: number
   bevel: number
-  /** Redraw on every frame, for a canvas or video that changes. */
+  /** Upload and redraw on every frame, for a canvas that changes. */
   live: boolean
   /** Told after each draw whether the glass shows the backdrop now. */
   onDrawn(drawn: boolean): void
@@ -46,37 +53,37 @@ export function attachBackdrop(
 ): (() => void) | null {
   const doc = element.ownerDocument
   const win = doc.defaultView
-  const renderer = win === null ? null : acquire(doc)
+  const renderer = win === null ? null : acquire(doc, win)
   if (win === null || renderer === null) return null
-  let textures: GlassTextures | null = renderer.textures()
-  const canvas = doc.createElement('canvas')
-  canvas.dataset['glassCanvas'] = ''
-  canvas.setAttribute('aria-hidden', 'true')
-  element.prepend(canvas)
+  const canvas = glassCanvas(element)
   let frame = 0
-  let tainted = false
-  const map = { key: '' }
+  let refused = false
 
   const draw = (): void => {
     frame = 0
-    const result = textures === null ? 'lost' : render(renderer, element, source, canvas, textures, map, options)
-    if (result === 'tainted') tainted = true
+    if (options.live) renderer.invalidate(source)
+    const result = render(renderer, element, source, canvas, options)
+    refused = result === 'tainted' || result === 'failed'
     options.onDrawn(result === 'drawn')
     if (options.live && result === 'drawn') schedule()
   }
   const schedule = (): void => {
-    if (frame === 0 && !tainted) frame = win.requestAnimationFrame(draw)
+    if (frame === 0 && !refused) frame = win.requestAnimationFrame(draw)
+  }
+  /** The backdrop itself changed (loaded, a new src, a new size): upload it again. */
+  const changed = (): void => {
+    refused = false
+    renderer.invalidate(source)
+    schedule()
   }
   const stop = [
     listen(win, 'scroll', schedule, { capture: true, passive: true }),
     listen(win, 'resize', schedule, { passive: true }),
-    listen(source, 'load', schedule),
-    observe(element, source, schedule),
+    listen(source, 'load', changed),
+    observe(element, source, schedule, changed),
     renderer.onContext((lost) => {
-      textures = lost ? null : renderer.textures()
-      map.key = ''
       if (lost) options.onDrawn(false)
-      else schedule()
+      else changed()
     }),
   ]
   schedule()
@@ -84,9 +91,16 @@ export function attachBackdrop(
     win.cancelAnimationFrame(frame)
     for (const off of stop) off()
     canvas.remove()
-    if (textures !== null && !renderer.lost) renderer.free(textures)
-    release(doc)
+    release(doc, win)
   }
+}
+
+function glassCanvas(element: HTMLElement): HTMLCanvasElement {
+  const canvas = element.ownerDocument.createElement('canvas')
+  canvas.dataset['glassCanvas'] = ''
+  canvas.setAttribute('aria-hidden', 'true')
+  element.prepend(canvas)
+  return canvas
 }
 
 function listen(target: EventTarget, type: string, handler: () => void, options?: AddEventListenerOptions): () => void {
@@ -96,16 +110,19 @@ function listen(target: EventTarget, type: string, handler: () => void, options?
   }
 }
 
-function observe(element: HTMLElement, source: BackdropSource, handler: () => void): () => void {
-  const resize = new ResizeObserver(handler)
-  const restyle = new MutationObserver(handler)
+function observe(element: HTMLElement, source: BackdropSource, moved: () => void, changed: () => void): () => void {
+  const resize = new ResizeObserver(moved)
+  const restyle = new MutationObserver(moved)
+  const replaced = new MutationObserver(changed)
   resize.observe(element)
   resize.observe(source)
   restyle.observe(element, { attributes: true, attributeFilter: ['class', 'style'] })
-  restyle.observe(source, { attributes: true, attributeFilter: ['class', 'style', 'src', 'width', 'height'] })
+  restyle.observe(source, { attributes: true, attributeFilter: ['class', 'style'] })
+  replaced.observe(source, { attributes: true, attributeFilter: ['src', 'srcset', 'width', 'height'] })
   return () => {
     resize.disconnect()
     restyle.disconnect()
+    replaced.disconnect()
   }
 }
 
@@ -114,43 +131,34 @@ function render(
   element: HTMLElement,
   source: BackdropSource,
   canvas: HTMLCanvasElement,
-  textures: GlassTextures,
-  map: { key: string },
   options: BackdropOptions,
 ): RenderResult | 'empty' {
   const view = element.ownerDocument.defaultView
   if (view === null) return 'lost'
+  const natural = naturalSize(source)
+  // An image that has not arrived (or never will) has nothing to show yet.
+  if (natural.width <= 0 || natural.height <= 0) return 'empty'
   const box = contentBox(source, view)
   const style = view.getComputedStyle(source)
-  const content = contentRect(box, naturalSize(source), style.objectFit, style.objectPosition)
+  const content = contentRect(box, natural, style.objectFit, style.objectPosition)
   const where = textureWindow(element.getBoundingClientRect(), box, content)
   if (where === null) return 'empty'
-  const shape: GlassShape = {
-    width: element.offsetWidth,
-    height: element.offsetHeight,
-    radius: parseRadius(view.getComputedStyle(element).borderTopLeftRadius, element.offsetWidth, element.offsetHeight),
-  }
-  const key = [shape.width, shape.height, shape.radius, options.bevel].join(' ')
-  if (key !== map.key) {
-    renderer.uploadMap(
-      textures,
-      displacementPixels(shape, options.bevel),
-      Math.max(1, Math.round(shape.width)),
-      Math.max(1, Math.round(shape.height)),
-    )
-    map.key = key
-  }
-  const uploaded = renderer.upload(textures, source)
-  if (uploaded !== 'drawn') return uploaded
   const own = view.getComputedStyle(element)
-  return renderer.draw(canvas, textures, {
+  const width = element.offsetWidth
+  const height = element.offsetHeight
+  return renderer.draw(canvas, source, {
     window: where.window,
     visible: where.visible,
-    glass: { width: shape.width, height: shape.height },
-    dpr: view.devicePixelRatio,
-    refraction: options.refraction,
-    blur: Number(own.getPropertyValue('--glass-blur').trim().replace(/px$/u, '')) || 0,
-    saturate: (Number(own.getPropertyValue('--glass-saturate').trim().replace(/%$/u, '')) || 100) / 100,
+    look: {
+      width,
+      height,
+      dpr: view.devicePixelRatio,
+      radius: parseRadius(own.borderTopLeftRadius, width, height),
+      refraction: options.refraction,
+      bevel: options.bevel,
+      blur: px(own.getPropertyValue('--glass-blur').trim()),
+      saturate: (Number(own.getPropertyValue('--glass-saturate').trim().replace(/%$/u, '')) || 100) / 100,
+    },
   })
 }
 
@@ -171,6 +179,5 @@ function px(value: string): number {
 
 function naturalSize(source: BackdropSource): Size {
   if (source instanceof HTMLImageElement) return { width: source.naturalWidth, height: source.naturalHeight }
-  if (source instanceof HTMLVideoElement) return { width: source.videoWidth, height: source.videoHeight }
   return { width: source.width, height: source.height }
 }

@@ -1,98 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-/** The webgl2 tier: glass over a backdrop the page hands over, in every engine. */
-const ORIGIN = 'https://liquidglass.test'
+import { create, frames, mount, near, pixel, type TestWindow } from './backdrop-page.ts'
 
-// A 400 px canvas of four flat quadrants, so a flipped or mirrored mapping shows.
-const BODY = `<body style="margin:0;background:#fff">
-  <canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
-  <img id="foreign" src="https://elsewhere.test/pixel.png" style="position:absolute;left:0;top:420px;width:40px;height:40px">
-  <div id="glass" data-glass style="position:absolute;left:100px;top:100px;width:200px;height:200px;--glass-blur:0px;--glass-saturate:100%;--glass-tint:transparent;--glass-shadow:none"></div>
-  <script type="module">
-    import * as lg from '/core.mjs'
-    const ctx = document.getElementById('scene').getContext('2d')
-    for (const [x, y, colour] of [[0, 0, '#ff0000'], [200, 0, '#00ff00'], [0, 200, '#0000ff'], [200, 200, '#ffff00']]) {
-      ctx.fillStyle = colour
-      ctx.fillRect(x, y, 200, 200)
-    }
-    window.lg = lg
-    document.body.dataset.ready = ''
-  </script>
-</body>`
-
-// One red pixel, served from another origin without CORS: WebGL may not read it.
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='
-
-type Lg = typeof import('../src/index.ts')
-type TestWindow = Window & { lg: Lg; glass?: ReturnType<Lg['createGlass']>; contexts: number }
-
-async function mount(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as TestWindow
-    w.contexts = 0
-    // It is applied with the canvas as `this` below.
-    // oxlint-disable-next-line typescript/unbound-method
-    const original = HTMLCanvasElement.prototype.getContext
-    // Counts the WebGL2 contexts the page is given.
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof original>) {
-      const context = original.apply(this, args)
-      if (args[0] === 'webgl2' && context !== null) w.contexts++
-      return context
-    } as typeof original
-  })
-  await page.route(`${ORIGIN}/glass.css`, (route) =>
-    route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
-  )
-  await page.route(`${ORIGIN}/core.mjs`, (route) =>
-    route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
-  )
-  await page.route('https://elsewhere.test/pixel.png', (route) =>
-    route.fulfill({ body: Buffer.from(PNG, 'base64'), contentType: 'image/png' }),
-  )
-  await page.route(`${ORIGIN}/`, (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `<!doctype html><html><head><link rel="stylesheet" href="/glass.css"></head>${BODY}</html>`,
-    }),
-  )
-  await page.goto(`${ORIGIN}/`)
-  await page.waitForSelector('body[data-ready]', { state: 'attached' })
-}
-
-/** Puts glass on #glass over the given backdrop and waits for the tier to settle. */
-async function create(page: Page, backdrop: string, refraction = 0): Promise<string | undefined> {
-  await page.evaluate(
-    ([b, r]) => {
-      const w = window as unknown as TestWindow
-      const element = document.querySelector<HTMLElement>('#glass')
-      const source = document.querySelector<HTMLCanvasElement | HTMLImageElement>(b)
-      if (element === null || source === null) throw new Error('missing element')
-      w.glass = w.lg.createGlass(element, { backdrop: source, refraction: r })
-    },
-    [backdrop, refraction] as const,
-  )
-  await page.waitForTimeout(100)
-  return page.evaluate(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'])
-}
-
-/** The colour of the page at a point, from a screenshot. */
-async function pixel(page: Page, x: number, y: number): Promise<number[]> {
-  const shot = await page.screenshot({ clip: { x, y, width: 1, height: 1 } })
-  return page.evaluate(
-    async (bytes) => {
-      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
-      const canvas = new OffscreenCanvas(1, 1)
-      const ctx = canvas.getContext('2d')
-      ctx?.drawImage(image, 0, 0)
-      return Array.from(ctx?.getImageData(0, 0, 1, 1).data ?? []).slice(0, 3)
-    },
-    [...shot],
-  )
-}
-
-function near(actual: number[], expected: number[]): boolean {
-  return actual.every((value, i) => Math.abs(value - (expected[i] ?? 0)) <= 8)
-}
+// The webgl2 tier: how glass over a backdrop looks, in every engine.
 
 test('a glass over a backdrop draws it itself', async ({ page }) => {
   await mount(page)
@@ -152,7 +62,7 @@ test('every glass shares one WebGL2 context', async ({ page }) => {
       w.lg.createGlass(element, { backdrop: scene })
     }
   })
-  await page.waitForTimeout(100)
+  await frames(page)
   expect(await page.locator('[data-glass-tier="webgl2"]').count()).toBe(20)
   expect(await page.evaluate(() => (window as unknown as TestWindow).contexts)).toBe(1)
 })
@@ -185,7 +95,7 @@ test('destroy takes the canvas off and gives the context back', async ({ page })
   expect(await page.evaluate(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'])).toBeUndefined()
 })
 
-test('a user who asks for reduced transparency gets no backdrop canvas', async ({ page }) => {
+test('a user who asks for more contrast gets no backdrop canvas', async ({ page }) => {
   await page.emulateMedia({ contrast: 'more' })
   await mount(page)
   expect(await create(page, '#scene')).toBe('css')

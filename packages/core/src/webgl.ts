@@ -1,41 +1,37 @@
 /**
  * The WebGL2 renderer behind the webgl2 tier: one context for every glass of a page (browsers keep
  * about 16 per page, and the app may want its own), drawing each glass into the glass's own 2D
- * canvas. Per glass it reads the backdrop behind the glass, bends it at the rim with the same
- * displacement map as the svg tier, blurs it and saturates it, the way the CSS material does.
+ * canvas. Each backdrop is uploaded once, and again only when it changes. Per glass, the part of
+ * it under the glass is drawn into a picture the glass's size, which the glass shader reads.
  */
 
+import { FRAGMENT } from './glass-shader.ts'
+import { deviceSize, lookUniforms, SAMPLERS, type LookInput, type Uniform } from './look.ts'
 import type { Box } from './mapping.ts'
-import { BLUR, SAMPLE, VERTEX } from './shaders.ts'
+import { BLIT, VERTEX } from './shaders.ts'
 
-/** What a glass can refract: an image, a canvas or a video on the page. */
-export type BackdropSource = HTMLImageElement | HTMLCanvasElement | HTMLVideoElement
+/** What a glass can refract: an image or a canvas on the page. */
+export type BackdropSource = HTMLImageElement | HTMLCanvasElement
 
-/** One glass's frame. Sizes are in CSS pixels; `window` and `visible` in texture coordinates. */
-export type RenderJob = {
-  window: Box
-  visible: Box
-  glass: { width: number; height: number }
-  dpr: number
-  refraction: number
-  blur: number
-  saturate: number
-}
+/** One glass's frame: where it reads the backdrop (texture coordinates) and its look. */
+export type RenderJob = { window: Box; visible: Box; look: LookInput }
 
-/** A glass's own textures: its backdrop, and its displacement map. */
-export type GlassTextures = { backdrop: WebGLTexture; map: WebGLTexture }
-
-export type RenderResult = 'drawn' | 'tainted' | 'lost'
+/** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). */
+export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
 
 type Program = { program: WebGLProgram; uniforms: Map<string, WebGLUniformLocation | null> }
+type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; width: number; height: number }
+type Uploaded = { texture: WebGLTexture; fresh: boolean }
 
 export class Renderer {
   readonly canvas: HTMLCanvasElement
-  #gl: WebGL2RenderingContext
-  #sample: Program | null = null
-  #blur: Program | null = null
+  readonly #gl: WebGL2RenderingContext
+  #blit: Program | null = null
+  #glass: Program | null = null
   #quad: WebGLVertexArrayObject | null = null
-  #targets: [Target, Target] | null = null
+  #blank: WebGLTexture | null = null
+  #back: Target | null = null
+  #sources = new WeakMap<BackdropSource, Uploaded>()
   #lost = false
   readonly #listeners = new Set<(lost: boolean) => void>()
 
@@ -74,110 +70,42 @@ export class Renderer {
     }
   }
 
-  textures(): GlassTextures | null {
-    const gl = this.#gl
-    const backdrop = gl.createTexture()
-    const map = gl.createTexture()
-    if (backdrop === null || map === null) return null
-    for (const texture of [backdrop, map]) {
-      gl.bindTexture(gl.TEXTURE_2D, texture)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    }
-    return { backdrop, map }
-  }
-
-  free(textures: GlassTextures): void {
-    this.#gl.deleteTexture(textures.backdrop)
-    this.#gl.deleteTexture(textures.map)
-  }
-
-  /** Uploads the backdrop's current pixels. 'tainted' when the browser refuses them (another origin without CORS). */
-  upload(textures: GlassTextures, source: BackdropSource): RenderResult {
-    if (this.#lost) return 'lost'
-    const gl = this.#gl
-    gl.bindTexture(gl.TEXTURE_2D, textures.backdrop)
-    try {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
-    } catch {
-      return 'tainted'
-    }
-    return 'drawn'
-  }
-
-  uploadMap(textures: GlassTextures, pixels: Uint8ClampedArray, width: number, height: number): void {
-    const gl = this.#gl
-    gl.bindTexture(gl.TEXTURE_2D, textures.map)
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer))
+  /** The backdrop has changed: it is uploaded again before it is next drawn. */
+  invalidate(source: BackdropSource): void {
+    const uploaded = this.#sources.get(source)
+    if (uploaded !== undefined) uploaded.fresh = false
   }
 
   /** Draws one glass into its canvas. */
-  draw(target: HTMLCanvasElement, textures: GlassTextures, job: RenderJob): RenderResult {
-    if (this.#lost || this.#sample === null || this.#blur === null) return 'lost'
-    const width = Math.max(1, Math.round(job.glass.width * job.dpr))
-    const height = Math.max(1, Math.round(job.glass.height * job.dpr))
-    const sigma = job.blur * job.dpr
-    const pad = Math.ceil(sigma * 3)
-    const padded = [width + 2 * pad, height + 2 * pad] as const
-    const targets = this.#ensureTargets(padded[0], padded[1])
-    if (targets === null) return 'lost'
-    this.#gl.bindVertexArray(this.#quad)
-    this.#sampleInto(targets[0], this.#sample, textures, job, pad, padded)
-    const blur = { source: 0, sourceSize: padded, sigma, pad, saturation: job.saturate }
-    this.#use(this.#blur, { ...blur, outputSize: padded, last: 0 })
-    this.#bind(0, targets[0].texture)
-    this.#pass(targets[1].framebuffer, padded[0], padded[1])
+  draw(target: HTMLCanvasElement, source: BackdropSource, job: RenderJob): RenderResult {
+    if (this.#lost || this.#blit === null || this.#glass === null) return 'lost'
+    const uploaded = this.#upload(source)
+    if (!(uploaded instanceof WebGLTexture)) return uploaded
+    const [width, height] = deviceSize(job.look)
+    const back = this.#ensureBack(width, height)
+    if (back === null) return 'failed'
+    const gl = this.#gl
+    gl.bindVertexArray(this.#quad)
+    this.#use(this.#blit, {
+      source: 0,
+      size: [width, height],
+      dpr: job.look.dpr,
+      glassSize: [job.look.width, job.look.height],
+      window: [job.window.x, job.window.y, job.window.width, job.window.height],
+      visible: [job.visible.x, job.visible.y, job.visible.width, job.visible.height],
+    })
+    this.#bind(0, uploaded)
+    this.#pass(back.framebuffer, width, height)
+    this.#bind(0, back.texture)
+    gl.generateMipmap(gl.TEXTURE_2D)
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width
       this.canvas.height = height
     }
-    this.#use(this.#blur, { ...blur, outputSize: [width, height], last: 1 })
-    this.#bind(0, targets[1].texture)
+    this.#use(this.#glass, lookUniforms(job.look))
+    for (const unit of [1, 2, 3]) if (this.#blank !== null) this.#bind(unit, this.#blank)
     this.#pass(null, width, height)
-    return this.#copyTo(target, width, height)
-  }
-
-  #sampleInto(
-    target: Target,
-    p: Program,
-    textures: GlassTextures,
-    job: RenderJob,
-    pad: number,
-    padded: readonly [number, number],
-  ): void {
-    this.#use(p, {
-      backdrop: 0,
-      displacement: 1,
-      pad,
-      dpr: job.dpr,
-      glassSize: [job.glass.width, job.glass.height],
-      window: [job.window.x, job.window.y, job.window.width, job.window.height],
-      visible: [job.visible.x, job.visible.y, job.visible.width, job.visible.height],
-      refraction: job.refraction,
-    })
-    this.#bind(0, textures.backdrop)
-    this.#bind(1, textures.map)
-    this.#pass(target.framebuffer, padded[0], padded[1])
-  }
-
-  #copyTo(target: HTMLCanvasElement, width: number, height: number): RenderResult {
-    if (target.width !== width || target.height !== height) {
-      target.width = width
-      target.height = height
-    }
-    const ctx = target.getContext('2d')
-    if (ctx === null) return 'lost'
-    ctx.clearRect(0, 0, width, height)
-    ctx.drawImage(this.canvas, 0, 0)
-    return 'drawn'
-  }
-
-  #bind(unit: number, texture: WebGLTexture): void {
-    this.#gl.activeTexture(this.#gl.TEXTURE0 + unit)
-    this.#gl.bindTexture(this.#gl.TEXTURE_2D, texture)
+    return copy(this.canvas, target, width, height)
   }
 
   /** Gives the context back. The renderer is unusable afterwards. */
@@ -188,51 +116,80 @@ export class Renderer {
 
   #setup(): void {
     const gl = this.#gl
-    this.#sample = program(gl, SAMPLE)
-    this.#blur = program(gl, BLUR)
-    this.#targets = null
+    this.#blit = program(gl, BLIT)
+    this.#glass = program(gl, FRAGMENT)
+    this.#back = null
+    this.#sources = new WeakMap()
+    this.#blank = makeTexture(gl, false)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
     this.#quad = gl.createVertexArray()
     gl.bindVertexArray(this.#quad)
-    const buffer = gl.createBuffer()
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   }
 
-  #ensureTargets(width: number, height: number): [Target, Target] | null {
+  /** The backdrop's texture, uploaded if it is new or has changed. */
+  #upload(source: BackdropSource): WebGLTexture | 'tainted' | 'failed' {
     const gl = this.#gl
-    if (this.#targets === null) {
-      const first = makeTarget(gl)
-      const second = makeTarget(gl)
-      if (first === null || second === null) return null
-      this.#targets = [first, second]
+    let uploaded = this.#sources.get(source)
+    if (uploaded?.fresh === true) return uploaded.texture
+    if (uploaded === undefined) {
+      const created = makeTexture(gl, true)
+      if (created === null) return 'failed'
+      uploaded = { texture: created, fresh: false }
+      this.#sources.set(source, uploaded)
     }
-    for (const t of this.#targets) {
-      gl.bindTexture(gl.TEXTURE_2D, t.texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, t.framebuffer)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.texture, 0)
+    gl.bindTexture(gl.TEXTURE_2D, uploaded.texture)
+    try {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+    } catch {
+      return 'tainted'
     }
-    return this.#targets
+    if (gl.getError() !== gl.NO_ERROR) return 'failed'
+    gl.generateMipmap(gl.TEXTURE_2D)
+    uploaded.fresh = true
+    return uploaded.texture
   }
 
-  #use(p: Program, values: Record<string, number | readonly number[]>): void {
+  /** The picture of the backdrop under the glass: exactly the canvas's size, which the shader assumes. */
+  #ensureBack(width: number, height: number): Target | null {
+    const gl = this.#gl
+    if (this.#back?.width === width && this.#back.height === height) return this.#back
+    if (this.#back !== null) {
+      gl.deleteTexture(this.#back.texture)
+      gl.deleteFramebuffer(this.#back.framebuffer)
+    }
+    const made = makeTexture(gl, true)
+    const framebuffer = gl.createFramebuffer()
+    if (made === null || framebuffer === null) return null
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made, 0)
+    this.#back = { texture: made, framebuffer, width, height }
+    return this.#back
+  }
+
+  #use(p: Program, values: Record<string, Uniform>): void {
     const gl = this.#gl
     gl.useProgram(p.program)
     for (const [name, value] of Object.entries(values)) {
       if (!p.uniforms.has(name)) p.uniforms.set(name, gl.getUniformLocation(p.program, name))
-      const location = p.uniforms.get(name) ?? null
+      const at = p.uniforms.get(name) ?? null
+      if (at === null) continue
       if (typeof value === 'number') {
-        if (name === 'backdrop' || name === 'displacement' || name === 'source') gl.uniform1i(location, value)
-        else gl.uniform1f(location, value)
-      } else if (value.length === 2) gl.uniform2f(location, value[0] ?? 0, value[1] ?? 0)
-      else gl.uniform4f(location, value[0] ?? 0, value[1] ?? 0, value[2] ?? 0, value[3] ?? 0)
+        if (name in SAMPLERS || name === 'source') gl.uniform1i(at, value)
+        else gl.uniform1f(at, value)
+      } else if (value.length === 2) gl.uniform2fv(at, value)
+      else if (value.length === 3) gl.uniform3fv(at, value)
+      else gl.uniform4fv(at, value)
     }
+  }
+
+  #bind(unit: number, t: WebGLTexture): void {
+    this.#gl.activeTexture(this.#gl.TEXTURE0 + unit)
+    this.#gl.bindTexture(this.#gl.TEXTURE_2D, t)
   }
 
   #pass(framebuffer: WebGLFramebuffer | null, width: number, height: number): void {
@@ -243,12 +200,26 @@ export class Renderer {
   }
 }
 
-type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer }
+function copy(from: HTMLCanvasElement, target: HTMLCanvasElement, width: number, height: number): RenderResult {
+  if (target.width !== width || target.height !== height) {
+    target.width = width
+    target.height = height
+  }
+  const ctx = target.getContext('2d')
+  if (ctx === null) return 'lost'
+  ctx.clearRect(0, 0, width, height)
+  ctx.drawImage(from, 0, 0)
+  return 'drawn'
+}
 
-function makeTarget(gl: WebGL2RenderingContext): Target | null {
-  const texture = gl.createTexture()
-  const framebuffer = gl.createFramebuffer()
-  return texture === null || framebuffer === null ? null : { texture, framebuffer }
+function makeTexture(gl: WebGL2RenderingContext, mipmapped: boolean): WebGLTexture | null {
+  const t = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, t)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmapped ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
+  return t
 }
 
 function program(gl: WebGL2RenderingContext, fragment: string): Program | null {
@@ -263,7 +234,7 @@ function program(gl: WebGL2RenderingContext, fragment: string): Program | null {
     gl.compileShader(shader)
     gl.attachShader(p, shader)
   }
-  gl.bindAttribLocation(p, 0, 'position')
+  gl.bindAttribLocation(p, 0, 'a')
   gl.linkProgram(p)
   if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true) return null
   return { program: p, uniforms: new Map() }

@@ -12,12 +12,12 @@ export type GlassOptions = {
   /** Width of the refracting band along the rim, in CSS pixels. Default 48. */
   bevel?: number
   /**
-   * An image, canvas or video on the page under the glass. Where WebGL2 is available the glass
+   * An image or canvas on the page under the glass. Where WebGL2 is available the glass
    * then refracts it itself (the webgl2 tier), in every engine. The glass shows only this backdrop:
    * page content between it and the glass does not show through.
    */
   backdrop?: BackdropSource | undefined
-  /** Redraw the backdrop on every frame, for a canvas or video that changes. Default false. */
+  /** Upload and redraw the backdrop on every frame, for a canvas that changes. Default false. */
   live?: boolean
   /** The highest tier to use. Default webgl2 (with a backdrop), else svg. */
   tier?: GlassTier
