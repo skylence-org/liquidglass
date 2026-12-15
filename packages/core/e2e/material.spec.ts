@@ -221,9 +221,9 @@ async function spread(page: Page, x: number, y: number): Promise<number> {
 }
 
 test('the glass softens the stripes behind it', async ({ page, browserName }) => {
-  // A plain backdrop-filter element is missing from WebKit's headless screenshots altogether, so
-  // its pixels prove nothing either way there.
-  test.skip(browserName === 'webkit', "WebKit's headless screenshots leave backdrop-filter out")
+  // WebKit (macOS) and Firefox (Linux CI) leave backdrop-filter out of headless screenshots
+  // altogether, even on a plain element, so their pixels prove nothing either way.
+  test.skip(browserName !== 'chromium', 'headless screenshots in this engine leave backdrop-filter out')
   await mount(page)
   const box = await page.locator('#glass').boundingBox()
   if (box === null) throw new Error('the glass has no box')
@@ -231,13 +231,4 @@ test('the glass softens the stripes behind it', async ({ page, browserName }) =>
   const under = await spread(page, box.x + 40, row)
   const beside = await spread(page, box.x + box.width + 40, row)
   expect(under).toBeLessThan(beside * 0.6)
-})
-
-test('reports whether the engine knows prefers-reduced-transparency', async ({ page, browserName }) => {
-  await mount(page)
-  const known = await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').media !== 'not all')
-  test
-    .info()
-    .annotations.push({ type: 'prefers-reduced-transparency', description: browserName + ': ' + String(known) })
-  expect(typeof known).toBe('boolean')
 })
