@@ -231,9 +231,10 @@ class BackdropGlass {
   }
 
   /**
-   * The glass on this frame: its look, and where its layout box is on screen. A press scales the
-   * glass: its box on screen is scaled, its layout size is not. The canvas is laid out unscaled
-   * about the same centre and scales with it, as Liquid Glass UI's does.
+   * The glass on this frame: its look, and where its layout box is on screen. A press scales
+   * interactive glass: its box on screen is scaled, its layout size is not. Its canvas is laid out
+   * unscaled about the same centre and scales with it, as Liquid Glass UI's does. Glass that stays
+   * still is placed from its box's top left corner, as it always was.
    */
   #look(): { look: LookInput; left: number; top: number; relit: boolean } {
     const element = this.#element
@@ -243,8 +244,9 @@ class BackdropGlass {
     const tone = toneOf(surface)
     if (element.dataset['glassTone'] !== tone) element.dataset['glassTone'] = tone
     const rect = element.getBoundingClientRect()
-    const left = rect.x + (rect.width - width) / 2
-    const top = rect.y + (rect.height - height) / 2
+    const scaled = this.#pressable !== null
+    const left = scaled ? rect.x + (rect.width - width) / 2 : rect.x
+    const top = scaled ? rect.y + (rect.height - height) / 2 : rect.y
     let pose: Pose | undefined
     let relit = false
     if (this.#pressable !== null) {

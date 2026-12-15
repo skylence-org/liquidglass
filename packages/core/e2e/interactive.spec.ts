@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // Interactive glass (createGlass with `interactive: true`) on the webgl2 tier, in every engine:
-// the swell, the lights, the frame loop and the scaled host.
+// the swell, the lights, the frame loop and the scaled host. Once the glass has drawn, the page's
+// clock stands still and each test moves it on (`run`): the springs then step the same 16 ms frames
+// on a slow machine as on a fast one.
 const ORIGIN = 'https://liquidglass.test'
 
 type Lg = typeof import('../src/index.ts')
@@ -19,13 +21,14 @@ function instrument(): void {
   const w = window as unknown as TestWindow
   w.counts = { frames: 0, styles: 0, textures: 0 }
   w.glass = {}
-  // Each is applied with its own `this` below.
+  // Kept to be called with `window` as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const frame = window.requestAnimationFrame
   window.requestAnimationFrame = (callback) => {
     w.counts.frames++
     return frame.call(window, callback)
   }
+  // Kept to be called with `window` as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const style = window.getComputedStyle
   window.getComputedStyle = (element, pseudo) => {
@@ -33,6 +36,7 @@ function instrument(): void {
     return style.call(window, element, pseudo)
   }
   const P = WebGL2RenderingContext.prototype
+  // Kept to be called with the context as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const texture = P.createTexture
   P.createTexture = function (this: WebGL2RenderingContext) {
@@ -42,6 +46,7 @@ function instrument(): void {
   const names = new WeakMap<WebGLUniformLocation, { program: WebGLProgram; name: string }>()
   const programs = new Map<WebGLProgram, Record<string, number[]>>()
   let current: WebGLProgram | null = null
+  // Kept to be called with the context as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const locate = P.getUniformLocation
   P.getUniformLocation = function (this: WebGL2RenderingContext, program, name) {
@@ -49,6 +54,7 @@ function instrument(): void {
     if (at !== null) names.set(at, { program, name })
     return at
   }
+  // Kept to be called with the context as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const use = P.useProgram
   P.useProgram = function (this: WebGL2RenderingContext, program) {
@@ -73,6 +79,7 @@ function instrument(): void {
       },
     })
   }
+  // Kept to be called with the context as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const draw = P.drawArrays
   P.drawArrays = function (this: WebGL2RenderingContext, ...args) {
@@ -94,6 +101,7 @@ async function mount(
         `<div id="${id}" data-glass tabindex="0" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:9999px"></div>`,
     )
     .join('')
+  await page.clock.install()
   await page.addInitScript(instrument)
   // One red pixel from another origin, without CORS: WebGL may not read it.
   await page.route('https://elsewhere.test/pixel.png', (route) =>
@@ -156,7 +164,17 @@ async function glass(page: Page, ids: string[], options: { interactive?: boolean
       page.waitForFunction((i) => document.querySelector<HTMLElement>(`#${i}`)?.dataset['glassTier'] === 'webgl2', id),
     ),
   )
+  await hold(page)
 }
+
+/** Stops the page's clock: from here on it moves only by `run`. */
+async function hold(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + 1000)
+}
+
+/** Moves the page's clock on by `ms`, frame by frame. */
+const run = (page: Page, ms: number): Promise<void> => page.clock.runFor(ms)
 
 /** The glass's CSS scale (1: none set). */
 const scaleOf = (page: Page, id: string): Promise<number> =>
@@ -197,33 +215,36 @@ test('interactive glass swells under a hover and a press, lights up, and comes b
   expect(await scaleOf(page, 'glass')).toBe(1)
   expect(await uniform(page, 'uHalf')).toEqual([180, 60])
   await page.mouse.move(230, 190)
-  await expect.poll(() => scaleOf(page, 'glass'), { timeout: 5000 }).toBe(1.04)
+  await run(page, 2500)
+  expect(await scaleOf(page, 'glass')).toBe(1.04)
   expect((await uniform(page, 'uHalf'))[1]).toBeGreaterThan(60)
   await page.mouse.down()
-  await expect.poll(() => scaleOf(page, 'glass'), { timeout: 5000 }).toBe(1.05)
+  await run(page, 2500)
+  expect(await scaleOf(page, 'glass')).toBe(1.05)
   expect((await uniform(page, 'uGlow'))[3]).toBeCloseTo(3.55, 2)
   expect((await uniform(page, 'uLight'))[3]).toBeCloseTo(0.3, 2)
   expect(await uniform(page, 'uBevel')).toEqual([62])
   await page.mouse.up()
   await page.mouse.move(600, 500)
-  await expect.poll(() => scaleOf(page, 'glass'), { timeout: 5000 }).toBe(1)
-  await expect.poll(() => uniform(page, 'uGlow'), { timeout: 5000 }).toEqual([0, 0, 0, 0])
-  await expect.poll(() => uniform(page, 'uLight'), { timeout: 5000 }).toEqual([0, 0, 1, 0])
-  await expect.poll(() => uniform(page, 'uHalf'), { timeout: 5000 }).toEqual([180, 60])
+  await run(page, 3000)
+  expect(await scaleOf(page, 'glass')).toBe(1)
+  expect(await uniform(page, 'uGlow')).toEqual([0, 0, 0, 0])
+  expect(await uniform(page, 'uLight')).toEqual([0, 0, 1, 0])
+  expect(await uniform(page, 'uHalf')).toEqual([180, 60])
   expect(await canvasStyle(page, 'glass')).toBe(rest)
 })
 
 test('glass without the option never moves, and asks for no frame under the pointer', async ({ page }) => {
   await mount(page, { glass: [80, 160, 240, 80] })
   await glass(page, ['glass'], { interactive: false })
-  await page.waitForTimeout(200)
+  await run(page, 200)
   const before = await counts(page)
   await page.mouse.move(230, 190)
   await page.mouse.down()
-  await page.waitForTimeout(300)
+  await run(page, 300)
   await page.mouse.up()
   await page.mouse.move(600, 500)
-  await page.waitForTimeout(300)
+  await run(page, 300)
   expect(await scaleOf(page, 'glass')).toBe(1)
   expect((await counts(page)).frames).toBe(before.frames)
   expect(await uniform(page, 'uLightMix')).toEqual([0])
@@ -234,15 +255,31 @@ test('the frame loop stops once the glass rests', async ({ page }) => {
   await glass(page, ['glass'])
   await page.mouse.move(230, 190)
   await page.mouse.down()
-  await page.waitForTimeout(200)
+  await run(page, 200)
   await page.mouse.up()
   await page.mouse.move(600, 500)
-  await expect.poll(() => scaleOf(page, 'glass'), { timeout: 5000 }).toBe(1)
-  await expect.poll(() => uniform(page, 'uGlow'), { timeout: 5000 }).toEqual([0, 0, 0, 0])
-  await page.waitForTimeout(1500)
+  await run(page, 3000)
+  expect(await scaleOf(page, 'glass')).toBe(1)
   const settled = await counts(page)
-  await page.waitForTimeout(500)
+  await run(page, 500)
   expect((await counts(page)).frames).toBe(settled.frames)
+})
+
+test('the frame loop also rests while the glass is hovered, and while it is held down', async ({ page }) => {
+  await mount(page, { glass: [80, 160, 240, 80] })
+  await glass(page, ['glass'])
+  await page.mouse.move(230, 190)
+  await run(page, 3000)
+  const hovered = await counts(page)
+  await run(page, 500)
+  expect((await counts(page)).frames).toBe(hovered.frames)
+  await page.mouse.down()
+  await run(page, 3000)
+  const held = await counts(page)
+  await run(page, 500)
+  expect((await counts(page)).frames).toBe(held.frames)
+  expect(await scaleOf(page, 'glass')).toBe(1.05)
+  await page.mouse.up()
 })
 
 test('glasses of two sizes swell without reading styles or making pictures again', async ({ page }) => {
@@ -251,16 +288,17 @@ test('glasses of two sizes swell without reading styles or making pictures again
   const press = async (x: number, y: number): Promise<void> => {
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.waitForTimeout(150)
+    await run(page, 150)
     await page.mouse.up()
-    await page.waitForTimeout(150)
+    await run(page, 150)
   }
   const round = async (): Promise<void> => {
     await press(160, 80)
     await press(100, 324)
     await page.mouse.move(600, 500)
-    await expect.poll(() => scaleOf(page, 'a'), { timeout: 5000 }).toBe(1)
-    await expect.poll(() => scaleOf(page, 'b'), { timeout: 5000 }).toBe(1)
+    await run(page, 3000)
+    expect(await scaleOf(page, 'a')).toBe(1)
+    expect(await scaleOf(page, 'b')).toBe(1)
   }
   await round()
   const first = await counts(page)
@@ -278,15 +316,17 @@ test('under reduced motion the glass neither swells nor flashes, and the light u
   await mount(page, { glass: [80, 160, 240, 80] })
   await glass(page, ['glass'])
   await page.mouse.move(230, 190)
-  await page.waitForTimeout(300)
+  await run(page, 300)
   expect(await scaleOf(page, 'glass')).toBe(1)
   await page.mouse.down()
-  await expect.poll(() => uniform(page, 'uLight'), { timeout: 2000 }).toEqual([45, -15, 270, 0.3])
+  await run(page, 50)
+  expect(await uniform(page, 'uLight')).toEqual([45, -15, 270, 0.3])
   expect(await scaleOf(page, 'glass')).toBe(1)
   expect(await uniform(page, 'uGlow')).toEqual([0, 0, 0, 0])
   expect(await uniform(page, 'uHalf')).toEqual([180, 60])
   await page.mouse.up()
-  await expect.poll(() => uniform(page, 'uLight'), { timeout: 2000 }).toEqual([0, 0, 1, 0])
+  await run(page, 50)
+  expect(await uniform(page, 'uLight')).toEqual([0, 0, 1, 0])
 })
 
 test('pressed glass shows what lies behind it from where it is, scaled about its centre', async ({ page }) => {
@@ -300,12 +340,13 @@ test('pressed glass shows what lies behind it from where it is, scaled about its
   const pressed = async (id: string, x: number, y: number, centre: number): Promise<number> => {
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await expect.poll(() => scaleOf(page, id), { timeout: 5000 }).toBe(1.05)
-    await page.waitForTimeout(100)
+    await run(page, 2500)
+    expect(await scaleOf(page, id)).toBe(1.05)
     const at = await edge(page, y, 150, 260)
     await page.mouse.up()
     await page.mouse.move(600, 500)
-    await expect.poll(() => scaleOf(page, id), { timeout: 5000 }).toBe(1)
+    await run(page, 3000)
+    expect(await scaleOf(page, id)).toBe(1)
     // How far the edge is from where it shows through glass scaled 1.05 about its centre.
     return Math.abs(at - (centre + (200 - centre) * 1.05))
   }
@@ -316,39 +357,19 @@ test('pressed glass shows what lies behind it from where it is, scaled about its
 test('the glass says whether it is light or dark, for the text on it', async ({ page }) => {
   await mount(page, { glass: [80, 160, 240, 80] }, '#1c1c1e')
   await glass(page, ['glass'], { interactive: false })
-  expect(await page.evaluate(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTone'])).toBe('dark')
+  const tone = (): Promise<string | undefined> =>
+    page.evaluate(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTone'])
+  expect(await tone()).toBe('dark')
   await page.evaluate(() => {
     document.documentElement.style.background = '#fff'
     document.body.style.background = '#fff'
   })
-  await expect
-    .poll(() => page.evaluate(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTone']), {
-      timeout: 2000,
-    })
-    .toBe('light')
+  await run(page, 100)
+  expect(await tone()).toBe('light')
   await page.evaluate(() => {
     ;(window as unknown as TestWindow).glasses['glass']?.destroy()
   })
-  expect(await page.evaluate(() => 'glassTone' in (document.querySelector<HTMLElement>('#glass')?.dataset ?? {}))).toBe(
-    false,
-  )
-})
-
-test('the frame loop also rests while the glass is hovered, and while it is held down', async ({ page }) => {
-  await mount(page, { glass: [80, 160, 240, 80] })
-  await glass(page, ['glass'])
-  await page.mouse.move(230, 190)
-  await page.waitForTimeout(2500)
-  const hovered = await counts(page)
-  await page.waitForTimeout(500)
-  expect((await counts(page)).frames).toBe(hovered.frames)
-  await page.mouse.down()
-  await page.waitForTimeout(2500)
-  const held = await counts(page)
-  await page.waitForTimeout(500)
-  expect((await counts(page)).frames).toBe(held.frames)
-  expect(await scaleOf(page, 'glass')).toBe(1.05)
-  await page.mouse.up()
+  expect(await tone()).toBeUndefined()
 })
 
 test('Space on the focused glass lights its centre without scaling it, until the key is up', async ({ page }) => {
@@ -356,44 +377,44 @@ test('Space on the focused glass lights its centre without scaling it, until the
   await glass(page, ['glass'])
   await page.focus('#glass')
   await page.keyboard.down(' ')
-  await expect.poll(() => uniform(page, 'uLight'), { timeout: 2000 }).toEqual([0, 0, 270, 0.3])
+  await run(page, 1000)
+  expect(await uniform(page, 'uLight')).toEqual([0, 0, 270, 0.3])
   const glow = await uniform(page, 'uGlow')
   expect(glow.slice(0, 2)).toEqual([0, 0])
   expect(glow[3]).toBeGreaterThan(0)
   expect(await scaleOf(page, 'glass')).toBe(1)
   await page.keyboard.up(' ')
-  await expect.poll(() => uniform(page, 'uLight'), { timeout: 2000 }).toEqual([0, 0, 1, 0])
-  await expect.poll(() => uniform(page, 'uGlow'), { timeout: 3000 }).toEqual([0, 0, 0, 0])
-  // (The flash's spring goes on to its rest a little after the light is out of sight.)
-  await page.waitForTimeout(1000)
+  await run(page, 3000)
+  expect(await uniform(page, 'uLight')).toEqual([0, 0, 1, 0])
+  expect(await uniform(page, 'uGlow')).toEqual([0, 0, 0, 0])
   const rested = await counts(page)
-  await page.waitForTimeout(500)
+  await run(page, 500)
   expect((await counts(page)).frames).toBe(rested.frames)
 })
 
 test('interactive glass over a backdrop it cannot show stays still', async ({ page }) => {
   await mount(page, { glass: [80, 160, 240, 80] })
   await page.waitForFunction(() => document.querySelector<HTMLImageElement>('#foreign')?.complete === true)
-  const tier = await page.evaluate(async () => {
+  await page.evaluate(() => {
     const w = window as unknown as TestWindow
     const element = document.querySelector<HTMLElement>('#glass')
     const foreign = document.querySelector<HTMLImageElement>('#foreign')
     if (element === null || foreign === null) throw new Error('setup')
     w.glasses['glass'] = w.lg.createGlass(element, { backdrop: foreign, interactive: true })
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 200)
-    })
-    return element.dataset['glassTier']
   })
-  expect(tier).not.toBe('webgl2')
+  await hold(page)
+  await run(page, 200)
+  expect(await page.evaluate(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'])).not.toBe(
+    'webgl2',
+  )
   await page.mouse.move(230, 190)
   await page.mouse.down()
-  await page.waitForTimeout(300)
+  await run(page, 300)
   expect(await scaleOf(page, 'glass')).toBe(1)
   // (The loop runs for about a second after the mouse comes onto the page, as the cursor light comes in.)
-  await page.waitForTimeout(1200)
+  await run(page, 1500)
   const still = await counts(page)
-  await page.waitForTimeout(300)
+  await run(page, 300)
   expect((await counts(page)).frames).toBe(still.frames)
   await page.mouse.up()
 })

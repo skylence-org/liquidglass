@@ -646,8 +646,9 @@ describe('lookUniforms', () => {
   it.each(Object.entries(SETTLED))(
     "gives the shader what Liquid Glass UI's engine gives its button glass, settled: %s",
     (_, { pressed, engine }) => {
-      // Within 1e-4: the engine measures where the press landed on the host's box on screen, which
-      // the browser keeps to 1/64 px; here it lands 30 px from the centre exactly.
+      // Within 1e-4: the engine measures where the press landed from the host's box on screen,
+      // scaled by the browser in single precision (8e-6 px off here); here it lands 30 px from the
+      // centre exactly.
       expect(offBy(lookUniforms(settled(pressed)), engine)).toEqual([])
     },
   )
