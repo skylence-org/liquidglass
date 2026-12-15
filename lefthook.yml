@@ -1,0 +1,33 @@
+# Git hooks. Installed by `npm install` (the root `prepare` script runs `lefthook install`).
+# Formatting, linting and type checks run through Vite+ (vp). `npx --no` uses the local
+# vite-plus install and never downloads anything.
+
+# Refuse to run with an unexpectedly old binary, and fail loudly instead of silently
+# skipping the hooks when lefthook is missing from a clone.
+min_version: 2.1.9
+assert_lefthook_installed: true
+
+pre-commit:
+  parallel: true
+  skip:
+    - merge
+    - rebase
+  jobs:
+    - name: format
+      glob: '*.{js,ts,jsx,tsx,mjs,cjs,json,css,md,yml,yaml}'
+      # The lockfile is excluded from formatting (fmt.ignorePatterns); without this, a commit of
+      # only the lockfile makes vp fmt fail with "Expected at least one target file".
+      exclude:
+        - 'package-lock.json'
+      run: npx --no vp fmt {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob: '*.{js,ts,jsx,tsx,mjs,cjs}'
+      run: npx --no vp lint --deny-warnings {staged_files}
+
+pre-push:
+  jobs:
+    - name: check
+      run: npx --no vp check --deny-warnings
+    - name: test
+      run: npx --no vp test
