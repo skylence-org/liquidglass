@@ -1,6 +1,7 @@
 import { parseRadius } from './displacement.ts'
+import { AROUND_SCALE, aroundSize, reachOf, roomOf, type LookInput, type Rgb } from './look.ts'
 import { contentRect, textureWindow, type Box, type Size } from './mapping.ts'
-import { Renderer, type BackdropSource, type RenderResult } from './webgl.ts'
+import { Renderer, type BackdropSource, type Region, type RenderResult } from './webgl.ts'
 
 /** The renderer of each document, shared by its glasses and given back when the last one goes. */
 const shared = new WeakMap<Document, { renderer: Renderer; users: number; timer: number }>()
@@ -33,8 +34,8 @@ function release(doc: Document, win: Window): void {
 }
 
 export type BackdropOptions = {
-  refraction: number
-  bevel: number
+  /** How far the very edge reads into the glass, in CSS px; undefined: the kit's own. */
+  refraction: number | undefined
   /** Upload and redraw on every frame, for a canvas that changes. */
   live: boolean
   /** Told after each draw whether the glass shows the backdrop now. */
@@ -141,25 +142,66 @@ function render(
   const box = contentBox(source, view)
   const style = view.getComputedStyle(source)
   const content = contentRect(box, natural, style.objectFit, style.objectPosition)
-  const where = textureWindow(element.getBoundingClientRect(), box, content)
-  if (where === null) return 'empty'
-  const own = view.getComputedStyle(element)
-  const width = element.offsetWidth
-  const height = element.offsetHeight
-  return renderer.draw(canvas, source, {
-    window: where.window,
-    visible: where.visible,
-    look: {
-      width,
-      height,
-      dpr: view.devicePixelRatio,
-      radius: parseRadius(own.borderTopLeftRadius, width, height),
-      refraction: options.refraction,
-      bevel: options.bevel,
-      blur: px(own.getPropertyValue('--glass-blur').trim()),
-      saturate: (Number(own.getPropertyValue('--glass-saturate').trim().replace(/%$/u, '')) || 100) / 100,
-    },
-  })
+  const look: LookInput = {
+    width: element.offsetWidth,
+    height: element.offsetHeight,
+    dpr: view.devicePixelRatio,
+    radius: parseRadius(view.getComputedStyle(element).borderTopLeftRadius, element.offsetWidth, element.offsetHeight),
+    surface: surfaceOf(element.parentElement, view),
+    refraction: options.refraction,
+  }
+  const room = roomOf(look.height)
+  const rect = element.getBoundingClientRect()
+  const canvasBox = {
+    x: rect.x - room.x,
+    y: rect.y - room.top,
+    width: look.width + 2 * room.x,
+    height: look.height + room.top + room.bottom,
+  }
+  const reach = reachOf(look.height)
+  const [aw, ah] = aroundSize(look)
+  const aroundBox = {
+    x: canvasBox.x - reach,
+    y: canvasBox.y - reach,
+    width: aw / AROUND_SCALE,
+    height: ah / AROUND_SCALE,
+  }
+  const back = region(canvasBox, box, content)
+  const around = region(aroundBox, box, content)
+  if (back === null || around === null) return 'empty'
+  place(canvas, element, room, canvasBox)
+  return renderer.draw(canvas, source, { back, around, look })
+}
+
+function region(at: Box, box: Box, content: Box): Region | null {
+  const where = textureWindow(at, box, content)
+  return where === null ? null : { ...where, width: at.width, height: at.height }
+}
+
+/** Puts the canvas around the glass: room beside and above it, and below for its shadow. */
+function place(canvas: HTMLCanvasElement, element: HTMLElement, room: { x: number; top: number }, at: Box): void {
+  const style = `left:${-room.x - element.clientLeft}px;top:${-room.top - element.clientTop}px;width:${at.width}px;height:${at.height}px`
+  if (canvas.getAttribute('style') !== style) canvas.setAttribute('style', style)
+}
+
+/** The colour the glass sits on: the first ancestor with a painted background, else the page's. */
+function surfaceOf(from: Element | null, view: Window): Rgb {
+  for (let at = from; at !== null; at = at.parentElement) {
+    const colour = rgbOf(view.getComputedStyle(at).backgroundColor)
+    if (colour !== null) return colour
+  }
+  return view.getComputedStyle(view.document.documentElement).colorScheme.includes('dark') ? [0, 0, 0] : [1, 1, 1]
+}
+
+/** A computed colour that is painted (not transparent), as 0 to 1. */
+function rgbOf(value: string): Rgb | null {
+  const parts = /rgba?\(([^)]+)\)/u
+    .exec(value)?.[1]
+    ?.split(/[\s,/]+/u)
+    .filter((part) => part !== '')
+    .map(Number)
+  if (parts === undefined || parts.length < 3 || (parts[3] ?? 1) <= 0) return null
+  return [(parts[0] ?? 0) / 255, (parts[1] ?? 0) / 255, (parts[2] ?? 0) / 255]
 }
 
 /** The backdrop's content box on the page: its border box less borders and padding. */

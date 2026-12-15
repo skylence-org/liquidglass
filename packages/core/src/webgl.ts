@@ -6,15 +6,18 @@
  */
 
 import { FRAGMENT } from './glass-shader.ts'
-import { deviceSize, lookUniforms, SAMPLERS, type LookInput, type Uniform } from './look.ts'
+import { AROUND_SCALE, aroundSize, deviceSize, lookUniforms, SAMPLERS, type LookInput, type Uniform } from './look.ts'
 import type { Box } from './mapping.ts'
 import { BLIT, VERTEX } from './shaders.ts'
 
 /** What a glass can refract: an image or a canvas on the page. */
 export type BackdropSource = HTMLImageElement | HTMLCanvasElement
 
-/** One glass's frame: where it reads the backdrop (texture coordinates) and its look. */
-export type RenderJob = { window: Box; visible: Box; look: LookInput }
+/** A part of the page to picture: where it lies in the backdrop (texture coordinates) and its size in CSS px. */
+export type Region = { window: Box; visible: Box; width: number; height: number }
+
+/** One glass's frame: what lies under its canvas, what surrounds it, and its look. */
+export type RenderJob = { back: Region; around: Region; look: LookInput }
 
 /** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). */
 export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
@@ -31,6 +34,7 @@ export class Renderer {
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
   #back: Target | null = null
+  #around: Target | null = null
   #sources = new WeakMap<BackdropSource, Uploaded>()
   #lost = false
   readonly #listeners = new Set<(lost: boolean) => void>()
@@ -82,28 +86,22 @@ export class Renderer {
     const uploaded = this.#upload(source)
     if (!(uploaded instanceof WebGLTexture)) return uploaded
     const [width, height] = deviceSize(job.look)
-    const back = this.#ensureBack(width, height)
-    if (back === null) return 'failed'
-    const gl = this.#gl
-    gl.bindVertexArray(this.#quad)
-    this.#use(this.#blit, {
-      source: 0,
-      size: [width, height],
-      dpr: job.look.dpr,
-      glassSize: [job.look.width, job.look.height],
-      window: [job.window.x, job.window.y, job.window.width, job.window.height],
-      visible: [job.visible.x, job.visible.y, job.visible.width, job.visible.height],
-    })
-    this.#bind(0, uploaded)
-    this.#pass(back.framebuffer, width, height)
-    this.#bind(0, back.texture)
-    gl.generateMipmap(gl.TEXTURE_2D)
+    const [aw, ah] = aroundSize(job.look)
+    this.#back = this.#ensure(this.#back, width, height)
+    this.#around = this.#ensure(this.#around, aw, ah)
+    if (this.#back === null || this.#around === null) return 'failed'
+    this.#gl.bindVertexArray(this.#quad)
+    this.#picture(uploaded, job.back, this.#back, job.look.dpr)
+    this.#picture(uploaded, job.around, this.#around, AROUND_SCALE)
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width
       this.canvas.height = height
     }
     this.#use(this.#glass, lookUniforms(job.look))
-    for (const unit of [1, 2, 3]) if (this.#blank !== null) this.#bind(unit, this.#blank)
+    this.#bind(0, this.#back.texture)
+    if (this.#blank !== null) this.#bind(1, this.#blank)
+    this.#bind(2, this.#around.texture)
+    if (this.#blank !== null) this.#bind(3, this.#blank)
     this.#pass(null, width, height)
     return copy(this.canvas, target, width, height)
   }
@@ -119,6 +117,7 @@ export class Renderer {
     this.#blit = program(gl, BLIT)
     this.#glass = program(gl, FRAGMENT)
     this.#back = null
+    this.#around = null
     this.#sources = new WeakMap()
     this.#blank = makeTexture(gl, false)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
@@ -153,13 +152,29 @@ export class Renderer {
     return uploaded.texture
   }
 
-  /** The picture of the backdrop under the glass: exactly the canvas's size, which the shader assumes. */
-  #ensureBack(width: number, height: number): Target | null {
+  /** Draws a region of the backdrop into a picture (scale: its pixels per CSS px), mipmapped. */
+  #picture(source: WebGLTexture, region: Region, into: Target, scale: number): void {
+    this.#use(this.#blit!, {
+      source: 0,
+      size: [into.width, into.height],
+      scale,
+      regionSize: [region.width, region.height],
+      window: [region.window.x, region.window.y, region.window.width, region.window.height],
+      visible: [region.visible.x, region.visible.y, region.visible.width, region.visible.height],
+    })
+    this.#bind(0, source)
+    this.#pass(into.framebuffer, into.width, into.height)
+    this.#bind(0, into.texture)
+    this.#gl.generateMipmap(this.#gl.TEXTURE_2D)
+  }
+
+  /** A picture exactly this size, which the shader assumes: the one there, or a new one. */
+  #ensure(current: Target | null, width: number, height: number): Target | null {
     const gl = this.#gl
-    if (this.#back?.width === width && this.#back.height === height) return this.#back
-    if (this.#back !== null) {
-      gl.deleteTexture(this.#back.texture)
-      gl.deleteFramebuffer(this.#back.framebuffer)
+    if (current?.width === width && current.height === height) return current
+    if (current !== null) {
+      gl.deleteTexture(current.texture)
+      gl.deleteFramebuffer(current.framebuffer)
     }
     const made = makeTexture(gl, true)
     const framebuffer = gl.createFramebuffer()
@@ -167,8 +182,7 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made, 0)
-    this.#back = { texture: made, framebuffer, width, height }
-    return this.#back
+    return { texture: made, framebuffer, width, height }
   }
 
   #use(p: Program, values: Record<string, Uniform>): void {

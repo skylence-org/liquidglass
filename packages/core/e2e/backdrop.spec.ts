@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { create, frames, mount, near, pixel, type TestWindow } from './backdrop-page.ts'
+import { create, dominant, frames, mount, near, pixel, type TestWindow } from './backdrop-page.ts'
 
 // The webgl2 tier: how glass over a backdrop looks, in every engine.
 
@@ -18,35 +18,42 @@ test('it shows the backdrop the right way up and the right way round', async ({ 
     const scene = document.querySelector<HTMLElement>('#scene')
     if (scene !== null) scene.style.visibility = 'hidden'
   })
-  expect(near(await pixel(page, 120, 120), [255, 0, 0])).toBe(true)
-  expect(near(await pixel(page, 280, 120), [0, 255, 0])).toBe(true)
-  expect(near(await pixel(page, 120, 280), [0, 0, 255])).toBe(true)
-  expect(near(await pixel(page, 280, 280), [255, 255, 0])).toBe(true)
-  // Outside the glass the hidden scene shows nothing.
+  // The glass tints and lights what it shows, so each quadrant is told by its dominant colour.
+  expect(dominant(await pixel(page, 150, 150))).toBe('red')
+  expect(dominant(await pixel(page, 250, 150))).toBe('green')
+  expect(dominant(await pixel(page, 150, 250))).toBe('blue')
+  expect(dominant(await pixel(page, 250, 250))).toBe('yellow')
+  // Outside the glass, and above it (the canvas keeps room there), the hidden scene shows nothing.
   expect(near(await pixel(page, 20, 20), [255, 255, 255])).toBe(true)
 })
 
 test('the rim bends the backdrop and the middle stays put', async ({ page }) => {
   await mount(page)
-  // The glass's left edge sits 10 px left of the line between red and green.
+  // The glass's left edge sits 50 px left of the line between red and green.
   await page.evaluate(() => {
     const glass = document.querySelector<HTMLElement>('#glass')
     const scene = document.querySelector<HTMLElement>('#scene')
     if (glass === null || scene === null) throw new Error('missing element')
-    glass.style.left = '190px'
+    glass.style.left = '150px'
     scene.style.visibility = 'hidden'
   })
-  // Flat glass shows what is right behind it: red.
+  /** How much greener than red the glass is, 6 px in from its left edge. */
+  const greenness = async (): Promise<number> => {
+    const [r = 0, g = 0] = await pixel(page, 156, 150)
+    return g - r
+  }
+  // Flat glass shows what is right behind it there: red.
   await create(page, '#scene', 0)
-  expect(near(await pixel(page, 194, 150), [255, 0, 0])).toBe(true)
+  const flat = await greenness()
   await page.evaluate(() => {
     ;(window as unknown as TestWindow).glass?.destroy()
   })
-  // With refraction the rim reads from further in, across the line: green. The middle is unmoved.
-  await create(page, '#scene', 24)
-  expect(near(await pixel(page, 194, 150), [0, 255, 0])).toBe(true)
-  expect(near(await pixel(page, 290, 150), [0, 255, 0])).toBe(true)
-  expect(near(await pixel(page, 290, 250), [255, 255, 0])).toBe(true)
+  // The kit's own refraction reads from further in, across the line: greener. The middle is unmoved.
+  await create(page, '#scene')
+  const bent = await greenness()
+  expect(bent).toBeGreaterThan(flat + 30)
+  expect(dominant(await pixel(page, 260, 150))).toBe('green')
+  expect(dominant(await pixel(page, 260, 250))).toBe('yellow')
 })
 
 test('every glass shares one WebGL2 context', async ({ page }) => {

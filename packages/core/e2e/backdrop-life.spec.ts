@@ -1,22 +1,23 @@
 import { expect, test } from '@playwright/test'
 
-import { create, frames, mount, near, pixel, type TestWindow } from './backdrop-page.ts'
+import { create, dominant, frames, mount, near, pixel, type TestWindow } from './backdrop-page.ts'
 
 // The webgl2 tier: uploads, preferences, failures and the context, in every engine.
 
 test('a live backdrop is uploaded again on every frame, and shows what it draws now', async ({ page }) => {
   await mount(page)
-  await create(page, '#scene', 0, { live: true })
+  await create(page, '#scene', undefined, { live: true })
+  expect(dominant(await pixel(page, 150, 150))).toBe('red')
   await page.evaluate(() => {
     const scene = document.querySelector<HTMLCanvasElement>('#scene')
     const ctx = scene?.getContext('2d')
     if (scene === null || ctx === null || ctx === undefined) throw new Error('no scene')
-    ctx.fillStyle = '#000000'
+    ctx.fillStyle = '#0000ff'
     ctx.fillRect(0, 0, 200, 200)
     scene.style.visibility = 'hidden'
   })
   await frames(page)
-  expect(near(await pixel(page, 120, 120), [0, 0, 0])).toBe(true)
+  expect(dominant(await pixel(page, 150, 150))).toBe('blue')
 })
 
 test('a still backdrop is uploaded once: scrolling past 20 glasses uploads nothing', async ({ page }) => {

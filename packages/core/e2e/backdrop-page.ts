@@ -105,7 +105,7 @@ export function tierOf(page: Page): Promise<string | undefined> {
 export async function create(
   page: Page,
   backdrop: string,
-  refraction = 0,
+  refraction?: number,
   extra: { live?: boolean; tier?: 'css' | 'svg' } = {},
 ): Promise<string | undefined> {
   await page.evaluate(
@@ -114,9 +114,9 @@ export async function create(
       const element = document.querySelector<HTMLElement>('#glass')
       const source = document.querySelector<HTMLCanvasElement | HTMLImageElement>(b)
       if (element === null || source === null) throw new Error('missing element')
-      w.glass = w.lg.createGlass(element, { backdrop: source, refraction: r, ...e })
+      w.glass = w.lg.createGlass(element, { backdrop: source, ...(r === null ? {} : { refraction: r }), ...e })
     },
-    [backdrop, refraction, extra] as const,
+    [backdrop, refraction ?? null, extra] as const,
   )
   await frames(page)
   return tierOf(page)
@@ -139,4 +139,13 @@ export async function pixel(page: Page, x: number, y: number): Promise<number[]>
 
 export function near(actual: number[], expected: number[]): boolean {
   return actual.every((value, i) => Math.abs(value - (expected[i] ?? 0)) <= 8)
+}
+/** Which of the scene's four colours a pixel shows most of, under the glass's tint and light. */
+export function dominant([r = 0, g = 0, b = 0]: number[]): string {
+  const by = 40
+  if (r > g + by && r > b + by) return 'red'
+  if (g > r + by && g > b + by) return 'green'
+  if (b > r + by && b > g + by) return 'blue'
+  if (r > b + by && g > b + by) return 'yellow'
+  return 'none'
 }

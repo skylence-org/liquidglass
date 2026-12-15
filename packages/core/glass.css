@@ -48,37 +48,23 @@
     backdrop-filter: var(--glass-refraction) blur(var(--glass-blur)) saturate(var(--glass-saturate));
   }
 
-  /* WebGL2 tier (set by createGlass once the backdrop has drawn): a canvas inside the glass shows
-     the backdrop bent, blurred and saturated, so the browser's backdrop filter is off. The tint and
-     the rim move to ::after, which lies over the canvas and under the glass's content. */
+  /* WebGL2 tier (set by createGlass once the backdrop has drawn): a canvas around the glass draws
+     all of it, as Liquid Glass UI draws its button glass: the backdrop bent and tinted, the rim
+     light and the drop shadow. So the material's own fill, filter and shadow are off. The canvas
+     reaches past the glass (room for the shadow): createGlass places and sizes it. */
   :where([data-glass][data-glass-tier='webgl2']) {
     background-color: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: var(--glass-shadow);
-  }
-
-  :where([data-glass][data-glass-tier='webgl2']) > :where([data-glass-canvas]),
-  :where([data-glass][data-glass-tier='webgl2'])::after {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
+    box-shadow: none;
   }
 
   :where([data-glass][data-glass-tier='webgl2']) > :where([data-glass-canvas]) {
+    position: absolute;
+    z-index: -1;
     display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  :where([data-glass][data-glass-tier='webgl2'])::after {
-    content: '';
-    background-color: var(--glass-tint);
-    box-shadow:
-      inset 0 1px 0 var(--glass-rim),
-      inset 0 0 0 1px var(--glass-edge);
+    max-width: none;
+    pointer-events: none;
   }
 
   /* Until it has drawn, the canvas stays out of the way. */

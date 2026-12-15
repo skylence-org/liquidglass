@@ -1,54 +1,80 @@
 /**
- * What the glass shader (glass-shader.ts) is given: its uniforms for one glass, worked out the way
- * Liquid Glass UI's engine works them out. The shader's lengths are in design units: one is
- * 1/120 of the glass's height (its DESIGN_HEIGHT).
+ * What the glass shader (glass-shader.ts) is given: its uniforms for one glass, with the values
+ * Liquid Glass UI's engine gives its clear button glass at rest (GlassLayer with its defaults), so
+ * the two look the same. Lengths are in design units: one is 1/120 of the glass's height.
  */
 
 export type Uniform = number | readonly number[]
+export type Rgb = readonly [number, number, number]
 
-/** One glass, in CSS pixels, and its material. */
+/** One glass at rest, in CSS pixels. */
 export type LookInput = {
   width: number
   height: number
   dpr: number
+  /** The corner radius (as wide as half the height on a pill). */
   radius: number
-  refraction: number
-  bevel: number
-  blur: number
-  saturate: number
+  /** The colour the glass sits on, 0 to 1. */
+  surface: Rgb
+  /** How far the very edge reads into the glass, in CSS px. Default: the kit's own (44 design units). */
+  refraction?: number | undefined
 }
 
-const DESIGN_HEIGHT = 120
+/** Where the canvas lies around the glass, in CSS px: room for the shadow below. */
+export type Room = { x: number; top: number; bottom: number }
 
-/** The samplers, by texture unit: the backdrop, and three the tier does not use yet. */
+const DESIGN_HEIGHT = 120
+/** How much smaller the picture of the surroundings is drawn than the page (the engine's AROUND_SCALE). */
+export const AROUND_SCALE = 0.5
+
+/** The samplers, by texture unit. */
 export const SAMPLERS: Readonly<Record<string, number>> = { uBack: 0, uFront: 1, uAround: 2, uFrostPic: 3 }
+
+export function roomOf(height: number): Room {
+  return { x: 8, top: 10, bottom: Math.round(height * 0.8 + 4) }
+}
+
+/** How far the rim looks out, in CSS px (MIRROR.reach × height, 24 to 96). */
+export function reachOf(height: number): number {
+  return Math.min(Math.max(height * 0.55, 24), 96)
+}
 
 /** The canvas's size in device pixels. */
 export function deviceSize(input: LookInput): [number, number] {
-  return [Math.max(1, Math.round(input.width * input.dpr)), Math.max(1, Math.round(input.height * input.dpr))]
+  const room = roomOf(input.height)
+  return [
+    Math.max(1, Math.round((input.width + 2 * room.x) * input.dpr)),
+    Math.max(1, Math.round((input.height + room.top + room.bottom) * input.dpr)),
+  ]
+}
+
+/** The picture of the surroundings: its size in pixels. */
+export function aroundSize(input: LookInput): [number, number] {
+  const room = roomOf(input.height)
+  const reach = reachOf(input.height)
+  return [
+    Math.max(2, Math.ceil((input.width + 2 * room.x + 2 * reach) * AROUND_SCALE)),
+    Math.max(2, Math.ceil((input.height + room.top + room.bottom + 2 * reach) * AROUND_SCALE)),
+  ]
 }
 
 export function lookUniforms(input: LookInput): Record<string, Uniform> {
   const unit = Math.max(input.height, 1) / DESIGN_HEIGHT
+  return { ...SAMPLERS, ...placement(input, unit), ...material(input, unit), ...light(), ...mirror(input, unit) }
+}
+
+function placement(input: LookInput, unit: number): Record<string, Uniform> {
+  const room = roomOf(input.height)
   const hx = input.width / 2
   const hy = input.height / 2
   const radius = Math.max(0, Math.min(input.radius, hx - 0.5, hy - 0.5) / unit)
-  return {
-    ...SAMPLERS,
-    ...placement(input, unit, hx, hy, radius),
-    ...material(input, unit),
-    ...stillParts(),
-  }
-}
-
-function placement(input: LookInput, unit: number, hx: number, hy: number, radius: number): Record<string, Uniform> {
   return {
     uSize: deviceSize(input),
     uRoom: [0, 0],
     uUnit: unit * input.dpr,
     uDevicePx: 1 / (unit * input.dpr),
     uCssPx: 1 / unit,
-    uCenter: [hx / unit, hy / unit],
+    uCenter: [(room.x + hx) / unit, (room.top + hy) / unit],
     uHalf: [Math.max(hx / unit, 0.5), Math.max(hy / unit, 0.5)],
     uRadius: radius,
     uBand: 0,
@@ -59,67 +85,65 @@ function placement(input: LookInput, unit: number, hx: number, hy: number, radiu
   }
 }
 
+/** The glass's own colour: white on a light page, black on a dark one. */
+function tintOf(surface: Rgb): Rgb {
+  return 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2] > 0.5 ? [1, 1, 1] : [0, 0, 0]
+}
+
 function material(input: LookInput, unit: number): Record<string, Uniform> {
+  const tint = tintOf(input.surface)
   return {
     uTextured: 1,
-    uRefract: input.refraction / unit,
+    uRefract: input.refraction === undefined ? 44 : input.refraction / unit,
     uMag: 0,
-    uDisp: 0,
-    uBlurCenter: 0,
-    uBlurEdge: 0,
+    uDisp: 0.12,
+    uBlurCenter: 0.35,
+    uBlurEdge: 2.2,
     uBlurShift: Math.log2(Math.max((unit * input.dpr) / 2.27, 1e-3)),
-    uFrost: 0,
+    uFrost: 0.6,
     uBackSkip: 0,
-    uFrostBlur: Math.max(0, input.blur) / unit,
+    uFrostBlur: 0,
     uFrostMix: 1,
     uRadial: [0, 0],
     uBezel: [0, 0, 1, 0],
     uBezelShine: 0,
-    uBevel: Math.max(input.bevel / unit, 2),
+    uBevel: DESIGN_HEIGHT * 0.42,
     uBendCurve: 1.6,
     uEdgeBand: 0.35,
-    uSaturation: Math.max(0, input.saturate),
+    uSaturation: 1,
     uFrostEdge: 1,
-    uSurface: [1, 1, 1],
-    uColor: [1, 1, 1],
-    uBorder: [1, 1, 1],
+    uSurface: input.surface,
+    uColor: tint,
+    uBorder: tint,
+    uEdgeClear: 0.2,
+    uBorderWidth: 0,
+    uBorderAlpha: 1,
+    uOutline: [...tint, 0],
+    uBlobLook: [...tint, 1],
+    uOutlineWidth: 0,
   }
 }
 
-/** What the tier does not draw yet (light, shadow, mirror, droplets, neighbours): all off. */
-function stillParts(): Record<string, Uniform> {
+/** The light at rest: rim, inner shading, top reflection, caustic and the drop shadow. No press, no pointer. */
+function light(): Record<string, Uniform> {
   return {
-    uRim: 0,
-    uCaustic: 0,
-    uInner: 0,
-    uTopRefl: 0,
-    uTopBase: 0,
+    uRim: 0.55,
+    uCaustic: 0.08,
+    uInner: 0.1,
+    uTopRefl: 0.3,
+    uTopBase: 0.02,
     uRimWidth: 1,
-    uFresnel: 0,
-    uShadow: 0,
-    uShadowSoft: 0,
-    uShadowOffset: 0,
+    uFresnel: 0.02,
+    uShadow: 0.066,
+    uShadowSoft: 20.4,
+    uShadowOffset: 11,
     uShadowFlush: 0,
-    uEdgeClear: 0,
-    uBorderWidth: 0,
-    uBorderAlpha: 0,
-    uOutline: [1, 1, 1, 0],
-    uOutlineWidth: 0,
     uLightDir: [0, -1],
     uLightMix: 0,
     uGlow: [0, 0, 0, 0],
     uGlowHalo: [0, 0],
     uGlowBlob: 1,
-    uLight: [0, 0, 0, 0],
-    uMirror: [0, 0, 1, 0],
-    uSoft: 0,
-    uSeen: [0.4, 0.3, 0.3, 1],
-    uBounce: [0, 0],
-    uFall: 1,
-    uUnder: [0, 0.001],
-    uAroundBox: [0, 0, 1, 1],
-    uAroundScale: 1,
-    uReach: 0,
+    uLight: [0, 0, 1, 0],
     uFrostPass: [0, 0, 0, 0],
     uDrop: [0, 0, 0],
     uDropCount: 0,
@@ -129,8 +153,24 @@ function stillParts(): Record<string, Uniform> {
     uBlobFade: [0, 0.5],
     uBlobMat: [0, 0, 1.6, 0.35],
     uBlobLine: [0, 0, 0, 1],
-    uBlobLook: [1, 1, 1, 1],
     uNearCount: 0,
-    uNearFade: 0,
+  }
+}
+
+/** What the rim mirrors of the surroundings (the engine's MIRROR), read from their picture. */
+function mirror(input: LookInput, unit: number): Record<string, Uniform> {
+  const reach = reachOf(input.height)
+  const [aw, ah] = aroundSize(input)
+  const deep = (0.58 * Math.max(1, Math.min(input.width / 2, input.height / 2, reach))) / unit
+  return {
+    uMirror: [1, 0.7, deep, 0.65],
+    uSoft: reach / unit,
+    uSeen: [0.25, 0.35, 0.4, 1.8],
+    uBounce: [0.6, 1],
+    uFall: 1,
+    uUnder: [0.08, 0.24],
+    uAroundBox: [-reach / unit, -reach / unit, aw / AROUND_SCALE / unit, ah / AROUND_SCALE / unit],
+    uAroundScale: AROUND_SCALE * unit,
+    uReach: reach / unit,
   }
 }

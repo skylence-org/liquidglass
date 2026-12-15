@@ -50,12 +50,18 @@ export function createGlass(element: HTMLElement, options: GlassOptions = {}): G
   const existing = glasses.get(element)
   if (existing !== undefined) return existing
   const bevel = options.bevel ?? 48
-  const glass = new GlassView(element, { ...options, bevel, refraction: Math.min(options.refraction ?? 24, bevel / 2) })
+  const glass = new GlassView(element, {
+    ...options,
+    bevel,
+    refraction: Math.min(options.refraction ?? 24, bevel / 2),
+    ownRefraction: options.refraction,
+  })
   glasses.set(element, glass)
   return glass
 }
 
-type Settings = GlassOptions & { refraction: number; bevel: number }
+/** refraction is the svg tier's; ownRefraction what the caller asked for (the webgl2 tier has its own default). */
+type Settings = GlassOptions & { refraction: number; bevel: number; ownRefraction: number | undefined }
 
 class GlassView implements Glass {
   readonly #element: HTMLElement
@@ -109,8 +115,7 @@ class GlassView implements Glass {
     const wanted = backdrop !== undefined && this.#plain?.matches !== true && this.#allows('webgl2')
     if (wanted && this.#backdrop === null) {
       this.#backdrop = attachBackdrop(this.#element, backdrop, {
-        refraction: this.#settings.refraction,
-        bevel: this.#settings.bevel,
+        refraction: this.#settings.ownRefraction,
         live: this.#settings.live === true,
         onDrawn: (drawn) => {
           this.#drawn = drawn
