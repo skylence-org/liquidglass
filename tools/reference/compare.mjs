@@ -31,7 +31,7 @@ for (let i = 0; i < frames; i++) {
     }
   }
 }
-const differing = Object.entries(worst).filter(([, d]) => d > 0)
+const differing = Object.entries(worst).filter(([, d]) => d !== 0)
 console.log(`${frames} frames; host scale or canvas box differ on ${boxes}`)
 for (const [name, d] of differing.sort((p, q) => q[1] - p[1])) console.log(`${name}: max ${d} (frame ${at[name]})`)
 if (differing.length === 0) console.log('every uniform equal on every frame')

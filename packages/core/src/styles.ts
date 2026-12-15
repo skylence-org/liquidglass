@@ -86,9 +86,9 @@ function surfaceOf(from: Element | null, view: Window): Rgb {
 }
 
 /**
- * Hears the glass and the backdrop change size or style (and tells the style cache which), and the
- * backdrop's source change. `quiet` drops what was heard since it last told: a style the glass
- * writes on itself.
+ * Hears the glass and the backdrop change size or style (and tells the style cache what to read
+ * again: a size can cross a breakpoint), and the backdrop's source change. `quiet` drops what was
+ * heard since it last told: a style the glass writes on itself.
  */
 export function observe(
   element: HTMLElement,
@@ -97,7 +97,11 @@ export function observe(
   moved: () => void,
   changed: () => void,
 ): { stop: () => void; quiet: () => void } {
-  const resize = new ResizeObserver(moved)
+  const resize = new ResizeObserver(() => {
+    styles.glassChanged()
+    styles.sourceChanged()
+    moved()
+  })
   const restyle = new MutationObserver((records) => {
     for (const record of records) {
       if (record.type !== 'attributes') continue

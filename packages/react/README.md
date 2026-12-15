@@ -21,4 +21,6 @@ function Hero() {
 }
 ```
 
+`<Glass interactive>` swells under the mouse and lights up under a press, as Liquid Glass UI's buttons do (webgl2 tier). The glass sets `data-glass-tone` to `light` or `dark`, so its text can follow: `className="data-[glass-tone=dark]:text-white"`.
+
 It renders the same markup on the server and the client; the glass is added after hydration. MIT.

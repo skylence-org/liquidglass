@@ -13,6 +13,11 @@ import { createGlass } from '@skylence-ai/liquidglass'
 const glass = createGlass(element, { backdrop: heroImage })
 glass.tier // 'css' | 'svg' | 'webgl2'
 glass.destroy()
+
+// Swells under the mouse and lights up under a press, as Liquid Glass UI's buttons do.
+createGlass(button, { backdrop: heroImage, interactive: true })
 ```
+
+Webgl2 glass sets `data-glass-tone` (`light` or `dark`) from its own colour, for the text on it: `data-[glass-tone=dark]:text-white`.
 
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.

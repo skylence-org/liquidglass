@@ -91,10 +91,20 @@ async function mount(
   const elements = Object.entries(glasses)
     .map(
       ([id, [x, y, w, h]]) =>
-        `<div id="${id}" data-glass style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:9999px"></div>`,
+        `<div id="${id}" data-glass tabindex="0" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:9999px"></div>`,
     )
     .join('')
   await page.addInitScript(instrument)
+  // One red pixel from another origin, without CORS: WebGL may not read it.
+  await page.route('https://elsewhere.test/pixel.png', (route) =>
+    route.fulfill({
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+      contentType: 'image/png',
+    }),
+  )
   await page.route(`${ORIGIN}/glass.css`, (route) =>
     route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
   )
@@ -107,6 +117,7 @@ async function mount(
       body: `<!doctype html><html style="background:${background}"><head><link rel="stylesheet" href="/glass.css"></head>
 <body style="margin:0;background:${background}">
 <canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
+<img id="foreign" src="https://elsewhere.test/pixel.png" style="position:absolute;left:0;top:420px;width:40px;height:40px">
 ${elements}
 <script type="module">
   import * as lg from '/core.mjs'
@@ -321,4 +332,68 @@ test('the glass says whether it is light or dark, for the text on it', async ({ 
   expect(await page.evaluate(() => 'glassTone' in (document.querySelector<HTMLElement>('#glass')?.dataset ?? {}))).toBe(
     false,
   )
+})
+
+test('the frame loop also rests while the glass is hovered, and while it is held down', async ({ page }) => {
+  await mount(page, { glass: [80, 160, 240, 80] })
+  await glass(page, ['glass'])
+  await page.mouse.move(230, 190)
+  await page.waitForTimeout(2500)
+  const hovered = await counts(page)
+  await page.waitForTimeout(500)
+  expect((await counts(page)).frames).toBe(hovered.frames)
+  await page.mouse.down()
+  await page.waitForTimeout(2500)
+  const held = await counts(page)
+  await page.waitForTimeout(500)
+  expect((await counts(page)).frames).toBe(held.frames)
+  expect(await scaleOf(page, 'glass')).toBe(1.05)
+  await page.mouse.up()
+})
+
+test('Space on the focused glass lights its centre without scaling it, until the key is up', async ({ page }) => {
+  await mount(page, { glass: [80, 160, 240, 80] })
+  await glass(page, ['glass'])
+  await page.focus('#glass')
+  await page.keyboard.down(' ')
+  await expect.poll(() => uniform(page, 'uLight'), { timeout: 2000 }).toEqual([0, 0, 270, 0.3])
+  const glow = await uniform(page, 'uGlow')
+  expect(glow.slice(0, 2)).toEqual([0, 0])
+  expect(glow[3]).toBeGreaterThan(0)
+  expect(await scaleOf(page, 'glass')).toBe(1)
+  await page.keyboard.up(' ')
+  await expect.poll(() => uniform(page, 'uLight'), { timeout: 2000 }).toEqual([0, 0, 1, 0])
+  await expect.poll(() => uniform(page, 'uGlow'), { timeout: 3000 }).toEqual([0, 0, 0, 0])
+  // (The flash's spring goes on to its rest a little after the light is out of sight.)
+  await page.waitForTimeout(1000)
+  const rested = await counts(page)
+  await page.waitForTimeout(500)
+  expect((await counts(page)).frames).toBe(rested.frames)
+})
+
+test('interactive glass over a backdrop it cannot show stays still', async ({ page }) => {
+  await mount(page, { glass: [80, 160, 240, 80] })
+  await page.waitForFunction(() => document.querySelector<HTMLImageElement>('#foreign')?.complete === true)
+  const tier = await page.evaluate(async () => {
+    const w = window as unknown as TestWindow
+    const element = document.querySelector<HTMLElement>('#glass')
+    const foreign = document.querySelector<HTMLImageElement>('#foreign')
+    if (element === null || foreign === null) throw new Error('setup')
+    w.glasses['glass'] = w.lg.createGlass(element, { backdrop: foreign, interactive: true })
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 200)
+    })
+    return element.dataset['glassTier']
+  })
+  expect(tier).not.toBe('webgl2')
+  await page.mouse.move(230, 190)
+  await page.mouse.down()
+  await page.waitForTimeout(300)
+  expect(await scaleOf(page, 'glass')).toBe(1)
+  // (The loop runs for about a second after the mouse comes onto the page, as the cursor light comes in.)
+  await page.waitForTimeout(1200)
+  const still = await counts(page)
+  await page.waitForTimeout(300)
+  expect((await counts(page)).frames).toBe(still.frames)
+  await page.mouse.up()
 })

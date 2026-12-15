@@ -23,7 +23,8 @@ out in the page's flow, so the scene is four squares in flow.
 
 The scripts run in Playwright's Chromium at an 800 × 600 window:
 
-- `node shot.mjs <url> <out.png> [dpr] [light|dark]` takes a 420 × 420 screenshot.
+- `node shot.mjs <url> <out.png> [dpr] [light|dark]` takes a 420 × 420 screenshot. With `PRESS=x,y`
+  the mouse first goes there, rests and holds down until the glass rests.
 - `node px.mjs <a.png> [b.png]` prints sample pixels, and with two pictures the difference (max,
   mean, pixels more than 2 apart).
 - `node dump.mjs <url> <out.json> [dpr]` records every uniform the page sends to its shaders, by
@@ -33,7 +34,10 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   frames, the same in both pages). `theirs` is `/button.html?pull=0` (the pull of a held button is
   left out), `ours` is `createGlass(element, { backdrop, interactive: true })` from
   `packages/core/dist`. Sequences: `hover-press`, `double`, `reduced`, and `hover` and `press`,
-  which run until the springs rest. `node fixture.mjs <trace.json> <out.json>` keeps what changes,
+  which run until the springs rest. `R=` (corner radius) and `BG=` (page colour, hex) set the glass
+  and the page. `node compare.mjs <theirs.json> <ours.json>` prints, per uniform, the largest
+  difference over the trace, and on how many frames the host's scale or the canvas's box differ.
+  `node fixture.mjs <trace.json> <out.json>` keeps what changes,
   into `packages/core/src/traces.json` (`motion.test.ts`); the settled values in `look.test.ts` are the
   last frames of `hover` and `press`.
 

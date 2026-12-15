@@ -9,6 +9,7 @@ const page = (
   background: string,
   x: number,
   y: number,
+  interactive = false,
 ): string => `<!doctype html><html style="background:${background}"><head>
 <link rel="stylesheet" href="/glass.css"></head><body style="margin:0;background:${background}">
 <canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
@@ -20,15 +21,17 @@ const page = (
     ctx.fillStyle = c
     ctx.fillRect(x, y, 200, 200)
   }
-  createGlass(document.getElementById('glass'), { backdrop: document.getElementById('scene') })
+  createGlass(document.getElementById('glass'), { backdrop: document.getElementById('scene'), interactive: ${interactive} })
 </script></body></html>`
 
-/** How far our picture is from the reference, over the glass's canvas (the glass and the room around it). */
-async function difference(p: Page, reference: string, x: number, y: number): Promise<{ max: number; mean: number }> {
+/** How far our picture is from the reference over a box of it (left, top, right, bottom): the glass and the room around it. */
+async function difference(
+  p: Page,
+  reference: string,
+  box: readonly [number, number, number, number],
+): Promise<{ max: number; mean: number }> {
   await p.waitForFunction(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'] === 'webgl2')
   const shot = await p.screenshot({ clip: { x: 0, y: 0, width: 420, height: 420 } })
-  // 240 × 80 glass: 8 px beside it, 10 above and 68 below (its shadow), cut to the picture.
-  const box = [x - 8, y - 10, Math.min(x + 248, 420), Math.min(y + 148, 420)] as const
   const expected = readFileSync(new URL(`reference/${reference}`, import.meta.url))
   return p.evaluate(
     async ([a, b, [left, top, right, bottom]]) => {
@@ -62,22 +65,28 @@ async function difference(p: Page, reference: string, x: number, y: number): Pro
   )
 }
 
+/** Serves the scene with the glass, built from packages/core/dist, and opens it. */
+async function open(p: Page, html: string): Promise<void> {
+  await p.setViewportSize({ width: 800, height: 600 })
+  await p.route(`${ORIGIN}/glass.css`, (route) =>
+    route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
+  )
+  await p.route(`${ORIGIN}/core.mjs`, (route) =>
+    route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
+  )
+  await p.route(`${ORIGIN}/`, (route) => route.fulfill({ contentType: 'text/html', body: html }))
+  await p.goto(`${ORIGIN}/`)
+}
+
 for (const [name, background, x, y] of [
   ['button-light.png', '#ffffff', 80, 160],
   ['button-dark.png', '#1c1c1e', 120, 330],
 ] as const) {
   test(`button glass looks as Liquid Glass UI's does: ${name}`, async ({ page: p, browserName }) => {
     test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
-    await p.setViewportSize({ width: 800, height: 600 })
-    await p.route(`${ORIGIN}/glass.css`, (route) =>
-      route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
-    )
-    await p.route(`${ORIGIN}/core.mjs`, (route) =>
-      route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
-    )
-    await p.route(`${ORIGIN}/`, (route) => route.fulfill({ contentType: 'text/html', body: page(background, x, y) }))
-    await p.goto(`${ORIGIN}/`)
-    const { max, mean } = await difference(p, name, x, y)
+    await open(p, page(background, x, y))
+    // 240 × 80 glass: 8 px beside it, 10 above and 68 below (its shadow), cut to the picture.
+    const { max, mean } = await difference(p, name, [x - 8, y - 10, Math.min(x + 248, 420), Math.min(y + 148, 420)])
     console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
     // Identical where they were taken (0 and 0.004), and 0 and 0.066 on CI's software GL. The values
     // the shader gets are look.test.ts's to check: this is for where the canvas and its pictures lie.
@@ -85,3 +94,21 @@ for (const [name, background, x, y] of [
     expect(max).toBeLessThanOrEqual(8)
   })
 }
+
+test("pressed button glass looks as Liquid Glass UI's does", async ({ page: p, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The reference picture was taken in Chromium.')
+  // Off the squares' edges, so that the picture behind the glass, scaled with it about its centre,
+  // shows where it is drawn. Hovered, then held down 40 px right of its centre and 10 above it.
+  await open(p, page('#ffffff', 40, 150, true))
+  await p.waitForFunction(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'] === 'webgl2')
+  await p.mouse.move(200, 180)
+  await p.waitForTimeout(1500)
+  await p.mouse.down()
+  await p.waitForTimeout(2500)
+  // The glass scaled 1.05 about its centre, with the room its canvas keeps (9 px beside it pressed).
+  const { max, mean } = await difference(p, 'button-pressed.png', [20, 130, 300, 310])
+  await p.mouse.up()
+  console.log(`button-pressed.png: mean ${mean.toFixed(3)}, max ${max}`)
+  expect(mean).toBeLessThan(0.2)
+  expect(max).toBeLessThanOrEqual(8)
+})

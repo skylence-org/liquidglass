@@ -109,7 +109,7 @@ class BackdropGlass {
     this.#watched = observe(element, source, this.#styles, this.#schedule, this.#changed)
     this.#offs = [
       listen(win, 'scroll', this.#schedule, { capture: true, passive: true }),
-      listen(win, 'resize', this.#schedule, { passive: true }),
+      listen(win, 'resize', this.#resized, { passive: true }),
       listen(source, 'load', this.#changed),
       this.#watched.stop,
       watchTheme(element.ownerDocument, win, () => {
@@ -145,6 +145,13 @@ class BackdropGlass {
     this.#wake()
   }
 
+  /** The window changed size: styles that depend on it (a breakpoint) are read again. */
+  readonly #resized = (): void => {
+    this.#styles.glassChanged()
+    this.#styles.sourceChanged()
+    this.#schedule()
+  }
+
   /** The backdrop itself changed (loaded, a new src, a new size): upload it again. */
   readonly #changed = (): void => {
     this.#refused = false
@@ -155,7 +162,7 @@ class BackdropGlass {
   /** A frame: the glass steps (interactive glass), is scaled, and is drawn. True asks for the next frame. */
   readonly #tick: Ticker = (dt) => {
     if (this.#canvas.parentElement !== this.#element) this.#element.prepend(this.#canvas)
-    if (this.#renderer.lost) {
+    if (this.#renderer.lost || this.#refused) {
       this.#scale('')
       return false
     }
@@ -169,6 +176,11 @@ class BackdropGlass {
     const { result, relit } = this.#frame()
     if (result !== 'same') this.#show(result === 'drawn')
     this.#refused = result === 'tainted' || result === 'failed'
+    // Glass that is not drawn (no backdrop yet, or one it cannot show) does not swell either.
+    if (result !== 'drawn' && result !== 'same') {
+      this.#scale('')
+      return false
+    }
     return moving || relit || (this.#options.live && result === 'drawn')
   }
 

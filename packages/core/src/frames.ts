@@ -1,3 +1,8 @@
+/*!
+ * The timing below is Liquid Glass UI's engine's (github.com/bilalgursen/liquid-glass, ce60ac1).
+ * MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen; full notice in glass-shader.ts.
+ */
+
 /**
  * One frame loop for all the glass of a window. A glass asks for the next frame (`request`) when
  * something it shows has changed, and asks again from its frame for as long as it moves; once
