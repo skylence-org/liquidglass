@@ -1,3 +1,8 @@
+/*!
+ * The values below are ported from Liquid Glass UI's engine (github.com/bilalgursen/liquid-glass,
+ * ce60ac1). MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen; full notice in glass-shader.ts.
+ */
+
 /**
  * What the glass shader (glass-shader.ts) is given: its uniforms for one glass, with the values
  * Liquid Glass UI's engine gives its clear button glass at rest (GlassLayer with its defaults), so

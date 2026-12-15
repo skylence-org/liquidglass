@@ -5,16 +5,22 @@ import type { BackdropSource } from './webgl.ts'
 
 export type GlassOptions = {
   /**
-   * How far the very edge reads into the glass, in CSS pixels. Default 24. It is kept to at most
-   * half the bevel: beyond that the rim would show the page mirrored instead of bent.
+   * How far the very edge reads into the glass, in CSS pixels. On the svg tier the default is 24,
+   * kept to at most half the bevel (beyond that the rim would show the page mirrored instead of
+   * bent). On the webgl2 tier the default is Liquid Glass UI's own (44/120 of the glass's height).
    */
   refraction?: number
-  /** Width of the refracting band along the rim, in CSS pixels. Default 48. */
+  /**
+   * Width of the refracting band along the rim on the svg tier, in CSS pixels. Default 48. The
+   * webgl2 tier works its bevel out from the glass's size and corners, as Liquid Glass UI does.
+   */
   bevel?: number
   /**
-   * An image or canvas on the page under the glass. Where WebGL2 is available the glass
-   * then refracts it itself (the webgl2 tier), in every engine. The glass shows only this backdrop:
-   * page content between it and the glass does not show through.
+   * An image or canvas on the page under the glass. Where WebGL2 is available the glass then draws
+   * itself as Liquid Glass UI's button glass does (the webgl2 tier), in every engine: bend, tint,
+   * rim light and drop shadow, from this backdrop. The glass shows only this backdrop: page content
+   * between it and the glass does not show through. The material's custom properties (--glass-blur,
+   * --glass-tint and the rest) style the css and svg tiers only.
    */
   backdrop?: BackdropSource | undefined
   /** Upload and redraw the backdrop on every frame, for a canvas that changes. Default false. */

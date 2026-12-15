@@ -7,7 +7,8 @@
  * Tailwind utility (Tailwind keeps `components` below `utilities`, whichever file loads first).
  * A cascade layer of your own wins when it comes after `components` in the layer order
  * (declare `@layer components, yours;` first if your layer would otherwise load earlier).
- * Restyle through the custom properties below, or with plain properties on the element.
+ * Restyle through the custom properties below, or with plain properties on the element. On the
+ * webgl2 tier (glass with a backdrop, drawn by WebGL2) the glass draws itself, and these do not apply.
  *
  * The theme picks a palette (light or dark), and a user preference picks which colour of that
  * palette the glass uses. So an opaque state stays in the page's theme: a dark page gets a dark
