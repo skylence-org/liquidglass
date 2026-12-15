@@ -1,0 +1,24 @@
+{
+  "name": "liquidglass",
+  "private": true,
+  "description": "Liquid glass UI for the web: a plain CSS look first, WebGL2 refraction on top.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "check": "vp check --deny-warnings",
+    "fix": "vp check --fix",
+    "lint": "vp lint .",
+    "fmt": "vp fmt .",
+    "test": "vp test",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "devDependencies": {
+    "vite-plus": "1.10.0"
+  },
+  "engines": {
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+  }
+}
