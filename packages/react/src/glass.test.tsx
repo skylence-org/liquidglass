@@ -1,4 +1,4 @@
-import { createElement, StrictMode, type ReactNode } from 'react'
+import { createElement, Fragment, StrictMode, useRef, type ReactNode } from 'react'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -144,4 +144,21 @@ describe('Glass', () => {
     expect(glass?.dataset['glassTier']).toBe('webgl2')
     scene.remove()
   })
+
+  it('reads a ref to a sibling backdrop once it is set, with no re-render', async () => {
+    const container = await render(createElement(Hero))
+    await settle()
+    expect(container.querySelector<HTMLElement>('#r')?.dataset['glassTier']).toBe('webgl2')
+  })
 })
+
+/** The usage the README shows: a canvas and glass over it, the glass given a ref to the canvas. */
+function Hero(): ReactNode {
+  const scene = useRef<HTMLCanvasElement>(null)
+  return createElement(
+    Fragment,
+    null,
+    createElement('canvas', { ref: scene, width: 200, height: 100 }),
+    createElement(Glass, { id: 'r', backdrop: scene, style: { width: 120, height: 40 } }),
+  )
+}

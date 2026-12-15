@@ -40,10 +40,10 @@ export function Glass({ refraction, bevel, backdrop, live, tier, ref, ...props }
     },
     [ref],
   )
-  const source = sourceOf(backdrop)
-
   useEffect(() => {
     const node = element.current
+    // Read here, not while rendering: a ref to a sibling is only set once React has committed.
+    const source = sourceOf(backdrop)
     const glass =
       node === null
         ? null
@@ -57,7 +57,7 @@ export function Glass({ refraction, bevel, backdrop, live, tier, ref, ...props }
     return () => {
       glass?.destroy()
     }
-  }, [refraction, bevel, source, live, tier])
+  }, [refraction, bevel, backdrop, live, tier])
 
   return <div data-glass="" {...props} ref={setRef} />
 }
