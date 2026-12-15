@@ -7,7 +7,8 @@
  * Tailwind utility (Tailwind keeps `components` below `utilities`, whichever file loads first).
  * A cascade layer of your own wins when it comes after `components` in the layer order
  * (declare `@layer components, yours;` first if your layer would otherwise load earlier).
- * Restyle through the custom properties below, or with plain properties on the element.
+ * Restyle through the custom properties below, or with plain properties on the element. On the
+ * webgl2 tier (glass with a backdrop, drawn by WebGL2) the glass draws itself, and these do not apply.
  *
  * The theme picks a palette (light or dark), and a user preference picks which colour of that
  * palette the glass uses. So an opaque state stays in the page's theme: a dark page gets a dark
@@ -46,6 +47,30 @@
   :where([data-glass][data-glass-tier='svg']) {
     -webkit-backdrop-filter: var(--glass-refraction) blur(var(--glass-blur)) saturate(var(--glass-saturate));
     backdrop-filter: var(--glass-refraction) blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+
+  /* WebGL2 tier (set by createGlass once the backdrop has drawn): a canvas around the glass draws
+     all of it, as Liquid Glass UI draws its button glass: the backdrop bent and tinted, the rim
+     light and the drop shadow. So the material's own fill, filter and shadow are off. The canvas
+     reaches past the glass (room for the shadow): createGlass places and sizes it. */
+  :where([data-glass][data-glass-tier='webgl2']) {
+    background-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :where([data-glass][data-glass-tier='webgl2']) > :where([data-glass-canvas]) {
+    position: absolute;
+    z-index: -1;
+    display: block;
+    max-width: none;
+    pointer-events: none;
+  }
+
+  /* Until it has drawn, the canvas stays out of the way. */
+  :where([data-glass]:not([data-glass-tier='webgl2'])) > :where([data-glass-canvas]) {
+    display: none;
   }
 
   /* Dark palette: from the system colour scheme... */

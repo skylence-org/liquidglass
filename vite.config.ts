@@ -39,7 +39,14 @@ export default defineConfig({
           'typescript/no-unsafe-type-assertion': 'off',
           // A describe block holds its tests: its length is the number of tests, not complexity.
           'eslint/max-lines-per-function': 'off',
+          // Recorded fixtures make a test file long without making it complex.
+          'eslint/max-lines': 'off',
         },
+      },
+      {
+        // Copied unchanged from Liquid Glass UI so the glass looks the same: its length is theirs.
+        files: ['packages/core/src/glass-shader.ts'],
+        rules: { 'eslint/max-lines': 'off' },
       },
     ],
   },

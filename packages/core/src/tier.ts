@@ -1,9 +1,10 @@
 /**
  * How a glass surface is drawn. `css` is the floor every browser gets: the frosted material
  * from glass.css, painted before any script runs. `svg` adds refraction at the rim through an
- * SVG displacement filter in `backdrop-filter`, which only Chromium draws.
+ * SVG displacement filter in `backdrop-filter`, which only Chromium draws. `webgl2` draws a backdrop
+ * the app hands over (an image or a canvas) in a WebGL2 canvas inside the glass, in any engine.
  */
-export type GlassTier = 'css' | 'svg'
+export type GlassTier = 'css' | 'svg' | 'webgl2'
 
 /** The parts of the browser the check reads. Pass your own to test it, or to check another window. */
 export type GlassEnvironment = {

@@ -5,7 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "customConditions": ["@liquidglass/source"],
-    "types": [],
+    "types": ["node"],
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
