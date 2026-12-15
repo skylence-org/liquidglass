@@ -13,7 +13,7 @@
     "lint": "vp lint .",
     "fmt": "vp fmt .",
     "test": "vp test",
-    "test:browser": "playwright test",
+    "test:browser": "npm run build && playwright test",
     "build": "npm run build --workspaces --if-present",
     "prepare": "lefthook install"
   },

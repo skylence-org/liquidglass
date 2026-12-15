@@ -36,6 +36,8 @@ export default defineConfig({
         rules: {
           // A test double stands in for a browser object, which takes a cast.
           'typescript/no-unsafe-type-assertion': 'off',
+          // A describe block holds its tests: its length is the number of tests, not complexity.
+          'eslint/max-lines-per-function': 'off',
         },
       },
     ],

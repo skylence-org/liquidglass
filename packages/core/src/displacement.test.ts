@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { displacementAt, displacementPixels, insideDistance } from './displacement.ts'
+import { displacementAt, displacementPixels, insideDistance, parseRadius } from './displacement.ts'
 
 const card = { width: 200, height: 100, radius: 20 }
 
@@ -53,5 +53,34 @@ describe('displacementPixels', () => {
     expect(Array.from(pixels.slice(centre, centre + 4))).toEqual([128, 128, 128, 255])
     const left = (50 * 200 + 0) * 4
     expect(pixels[left]).toBeGreaterThan(200)
+  })
+})
+
+describe('parseRadius', () => {
+  it('reads pixels, including the exponent form of a huge radius', () => {
+    expect(parseRadius('20px', 200, 40)).toBe(20)
+    expect(parseRadius('3.35544e+07px', 200, 40)).toBeGreaterThan(1000)
+  })
+
+  it('takes a percentage of the shorter side', () => {
+    expect(parseRadius('50%', 200, 40)).toBe(20)
+  })
+
+  it('treats anything else as square', () => {
+    expect(parseRadius('', 200, 40)).toBe(0)
+    expect(parseRadius('bad', 200, 40)).toBe(0)
+  })
+})
+
+describe('the defaults bend the rim without mirroring it', () => {
+  it('reads further in the further in you look (12 px over a 24 px bevel)', () => {
+    const shape = { width: 200, height: 100, radius: 20 }
+    let previous = -Infinity
+    for (let x = 0.5; x < 30; x += 0.5) {
+      const [dx] = displacementAt(x, 50, shape, 24)
+      const reads = x + 12 * dx
+      expect(reads).toBeGreaterThanOrEqual(previous)
+      previous = reads
+    }
   })
 })

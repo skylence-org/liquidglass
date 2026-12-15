@@ -1,10 +1,13 @@
-import { displacementPixels, type GlassShape } from './displacement.ts'
+import { displacementPixels, parseRadius, type GlassShape } from './displacement.ts'
 import { PLAIN_QUERY, supportsSvgBackdrop, type GlassTier } from './tier.ts'
 
 export type GlassOptions = {
-  /** How far the rim reads into the glass, in CSS pixels at the very edge. Default 40. */
+  /**
+   * How far the very edge reads into the glass, in CSS pixels. Default 12. It is kept to at most
+   * half the bevel: beyond that the rim would show the page mirrored instead of bent.
+   */
   refraction?: number
-  /** Width of the refracting band along the rim, in CSS pixels. Default 16. */
+  /** Width of the refracting band along the rim, in CSS pixels. Default 24. */
   bevel?: number
 }
 
@@ -20,6 +23,9 @@ const SVG = 'http://www.w3.org/2000/svg'
 /** Whether a window draws SVG backdrop filters, asked once per window. */
 const svgSupport = new WeakMap<Window, boolean>()
 
+/** The glass on each element: one per element, so two callers never take each other's filter off. */
+const glasses = new WeakMap<HTMLElement, Glass>()
+
 let ids = 0
 
 /**
@@ -29,7 +35,15 @@ let ids = 0
  * while the user asks for reduced transparency, more contrast or forced colours.
  */
 export function createGlass(element: HTMLElement, options: GlassOptions = {}): Glass {
-  const { refraction = 40, bevel = 16 } = options
+  const existing = glasses.get(element)
+  if (existing !== undefined) return existing
+  const bevel = options.bevel ?? 24
+  const glass = makeGlass(element, Math.min(options.refraction ?? 12, bevel / 2), bevel)
+  glasses.set(element, glass)
+  return glass
+}
+
+function makeGlass(element: HTMLElement, refraction: number, bevel: number): Glass {
   const win = element.ownerDocument.defaultView
   const restore = remember(element)
   const capable = drawsSvgBackdrop(win)
@@ -62,19 +76,21 @@ export function createGlass(element: HTMLElement, options: GlassOptions = {}): G
   plain?.addEventListener('change', update)
   update()
 
-  return {
+  const glass: Glass = {
     get tier() {
       return tier
     },
     destroy() {
       if (destroyed) return
       destroyed = true
+      glasses.delete(element)
       plain?.removeEventListener('change', update)
       unwatch()
       drop()
       restore()
     },
   }
+  return glass
 }
 
 /** Calls `draw` when the element's size changes, or a class or style that may change its radius. */
@@ -111,11 +127,15 @@ function drawsSvgBackdrop(win: Window | null): boolean {
   return known
 }
 
-/** The element's shape as the displacement map needs it. */
+/**
+ * The element's shape as the displacement map needs it: its layout size (a transform such as a
+ * press's `scale` does not change the filter's space) and its corner radius.
+ */
 function shapeOf(element: HTMLElement): GlassShape {
-  const box = element.getBoundingClientRect()
+  const width = element.offsetWidth
+  const height = element.offsetHeight
   const radius = element.ownerDocument.defaultView?.getComputedStyle(element).borderTopLeftRadius ?? '0'
-  return { width: box.width, height: box.height, radius: Number(/^[\d.]+/u.exec(radius)?.[0] ?? 0) }
+  return { width, height, radius: parseRadius(radius, width, height) }
 }
 
 /** One glass's own SVG filter: its displacement map, then the displacement itself. */
@@ -135,7 +155,12 @@ class RimFilter {
       filterUnits: 'userSpaceOnUse',
       'color-interpolation-filters': 'sRGB',
     })
-    this.#image = svgElement(doc, 'feImage', { x: '0', y: '0', preserveAspectRatio: 'none', result: 'map' })
+    // Until the map image has decoded, the filter reads a flat neutral grey instead (no
+    // displacement), so the first frames never shift the whole backdrop.
+    const neutral = svgElement(doc, 'feFlood', { 'flood-color': 'rgb(128 128 128)', result: 'neutral' })
+    this.#image = svgElement(doc, 'feImage', { x: '0', y: '0', preserveAspectRatio: 'none', result: 'image' })
+    const map = svgElement(doc, 'feMerge', { result: 'map' })
+    map.append(svgElement(doc, 'feMergeNode', { in: 'neutral' }), svgElement(doc, 'feMergeNode', { in: 'image' }))
     const displace = svgElement(doc, 'feDisplacementMap', {
       in: 'SourceGraphic',
       in2: 'map',
@@ -143,7 +168,7 @@ class RimFilter {
       xChannelSelector: 'R',
       yChannelSelector: 'G',
     })
-    this.#filter.append(this.#image, displace)
+    this.#filter.append(neutral, this.#image, map, displace)
     filterContainer(doc).append(this.#filter)
   }
 

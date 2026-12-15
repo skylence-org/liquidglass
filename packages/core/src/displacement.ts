@@ -8,6 +8,17 @@
 /** The glass's shape: its size and corner radius, in CSS pixels. */
 export type GlassShape = { width: number; height: number; radius: number }
 
+/**
+ * A computed corner radius in CSS pixels. Handles the exponent form Chromium reports for huge radii
+ * (Tailwind's `rounded-full` is `calc(infinity * 1px)`) and percentages, which are taken of the
+ * shorter side. The shape clamps whatever comes out to half the shorter side.
+ */
+export function parseRadius(value: string, width: number, height: number): number {
+  const number = Number(value.trim().replace(/(px|%)$/u, ''))
+  if (!Number.isFinite(number) || number < 0) return 0
+  return value.trim().endsWith('%') ? (number / 100) * Math.min(width, height) : number
+}
+
 /** Distance from (x, y) to the edge of a rounded rectangle: positive inside, negative outside. */
 export function insideDistance(x: number, y: number, { width, height, radius }: GlassShape): number {
   const r = Math.max(0, Math.min(radius, width / 2, height / 2))
