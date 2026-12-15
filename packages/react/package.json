@@ -1,0 +1,29 @@
+{
+  "name": "@liquidglass/react",
+  "version": "0.0.0",
+  "private": true,
+  "description": "React binding for liquidglass: a Glass element that adds refraction where the browser draws it.",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack"
+  },
+  "dependencies": {
+    "@liquidglass/core": "0.0.0"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  }
+}

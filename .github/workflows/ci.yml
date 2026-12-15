@@ -30,7 +30,7 @@ jobs:
       # --ignore-scripts skips the lefthook prepare step: CI needs no git hooks.
       - run: npm ci --ignore-scripts
       - run: npx --no vp check --deny-warnings
-      - run: npx --no vp test
+      - run: npx --no vp test --project unit
       - run: npm run build
 
   browser:
@@ -47,4 +47,5 @@ jobs:
       - run: npx --no playwright install --with-deps chromium firefox webkit
       # The browser tests load the built package (dist), as a user's page would.
       - run: npm run build
+      - run: npx --no vp test --project browser
       - run: npx --no playwright test

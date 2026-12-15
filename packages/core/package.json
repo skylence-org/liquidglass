@@ -14,7 +14,10 @@
   ],
   "types": "./dist/index.d.mts",
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./dist/index.mjs"
+    },
     "./glass.css": "./glass.css",
     "./package.json": "./package.json"
   },

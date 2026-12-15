@@ -1,0 +1,101 @@
+import { createElement, StrictMode, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
+
+import { Glass } from './glass.tsx'
+
+let root: Root | null = null
+
+/** Waits for React to commit and run effects. */
+function settle(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, 50)
+  })
+}
+
+/** The displacement scale of the filter in the page. */
+function scale(): string | null {
+  return document.querySelector('svg[data-glass-filters] feDisplacementMap')?.getAttribute('scale') ?? null
+}
+let host: HTMLElement | null = null
+
+/** Renders into a fresh container and waits for effects to run. */
+async function render(node: ReactNode): Promise<HTMLElement> {
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  root.render(node)
+  await settle()
+  return host
+}
+
+afterEach(() => {
+  root?.unmount()
+  host?.remove()
+  root = null
+  host = null
+})
+
+const filters = (): number => document.querySelectorAll('svg[data-glass-filters] filter').length
+
+describe('Glass', () => {
+  it('renders data-glass on the server, and never a tier', () => {
+    const html = renderToString(createElement(Glass, { className: 'card' }, 'Hello'))
+    expect(html).toContain('data-glass=""')
+    expect(html).not.toContain('data-glass-tier')
+  })
+
+  it('adds the refraction tier after mounting, and takes it off on unmount', async () => {
+    const container = await render(createElement(Glass, { id: 'g' }))
+    const element = container.querySelector<HTMLElement>('#g')
+    expect(element?.dataset['glassTier']).toBe('svg')
+    expect(filters()).toBe(1)
+    root?.unmount()
+    root = null
+    expect(element?.dataset['glassTier']).toBeUndefined()
+    expect(filters()).toBe(0)
+  })
+
+  it('makes one filter under StrictMode, and none after unmount', async () => {
+    await render(createElement(StrictMode, null, createElement(Glass, { id: 'g' })))
+    expect(filters()).toBe(1)
+    expect(document.querySelector<HTMLElement>('#g')?.dataset['glassTier']).toBe('svg')
+    root?.unmount()
+    root = null
+    expect(filters()).toBe(0)
+  })
+
+  it('keeps the tier and its filter when React re-renders style and className', async () => {
+    await render(createElement(Glass, { id: 'g', className: 'a', style: { width: 200 } }))
+    root?.render(createElement(Glass, { id: 'g', className: 'b', style: { width: 260, height: 80 } }))
+    await settle()
+    const element = document.querySelector<HTMLElement>('#g')
+    expect(element?.className).toBe('b')
+    expect(element?.dataset['glassTier']).toBe('svg')
+    expect(element?.style.getPropertyValue('--glass-refraction')).toMatch(/^url\(#liquidglass-\d+\)$/u)
+    expect(filters()).toBe(1)
+  })
+
+  it('remakes the filter when the refraction changes', async () => {
+    await render(createElement(Glass, { id: 'g', refraction: 4 }))
+    expect(scale()).toBe('8')
+    root?.render(createElement(Glass, { id: 'g', refraction: 10 }))
+    await settle()
+    expect(scale()).toBe('20')
+    expect(filters()).toBe(1)
+  })
+
+  it('passes the element to a ref', async () => {
+    let seen: HTMLDivElement | null = null
+    await render(
+      createElement(Glass, {
+        id: 'g',
+        ref: (node: HTMLDivElement | null) => {
+          seen = node
+        },
+      }),
+    )
+    expect(seen).toBe(document.querySelector('#g'))
+  })
+})

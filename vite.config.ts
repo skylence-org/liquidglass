@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite-plus'
+import { playwright } from 'vite-plus/test/browser-playwright'
 
 const ignored = ['**/node_modules/**', '**/dist/**', '**/coverage/**', '**/package-lock.json']
 
@@ -31,7 +32,7 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ['**/*.test.ts', '**/e2e/**/*.ts'],
+        files: ['**/*.test.ts', '**/*.test.tsx', '**/e2e/**/*.ts'],
         plugins: ['vitest'],
         rules: {
           // A test double stands in for a browser object, which takes a cast.
@@ -42,8 +43,23 @@ export default defineConfig({
       },
     ],
   },
+  // Packages import each other from source (the `source` export condition), so tests and type
+  // checks work on a fresh clone, before anything is built.
+  resolve: {
+    conditions: ['source', 'module', 'browser', 'development|production'],
+  },
   test: {
-    include: ['packages/*/src/**/*.test.ts'],
+    projects: [
+      { extends: true, test: { name: 'unit', include: ['packages/*/src/**/*.test.ts'] } },
+      {
+        extends: true,
+        test: {
+          name: 'browser',
+          include: ['packages/*/src/**/*.test.tsx'],
+          browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' }] },
+        },
+      },
+    ],
   },
   pack: {
     dts: true,
