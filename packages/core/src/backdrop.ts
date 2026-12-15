@@ -36,6 +36,8 @@ function release(doc: Document, win: Window): void {
 export type BackdropOptions = {
   /** How far the very edge reads into the glass, in CSS px; undefined: the kit's own. */
   refraction: number | undefined
+  /** How much of the glass's own colour covers what it shows; undefined: the kit's own. */
+  tint: number | undefined
   /** Upload and redraw on every frame, for a canvas that changes. */
   live: boolean
   /** Told after each draw whether the glass shows the backdrop now. */
@@ -154,6 +156,7 @@ function render(
     radius: parseRadius(view.getComputedStyle(element).borderTopLeftRadius, element.offsetWidth, element.offsetHeight),
     surface: surfaceOf(element.parentElement, view),
     refraction: options.refraction,
+    tint: options.tint,
   }
   const room = roomOf(look.height)
   const rect = element.getBoundingClientRect()

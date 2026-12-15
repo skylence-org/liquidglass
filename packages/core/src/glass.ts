@@ -16,6 +16,11 @@ export type GlassOptions = {
    */
   bevel?: number
   /**
+   * On the webgl2 tier, how much of the glass's own colour (white on a light page, black on a dark
+   * one) covers what it shows: 0 is clear glass, 1 opaque. Default 0.6, as Liquid Glass UI's.
+   */
+  tint?: number
+  /**
    * An image or canvas on the page under the glass. Where WebGL2 is available the glass then draws
    * itself as Liquid Glass UI's button glass does (the webgl2 tier), in every engine: bend, tint,
    * rim light and drop shadow, from this backdrop. The glass shows only this backdrop: page content
@@ -122,6 +127,7 @@ class GlassView implements Glass {
     if (wanted && this.#backdrop === null) {
       this.#backdrop = attachBackdrop(this.#element, backdrop, {
         refraction: this.#settings.ownRefraction,
+        tint: this.#settings.tint,
         live: this.#settings.live === true,
         onDrawn: (drawn) => {
           this.#drawn = drawn

@@ -23,6 +23,8 @@ export type LookInput = {
   surface: Rgb
   /** How far the very edge reads into the glass, in CSS px. Default: the kit's own (44 design units). */
   refraction?: number | undefined
+  /** How much of the glass's own colour covers what it shows, 0 to 1. Default 0.6, as the kit's. */
+  tint?: number | undefined
 }
 
 /** Where the canvas lies around the glass, in CSS px: room for the shadow below. */
@@ -124,7 +126,7 @@ function material(input: LookInput, unit: number): Record<string, Uniform> {
     uBlurCenter: 0.35,
     uBlurEdge: 2.2,
     uBlurShift: Math.log2(Math.max((unit * input.dpr) / 2.27, 1e-3)),
-    uFrost: 0.6,
+    uFrost: Math.min(1, Math.max(0, input.tint ?? 0.6)),
     uBackSkip: 0,
     uFrostBlur: 0,
     uFrostMix: 1,
