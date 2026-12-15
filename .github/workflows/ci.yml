@@ -34,7 +34,13 @@ jobs:
       - run: npm run build
 
   browser:
-    name: Browser tests (Chromium, Firefox, WebKit)
+    # One job per engine, side by side: on a runner without a GPU each engine's software WebGL
+    # takes the CPU, and three engines on one runner slowed each other into timeouts.
+    name: Browser tests (${{ matrix.engine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
     # Playwright's own image carries the three browsers, their system libraries and xvfb, at the
     # version package.json pins: nothing is installed per run (the apt step used to hang at times).
@@ -55,8 +61,10 @@ jobs:
       - run: npm ci --ignore-scripts
       # The browser tests load the built package (dist), as a user's page would.
       - run: npm run build
-      - run: npx --no vp test --project browser
+      # The React tests run in Vitest's browser mode, in Chromium.
+      - if: matrix.engine == 'chromium'
+        run: npx --no vp test --project browser
       # Firefox runs with a window inside a virtual display: headless it has no WebGL here.
-      - run: xvfb-run --auto-servernum npx --no playwright test
+      - run: xvfb-run --auto-servernum npx --no playwright test --project ${{ matrix.engine }}
         env:
           PW_FIREFOX_HEADED: '1'
