@@ -67,6 +67,11 @@ function listenGlass({ element, motion, wake }: Pressable): () => void {
     motion.pressed = false
     wake()
   }
+  const leave = (): void => {
+    motion.pressed = false
+    motion.hovered = false
+    wake()
+  }
   const offs = [
     on(element, 'pointerdown', () => {
       if (element.matches(OFF)) return
@@ -80,13 +85,16 @@ function listenGlass({ element, motion, wake }: Pressable): () => void {
       motion.hovered = true
       wake()
     }),
-    on(element, 'pointerleave', () => {
-      motion.pressed = false
-      motion.hovered = false
-      wake()
-    }),
+    on(element, 'pointerleave', leave),
   ]
+  // A button its own click disables (one that starts something and waits for it) may hear no
+  // pointerleave while the pointer stays on it: it lets go of the hover and the press itself.
+  const disabled = new MutationObserver(() => {
+    if (element.matches(OFF)) leave()
+  })
+  disabled.observe(element, { attributes: true, attributeFilter: ['disabled', 'aria-disabled'] })
   return () => {
+    disabled.disconnect()
     for (const off of offs) off()
   }
 }
