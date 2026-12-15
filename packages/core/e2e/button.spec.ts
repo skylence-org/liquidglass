@@ -41,7 +41,7 @@ function instrument(): void {
  * The four-colour scene and an xl button on a page of this colour. `disables`: the button's click
  * disables it, as a button that starts something and waits for it does.
  */
-async function mount(page: Page, { background = '#fff', disables = false } = {}): Promise<void> {
+async function mount(page: Page, { background = '#fff', disables = false, head = '' } = {}): Promise<void> {
   await page.clock.install()
   await page.addInitScript(instrument)
   await page.route(`${ORIGIN}/glass.css`, (route) =>
@@ -53,7 +53,7 @@ async function mount(page: Page, { background = '#fff', disables = false } = {})
   await page.route(`${ORIGIN}/`, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><html style="background:${background}"><head><link rel="stylesheet" href="/glass.css"></head>
+      body: `<!doctype html><html style="background:${background}"><head><link rel="stylesheet" href="/glass.css">${head}</head>
 <body style="margin:0;background:${background};font-family:Arial,sans-serif">
 <canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
 <button id="b" type="button" data-glass data-glass-button data-glass-size="xl" style="position:absolute;left:80px;top:160px">Play</button>
@@ -224,6 +224,20 @@ for (const tier of ['css', undefined] as const) {
     expect(filter).toContain('blur(12px)')
   })
 }
+
+test('a reset in a base layer that loads after glass.css (as Tailwind preflight does) leaves the button alone', async ({
+  page,
+}) => {
+  const preflight =
+    '<style>@layer theme, base, components, utilities; @layer base { *, button { margin: 0; padding: 0; border: 0 solid; border-radius: 0; background-color: transparent; font: inherit; color: inherit } }</style>'
+  await mount(page, { head: preflight })
+  expect(await css(page, 'padding-left', 'border-top-width', 'border-top-left-radius', 'background-color')).toEqual({
+    'padding-left': '32px',
+    'border-top-width': '1px',
+    'border-top-left-radius': '9999px',
+    'background-color': 'rgba(255, 255, 255, 0.6)',
+  })
+})
 
 test('in the dark the fallback is a 10% white fill with white text', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
