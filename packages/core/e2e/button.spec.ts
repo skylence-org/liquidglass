@@ -119,8 +119,9 @@ test('the button swells under a hover and a press, and comes back to rest', asyn
   expect(await scaleOf(page)).toBe(1.04)
   await page.mouse.down()
   await run(page, 2500)
-  // (A press grows small glass more than wide glass, as in Liquid Glass UI: this one is 64 px high.)
-  expect(await scaleOf(page)).toBeGreaterThan(1.04)
+  // A press grows glass to 1.08, or less on glass wider than 150 px (6 px each side at most), as
+  // Liquid Glass UI does: this button is about 133 px wide.
+  expect(await scaleOf(page)).toBe(1.08)
   expect((await uniform(page, 'uLight'))[3]).toBeCloseTo(0.3, 2)
   await page.mouse.up()
   await page.mouse.move(600, 500)

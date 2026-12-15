@@ -204,8 +204,7 @@ describe('GlassButton', () => {
     await render(createElement(GlassButton, { id: 'b', backdrop: backdrop(), style }, 'Play'))
     await drawn()
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
-    expect(Number(button().style.scale)).toBeGreaterThan(1)
+    await expect.poll(() => Number(button().style.scale)).toBeGreaterThan(1)
   })
 
   it('stays still with interactive={false}', async () => {
@@ -227,13 +226,12 @@ describe('GlassButton', () => {
       b.focus()
       expect(document.activeElement).toBe(b)
       b.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
-      await wait(300)
-      expect(given['uGlow']?.[3]).toBeGreaterThan(0)
-      expect(given['uLight']?.[3]).toBeCloseTo(0.3, 2)
+      // Polled, not waited for: on CI's software GL a frame takes longer than on a laptop.
+      await expect.poll(() => Number(given['uGlow']?.[3])).toBeGreaterThan(0)
+      await expect.poll(() => given['uLight']?.[3]).toBeCloseTo(0.3, 2)
       b.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }))
-      await wait(2500)
-      expect(given['uGlow']).toEqual([0, 0, 0, 0])
-      expect(given['uLight']?.[3]).toBe(0)
+      await expect.poll(() => given['uGlow'], { timeout: 6000 }).toEqual([0, 0, 0, 0])
+      await expect.poll(() => given['uLight']?.[3]).toBe(0)
     })
   }
 
@@ -281,8 +279,7 @@ describe('useGlass', () => {
     expect(link.tagName).toBe('A')
     expect(getComputedStyle(link).height).toBe('48px')
     link.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
-    expect(Number(link.style.scale)).toBeGreaterThan(1)
+    await expect.poll(() => Number(link.style.scale)).toBeGreaterThan(1)
   })
 })
 
