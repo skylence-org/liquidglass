@@ -65,6 +65,10 @@ jobs:
       - if: matrix.engine == 'chromium'
         run: npx --no vp test --project browser
       # Firefox runs with a window inside a virtual display: headless it has no WebGL here.
-      - run: xvfb-run --auto-servernum npx --no playwright test --project ${{ matrix.engine }}
+      # Chromium's software WebGL takes a whole core per page: two workers starved each other's
+      # frame-stepping tests past their timeouts, so Chromium runs one test at a time.
+      - run: >-
+          xvfb-run --auto-servernum npx --no playwright test --project ${{ matrix.engine }}
+          --workers ${{ matrix.engine == 'chromium' && 1 || 2 }}
         env:
           PW_FIREFOX_HEADED: '1'
