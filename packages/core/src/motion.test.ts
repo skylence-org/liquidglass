@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { lookUniforms, type Uniform } from './look.ts'
+import { FrameLoop, type Ticker } from './frames.ts'
+import { lookUniforms, type Rgb, type Uniform } from './look.ts'
 import { Motion, stepSpring } from './motion.ts'
-import { bodyOf, poseOf, scaleOf, stepCursor, type Cursor } from './pose.ts'
-import double from './traces/double.json' with { type: 'json' }
-import hoverPress from './traces/hover-press.json' with { type: 'json' }
-import reduced from './traces/reduced.json' with { type: 'json' }
+import { framePose, scaleOf } from './pose.ts'
+import traces from './traces.json' with { type: 'json' }
 
-// Liquid Glass UI's button glass (bilalgursen/liquid-glass at ce60ac1), 240 × 80 at (80, 160) on a
-// white page, hovered and pressed 30 px right of its centre and 10 above it on Playwright's clock,
-// one 16 ms frame at a time: every uniform that changed, frame by frame (tools/reference/trace.mjs
-// and fixture.mjs).
+// Liquid Glass UI's button glass (bilalgursen/liquid-glass at ce60ac1), hovered and pressed 30 px
+// right of its centre and 10 above it (`small`: 20 right, 5 above) on Playwright's clock, one 16 ms
+// frame at a time: every uniform that changed, frame by frame (tools/reference/trace.mjs and
+// fixture.mjs). A 240 × 80 pill on a white page: `hover-press`, `double` (two presses that add up)
+// and `reduced` (reduced motion); 88 × 40 (`blend`: between the light of small glass and of wide)
+// and 56 × 40 (`small`); 200 × 120 with 24 px corners on a dark page (`corners-dark`).
 type Trace = {
-  glass: { x: number; y: number; width: number; height: number }
+  glass: { x: number; y: number; width: number; height: number; radius: number }
+  surface: number[]
   pointer: { x: number; y: number }
   reduced: boolean
   /** [frame, 'move' | 'down' | 'up']: before which frame the pointer did what. */
@@ -21,46 +23,58 @@ type Trace = {
   frames: number[][][]
 }
 
-const TRACES: Record<string, Trace> = {
-  'hover-press': hoverPress,
-  double,
-  reduced,
-}
+const TRACES: Record<string, Trace> = traces
 
 /**
- * Plays the trace's pointer through the model as the engine's frame loop does: a frame steps the
- * cursor light and the glass, then reads its body, lets the light under a held press come onto it,
- * and draws. The first frame after a rest steps 1/60 s, the others the 16 ms between them.
+ * Plays the trace's pointer through the frame loop and the model, frame by frame, as a glass of
+ * ours does (backdrop.ts) less the page: the loop steps the cursor light, the glass steps, and its
+ * pose is read. Where the loop asks for no frame, nothing is drawn and what was drawn last stands,
+ * as on theirs.
  */
 function replay(trace: Trace): Record<string, Uniform>[] {
+  const pending: ((now: number) => void)[] = []
+  const loop = new FrameLoop(
+    {
+      requestAnimationFrame: (callback) => pending.push(callback),
+    },
+    () => trace.reduced,
+  )
   const motion = new Motion()
-  const cursor: Cursor = { x: 0, y: 0, active: false, mix: 0 }
-  const { width, height } = trace.glass
+  const { width, height, radius } = trace.glass
+  const surface: Rgb = [trace.surface[0] ?? 1, trace.surface[1] ?? 1, trace.surface[2] ?? 1]
   const cx = trace.glass.x + width / 2
   const cy = trace.glass.y + height / 2
   const dx = trace.pointer.x - cx
   const dy = trace.pointer.y - cy
   let held = false
-  let idle = true
-  const draw = (): Record<string, Uniform> => {
-    const body = bodyOf(motion, width, height)
-    let relit = false
-    if (held && !motion.light.press && Math.abs(dx) <= body.half[0] && Math.abs(dy) <= body.half[1]) {
-      motion.lightAt(dx, dy)
-      relit = true
-    }
-    const pose = poseOf(motion, body, [1, 1, 1], { dx: cursor.x - cx, dy: cursor.y - cy, mix: cursor.mix })
-    if (relit) idle = false
-    return lookUniforms({ width, height, dpr: 1, radius: 9999, surface: [1, 1, 1], pose })
+  let drawn: Record<string, Uniform> = {}
+  /** Draws the glass as it is now; true when the light under a press has just come on. */
+  const draw = (): boolean => {
+    const { cursor } = loop
+    const { pose, relit } = framePose(
+      motion,
+      { width, height, surface },
+      { dx: cursor.x - cx, dy: cursor.y - cy, mix: cursor.mix },
+      held ? { dx, dy } : null,
+    )
+    drawn = lookUniforms({ width, height, dpr: 1, radius, surface, pose })
+    return relit
   }
-  const frames = [draw()]
+  draw()
+  const tick: Ticker = (dt) => {
+    const moving = motion.step(dt, width, trace.reduced)
+    return draw() || moving
+  }
+  loop.lean(tick)
+  const frames = [drawn]
   for (let i = 1; i < trace.frames.length; i++) {
     for (const [at, kind] of trace.events) {
       if (at !== i) continue
       if (kind === 'move') {
-        cursor.x = trace.pointer.x
-        cursor.y = trace.pointer.y
-        cursor.active = true
+        loop.cursor.x = trace.pointer.x
+        loop.cursor.y = trace.pointer.y
+        loop.cursor.active = true
+        loop.moved()
         motion.hovered = true
       } else if (kind === 'down') {
         motion.pressed = true
@@ -73,12 +87,10 @@ function replay(trace: Trace): Record<string, Uniform>[] {
         motion.light.press = false
         held = false
       }
+      loop.request(tick)
     }
-    const dt = idle ? 1 / 60 : 0.016
-    const leaning = stepCursor(cursor, dt, trace.reduced)
-    const moving = motion.step(dt, width, trace.reduced)
-    idle = !(leaning || moving)
-    frames.push(draw())
+    pending.shift()?.(1000 + 16 * i)
+    frames.push(drawn)
   }
   return frames
 }
@@ -119,11 +131,11 @@ describe('interactive glass, frame by frame', () => {
     const { worst, around } = deviations(TRACES[name] as Trace)
     console.log(name, JSON.stringify(worst))
     // Theirs keeps its picture of the surroundings while anything on the page moves, and takes a
-    // new one once all is still; ours takes it on every frame. The box of that picture (uAroundBox)
-    // lags theirs by a canvas step (3 design units, 2 px) while the glass swells, and is the same
-    // once it rests.
+    // new one once all is still; ours takes it on every frame. While the glass swells past the room
+    // its canvas keeps, the box of that picture (uAroundBox) is the canvas's size a few frames ago in
+    // theirs (up to 8 px wider or taller in these traces), and the same in both once it rests.
     const { uAroundBox: box = 0, ...rest } = worst
-    expect(box).toBeLessThanOrEqual(3)
+    expect(box).toBeLessThanOrEqual(8)
     expect(around[0]).toEqual(around[1])
     expect(Object.entries(rest).filter(([, deviation]) => !(deviation < 1e-4))).toEqual([])
   })

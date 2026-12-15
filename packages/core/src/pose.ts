@@ -109,3 +109,22 @@ function lightOf(motion: Motion, side: number, surface: Rgb): [number, number, n
   const span = clamp(LIGHT.size * 2 * side, LIGHT.sizeMin, Math.max(LIGHT.sizeMin, LIGHT.sizeMax))
   return [s.x, s.y, span, shine * clamp(lerp(LIGHT.strengthDark, LIGHT.strength, smooth(0.25, 0.6, page)))]
 }
+
+/**
+ * The rest of a frame of interactive glass, once `motion.step` has run and its host's scale has
+ * been written: its body; the light under a press, which comes on here, at the point of the glass
+ * the held pointer is on (`press`, from the glass's centre on screen; null when no pointer holds
+ * this glass); and its pose. `relit`: that light came on, and the next frame is due.
+ */
+export function framePose(
+  motion: Motion,
+  glass: { width: number; height: number; surface: Rgb },
+  cursor: { dx: number; dy: number; mix: number },
+  press: { dx: number; dy: number } | null,
+): { pose: Pose; relit: boolean } {
+  const body = bodyOf(motion, glass.width, glass.height)
+  const [hx, hy] = body.half
+  const relit = press !== null && !motion.light.press && Math.abs(press.dx) <= hx && Math.abs(press.dy) <= hy
+  if (relit) motion.lightAt(press.dx, press.dy)
+  return { pose: poseOf(motion, body, glass.surface, cursor), relit }
+}

@@ -8,6 +8,7 @@
 //         packages/core/dist (npm run build first).
 // sequence: hover-press | double | hover | press | reduced (hover-press under reduced motion)
 // px, py: where the pointer goes, in the page (default: 30 px right of the glass's centre, 10 above).
+// Environment: R (corner radius, px; default a pill), BG (the page's colour, hex without #).
 import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
@@ -18,6 +19,8 @@ const py = rest[5] === undefined ? y + h / 2 - 10 : Number(rest[5])
 const dpr = Number(rest[6] ?? 1)
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '')
 const ORIGIN = 'https://liquidglass.test'
+const radius = process.env.R === undefined ? 9999 : Number(process.env.R)
+const bg = process.env.BG ?? 'ffffff'
 
 const browser = await chromium.launch()
 const page = await browser.newPage({
@@ -78,7 +81,8 @@ await page.addInitScript(() => {
 
 await page.clock.install()
 if (who === 'theirs') {
-  await page.goto(`http://localhost:5199/button.html?x=${x}&y=${y}&w=${w}&h=${h}&pull=0`)
+  const r = process.env.R === undefined ? '' : `&r=${process.env.R}`
+  await page.goto(`http://localhost:5199/button.html?x=${x}&y=${y}&w=${w}&h=${h}&bg=${bg}&pull=0${r}`)
 } else {
   await page.route(`${ORIGIN}/glass.css`, (r) =>
     r.fulfill({ path: `${ROOT}/packages/core/glass.css`, contentType: 'text/css' }),
@@ -89,9 +93,9 @@ if (who === 'theirs') {
   await page.route(`${ORIGIN}/`, (r) =>
     r.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><html style="background:#fff"><head><link rel="stylesheet" href="/glass.css"></head><body style="margin:0;background:#fff">
+      body: `<!doctype html><html style="background:#${bg}"><head><link rel="stylesheet" href="/glass.css"></head><body style="margin:0;background:#${bg}">
 <canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
-<div data-glass-host id="glass" data-glass style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:9999px"></div>
+<div data-glass-host id="glass" data-glass style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${radius}px"></div>
 <script type="module">
   import { createGlass } from '/core.mjs'
   const ctx = document.getElementById('scene').getContext('2d')
@@ -159,7 +163,7 @@ for (const [what, ms, label] of steps) {
   if (what === 'up') await page.mouse.up()
   if (what === 'run') await run(ms, label)
 }
-writeFileSync(out, JSON.stringify({ who, sequence, x, y, w, h, px, py, dpr, frames }))
+writeFileSync(out, JSON.stringify({ who, sequence, x, y, w, h, radius, bg, px, py, dpr, frames }))
 const last = frames.at(-1)
 console.log(
   JSON.stringify({ frames: frames.length, draws: last.draws, scale: last.scale, canvas: last.canvas, tone: last.tone }),

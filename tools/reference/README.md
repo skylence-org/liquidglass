@@ -34,7 +34,7 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   left out), `ours` is `createGlass(element, { backdrop, interactive: true })` from
   `packages/core/dist`. Sequences: `hover-press`, `double`, `reduced`, and `hover` and `press`,
   which run until the springs rest. `node fixture.mjs <trace.json> <out.json>` keeps what changes,
-  for `packages/core/src/traces` (`motion.test.ts`); the settled values in `look.test.ts` are the
+  into `packages/core/src/traces.json` (`motion.test.ts`); the settled values in `look.test.ts` are the
   last frames of `hover` and `press`.
 
 Ours is the same scene with `createGlass(element, { backdrop: canvas })`; see
