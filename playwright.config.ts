@@ -21,20 +21,33 @@ if (firefoxHome !== undefined) mkdirSync(firefoxHome, { recursive: true })
  *
  * Headless Firefox on a GPU-less Linux runner has no WebGL; with a window under a virtual display
  * (CI sets PW_FIREFOX_HEADED=1 and runs the tests in xvfb-run) it gets WebGL2 from Mesa.
+ *
+ * CI has no GPU: WebGL runs on a software GPU that costs CPU per pixel, so pages are 800 × 600 (the
+ * scenes fit in 420 × 420). Chromium is left to pick its own software path: forcing ANGLE with
+ * SwiftShader changed the pressed glass by up to 11 of 255 against the reference picture.
  */
+const viewport = { width: 800, height: 600 }
+
 export default defineConfig({
   testMatch: '**/e2e/**/*.spec.ts',
   reporter: 'list',
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport,
+      },
+    },
     {
       name: 'firefox',
       use: {
         ...devices['Desktop Firefox'],
+        viewport,
         headless: process.env['PW_FIREFOX_HEADED'] !== '1',
         launchOptions: firefoxHome === undefined ? {} : { env: { ...process.env, CFFIXED_USER_HOME: firefoxHome } },
       },
     },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport } },
   ],
 })
