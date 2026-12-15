@@ -4,6 +4,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { GlassButton } from './button.tsx'
+import { useGlass } from './use-glass.ts'
 
 // The material and the button's look, as a page that imports glass.css has them.
 beforeAll(async () => {
@@ -269,5 +270,29 @@ function OverCanvas(): ReactNode {
       style: { position: 'absolute', left: 0, top: 0, width: 300, height: 200, background: '#fff' },
     }),
     createElement(GlassButton, { id: 'b', backdrop: canvas, style }, 'Play'),
+  )
+}
+
+describe('useGlass', () => {
+  it('makes a link of your own a glass button, with the same look and the same swell', async () => {
+    await render(createElement(LinkButton, { backdrop: backdrop() }))
+    await drawn()
+    const link = button()
+    expect(link.tagName).toBe('A')
+    expect(getComputedStyle(link).height).toBe('48px')
+    link.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    await wait(300)
+    expect(Number(link.style.scale)).toBeGreaterThan(1)
+  })
+})
+
+/** A link (a router's Link works the same) that is a glass button, through useGlass and the button's attributes. */
+function LinkButton({ backdrop: source }: { backdrop: HTMLCanvasElement }): ReactNode {
+  const link = useRef<HTMLAnchorElement>(null)
+  useGlass(link, { backdrop: source, interactive: true })
+  return createElement(
+    'a',
+    { ref: link, id: 'b', href: '#docs', 'data-glass': '', 'data-glass-button': '', 'data-glass-size': 'lg', style },
+    'Read the docs',
   )
 }
