@@ -28,6 +28,14 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   mean, pixels more than 2 apart).
 - `node dump.mjs <url> <out.json> [dpr]` records every uniform the page sends to its shaders, by
   name. That is where `src/look.ts` and the fixtures in `look.test.ts` come from.
+- `node trace.mjs <theirs|ours> <sequence> <out.json>` records, frame by frame, what a page sends to
+  its glass shader while the mouse hovers and presses the glass, on Playwright's clock (16 ms
+  frames, the same in both pages). `theirs` is `/button.html?pull=0` (the pull of a held button is
+  left out), `ours` is `createGlass(element, { backdrop, interactive: true })` from
+  `packages/core/dist`. Sequences: `hover-press`, `double`, `reduced`, and `hover` and `press`,
+  which run until the springs rest. `node fixture.mjs <trace.json> <out.json>` keeps what changes,
+  for `packages/core/src/traces` (`motion.test.ts`); the settled values in `look.test.ts` are the
+  last frames of `hover` and `press`.
 
 Ours is the same scene with `createGlass(element, { backdrop: canvas })`; see
 `packages/core/e2e/reference.spec.ts`, which keeps the result.

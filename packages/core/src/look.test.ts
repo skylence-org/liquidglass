@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { lookUniforms, type Uniform } from './look.ts'
+import { lookUniforms, type LookInput, type Uniform } from './look.ts'
+import { Motion } from './motion.ts'
+import { bodyOf, poseOf } from './pose.ts'
 
 // What Liquid Glass UI's engine (bilalgursen/liquid-glass at ce60ac1) sent to its shader for a clear
 // GlassLayer at rest on a white page, in a host of each size and corner radius: recorded from its
@@ -430,6 +432,204 @@ const CLEAR: typeof FIXTURES = {
   },
 }
 
+/**
+ * The same glass (240 × 80 pill, white page) hovered and pressed 30 px right of its centre and 10
+ * above it, once every spring has come to rest: the mouse held still over it, and held down. The
+ * light of the press holds while the press does (tools/reference/trace.mjs, `hover` and `press`).
+ */
+const SETTLED: Record<string, { pressed: boolean; engine: Record<string, readonly number[]> }> = {
+  hovered: {
+    pressed: false,
+    engine: {
+      uBack: [0],
+      uFront: [1],
+      uAround: [2],
+      uFrostPic: [3],
+      uAroundBox: [-66, -66, 516, 369],
+      uAroundScale: [0.3333333333333333],
+      uReach: [66],
+      uTextured: [1],
+      uRefract: [44],
+      uMag: [0],
+      uDisp: [0.12],
+      uBlurCenter: [0.35],
+      uBlurEdge: [2.2],
+      uBlurShift: [-1.7676547982373465],
+      uFrost: [0.6],
+      uBackSkip: [0],
+      uFrostBlur: [0],
+      uFrostMix: [1],
+      uRadial: [0, 0],
+      uBezel: [0, 0, 1, 0],
+      uBezelShine: [0],
+      uCssPx: [1.5],
+      uSize: [256, 158],
+      uRoom: [0, 0],
+      uUnit: [0.6666666666666666],
+      uDevicePx: [1.5],
+      uCenter: [192, 75],
+      uHalf: [182.30769230769232, 66.92307692307692],
+      uBand: [0],
+      uCorners: [66.17307692307692, 66.17307692307692, 66.17307692307692, 66.17307692307692],
+      uFieldCorners: [66.17307692307692, 66.17307692307692, 66.17307692307692, 66.17307692307692],
+      uBodyX: [0],
+      uDrop: [0, 0, 0],
+      uDropCount: [0],
+      uBlob: [0, 0, 0, 0],
+      uBlobShape: [0, 0],
+      uBlobNeck: [0, 0],
+      uBlobFade: [0, 0.5],
+      uBlobMat: [0, 0, 1.6, 0.35],
+      uBlobLine: [0, 0, 0, 1],
+      uBlobLook: [1, 1, 1, 1],
+      uBevel: [50.4],
+      uRim: [0.55],
+      uCaustic: [0.08],
+      uInner: [0.1],
+      uTopRefl: [0.3],
+      uTopBase: [0.02],
+      uRimWidth: [1],
+      uFresnel: [0.02],
+      uMirror: [1, 0.7, 38.28, 0.65],
+      uSoft: [66],
+      uSeen: [0.25, 0.35, 0.4, 1.8],
+      uBounce: [0.6, 1],
+      uFall: [1],
+      uUnder: [0.08, 0.24],
+      uBendCurve: [1.6],
+      uEdgeBand: [0.35],
+      uSaturation: [1],
+      uFrostEdge: [1],
+      uShadow: [0.066],
+      uShadowSoft: [20.4],
+      uShadowOffset: [11],
+      uShadowFlush: [0],
+      uSurface: [1, 1, 1],
+      uColor: [1, 1, 1],
+      uEdgeClear: [0.2],
+      uBorder: [1, 1, 1],
+      uBorderWidth: [0],
+      uOutline: [1, 1, 1, 0],
+      uOutlineWidth: [0],
+      uBorderAlpha: [1],
+      uLightDir: [0.9483236552061993, -0.31730465640509214],
+      uLightMix: [1],
+      uGlow: [0, 0, 0, 0],
+      uGlowHalo: [0, 0],
+      uGlowBlob: [1],
+      uLight: [0, 0, 1, 0],
+      uNearCount: [0],
+    },
+  },
+  pressed: {
+    pressed: true,
+    engine: {
+      uBack: [0],
+      uFront: [1],
+      uAround: [2],
+      uFrostPic: [3],
+      uAroundBox: [-66, -66, 519, 369],
+      uAroundScale: [0.3333333333333333],
+      uReach: [66],
+      uTextured: [1],
+      uRefract: [37],
+      uMag: [0],
+      uDisp: [0.12],
+      uBlurCenter: [0.35],
+      uBlurEdge: [2.2],
+      uBlurShift: [-1.7676547982373465],
+      uFrost: [0.6],
+      uBackSkip: [0],
+      uFrostBlur: [0],
+      uFrostMix: [1],
+      uRadial: [0, 0],
+      uBezel: [0, 0, 1, 0],
+      uBezelShine: [0],
+      uCssPx: [1.5],
+      uSize: [258, 158],
+      uRoom: [0, 0],
+      uUnit: [0.6666666666666666],
+      uDevicePx: [1.5],
+      uCenter: [193.5, 75],
+      uHalf: [189.14285714285717, 69.14285714285715],
+      uBand: [0],
+      uCorners: [68.39285714285715, 68.39285714285715, 68.39285714285715, 68.39285714285715],
+      uFieldCorners: [68.39285714285715, 68.39285714285715, 68.39285714285715, 68.39285714285715],
+      uBodyX: [0],
+      uDrop: [0, 0, 0],
+      uDropCount: [0],
+      uBlob: [0, 0, 0, 0],
+      uBlobShape: [0, 0],
+      uBlobNeck: [0, 0],
+      uBlobFade: [0, 0.5],
+      uBlobMat: [0, 0, 1.6, 0.35],
+      uBlobLine: [0, 0, 0, 1],
+      uBlobLook: [1, 1, 1, 1],
+      uBevel: [62],
+      uRim: [0.55],
+      uCaustic: [0.08],
+      uInner: [0.1],
+      uTopRefl: [0.3],
+      uTopBase: [0.02],
+      uRimWidth: [1],
+      uFresnel: [0.02],
+      uMirror: [1, 0.7, 38.28, 0.65],
+      uSoft: [66],
+      uSeen: [0.25, 0.35, 0.4, 1.8],
+      uBounce: [0.6, 1],
+      uFall: [1],
+      uUnder: [0.08, 0.24],
+      uBendCurve: [1.6],
+      uEdgeBand: [0.35],
+      uSaturation: [1],
+      uFrostEdge: [1],
+      uShadow: [0.12],
+      uShadowSoft: [34],
+      uShadowOffset: [22],
+      uShadowFlush: [0],
+      uSurface: [1, 1, 1],
+      uColor: [1, 1, 1],
+      uEdgeClear: [0.2],
+      uBorder: [1, 1, 1],
+      uBorderWidth: [0],
+      uOutline: [1, 1, 1, 0],
+      uOutlineWidth: [0],
+      uBorderAlpha: [1],
+      uLightDir: [0.9483236552061993, -0.31730465640509214],
+      uLightMix: [1],
+      uGlow: [42.8571537562779, -14.285703386579241, 558, 3.55],
+      uGlowHalo: [0, 0],
+      uGlowBlob: [1],
+      uLight: [45, -15, 270, 0.3],
+      uNearCount: [0],
+    },
+  },
+}
+
+/** The glass hovered (and pressed), stepped until it rests. */
+function settled(pressed: boolean): LookInput {
+  const motion = new Motion()
+  motion.hovered = true
+  if (pressed) {
+    motion.pressed = true
+    motion.flashAt(30, -10, { halfWidth: 125, halfHeight: 42, width: 240, height: 80 }, 1)
+    motion.lightAt(30, -10)
+  }
+  for (let i = 0; i < 600; i++) motion.step(1 / 60, 240, false)
+  const pose = poseOf(motion, bodyOf(motion, 240, 80), [1, 1, 1], { dx: 30, dy: -10, mix: 1 })
+  return { width: 240, height: 80, dpr: 1, radius: 9999, surface: [1, 1, 1], pose }
+}
+
+/** The uniforms of ours that differ from the engine's by 1e-4 or more, or have another length. */
+function offBy(ours: Record<string, Uniform>, engine: Record<string, readonly number[]>): string[] {
+  return Object.entries(engine)
+    .filter(([name, value]) => {
+      const mine = list(ours[name])
+      return mine.length !== value.length || value.some((v, i) => !(Math.abs((mine[i] ?? Number.NaN) - v) < 1e-4))
+    })
+    .map(([name]) => name)
+}
+
 function list(value: Uniform | readonly number[] | undefined): number[] {
   return typeof value === 'number' ? [value] : [...(value ?? [])]
 }
@@ -443,6 +643,15 @@ function rounded(
 }
 
 describe('lookUniforms', () => {
+  it.each(Object.entries(SETTLED))(
+    "gives the shader what Liquid Glass UI's engine gives its button glass, settled: %s",
+    (_, { pressed, engine }) => {
+      // Within 1e-4: the engine does not draw the frame on which its last spring snaps onto its
+      // target (nothing it shows moves by a pixel), so what it last sent is a hair short of it.
+      expect(offBy(lookUniforms(settled(pressed)), engine)).toEqual([])
+    },
+  )
+
   it.each(Object.entries({ ...FIXTURES, ...CLEAR }))(
     "gives the shader what Liquid Glass UI's engine gives its button glass: %s",
     (_, { input, engine }) => {

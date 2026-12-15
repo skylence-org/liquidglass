@@ -22,7 +22,7 @@ createRoot(document.getElementById('root')!).render(
       className={'absolute ' + (params.get('r') ? 'rounded-[' + params.get('r') + 'px]' : 'rounded-full')}
       style={{ left: x, top: y, width: Number(params.get('w') ?? 240), height: Number(params.get('h') ?? 80) }}
     >
-      <GlassLayer />
+      <GlassLayer pull={params.get('pull') !== '0'} />
     </div>
   </div>,
 )
