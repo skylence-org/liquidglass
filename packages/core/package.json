@@ -15,7 +15,7 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": {
-      "source": "./src/index.ts",
+      "@liquidglass/source": "./src/index.ts",
       "default": "./dist/index.mjs"
     },
     "./glass.css": "./glass.css",

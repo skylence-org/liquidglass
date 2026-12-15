@@ -138,7 +138,7 @@ test.describe('the svg tier', () => {
     expect(meanDifference(middleFlat, middleBent)).toBeLessThan(2)
   })
 
-  test('never shifts the middle, not even on the first frame or right after a resize', async ({ page }) => {
+  test('never shifts the middle, also right after creating and right after a resize', async ({ page }) => {
     await mount(page)
     const box = await page.locator('#glass').boundingBox()
     if (box === null) throw new Error('the glass has no box')

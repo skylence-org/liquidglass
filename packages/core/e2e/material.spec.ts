@@ -69,6 +69,16 @@ test.describe('with scripts turned off', () => {
 })
 
 test.describe('your styles win over the defaults', () => {
+  test('a cascade layer of your own wins when it comes after components', async ({ page }) => {
+    await mount(page, { before: '@layer components, app; @layer app { .user-round { border-radius: 4px } }' })
+    expect(await read(page, '#user', 'border-radius')).toBe('4px')
+  })
+
+  test('a cascade layer of your own declared before the kit loses to it (documented)', async ({ page }) => {
+    await mount(page, { before: '@layer app { .user-round { border-radius: 4px } }' })
+    expect(await read(page, '#user', 'border-radius')).toBe('24px')
+  })
+
   for (const order of ['before', 'after'] as const) {
     test(`an unlayered class, loaded ${order} the kit`, async ({ page }) => {
       await mount(page, { [order]: USER })

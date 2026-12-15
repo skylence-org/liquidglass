@@ -43,10 +43,10 @@ export default defineConfig({
       },
     ],
   },
-  // Packages import each other from source (the `source` export condition), so tests and type
+  // Packages import each other from source (the `@liquidglass/source` export condition), so tests and type
   // checks work on a fresh clone, before anything is built.
   resolve: {
-    conditions: ['source', 'module', 'browser', 'development|production'],
+    conditions: ['@liquidglass/source', 'module', 'browser', 'development|production'],
   },
   test: {
     projects: [

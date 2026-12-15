@@ -33,6 +33,9 @@ let ids = 0
  * `data-glass`); this adds what CSS cannot do alone: refraction at the rim where the browser
  * draws SVG backdrop filters, kept in step with the element's size and corner radius and dropped
  * while the user asks for reduced transparency, more contrast or forced colours.
+ *
+ * There is one glass per element: calling it again on the same element returns the glass it
+ * already has, and the options of that later call are ignored.
  */
 export function createGlass(element: HTMLElement, options: GlassOptions = {}): Glass {
   const existing = glasses.get(element)

@@ -1,5 +1,5 @@
 import { createElement, StrictMode, type ReactNode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
@@ -44,6 +44,22 @@ describe('Glass', () => {
     const html = renderToString(createElement(Glass, { className: 'card' }, 'Hello'))
     expect(html).toContain('data-glass=""')
     expect(html).not.toContain('data-glass-tier')
+  })
+
+  it('hydrates the server markup without a mismatch, then adds the tier', async () => {
+    const element = createElement(Glass, { id: 'h' }, 'Hello')
+    host = document.createElement('div')
+    host.innerHTML = renderToString(element)
+    document.body.append(host)
+    const errors: unknown[] = []
+    root = hydrateRoot(host, element, {
+      onRecoverableError: (error) => {
+        errors.push(error)
+      },
+    })
+    await settle()
+    expect(errors).toEqual([])
+    expect(host.querySelector<HTMLElement>('#h')?.dataset['glassTier']).toBe('svg')
   })
 
   it('adds the refraction tier after mounting, and takes it off on unmount', async () => {

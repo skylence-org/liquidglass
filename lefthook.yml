@@ -30,4 +30,6 @@ pre-push:
     - name: check
       run: npx --no vp check --deny-warnings
     - name: test
-      run: npx --no vp test
+      # Unit tests only: the browser tests need Playwright's browsers, which a fresh clone does not
+      # have. CI runs them, and so does `npm run test:browser`.
+      run: npx --no vp test --project unit
