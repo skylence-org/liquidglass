@@ -1,4 +1,4 @@
-import { createGlass, type BackdropSource, type GlassOptions } from '@liquidglass/core'
+import { createGlass, type BackdropSource, type GlassOptions } from '@skylence-ai/liquidglass'
 import {
   useCallback,
   useEffect,
@@ -26,7 +26,7 @@ function sourceOf(backdrop: GlassProps['backdrop']): BackdropSource | undefined 
 }
 
 /**
- * A div of glass. The material comes from `@liquidglass/core/glass.css` (import it once); this
+ * A div of glass. The material comes from `@skylence-ai/liquidglass/glass.css` (import it once); this
  * adds refraction where the browser draws it. That happens in an effect, after hydration, so the
  * server and the client render the same markup: `data-glass` only, never a tier.
  */
