@@ -46,6 +46,11 @@ describe('contentRect', () => {
 })
 
 describe('parsePosition', () => {
+  it('reads the calc() that a keyword with an offset computes to', () => {
+    expect(parsePosition('calc(100% - 10px) 80%', 200, 100)).toEqual([190, 80])
+    expect(parsePosition('calc(100% - 10px) 30px', -200, 0)).toEqual([-210, 30])
+  })
+
   it('reads pixels, percentages and keywords', () => {
     expect(parsePosition('10px 20px', 100, 100)).toEqual([10, 20])
     expect(parsePosition('25% 75%', 100, 40)).toEqual([25, 30])
@@ -55,9 +60,10 @@ describe('parsePosition', () => {
 })
 
 describe('textureWindow', () => {
+  const content = { x: 0, y: 50, width: 400, height: 200 }
+
   it('places the glass in texture coordinates of the content', () => {
-    const content = { x: 0, y: 50, width: 400, height: 200 }
-    expect(textureWindow({ x: 100, y: 100, width: 100, height: 50 }, content)).toEqual({
+    expect(textureWindow({ x: 100, y: 100, width: 100, height: 50 }, box, content)?.window).toEqual({
       x: 0.25,
       y: 0.25,
       width: 0.25,
@@ -65,8 +71,16 @@ describe('textureWindow', () => {
     })
   })
 
-  it('goes outside 0 to 1 where the glass passes the edge', () => {
-    const window = textureWindow({ x: -50, y: 50, width: 100, height: 100 }, { x: 0, y: 50, width: 400, height: 200 })
-    expect(window.x).toBeLessThan(0)
+  it('knows the part a box crops away is not on screen', () => {
+    // The content runs from x 0 to 400, but the box shows only 100 to 300.
+    const result = textureWindow({ x: 50, y: 100, width: 100, height: 50 }, box, content)
+    expect(result?.window.x).toBe(0.125)
+    expect(result?.visible).toEqual({ x: 0.25, y: 0, width: 0.5, height: 1 })
+  })
+
+  it('has nothing to read while the box or the content has no size', () => {
+    const glass = { x: 0, y: 0, width: 10, height: 10 }
+    expect(textureWindow(glass, { x: 0, y: 0, width: 0, height: 0 }, content)).toBeNull()
+    expect(textureWindow(glass, box, { x: 0, y: 0, width: 0, height: 10 })).toBeNull()
   })
 })

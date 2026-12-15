@@ -31,33 +31,69 @@ function fittedSize(box: Size, natural: Size, fit: string): Size {
 
 /**
  * A computed `object-position` as an offset from the box's top left corner, given the free space
- * along each axis (negative when the content is larger than the box). Takes the two-value forms
- * browsers compute: lengths in px, percentages and the keywords.
+ * along each axis (negative when the content is larger than the box). Browsers compute two values,
+ * each a length, a percentage or a `calc()` of both (`right 10px` computes to
+ * `calc(100% - 10px)`); keywords are read too.
  */
 export function parsePosition(value: string, freeX: number, freeY: number): [number, number] {
-  const [first = '50%', second = '50%'] = value.trim().split(/\s+/u)
+  const [first = '50%', second = '50%'] = splitTopLevel(value.trim())
   return [offset(first, freeX, 'left', 'right'), offset(second, freeY, 'top', 'bottom')]
+}
+
+/** Splits on whitespace that is not inside parentheses. */
+function splitTopLevel(value: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let current = ''
+  for (const char of value) {
+    if (char === '(') depth++
+    if (char === ')') depth--
+    if (/\s/u.test(char) && depth === 0) {
+      if (current !== '') parts.push(current)
+      current = ''
+    } else current += char
+  }
+  if (current !== '') parts.push(current)
+  return parts
 }
 
 function offset(token: string, free: number, start: string, end: string): number {
   if (token === start) return 0
   if (token === end) return free
   if (token === 'center') return free / 2
-  if (token.endsWith('%')) return (free * Number(token.slice(0, -1))) / 100
-  const length = Number(token.replace(/px$/u, ''))
-  return Number.isFinite(length) ? length : free / 2
+  const inner = token.startsWith('calc(') && token.endsWith(')') ? token.slice(5, -1) : token
+  let total = 0
+  let terms = 0
+  for (const [, sign, number, unit] of inner.matchAll(/([+-]?)\s*([\d.]+)(%|px)?/gu)) {
+    const magnitude = Number(number) * (sign === '-' ? -1 : 1)
+    total += unit === '%' ? (free * magnitude) / 100 : magnitude
+    terms++
+  }
+  return terms === 0 ? free / 2 : total
+}
+
+/** A rectangle in texture coordinates of the content: 0 to 1 across it. */
+export function inTexture(rect: Box, content: Box): Box {
+  return {
+    x: (rect.x - content.x) / content.width,
+    y: (rect.y - content.y) / content.height,
+    width: rect.width / content.width,
+    height: rect.height / content.height,
+  }
 }
 
 /**
- * The part of the content behind the glass, as texture coordinates (0 to 1 across the content):
- * where the glass's top left corner falls, and how much of the content one glass width and height
- * span. Coordinates outside 0 to 1 are glass beyond the backdrop's edge.
+ * What the glass needs to read the backdrop: `window`, the glass in texture coordinates of the
+ * content, and `visible`, the part of the content that is actually on screen (the content cropped
+ * by its box, as `cover` and `none` crop it). Glass outside `visible` shows no backdrop. Null
+ * while there is nothing to read (a box or a content of no size).
  */
-export function textureWindow(glass: Box, content: Box): Box {
-  return {
-    x: (glass.x - content.x) / content.width,
-    y: (glass.y - content.y) / content.height,
-    width: glass.width / content.width,
-    height: glass.height / content.height,
-  }
+export function textureWindow(glass: Box, box: Box, content: Box): { window: Box; visible: Box } | null {
+  if (content.width <= 0 || content.height <= 0 || box.width <= 0 || box.height <= 0) return null
+  const left = Math.max(box.x, content.x)
+  const top = Math.max(box.y, content.y)
+  const right = Math.min(box.x + box.width, content.x + content.width)
+  const bottom = Math.min(box.y + box.height, content.y + content.height)
+  const visible = { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
+  return { window: inTexture(glass, content), visible: inTexture(visible, content) }
 }

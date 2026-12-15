@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -9,7 +9,8 @@ import { defineConfig, devices } from '@playwright/test'
  * profile, and macOS denies it that folder; Firefox then says "Could not find profile folder" and
  * exits. An empty stand-in home folder avoids it (microsoft/playwright#42768).
  */
-const firefoxHome = process.platform === 'darwin' ? mkdtempSync(join(tmpdir(), 'pw-firefox-home-')) : undefined
+const firefoxHome = process.platform === 'darwin' ? join(tmpdir(), 'liquidglass-firefox-home') : undefined
+if (firefoxHome !== undefined) mkdirSync(firefoxHome, { recursive: true })
 
 /**
  * Browser tests: every package's `e2e` folder, in the three engines.
