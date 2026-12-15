@@ -209,6 +209,8 @@ async function edge(page: Page, y: number, from: number, to: number): Promise<nu
 }
 
 test('interactive glass swells under a hover and a press, lights up, and comes back to rest', async ({ page }) => {
+  // It steps hover, press and rest frame by frame; CI's software GL draws each one slowly.
+  test.setTimeout(60_000)
   await mount(page, { glass: [80, 160, 240, 80] })
   await glass(page, ['glass'])
   const rest = await canvasStyle(page, 'glass')
