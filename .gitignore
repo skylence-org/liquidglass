@@ -11,3 +11,5 @@ lefthook-local.yml
 .skybox
 test-results
 playwright-report
+# Vitest browser mode failure screenshots
+.vitest
