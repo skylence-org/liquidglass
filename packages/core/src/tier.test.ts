@@ -18,9 +18,10 @@ describe('detectGlassTier', () => {
   })
 
   it('stays on css when the user asks for reduced transparency or more contrast', () => {
-    const document = documentWith(() => ({ getExtension: () => null }))
+    const createElement = vi.fn<() => never>()
+    const document = { createElement } as unknown as NonNullable<GlassEnvironment['document']>
     expect(detectGlassTier({ document, matchMedia: () => ({ matches: true }) })).toBe('css')
-    expect(document.createElement).not.toHaveBeenCalled()
+    expect(createElement).not.toHaveBeenCalled()
   })
 
   it('stays on css when no WebGL2 context can be made', () => {
