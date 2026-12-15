@@ -48,4 +48,7 @@ jobs:
       # The browser tests load the built package (dist), as a user's page would.
       - run: npm run build
       - run: npx --no vp test --project browser
-      - run: npx --no playwright test
+      # Firefox runs with a window inside a virtual display: headless it has no WebGL here.
+      - run: xvfb-run --auto-servernum npx --no playwright test
+        env:
+          PW_FIREFOX_HEADED: '1'

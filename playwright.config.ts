@@ -1,4 +1,15 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { defineConfig, devices } from '@playwright/test'
+
+/**
+ * On macOS 27, Playwright's Firefox reads ~/Library/Application Support/Firefox before its own
+ * profile, and macOS denies it that folder; Firefox then says "Could not find profile folder" and
+ * exits. An empty stand-in home folder avoids it (microsoft/playwright#42768).
+ */
+const firefoxHome = process.platform === 'darwin' ? mkdtempSync(join(tmpdir(), 'pw-firefox-home-')) : undefined
 
 /**
  * Browser tests: every package's `e2e` folder, in the three engines.
@@ -6,6 +17,9 @@ import { defineConfig, devices } from '@playwright/test'
  * Playwright Test runs beside Vitest (vp test) on purpose: these tests need pages with scripts
  * turned off and media features emulated per test, which Vitest's browser mode cannot do because
  * it runs the tests inside the page.
+ *
+ * Headless Firefox on a GPU-less Linux runner has no WebGL; with a window under a virtual display
+ * (CI sets PW_FIREFOX_HEADED=1 and runs the tests in xvfb-run) it gets WebGL2 from Mesa.
  */
 export default defineConfig({
   testMatch: '**/e2e/**/*.spec.ts',
@@ -16,8 +30,8 @@ export default defineConfig({
       name: 'firefox',
       use: {
         ...devices['Desktop Firefox'],
-        // Headless Firefox on a GPU-less runner turns WebGL off; this probe checks whether forcing it helps.
-        launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.enable-webgl2': true } },
+        headless: process.env['PW_FIREFOX_HEADED'] !== '1',
+        launchOptions: firefoxHome === undefined ? {} : { env: { ...process.env, CFFIXED_USER_HOME: firefoxHome } },
       },
     },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },

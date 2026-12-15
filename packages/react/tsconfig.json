@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "types": [],
     "jsx": "react-jsx",
     "isolatedDeclarations": true,
     "declaration": true
