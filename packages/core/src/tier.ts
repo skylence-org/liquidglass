@@ -1,32 +1,43 @@
 /**
- * How a glass surface is drawn. `css` is the floor every browser gets: a frosted panel from
- * plain CSS, painted before any script runs. `webgl2` adds refraction on top of it.
+ * How a glass surface is drawn. `css` is the floor every browser gets: the frosted material
+ * from glass.css, painted before any script runs. `svg` adds refraction at the rim through an
+ * SVG displacement filter in `backdrop-filter`, which only Chromium draws.
  */
-export type GlassTier = 'css' | 'webgl2'
+export type GlassTier = 'css' | 'svg'
 
 /** The parts of the browser the check reads. Pass your own to test it, or to check another window. */
 export type GlassEnvironment = {
-  document?: Pick<Document, 'createElement'> | undefined
+  document?: unknown
   matchMedia?: ((query: string) => Pick<MediaQueryList, 'matches'>) | undefined
+  CSS?: { supports(property: string, value: string): boolean } | undefined
+}
+
+/** Preferences under which the glass stays plain: the material turns opaque, or system colours take over. */
+export const PLAIN_QUERY = '(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)'
+
+/**
+ * The best tier this environment draws. It stays on `css` during server rendering (no document),
+ * when the user asks for reduced transparency, more contrast or forced colours, and when the
+ * browser cannot apply an SVG filter as a backdrop filter.
+ */
+export function detectGlassTier(env: GlassEnvironment = globalThis): GlassTier {
+  if (env.document === undefined) return 'css'
+  if (env.matchMedia?.(PLAIN_QUERY).matches === true) return 'css'
+  return supportsSvgBackdrop(env) ? 'svg' : 'css'
 }
 
 /**
- * The best tier this environment supports. It stays on `css` during server rendering (no
- * document), when the user asks for reduced transparency or more contrast, and when a WebGL2
- * context cannot be created. The context made for the test is released straight away: a page
- * may only hold a limited number of them.
+ * Whether the browser draws an SVG filter as a backdrop filter. WebKit and Gecko accept the syntax
+ * too, but neither is known to draw it, and a filter list they cannot draw may take the blur down
+ * with it. So the check also asks for features of those engines (`-webkit-backdrop-filter` in
+ * WebKit, `-moz-appearance` in Gecko) and keeps them on the blur that works.
  */
-export function detectGlassTier(env: GlassEnvironment = globalThis): GlassTier {
-  const { document, matchMedia } = env
-  if (!document) return 'css'
-  if (matchMedia?.('(prefers-reduced-transparency: reduce), (prefers-contrast: more)').matches === true) return 'css'
-  let gl: WebGL2RenderingContext | null = null
-  try {
-    gl = document.createElement('canvas').getContext('webgl2')
-  } catch {
-    return 'css'
-  }
-  if (!gl) return 'css'
-  gl.getExtension('WEBGL_lose_context')?.loseContext()
-  return 'webgl2'
+export function supportsSvgBackdrop(env: GlassEnvironment): boolean {
+  const css = env.CSS
+  if (css === undefined) return false
+  return (
+    css.supports('backdrop-filter', 'url(#liquidglass)') &&
+    !css.supports('-webkit-backdrop-filter', 'none') &&
+    !css.supports('-moz-appearance', 'none')
+  )
 }

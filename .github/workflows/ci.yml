@@ -30,5 +30,22 @@ jobs:
       # --ignore-scripts skips the lefthook prepare step: CI needs no git hooks.
       - run: npm ci --ignore-scripts
       - run: npx --no vp check --deny-warnings
-      - run: npx --no vp test
+      - run: npx --no vp test --project unit
       - run: npm run build
+
+  browser:
+    name: Browser tests (Chromium, Firefox, WebKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx --no playwright install --with-deps chromium firefox webkit
+      # The browser tests load the built package (dist), as a user's page would.
+      - run: npm run build
+      - run: npx --no vp test --project browser
+      - run: npx --no playwright test

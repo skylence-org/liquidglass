@@ -9,3 +9,5 @@ coverage
 # Personal, uncommitted lefthook overrides
 lefthook-local.yml
 .skybox
+test-results
+playwright-report
