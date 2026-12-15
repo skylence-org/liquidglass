@@ -30,6 +30,15 @@ export type GlassOptions = {
   backdrop?: BackdropSource | undefined
   /** Upload and redraw the backdrop on every frame, for a canvas that changes. Default false. */
   live?: boolean
+  /**
+   * On the webgl2 tier, answer the pointer as Liquid Glass UI's buttons do: swell under the mouse
+   * (width and height wobbling), grow more under a press, let light in where a press lands and
+   * lighten under it while it is held, and lean the rim light towards the mouse. Space and Enter
+   * light the glass in the focused element. The glass's CSS `scale` is set while it swells. Under
+   * reduced motion it neither swells nor flashes, and the light under a press comes and goes at
+   * once. Default false: the glass stays still.
+   */
+  interactive?: boolean
   /** The highest tier to use. Default webgl2 (with a backdrop), else svg. */
   tier?: GlassTier
 }
@@ -129,6 +138,7 @@ class GlassView implements Glass {
         refraction: this.#settings.ownRefraction,
         tint: this.#settings.tint,
         live: this.#settings.live === true,
+        interactive: this.#settings.interactive === true,
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()

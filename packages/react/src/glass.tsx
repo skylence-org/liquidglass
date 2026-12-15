@@ -30,7 +30,17 @@ function sourceOf(backdrop: GlassProps['backdrop']): BackdropSource | undefined 
  * adds refraction where the browser draws it. That happens in an effect, after hydration, so the
  * server and the client render the same markup: `data-glass` only, never a tier.
  */
-export function Glass({ refraction, bevel, tint, backdrop, live, tier, ref, ...props }: GlassProps): ReactElement {
+export function Glass({
+  refraction,
+  bevel,
+  tint,
+  backdrop,
+  live,
+  interactive,
+  tier,
+  ref,
+  ...props
+}: GlassProps): ReactElement {
   const element = useRef<HTMLDivElement | null>(null)
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -53,12 +63,13 @@ export function Glass({ refraction, bevel, tint, backdrop, live, tier, ref, ...p
             ...(tint === undefined ? {} : { tint }),
             ...(source === undefined ? {} : { backdrop: source }),
             ...(live === undefined ? {} : { live }),
+            ...(interactive === undefined ? {} : { interactive }),
             ...(tier === undefined ? {} : { tier }),
           })
     return () => {
       glass?.destroy()
     }
-  }, [refraction, bevel, tint, backdrop, live, tier])
+  }, [refraction, bevel, tint, backdrop, live, interactive, tier])
 
   return <div data-glass="" {...props} ref={setRef} />
 }

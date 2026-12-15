@@ -2,7 +2,9 @@
  * The WebGL2 renderer behind the webgl2 tier: one context for every glass of a page (browsers keep
  * about 16 per page, and the app may want its own), drawing each glass into the glass's own 2D
  * canvas. Each backdrop is uploaded once, and again only when it changes. Per glass, the part of
- * it under the glass is drawn into a picture the glass's size, which the glass shader reads.
+ * it under the glass is drawn into a picture the glass's size, which the glass shader reads. The
+ * pictures are kept by size, so glasses of different sizes drawn on one frame (or glass that
+ * swells) do not make new ones on every frame, and the context's canvas only ever grows.
  */
 
 import { FRAGMENT } from './glass-shader.ts'
@@ -26,6 +28,9 @@ type Program = { program: WebGLProgram; uniforms: Map<string, WebGLUniformLocati
 type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; width: number; height: number }
 type Uploaded = { texture: WebGLTexture; fresh: boolean }
 
+/** How many pictures of each kind are kept, by size: enough for a few glasses swelling at once. */
+const KEPT = 8
+
 export class Renderer {
   readonly canvas: HTMLCanvasElement
   readonly #gl: WebGL2RenderingContext
@@ -33,8 +38,8 @@ export class Renderer {
   #glass: Program | null = null
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
-  #back: Target | null = null
-  #around: Target | null = null
+  #back = new Map<string, Target>()
+  #around = new Map<string, Target>()
   #sources = new WeakMap<BackdropSource, Uploaded>()
   #lost = false
   readonly #listeners = new Set<(lost: boolean) => void>()
@@ -87,20 +92,20 @@ export class Renderer {
     if (!(uploaded instanceof WebGLTexture)) return uploaded
     const [width, height] = deviceSize(job.look)
     const [aw, ah] = aroundSize(job.look)
-    this.#back = this.#ensure(this.#back, width, height)
-    this.#around = this.#ensure(this.#around, aw, ah)
-    if (this.#back === null || this.#around === null) return 'failed'
+    const back = this.#target(this.#back, width, height)
+    const around = this.#target(this.#around, aw, ah)
+    if (back === null || around === null) return 'failed'
     this.#gl.bindVertexArray(this.#quad)
-    this.#picture(uploaded, job.back, this.#back, job.look.dpr)
-    this.#picture(uploaded, job.around, this.#around, AROUND_SCALE)
-    if (this.canvas.width !== width || this.canvas.height !== height) {
-      this.canvas.width = width
-      this.canvas.height = height
-    }
+    this.#picture(uploaded, job.back, back, job.look.dpr)
+    this.#picture(uploaded, job.around, around, AROUND_SCALE)
+    // The glass is drawn into the canvas's lower left corner (the viewport's origin): a canvas that
+    // changed size for each glass would be given a new drawing buffer every time.
+    if (this.canvas.width < width) this.canvas.width = width
+    if (this.canvas.height < height) this.canvas.height = height
     this.#use(this.#glass, lookUniforms(job.look))
-    this.#bind(0, this.#back.texture)
+    this.#bind(0, back.texture)
     if (this.#blank !== null) this.#bind(1, this.#blank)
-    this.#bind(2, this.#around.texture)
+    this.#bind(2, around.texture)
     if (this.#blank !== null) this.#bind(3, this.#blank)
     this.#pass(null, width, height)
     return copy(this.canvas, target, width, height)
@@ -116,8 +121,9 @@ export class Renderer {
     const gl = this.#gl
     this.#blit = program(gl, BLIT)
     this.#glass = program(gl, FRAGMENT)
-    this.#back = null
-    this.#around = null
+    // (The context's objects went with it: nothing to delete.)
+    this.#back.clear()
+    this.#around.clear()
     this.#sources = new WeakMap()
     this.#blank = makeTexture(gl, false)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
@@ -168,13 +174,24 @@ export class Renderer {
     this.#gl.generateMipmap(this.#gl.TEXTURE_2D)
   }
 
-  /** A picture exactly this size, which the shader assumes: the one there, or a new one. */
-  #ensure(current: Target | null, width: number, height: number): Target | null {
+  /**
+   * A picture exactly this size, which the shader assumes: one kept from before, or a new one. The
+   * one used longest ago goes once more than KEPT are kept.
+   */
+  #target(kept: Map<string, Target>, width: number, height: number): Target | null {
     const gl = this.#gl
-    if (current?.width === width && current.height === height) return current
-    if (current !== null) {
-      gl.deleteTexture(current.texture)
-      gl.deleteFramebuffer(current.framebuffer)
+    const key = `${width}x${height}`
+    const found = kept.get(key)
+    if (found !== undefined) {
+      kept.delete(key)
+      kept.set(key, found)
+      return found
+    }
+    for (const [old, target] of kept) {
+      if (kept.size < KEPT) break
+      gl.deleteTexture(target.texture)
+      gl.deleteFramebuffer(target.framebuffer)
+      kept.delete(old)
     }
     const made = makeTexture(gl, true)
     const framebuffer = gl.createFramebuffer()
@@ -182,7 +199,9 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made, 0)
-    return { texture: made, framebuffer, width, height }
+    const target = { texture: made, framebuffer, width, height }
+    kept.set(key, target)
+    return target
   }
 
   #use(p: Program, values: Record<string, Uniform>): void {
@@ -222,7 +241,8 @@ function copy(from: HTMLCanvasElement, target: HTMLCanvasElement, width: number,
   const ctx = target.getContext('2d')
   if (ctx === null) return 'lost'
   ctx.clearRect(0, 0, width, height)
-  ctx.drawImage(from, 0, 0)
+  // The glass is in the lower left corner of the context's canvas.
+  ctx.drawImage(from, 0, from.height - height, width, height, 0, 0, width, height)
   return 'drawn'
 }
 

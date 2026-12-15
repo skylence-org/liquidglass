@@ -145,6 +145,28 @@ describe('Glass', () => {
     scene.remove()
   })
 
+  it('passes interactive on to the glass, which then swells under the mouse', async () => {
+    const scene = document.createElement('canvas')
+    scene.width = 200
+    scene.height = 200
+    scene.style.cssText = 'position:absolute;left:0;top:0;width:200px;height:200px'
+    fill(scene, '#00ff00')
+    document.body.append(scene)
+    const style = { position: 'absolute', left: 20, top: 20, width: 120, height: 40 } as const
+    const container = await render(createElement(Glass, { id: 'i', backdrop: scene, interactive: true, style }))
+    const glass = container.querySelector<HTMLElement>('#i')
+    await settle()
+    expect(glass?.dataset['glassTier']).toBe('webgl2')
+    expect(glass?.hasAttribute('interactive')).toBe(false)
+    expect(glass?.style.scale).toBe('')
+    glass?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 300)
+    })
+    expect(Number(glass?.style.scale)).toBeGreaterThan(1)
+    scene.remove()
+  })
+
   it('reads a ref to a sibling backdrop once it is set, with no re-render', async () => {
     const container = await render(createElement(Hero))
     await settle()
