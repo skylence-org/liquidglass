@@ -11,7 +11,9 @@ export default defineConfig({
     printWidth: 120,
   },
   lint: {
-    ignorePatterns: ignored,
+    // The reference tools are one-off comparison scripts and a harness around another project's
+    // code (tools/reference/README.md): they are formatted, not held to the library's lint.
+    ignorePatterns: [...ignored, 'tools/reference/**'],
     plugins: ['typescript', 'unicorn', 'oxc', 'import'],
     // Everything in these groups fails the check. `style` stays off (Oxfmt owns style) and
     // `restriction` and `nursery` are opt-in per rule.

@@ -1,0 +1,33 @@
+# Comparing with Liquid Glass UI
+
+How the webgl2 tier was matched to Liquid Glass UI's button glass, and how to check it again.
+
+`harness/` is a small Vite app that draws Liquid Glass UI's own glass over the four-colour scene
+the tests use. It needs the kit's files, which are not in this repository: copy them from
+[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) at
+`ce60ac1563d41a28db965233eeb793e6608b7774` (MIT):
+
+```sh
+cd tools/reference/harness
+mkdir -p src/kit
+for f in engine.ts dom-snapshot.ts glass-layer.tsx glass-card.tsx; do
+  curl -fsSL "https://raw.githubusercontent.com/bilalgursen/liquid-glass/ce60ac1563d41a28db965233eeb793e6608b7774/src/components/liquid-glass/$f" -o "src/kit/$f"
+done
+npm init -y && npm i vite@8 @vitejs/plugin-react react@19 react-dom@19 tailwindcss @tailwindcss/vite
+npx vite   # http://localhost:5199
+```
+
+Pages: `/` is their Card, `/button.html` their button glass (`?w=`, `?h=`, `?r=` for size and corner
+radius, `?x=`, `?y=` for its place, `?bg=` for the page colour). Their glass only sees content laid
+out in the page's flow, so the scene is four squares in flow.
+
+The scripts run in Playwright's Chromium at an 800 × 600 window:
+
+- `node shot.mjs <url> <out.png> [dpr] [light|dark]` takes a 420 × 420 screenshot.
+- `node px.mjs <a.png> [b.png]` prints sample pixels, and with two pictures the difference (max,
+  mean, pixels more than 2 apart).
+- `node dump.mjs <url> <out.json> [dpr]` records every uniform the page sends to its shaders, by
+  name. That is where `src/look.ts` and the fixtures in `look.test.ts` come from.
+
+Ours is the same scene with `createGlass(element, { backdrop: canvas })`; see
+`packages/core/e2e/reference.spec.ts`, which keeps the result.
