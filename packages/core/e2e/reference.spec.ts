@@ -23,12 +23,15 @@ const page = (
   createGlass(document.getElementById('glass'), { backdrop: document.getElementById('scene') })
 </script></body></html>`
 
-async function difference(p: Page, reference: string): Promise<{ max: number; mean: number }> {
+/** How far our picture is from the reference, over the glass's canvas (the glass and the room around it). */
+async function difference(p: Page, reference: string, x: number, y: number): Promise<{ max: number; mean: number }> {
   await p.waitForFunction(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'] === 'webgl2')
   const shot = await p.screenshot({ clip: { x: 0, y: 0, width: 420, height: 420 } })
+  // 240 × 80 glass: 8 px beside it, 10 above and 68 below (its shadow), cut to the picture.
+  const box = [x - 8, y - 10, Math.min(x + 248, 420), Math.min(y + 148, 420)] as const
   const expected = readFileSync(new URL(`reference/${reference}`, import.meta.url))
   return p.evaluate(
-    async ([a, b]) => {
+    async ([a, b, [left, top, right, bottom]]) => {
       // It runs in the page, so it is written inside what page.evaluate sends there.
       // oxlint-disable-next-line unicorn/consistent-function-scoping
       const load = async (bytes: readonly number[]): Promise<ImageData> => {
@@ -38,18 +41,24 @@ async function difference(p: Page, reference: string): Promise<{ max: number; me
         ctx?.drawImage(image, 0, 0)
         return ctx?.getImageData(0, 0, image.width, image.height) ?? new ImageData(1, 1)
       }
-      const [x, y] = await Promise.all([load(a), load(b)])
+      const [ours, theirs] = await Promise.all([load(a), load(b)])
       let max = 0
       let sum = 0
-      for (let i = 0; i < x.data.length; i++) {
-        if (i % 4 === 3) continue
-        const d = Math.abs((x.data[i] ?? 0) - (y.data[i] ?? 0))
-        max = Math.max(max, d)
-        sum += d
+      let count = 0
+      for (let row = top; row < bottom; row++) {
+        for (let column = left; column < right; column++) {
+          for (let channel = 0; channel < 3; channel++) {
+            const i = (row * ours.width + column) * 4 + channel
+            const d = Math.abs((ours.data[i] ?? 0) - (theirs.data[i] ?? 0))
+            max = Math.max(max, d)
+            sum += d
+            count++
+          }
+        }
       }
-      return { max, mean: sum / ((x.data.length / 4) * 3) }
+      return { max, mean: sum / count }
     },
-    [[...shot], [...expected]] as const,
+    [[...shot], [...expected], box] as const,
   )
 }
 
@@ -68,9 +77,11 @@ for (const [name, background, x, y] of [
     )
     await p.route(`${ORIGIN}/`, (route) => route.fulfill({ contentType: 'text/html', body: page(background, x, y) }))
     await p.goto(`${ORIGIN}/`)
-    const { max, mean } = await difference(p, name)
-    // Identical on the machine they were taken on; GPUs round a little differently.
-    expect(mean).toBeLessThan(0.5)
+    const { max, mean } = await difference(p, name, x, y)
+    console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
+    // Identical on the machine they were taken on (0 and 0.004); GPUs round a little differently.
+    // A top reflection 0.05 weaker gives 0.15 and 0.36.
+    expect(mean).toBeLessThan(0.1)
     expect(max).toBeLessThanOrEqual(8)
   })
 }

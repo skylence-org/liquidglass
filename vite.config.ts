@@ -39,6 +39,8 @@ export default defineConfig({
           'typescript/no-unsafe-type-assertion': 'off',
           // A describe block holds its tests: its length is the number of tests, not complexity.
           'eslint/max-lines-per-function': 'off',
+          // Recorded fixtures make a test file long without making it complex.
+          'eslint/max-lines': 'off',
         },
       },
       {

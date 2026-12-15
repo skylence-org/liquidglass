@@ -187,21 +187,40 @@ function place(canvas: HTMLCanvasElement, element: HTMLElement, room: { x: numbe
 /** The colour the glass sits on: the first ancestor with a painted background, else the page's. */
 function surfaceOf(from: Element | null, view: Window): Rgb {
   for (let at = from; at !== null; at = at.parentElement) {
-    const colour = rgbOf(view.getComputedStyle(at).backgroundColor)
+    const colour = resolve(view.getComputedStyle(at).backgroundColor, view.document)
     if (colour !== null) return colour
   }
   return view.getComputedStyle(view.document.documentElement).colorScheme.includes('dark') ? [0, 0, 0] : [1, 1, 1]
 }
 
-/** A computed colour that is painted (not transparent), as 0 to 1. */
-function rgbOf(value: string): Rgb | null {
-  const parts = /rgba?\(([^)]+)\)/u
-    .exec(value)?.[1]
-    ?.split(/[\s,/]+/u)
-    .filter((part) => part !== '')
-    .map(Number)
-  if (parts === undefined || parts.length < 3 || (parts[3] ?? 1) <= 0) return null
-  return [(parts[0] ?? 0) / 255, (parts[1] ?? 0) / 255, (parts[2] ?? 0) / 255]
+/** Computed colours already resolved, and the 1 × 1 canvas each document resolves them on. */
+const resolved = new Map<string, Rgb | null>()
+const probes = new WeakMap<Document, CanvasRenderingContext2D | null>()
+
+/**
+ * A computed colour as sRGB 0 to 1, or null where it is not painted (transparent). Any CSS colour
+ * (oklch, color(), lab…) is painted into a 1 × 1 canvas and read back, as Liquid Glass UI does.
+ */
+function resolve(value: string, doc: Document): Rgb | null {
+  const known = resolved.get(value)
+  if (known !== undefined) return known
+  let probe = probes.get(doc)
+  if (probe === undefined) {
+    const canvas = doc.createElement('canvas')
+    canvas.width = 1
+    canvas.height = 1
+    probe = canvas.getContext('2d', { willReadFrequently: true })
+    probes.set(doc, probe)
+  }
+  if (probe === null) return [1, 1, 1]
+  probe.clearRect(0, 0, 1, 1)
+  probe.fillStyle = value
+  probe.fillRect(0, 0, 1, 1)
+  const [r = 0, g = 0, b = 0, a = 0] = probe.getImageData(0, 0, 1, 1).data
+  const colour: Rgb | null = a === 0 ? null : [r / 255, g / 255, b / 255]
+  if (resolved.size > 400) resolved.clear()
+  resolved.set(value, colour)
+  return colour
 }
 
 /** The backdrop's content box on the page: its border box less borders and padding. */

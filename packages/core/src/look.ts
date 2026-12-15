@@ -63,11 +63,30 @@ export function lookUniforms(input: LookInput): Record<string, Uniform> {
   return { ...SAMPLERS, ...placement(input, unit), ...material(input, unit), ...light(), ...mirror(input, unit) }
 }
 
+const BEVEL = DESIGN_HEIGHT * 0.42
+
+/**
+ * The glass's shape as the engine sees it. A corner at least half the shorter side is a pill;
+ * glass with real corners has a bevel no deeper than 1.2 × its radius, and its bend follows corners
+ * at least as round as the bend is deep (a band of 0.35 × the full bevel), or it breaks on the
+ * diagonals.
+ */
+function shapeOf(input: LookInput, unit: number): { radius: number; field: number; bevel: number; band: number } {
+  const hx = input.width / 2
+  const hy = input.height / 2
+  const pill = input.radius >= Math.min(input.width, input.height) / 2 - 0.5
+  const corner = pill ? 999 : input.radius
+  const radius = Math.max(0, Math.min(corner, hx - 0.5, hy - 0.5) / unit)
+  const band = pill ? 0 : BEVEL * 0.35
+  const field = Math.min(Math.max(radius, band), Math.max(0, (Math.min(hx, hy) - 0.5) / unit))
+  return { radius, field, bevel: pill ? BEVEL : Math.min(BEVEL, (corner / unit) * 1.2), band }
+}
+
 function placement(input: LookInput, unit: number): Record<string, Uniform> {
   const room = roomOf(input.height)
   const hx = input.width / 2
   const hy = input.height / 2
-  const radius = Math.max(0, Math.min(input.radius, hx - 0.5, hy - 0.5) / unit)
+  const { radius, field, band } = shapeOf(input, unit)
   return {
     uSize: deviceSize(input),
     uRoom: [0, 0],
@@ -77,10 +96,10 @@ function placement(input: LookInput, unit: number): Record<string, Uniform> {
     uCenter: [(room.x + hx) / unit, (room.top + hy) / unit],
     uHalf: [Math.max(hx / unit, 0.5), Math.max(hy / unit, 0.5)],
     uRadius: radius,
-    uBand: 0,
-    uFieldRadius: radius,
+    uBand: band,
+    uFieldRadius: field,
     uCorners: [radius, radius, radius, radius],
-    uFieldCorners: [radius, radius, radius, radius],
+    uFieldCorners: [field, field, field, field],
     uBodyX: 0,
   }
 }
@@ -107,7 +126,7 @@ function material(input: LookInput, unit: number): Record<string, Uniform> {
     uRadial: [0, 0],
     uBezel: [0, 0, 1, 0],
     uBezelShine: 0,
-    uBevel: DESIGN_HEIGHT * 0.42,
+    uBevel: Math.max(shapeOf(input, unit).bevel, 2),
     uBendCurve: 1.6,
     uEdgeBand: 0.35,
     uSaturation: 1,

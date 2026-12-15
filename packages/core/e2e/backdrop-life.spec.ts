@@ -104,3 +104,18 @@ test('glass coming and going never costs the app its own WebGL context', async (
   // The app's context and one for all the glass: glass that comes and goes reuses it.
   expect(lost.contexts).toBe(2)
 })
+
+test('on a dark page in any colour space, the glass takes the dark tint', async ({ page }) => {
+  await mount(page)
+  await page.evaluate(() => {
+    document.documentElement.style.background = 'oklch(0.2 0 0)'
+    document.body.style.background = 'oklch(0.2 0 0)'
+    const scene = document.querySelector<HTMLElement>('#scene')
+    if (scene !== null) scene.style.visibility = 'hidden'
+  })
+  await create(page, '#scene')
+  // The middle of the glass over red: under a black tint it is darker than the red itself.
+  const [r = 0, g = 0, b = 0] = await pixel(page, 150, 150)
+  expect(r).toBeLessThan(200)
+  expect(g + b).toBeLessThan(120)
+})
