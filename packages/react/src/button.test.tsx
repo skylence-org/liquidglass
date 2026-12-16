@@ -1,4 +1,5 @@
 import { createElement, Fragment, useRef, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
@@ -22,19 +23,33 @@ let root: Root | null = null
 let host: HTMLElement | null = null
 let scene: HTMLCanvasElement | null = null
 
-/** Waits this long on the wall clock (React commits, effects run, springs move). */
-function wait(ms = 50): Promise<void> {
+/**
+ * Waits this many animation frames: for what must not happen, so the wait follows the page's own
+ * pace and not a guess in milliseconds. What must happen is polled for instead.
+ */
+function frames(count = 1): Promise<void> {
   return new Promise<void>((resolve) => {
-    setTimeout(resolve, ms)
+    const step = (left: number): void => {
+      if (left <= 0) resolve()
+      else
+        requestAnimationFrame(() => {
+          step(left - 1)
+        })
+    }
+    step(count)
   })
 }
 
 async function render(node: ReactNode): Promise<HTMLElement> {
   host = document.createElement('div')
   document.body.append(host)
-  root = createRoot(host)
-  root.render(node)
-  await wait()
+  const mounted = createRoot(host)
+  root = mounted
+  // Returns once React has committed and run its effects, not later.
+  flushSync(() => {
+    mounted.render(node)
+  })
+  await frames()
   return host
 }
 
@@ -152,7 +167,7 @@ describe('GlassButton', () => {
     const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(b.style.translate).toBe('')
     b.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: right + 36, pointerType: 'mouse' }))
   })
@@ -168,9 +183,8 @@ describe('GlassButton', () => {
         errors.push(error)
       },
     })
-    await wait()
+    await expect.poll(() => button().dataset['glassTier']).toBe('svg')
     expect(errors).toEqual([])
-    expect(button().dataset['glassTier']).toBe('svg')
     expect(button().firstElementChild?.tagName).toBe('svg')
   })
 
@@ -257,7 +271,7 @@ describe('GlassButton', () => {
     await render(createElement(GlassButton, { id: 'b', backdrop: backdrop(), interactive: false, style }, 'Play'))
     await drawn()
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(button().style.scale).toBe('')
   })
 
@@ -293,7 +307,7 @@ describe('GlassButton', () => {
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.focus()
     b.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-    await wait(300)
+    await frames(20)
     expect(b.style.scale).toBe('')
     expect(given['uGlow']).toEqual([0, 0, 0, 0])
     expect(given['uLight']?.[3]).toBe(0)

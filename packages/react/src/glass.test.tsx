@@ -1,4 +1,5 @@
 import { createElement, Fragment, StrictMode, useRef, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
@@ -7,10 +8,27 @@ import { Glass } from './glass.tsx'
 
 let root: Root | null = null
 
-/** Waits for React to commit and run effects. */
-function settle(): Promise<void> {
+/**
+ * Waits this many animation frames: for what must not happen, so the wait follows the page's own
+ * pace and not a guess in milliseconds. What must happen is polled for instead.
+ */
+function frames(count = 1): Promise<void> {
   return new Promise<void>((resolve) => {
-    setTimeout(resolve, 50)
+    const step = (left: number): void => {
+      if (left <= 0) resolve()
+      else
+        requestAnimationFrame(() => {
+          step(left - 1)
+        })
+    }
+    step(count)
+  })
+}
+
+/** Renders into the root and returns once React has committed (and its effects have run), not later. */
+function commit(node: ReactNode): void {
+  flushSync(() => {
+    root?.render(node)
   })
 }
 
@@ -25,8 +43,8 @@ async function render(node: ReactNode): Promise<HTMLElement> {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  root.render(node)
-  await settle()
+  commit(node)
+  await frames()
   return host
 }
 
@@ -65,9 +83,9 @@ describe('Glass', () => {
         errors.push(error)
       },
     })
-    await settle()
+    const hydrated = host
+    await expect.poll(() => hydrated.querySelector<HTMLElement>('#h')?.dataset['glassTier']).toBe('svg')
     expect(errors).toEqual([])
-    expect(host.querySelector<HTMLElement>('#h')?.dataset['glassTier']).toBe('svg')
   })
 
   it('adds the refraction tier after mounting, and takes it off on unmount', async () => {
@@ -92,8 +110,7 @@ describe('Glass', () => {
 
   it('keeps the tier and its filter when React re-renders style and className', async () => {
     await render(createElement(Glass, { id: 'g', className: 'a', style: { width: 200 } }))
-    root?.render(createElement(Glass, { id: 'g', className: 'b', style: { width: 260, height: 80 } }))
-    await settle()
+    commit(createElement(Glass, { id: 'g', className: 'b', style: { width: 260, height: 80 } }))
     const element = document.querySelector<HTMLElement>('#g')
     expect(element?.className).toBe('b')
     expect(element?.dataset['glassTier']).toBe('svg')
@@ -104,9 +121,8 @@ describe('Glass', () => {
   it('remakes the filter when the refraction changes', async () => {
     await render(createElement(Glass, { id: 'g', refraction: 4 }))
     expect(scale()).toBe('8')
-    root?.render(createElement(Glass, { id: 'g', refraction: 10 }))
-    await settle()
-    expect(scale()).toBe('20')
+    commit(createElement(Glass, { id: 'g', refraction: 10 }))
+    await expect.poll(scale).toBe('20')
     expect(filters()).toBe(1)
   })
 
@@ -134,13 +150,13 @@ describe('Glass', () => {
     const style = { position: 'absolute', left: 20, top: 20, width: 120, height: 40 } as const
     const container = await render(createElement(Glass, { id: 'b', backdrop, style }, 'Save'))
     const glass = container.querySelector<HTMLElement>('#b')
-    await settle()
-    expect(glass?.dataset['glassTier']).toBe('webgl2')
-    expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
-    root?.render(createElement(Glass, { id: 'b', backdrop, style }, 'Saved'))
-    await settle()
+    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    const canvases = (): number | undefined => glass?.querySelectorAll('canvas[data-glass-canvas]').length
+    await expect.poll(canvases).toBe(1)
+    commit(createElement(Glass, { id: 'b', backdrop, style }, 'Saved'))
     expect(glass?.textContent).toBe('Saved')
-    expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
+    // React set the text over the whole content, canvas included: the glass puts its canvas back.
+    await expect.poll(canvases).toBe(1)
     expect(glass?.dataset['glassTier']).toBe('webgl2')
     scene.remove()
   })
@@ -155,22 +171,19 @@ describe('Glass', () => {
     const style = { position: 'absolute', left: 20, top: 20, width: 120, height: 40 } as const
     const container = await render(createElement(Glass, { id: 'i', backdrop: scene, interactive: true, style }))
     const glass = container.querySelector<HTMLElement>('#i')
-    await settle()
-    expect(glass?.dataset['glassTier']).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
     expect(glass?.hasAttribute('interactive')).toBe(false)
     expect(glass?.style.scale).toBe('')
     glass?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 300)
-    })
-    expect(Number(glass?.style.scale)).toBeGreaterThan(1)
+    await expect.poll(() => Number(glass?.style.scale)).toBeGreaterThan(1)
     scene.remove()
   })
 
   it('reads a ref to a sibling backdrop once it is set, with no re-render', async () => {
     const container = await render(createElement(Hero))
-    await settle()
-    expect(container.querySelector<HTMLElement>('#r')?.dataset['glassTier']).toBe('webgl2')
+    await expect
+      .poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier'], { timeout: 5000 })
+      .toBe('webgl2')
   })
 })
 
