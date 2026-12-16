@@ -48,7 +48,7 @@
     "@skylence-ai/liquidglass": "0.2.1"
   },
   "devDependencies": {
-    "@skylence-ai/liquidglass-react": "0.2.1",
+    "@skylence-ai/liquidglass-react": "*",
     "vue": "3.5.47"
   },
   "peerDependencies": {

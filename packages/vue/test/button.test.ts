@@ -152,15 +152,20 @@ describe('GlassButton', () => {
 
   it('puts the icon at the end unless told otherwise', async () => {
     await mount(() => h(GlassButton, { id: 'b' }, { default: label('Next'), icon: () => h('svg') }))
-    expect(button().lastElementChild?.tagName).toBe('svg')
-    expect(button().textContent).toBe('Next')
+    const [first, last] = [button().firstChild, button().lastChild]
+    expect(first?.nodeType).toBe(Node.TEXT_NODE)
+    expect(first?.textContent).toBe('Next')
+    expect((last as Element).tagName).toBe('svg')
   })
 
   it('puts the icon first with iconPosition start', async () => {
     await mount(() =>
       h(GlassButton, { id: 'b', iconPosition: 'start' }, { default: label('Next'), icon: () => h('svg') }),
     )
-    expect(button().firstElementChild?.tagName).toBe('svg')
+    const [first, last] = [button().firstChild, button().lastChild]
+    expect((first as Element).tagName).toBe('svg')
+    expect(last?.nodeType).toBe(Node.TEXT_NODE)
+    expect(last?.textContent).toBe('Next')
   })
 
   it('has the look of glass.css: a pill, its size, a pointer cursor and no UA border or font', async () => {

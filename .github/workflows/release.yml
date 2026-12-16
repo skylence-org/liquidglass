@@ -1,6 +1,6 @@
 name: Release
 
-# A tag v<version> publishes both packages at that version, from CI, with npm provenance: the
+# A tag v<version> publishes every package at that version, from CI, with npm provenance: the
 # packages are linked to the commit and workflow that built them. Publishing uses npm's trusted
 # publishing (OIDC), so no token is stored here: each package names this workflow as its trusted
 # publisher on npmjs.com.
@@ -30,7 +30,7 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: The tag matches both packages' version
+      - name: The tag matches every package's version
         run: |
           tag="${GITHUB_REF_NAME#v}"
           for dir in packages/core packages/react packages/vue; do
@@ -40,7 +40,8 @@ jobs:
       - run: npx --no vp check --deny-warnings
       - run: npx --no vp test --project unit
       - run: npm run build
-      # The core first: the React package depends on it.
+      # The core first: the React package depends on it. The ports go last, so a port that has no
+      # trusted publisher on npmjs.com yet cannot stop the core or React from publishing.
       - run: npm publish --workspace packages/core
-      - run: npm publish --workspace packages/vue
       - run: npm publish --workspace packages/react
+      - run: npm publish --workspace packages/vue

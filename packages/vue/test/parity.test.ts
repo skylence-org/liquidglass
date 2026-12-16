@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import { GlassButton } from '../src/index.ts'
 import { cleanup, mount, wait } from './support.ts'
 
-/** An element as a tree of names, attributes (in name order) and children (text and elements, in order). */
 /** The shapes of what is inside `node`: elements and text, with the comments and empty text nodes Vue puts around a fragment left out. */
 function shapes(node: Node): Shape[] {
   return [...node.childNodes]
@@ -104,4 +103,27 @@ describe('GlassButton next to the React one', () => {
       cleanup()
     })
   }
+})
+
+describe('GlassButton attributes next to the React one', () => {
+  const attributes = { type: 'submit', disabled: true, 'aria-label': 'Play it', id: 'play' } as const
+
+  it('passes the same attributes through on the server', async () => {
+    const react = renderReact(createElement(ReactGlassButton, { ...attributes }, 'Play'))
+    const vue = await renderVue(h(GlassButton, attributes, { default: () => 'Play' }))
+    expect(parse(vue)).toEqual(parse(react))
+  })
+
+  it('passes the same attributes through once mounted', async () => {
+    const reactHost = document.createElement('div')
+    document.body.append(reactHost)
+    const root = createRoot(reactHost)
+    root.render(createElement(ReactGlassButton, { ...attributes, tier: 'css' }, 'Play'))
+    const vueHost = await mount(() => h(GlassButton, { ...attributes, tier: 'css' }, { default: () => 'Play' }))
+    await wait()
+    expect(shapes(vueHost)).toEqual(shapes(reactHost))
+    root.unmount()
+    reactHost.remove()
+    cleanup()
+  })
 })
