@@ -1,5 +1,6 @@
 /** The pictures of the backdrop that the glass shader reads (webgl.ts), and their textures. */
 
+import type { LookInput } from './look.ts'
 import type { BackdropSource, Region } from './webgl.ts'
 
 /** A picture of a part of the backdrop, and what it shows: the upload, its scale and the region. */
@@ -36,7 +37,8 @@ const near = (a: number | undefined, b: number, by: number): boolean => a !== un
 export function differs(shows: number[], version: number, scale: number, region: Region): boolean {
   const { window: w, visible: v } = region
   // What SAME_PX is in texture coordinates, across and down.
-  const [x, y] = [(SAME_PX * w.width) / region.width, (SAME_PX * w.height) / region.height]
+  const x = (SAME_PX * w.width) / region.width
+  const y = (SAME_PX * w.height) / region.height
   if (
     shows[0] === version &&
     shows[1] === scale &&
@@ -105,4 +107,99 @@ export function upload(
   uploaded.fresh = true
   uploaded.version++
   return uploaded
+}
+
+/** How long after its last draw a glass's canvas is given a new drawing buffer, in ms (see Kept). */
+const COMPACT_MS = 500
+
+/** How long after its last draw a glass gives its pictures back, in ms: at first, and at most (see Kept). */
+const REST_MS = 1000
+const REST_MAX_MS = 4000
+
+/** How many glass one task draws again at most, so that no task runs long. */
+const PER_TASK = 8
+
+/** Draws a glass again as it was last drawn: into `target`, with this look and these pictures. */
+type Redraw = (target: HTMLCanvasElement, look: LookInput, pictures: Pictures) => void
+
+type Entry = Pictures & { at: number; look: LookInput; compacted: boolean; rest: number }
+
+/**
+ * Each glass's pictures, by its canvas, and the look it was last drawn with. A glass not drawn for
+ * COMPACT_MS has its canvas given a new drawing buffer and is drawn into it once more (a 2D canvas
+ * drawn again and again keeps several buffers, about four in Chromium). Not drawn for its rest, it
+ * gives its pictures back, most of the rest of what it holds on the GPU, and its next draw makes
+ * them again: a few passes, once. A glass that wakes within its rest of having rested rests twice
+ * as late the next time (REST_MAX_MS at most), so glass used now and then does not make its
+ * pictures again every time. Once every glass rests, `idle` is called.
+ */
+export class Kept {
+  readonly #gl: WebGL2RenderingContext
+  readonly #redraw: Redraw
+  readonly #idle: () => void
+  readonly #glass = new Map<HTMLCanvasElement, Entry>()
+  /** When each glass last rested, and how long its rest was. */
+  readonly #rested = new WeakMap<HTMLCanvasElement, { at: number; rest: number }>()
+  #timer = 0
+
+  constructor(gl: WebGL2RenderingContext, redraw: Redraw, idle: () => void) {
+    this.#gl = gl
+    this.#redraw = redraw
+    this.#idle = idle
+  }
+
+  /** The pictures of the glass drawn into `target` on this frame, with this look. */
+  of(target: HTMLCanvasElement, look: LookInput): Pictures {
+    const now = performance.now()
+    let kept = this.#glass.get(target)
+    if (kept === undefined) {
+      const rested = this.#rested.get(target)
+      const rest =
+        rested !== undefined && now - rested.at < rested.rest ? Math.min(2 * rested.rest, REST_MAX_MS) : REST_MS
+      this.#glass.set(target, (kept = { back: null, around: null, at: now, look, compacted: false, rest }))
+    }
+    kept.at = now
+    kept.look = look
+    kept.compacted = false
+    if (this.#timer === 0) this.#timer = window.setTimeout(this.#sweep, COMPACT_MS)
+    return kept
+  }
+
+  /** The glass drawn into `target` is gone, or rests: its pictures go. */
+  free(target: HTMLCanvasElement): void {
+    const kept = this.#glass.get(target)
+    if (kept === undefined) return
+    this.#glass.delete(target)
+    for (const picture of [kept.back, kept.around]) {
+      if (picture === null) continue
+      this.#gl.deleteTexture(picture.texture)
+      this.#gl.deleteFramebuffer(picture.framebuffer)
+    }
+  }
+
+  /** The context was restored: the pictures went with the old one. */
+  reset(): void {
+    this.#glass.clear()
+  }
+
+  /** Glass not drawn lately is drawn once more, then rests; runs between frames, never in one. */
+  readonly #sweep = (): void => {
+    this.#timer = 0
+    const now = performance.now()
+    let next = Infinity
+    let budget = PER_TASK
+    for (const [target, kept] of this.#glass) {
+      if (!kept.compacted && now - kept.at >= COMPACT_MS && budget > 0) {
+        budget--
+        kept.compacted = true
+        this.#redraw(target, kept.look, kept)
+      }
+      if (kept.compacted && now - kept.at >= kept.rest) {
+        this.free(target)
+        this.#rested.set(target, { at: now, rest: kept.rest })
+      } else next = Math.min(next, (kept.compacted ? kept.at + kept.rest : kept.at + COMPACT_MS) - now)
+    }
+    if (this.#glass.size === 0) this.#idle()
+    else this.#timer = window.setTimeout(this.#sweep, Math.max(0, next))
+  }
 }

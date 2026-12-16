@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-import { glass, mount, run } from './interactive-page.ts'
+import { glass, hold, mount, run, type TestWindow } from './interactive-page.ts'
 
 // The work the webgl2 tier does per frame, counted rather than timed: twelve interactive glasses
 // over one backdrop, at rest and while one of them is hovered and pressed. Every call that costs
@@ -8,18 +8,31 @@ import { glass, mount, run } from './interactive-page.ts'
 // is counted on the frame it happens on, and the table is printed for the record.
 
 type Tally = Record<string, number>
-type WorkWindow = Window & { work: { frames: Tally[]; now: Tally | null } }
+type WorkWindow = Window & {
+  work: {
+    frames: Tally[]
+    now: Tally | null
+    /** What was counted outside a frame of the page: the sweep that lets a resting glass go (pictures.ts). */
+    outside: Tally
+    /** How many times each glass's canvas was emptied (width set to 0), by the glass's id. */
+    emptied: Record<string, number>
+    /** The last size set on the renderer's surface. */
+    surface: [number, number]
+  }
+}
 
 /** Wraps the methods that cost and counts their calls per frame of the page. */
 function count(): void {
   const w = window as unknown as WorkWindow
-  w.work = { frames: [], now: null }
+  w.work = { frames: [], now: null, outside: {}, emptied: {}, surface: [0, 0] }
   const add = (what: string): void => {
-    const tally = w.work.now
-    if (tally !== null) tally[what] = (tally[what] ?? 0) + 1
+    const tally = w.work.now ?? w.work.outside
+    tally[what] = (tally[what] ?? 0) + 1
   }
   // Wrapped once the page has loaded: Playwright's clock puts its own in place before that.
-  let moved = ''
+  let moved: string[] = []
+  // The canvases drawn into on this frame.
+  const drawn = new Set<unknown>()
   window.addEventListener('DOMContentLoaded', () => {
     // Kept to be called with `window` as `this` below.
     // oxlint-disable-next-line typescript/unbound-method
@@ -28,10 +41,17 @@ function count(): void {
       frame.call(window, (now) => {
         w.work.now = {}
         w.work.frames.push(w.work.now)
+        drawn.clear()
         callback(now)
-        // Whether some glass moved on this frame: its CSS scale changed.
-        const scales = [...document.querySelectorAll<HTMLElement>('[data-glass]')].map((e) => e.style.scale).join()
-        if (scales !== moved) add('moving')
+        // Whether some glass moved on this frame (its CSS scale changed), and whether a glass that
+        // moved was not drawn on it: its canvas would show it where it was a frame late.
+        const glasses = [...document.querySelectorAll<HTMLElement>('[data-glass]')]
+        const scales = glasses.map((e) => e.style.scale)
+        if (scales.join() !== moved.join()) add('moving')
+        for (const [i, element] of glasses.entries()) {
+          const late = scales[i] !== moved[i] && !drawn.has(element.querySelector('canvas[data-glass-canvas]'))
+          if (late) add('late hand-offs')
+        }
         moved = scales
         w.work.now = null
       })
@@ -90,15 +110,25 @@ function count(): void {
   const counted = (what: string) => (): void => {
     add(what)
   }
-  for (const name of ['texImage2D', 'generateMipmap', 'bindFramebuffer']) wrap(P, name, counted(name))
-  wrap(CanvasRenderingContext2D.prototype, 'drawImage', counted('drawImage'))
+  for (const name of ['texImage2D', 'generateMipmap', 'bindFramebuffer', 'deleteTexture']) wrap(P, name, counted(name))
+  wrap(CanvasRenderingContext2D.prototype, 'drawImage', (self) => {
+    add('drawImage')
+    drawn.add((self as CanvasRenderingContext2D).canvas)
+  })
   wrap(globalThis.OffscreenCanvas?.prototype, 'transferToImageBitmap', counted('transferToImageBitmap'))
   wrap(globalThis.ImageBitmapRenderingContext?.prototype, 'transferFromImageBitmap', counted('transferFromImageBitmap'))
   // A canvas given a new size is given a new drawing buffer: counted once, whether its width, its
-  // height or both change (the width first, as the renderer and the browser set them).
+  // height or both change (the width first, as the renderer and the browser set them). The
+  // renderer's surface (an OffscreenCanvas, or a canvas not in the page) is counted apart.
   let widened: unknown = null
-  const sized = (canvas: unknown, side: string, changed: boolean): void => {
-    if (changed && !(side === 'height' && widened === canvas)) add('canvas resizes')
+  const sized = (canvas: unknown, side: string, changed: boolean, value: unknown): void => {
+    const surface = !(canvas instanceof HTMLCanvasElement) || !canvas.isConnected
+    if (surface) w.work.surface[side === 'width' ? 0 : 1] = Number(value)
+    else if (side === 'width' && value === 0) {
+      const id = canvas.parentElement?.id ?? ''
+      w.work.emptied[id] = (w.work.emptied[id] ?? 0) + 1
+    }
+    if (changed && !(side === 'height' && widened === canvas)) add(surface ? 'surface resizes' : 'canvas resizes')
     widened = side === 'width' && changed ? canvas : null
   }
   for (const proto of [HTMLCanvasElement.prototype, globalThis.OffscreenCanvas?.prototype]) {
@@ -112,7 +142,7 @@ function count(): void {
         configurable: true,
         get,
         set(this: unknown, value: unknown) {
-          sized(this, side, Reflect.apply(get, this, []) !== value)
+          sized(this, side, Reflect.apply(get, this, []) !== value, value)
           Reflect.apply(set, this, [value])
         },
       })
@@ -132,7 +162,9 @@ const COUNTED = [
   'drawImage',
   'transferToImageBitmap',
   'transferFromImageBitmap',
+  'late hand-offs',
   'canvas resizes',
+  'surface resizes',
 ]
 
 /** The frames counted since the last call, and nothing kept. */
@@ -145,6 +177,13 @@ const take = (page: Page): Promise<Tally[]> =>
   })
 
 const sum = (frames: Tally[], what: string): number => frames.reduce((n, f) => n + (f[what] ?? 0), 0)
+
+/** What was counted outside the frames so far (a copy). */
+const outside = (page: Page): Promise<Pick<WorkWindow['work'], 'outside' | 'emptied' | 'surface'>> =>
+  page.evaluate(() => {
+    const w = (window as unknown as WorkWindow).work
+    return { outside: { ...w.outside }, emptied: { ...w.emptied }, surface: [...w.surface] as [number, number] }
+  })
 
 /** Per counted call: its count per frame, on average and at most. */
 function table(title: string, frames: Tally[]): string {
@@ -219,9 +258,11 @@ function expectLittleWork(rest: Tally[], moving: Tally[]): void {
   const goingOn = moving.filter((f, i) => f['moving'] === 1 && moving[i - 1]?.['moving'] === 1)
   expect(goingOn.length).toBeGreaterThan(20)
   expect(sum(goingOn, 'around pictures')).toBe(0)
-  // Where the glass is handed to its canvas without a copy, nothing is copied.
-  if (sum(moving, 'transferToImageBitmap') > 0) expect(sum(moving, 'drawImage')).toBe(0)
+  // Each glass drawn is copied to its canvas once.
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
   // Only the uniforms that changed are set: far fewer than the glass shader's ~90 per pass.
+  // A glass that moves on a frame shows it on that frame: its canvas is drawn in the same frame.
+  expect(sum(moving, 'late hand-offs')).toBe(0)
   expect(sum(moving, 'uniform calls') / Math.max(1, sum(moving, 'drawArrays'))).toBeLessThan(30)
 }
 
@@ -242,8 +283,11 @@ test('twelve glasses of four sizes: the work of a frame at rest and under a hove
   const { rest, moving } = await measure(page, MIXED)
   await report(info, 'four sizes', rest, moving)
   expectLittleWork(rest, moving)
-  // A frame's glass is drawn by size: the canvas it is drawn in changes size once per size at most.
-  expect(Math.max(...moving.map((f) => f['canvas resizes'] ?? 0))).toBeLessThanOrEqual(SIZES.length)
+  // Glass of every size is drawn into one surface that only grows. Once every glass rests it gives
+  // its drawing buffer back (pictures.ts, Kept): the frame that wakes them grows it again, and no
+  // frame after that.
+  expect(sum(rest, 'surface resizes')).toBe(0)
+  expect(moving.filter((f) => (f['surface resizes'] ?? 0) > 0).length).toBeLessThanOrEqual(1)
 })
 
 test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas and still draws', async ({
@@ -258,6 +302,56 @@ test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas a
   expect(sum(moving, 'transferToImageBitmap')).toBe(0)
   expect(sum(moving, 'glass passes')).toBeGreaterThan(0)
   expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
+})
+
+test('twelve glasses come to rest: each canvas is emptied once, the pictures go, and nothing is drawn after', async ({
+  page,
+}) => {
+  await page.addInitScript(count)
+  await mount(page, MIXED)
+  const ids = Object.keys(MIXED)
+  await glass(page, ids)
+  // The glass is drawn in frames of the page: what was counted outside them is the sweep's.
+  // Past the compaction (500 ms), the rest (1000 ms) and the sweep that finds every glass at rest.
+  await run(page, 3000)
+  await take(page)
+  const rested = await outside(page)
+  const done = (what: string): number => rested.outside[what] ?? 0
+  // Each glass's canvas was given a new drawing buffer once, and drawn into it once.
+  expect(Object.fromEntries(ids.map((id) => [id, rested.emptied[id] ?? 0]))).toEqual(
+    Object.fromEntries(ids.map((id) => [id, 1])),
+  )
+  expect(done('drawImage')).toBe(ids.length)
+  expect(done('glass passes')).toBeGreaterThanOrEqual(ids.length)
+  // Each glass gave back its two pictures; the surface gave back its drawing buffer.
+  expect(done('deleteTexture')).toBeGreaterThanOrEqual(2 * ids.length)
+  expect(rested.surface).toEqual([1, 1])
+  // At rest for good: no frame is asked for, and the sweep draws, empties and deletes nothing more.
+  await run(page, 6000)
+  expect((await take(page)).length).toBe(0)
+  expect(await outside(page)).toEqual(rested)
+})
+
+test('a glass whose backdrop WebGL refuses is not drawn, compacted or kept by the sweep', async ({ page }) => {
+  await page.addInitScript(count)
+  await mount(page, { g0: [20, 40, 110, 40] })
+  await page.waitForFunction(() => document.querySelector<HTMLImageElement>('#foreign')?.complete === true)
+  // The image from another origin, without CORS: WebGL may not read it (tainted).
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow
+    const element = document.querySelector<HTMLElement>('#g0')
+    const backdrop = document.querySelector<HTMLImageElement>('#foreign')
+    if (element === null || backdrop === null) throw new Error('missing page')
+    w.glasses['g0'] = w.lg.createGlass(element, { backdrop })
+  })
+  await hold(page)
+  await run(page, 200)
+  expect(await page.evaluate(() => document.querySelector<HTMLElement>('#g0')?.dataset['glassTier'])).not.toBe('webgl2')
+  await run(page, 6000)
+  const { outside: counted, emptied } = await outside(page)
+  expect(sum(await take(page), 'drawArrays') + (counted['drawArrays'] ?? 0)).toBe(0)
+  expect(counted['drawImage'] ?? 0).toBe(0)
+  expect(emptied).toEqual({})
 })
 
 /** Six cards of Liquid Glass UI's default look, 200 × 200 with 28 px corners, three across and two down. */
@@ -289,11 +383,15 @@ test('six cards: no work at all at rest, and a press lights the card under it al
   // At rest: not a call of any kind, and no frame asked for.
   expect(rest.length).toBe(0)
   for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
-  // Under the press only c1 is drawn again, from the pictures it has: one glass handed to its canvas
+  // Under the press only c1 is drawn again: one glass copied to its canvas
   // a frame at most, in one pass, or two where its frost has a pass of its own (WebKit's 2 device px
   // per CSS px).
   expect(sum(moving, 'glass passes')).toBeGreaterThan(0)
-  expect(Math.max(...moving.map((f) => (f['transferToImageBitmap'] ?? 0) + (f['drawImage'] ?? 0)))).toBe(1)
+  expect(Math.max(...moving.map((f) => f['drawImage'] ?? 0))).toBe(1)
   expect(Math.max(...moving.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(2)
-  expect(sum(moving, 'back pictures') + sum(moving, 'around pictures') + sum(moving, 'texImage2D')).toBe(0)
+  // Its pictures were given back while it rested (pictures.ts, Kept): the press makes the one it
+  // reads again, once.
+  expect(sum(moving, 'back pictures')).toBeLessThanOrEqual(1)
+  expect(sum(moving, 'around pictures')).toBe(0)
+  expect(sum(moving, 'texImage2D')).toBeLessThanOrEqual(1)
 })

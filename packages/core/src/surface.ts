@@ -7,81 +7,110 @@ import type { LookInput } from './look.ts'
 import type { RenderResult } from './webgl.ts'
 
 /**
- * An OffscreenCanvas hands over its whole drawing buffer, with no pixel copied (an ImageBitmap,
- * shown by a `bitmaprenderer` context), so it is given each glass's exact size, when that changes:
- * glass of one size draws one after another into the same size. A canvas copied from with drawImage
- * (where no OffscreenCanvas draws WebGL2) only ever grows, and the glass is drawn into its lower
- * left corner (the viewport's origin): a canvas that changed size for each glass would be given a
- * new drawing buffer every time.
+ * The canvas the renderer draws every glass into, one after another, each in its lower left corner
+ * (the viewport's origin), and copies to the glass's own canvas with drawImage. It only ever grows,
+ * a step at a time: a canvas given a new size is given a new drawing buffer, which costs far more
+ * than the copy (about 0.8 ms a time in Chromium, against some 0.02 ms for a copy), so glass of
+ * many sizes drawn on one frame must not each resize it. An OffscreenCanvas where one draws WebGL2,
+ * else a canvas that is never shown.
  */
-export type Surface = { handed: true; canvas: OffscreenCanvas } | { handed: false; canvas: HTMLCanvasElement }
+export type Surface = OffscreenCanvas | HTMLCanvasElement
 
 const OPTIONS: WebGLContextAttributes = { premultipliedAlpha: true, antialias: false, depth: false }
 
-/** A surface with a WebGL2 context: an OffscreenCanvas where it can be, else a canvas; null where there is none. */
+/** A surface with a WebGL2 context; null where there is none. */
 export function surfaceOf(doc: Document): { surface: Surface; gl: WebGL2RenderingContext } | null {
   const win = doc.defaultView
-  if (win !== null && 'OffscreenCanvas' in win && 'ImageBitmapRenderingContext' in win) {
+  if (win !== null && 'OffscreenCanvas' in win) {
     const offscreen = new win.OffscreenCanvas(1, 1)
     const gl = offscreen.getContext('webgl2', OPTIONS)
-    if (gl !== null) return { surface: { handed: true, canvas: offscreen }, gl }
+    if (gl !== null) return { surface: offscreen, gl }
   }
   const canvas = doc.createElement('canvas')
   const gl = canvas.getContext('webgl2', OPTIONS)
-  return gl === null ? null : { surface: { handed: false, canvas }, gl }
+  return gl === null ? null : { surface: canvas, gl }
 }
+
+/** How much the surface grows by at least, in device pixels: glass that swells does not grow it on every frame. */
+const STEP = 64
 
 /** Makes room on the surface for a glass this size (device pixels). */
-export function fit({ handed, canvas }: Surface, width: number, height: number): void {
-  if (handed ? canvas.width !== width : canvas.width < width) canvas.width = width
-  if (handed ? canvas.height !== height : canvas.height < height) canvas.height = height
+export function fit(surface: Surface, width: number, height: number): void {
+  if (surface.width < width) surface.width = Math.ceil(width / STEP) * STEP
+  if (surface.height < height) surface.height = Math.ceil(height / STEP) * STEP
 }
 
-/** A glass waiting to be drawn at the end of a frame (Renderer.open): its pictures, look and size. */
-export type Pass = {
+/** A glass waiting to be drawn at the end of a frame (Queue): its canvas, look and pictures. */
+type Pass = {
   target: HTMLCanvasElement | null
   look: LookInput | null
   back: WebGLTexture | null
   around: WebGLTexture | null
-  width: number
-  height: number
 }
 
+/** Draws one glass waiting in a Queue. */
+type Draw = (target: HTMLCanvasElement, look: LookInput, back: WebGLTexture | null, around: WebGLTexture | null) => void
+
 /**
- * Orders the first `count` passes so the surface changes size as seldom as it can: those of the
- * size it has first, then by width and height (glass of one size keeps the order it came in).
+ * The glass of a frame (frames.ts), from `begin` until `end`: each glass's pictures are drawn as it
+ * comes, and the glass itself waits to be drawn with the others, after every picture. A queued
+ * glass's draw reports 'drawn' before it is: `end` draws it unless it is dropped first
+ * (Renderer.forget), and drops what the hand-off says. Neither of the hand-off's failures can
+ * happen in between: a context lost is heard by every glass (Renderer.onContext) and not drawn
+ * into, and a glass's canvas is only ever given a 2D context (handOff).
  */
-export function order(passes: Pass[], count: number, { canvas }: Surface): void {
-  for (let i = 1; i < count; i++) {
-    const pass = passes[i]
-    if (pass === undefined) break
-    let j = i - 1
-    for (; j >= 0 && first(pass, passes[j]!, canvas.width, canvas.height); j--) passes[j + 1] = passes[j]!
-    passes[j + 1] = pass
+export class Queue {
+  readonly #passes: Pass[] = []
+  /** How many of the passes wait; -1 outside a frame. */
+  #count = -1
+
+  get open(): boolean {
+    return this.#count >= 0
+  }
+
+  begin(): void {
+    this.#count = 0
+  }
+
+  add(target: HTMLCanvasElement, look: LookInput, back: WebGLTexture | null, around: WebGLTexture | null): void {
+    let pass = this.#passes[this.#count]
+    if (pass === undefined) this.#passes.push((pass = { target, look, back, around }))
+    pass.target = target
+    pass.look = look
+    pass.back = back
+    pass.around = around
+    this.#count++
+  }
+
+  /** The glass drawn into `target` is gone: it is not drawn at the end of the frame. */
+  drop(target: HTMLCanvasElement): void {
+    for (const pass of this.#passes) if (pass.target === target) pass.target = null
+  }
+
+  /** The frame ends: each glass waiting is drawn, in the order it came. */
+  end(draw: Draw): void {
+    const count = Math.max(0, this.#count)
+    this.#count = -1
+    for (let i = 0; i < count; i++) {
+      const pass = this.#passes[i]
+      if (pass === undefined || pass.target === null || pass.look === null) continue
+      draw(pass.target, pass.look, pass.back, pass.around)
+      pass.target = null
+      pass.look = null
+    }
   }
 }
 
-/** Whether pass `a` goes before `b` on a surface this size (see order). */
-function first(a: Pass, b: Pass, width: number, height: number): boolean {
-  const hasA = a.width === width && a.height === height
-  if (hasA !== (b.width === width && b.height === height)) return hasA
-  return a.width < b.width || (a.width === b.width && a.height < b.height)
-}
-
-/** Gives the glass just drawn on the surface to its own canvas. */
+/** Copies the glass just drawn on the surface to its own canvas. */
 export function handOff(surface: Surface, target: HTMLCanvasElement, width: number, height: number): RenderResult {
   if (target.width !== width) target.width = width
   if (target.height !== height) target.height = height
-  if (surface.handed) {
-    const ctx = target.getContext('bitmaprenderer')
-    if (ctx === null) return 'lost'
-    ctx.transferFromImageBitmap(surface.canvas.transferToImageBitmap())
-    return 'drawn'
-  }
   const ctx = target.getContext('2d')
   if (ctx === null) return 'lost'
-  ctx.clearRect(0, 0, width, height)
+  // The glass takes the place of what the canvas showed: nothing to clear first. (A canvas given a
+  // new size forgets its composite operation.)
+  if (ctx.globalCompositeOperation !== 'copy') ctx.globalCompositeOperation = 'copy'
   // The glass is in the lower left corner of the surface.
-  ctx.drawImage(surface.canvas, 0, surface.canvas.height - height, width, height, 0, 0, width, height)
+  ctx.drawImage(surface, 0, surface.height - height, width, height, 0, 0, width, height)
   return 'drawn'
 }

@@ -7,8 +7,8 @@
  * The frost's own pass (the engine's FROST_PASS, card-look.ts frostPassOf): frost is 32 readings
  * of the backdrop for every pixel of the glass, most of what the GPU does for a frosted card. On
  * large, softly frosted glass it is first drawn into a smaller picture, which the glass then reads
- * but along its rim. One picture serves every glass of the renderer; it only grows, and goes with the
- * renderer (after the last glass has gone), as in the engine it is ported from.
+ * but along its rim. One picture serves every glass of the renderer; it only grows, as in the
+ * engine it is ported from, and goes once no glass frosts in a pass of its own (Renderer.forget).
  */
 
 import { frostPassOf } from './card-look.ts'
@@ -22,6 +22,8 @@ type Draw = (framebuffer: WebGLFramebuffer | null, width: number, height: number
 export class FrostPass {
   readonly #gl: WebGL2RenderingContext
   #picture: Picture | null = null
+  /** The GPU cannot draw into the picture (checkFramebufferStatus): no frost has a pass of its own. */
+  #broken = false
 
   constructor(gl: WebGL2RenderingContext) {
     this.#gl = gl
@@ -30,6 +32,7 @@ export class FrostPass {
   /** The context was restored: the picture went with the old one. */
   reset(): void {
     this.#picture = null
+    this.#broken = false
   }
 
   /**
@@ -70,6 +73,7 @@ export class FrostPass {
   /** The picture, with room for `width` × `height` texels; null where the GPU makes none. */
   #room(width: number, height: number): Picture | null {
     const gl = this.#gl
+    if (this.#broken) return null
     const kept = this.#picture
     if (kept !== null && kept.width >= width && kept.height >= height) return kept
     const picture = made(gl, false)
@@ -83,6 +87,19 @@ export class FrostPass {
       gl.deleteFramebuffer(kept.framebuffer)
     }
     this.#picture = picture
-    return picture
+    gl.bindFramebuffer(gl.FRAMEBUFFER, picture.framebuffer)
+    // Asked once for each size the picture grows to (the answer waits for the GPU), as the engine
+    // does: where the GPU cannot draw into it, the glass frosts in one pass from then on.
+    this.#broken = gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE
+    return this.#broken ? null : picture
+  }
+
+  /** No glass draws its frost in a pass of its own any more: the picture goes, made again when one does. */
+  release(): void {
+    const kept = this.#picture
+    this.#picture = null
+    if (kept === null) return
+    this.#gl.deleteTexture(kept.texture)
+    this.#gl.deleteFramebuffer(kept.framebuffer)
   }
 }

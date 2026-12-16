@@ -28,8 +28,7 @@ type Frame = { result: RenderResult | 'empty' | 'same'; relit: boolean; recolour
  * loads. Without a backdrop (`source` null) the glass is tinted: drawn in the element's own
  * background colour (tinted.ts), from its look alone. Interactive glass also swells under a hover
  * and a press, lights up under a press, and may follow a pointer that holds it, on the window's
- * frame loop, and stops asking for frames once it rests. Returns what takes it off, or null where
- * there is no WebGL2.
+ * frame loop, and stops asking for frames once it rests. Returns what takes it off, or null (no WebGL2).
  */
 export function attachBackdrop(
   element: HTMLElement,
@@ -108,6 +107,7 @@ class BackdropGlass {
     const offs = [
       listen(this.#win, 'resize', this.#resized, { passive: true }),
       this.#watched.stop,
+      listen(this.#canvas, 'contextrestored', this.#schedule),
       watchTheme(this.#element.ownerDocument, this.#win, () => {
         this.#styles.pageChanged()
         this.#schedule()
