@@ -104,18 +104,25 @@ export class Renderer {
     const width = deviceWidth(job.look)
     const height = deviceHeight(job.look)
     this.#gl.bindVertexArray(this.#quad)
+    // A glass this refuses is not kept: the sweep would draw it again, with blank pictures.
+    const uploaded = source !== null && job.back !== undefined ? upload(this.#gl, this.#sources, source) : null
+    if (typeof uploaded === 'string') {
+      this.#kept.free(target)
+      return uploaded
+    }
     const kept = this.#kept.of(target, job.look)
     let back = this.#blank
     let around = this.#blank
-    if (source !== null && job.back !== undefined) {
-      const uploaded = upload(this.#gl, this.#sources, source)
-      if (typeof uploaded === 'string') return uploaded
+    if (uploaded !== null && job.back !== undefined) {
       // Glass frosted all over reads its backdrop that many halvings smaller (BACK_SKIP).
       const skip = 2 ** backSkipOf(job.look)
       const [bw, bh] =
         skip === 1 ? [width, height] : [Math.max(2, Math.ceil(width / skip)), Math.max(2, Math.ceil(height / skip))]
       kept.back = this.#picture(kept.back, uploaded, job.back, bw, bh, job.look.dpr / skip)
-      if (kept.back === null) return 'failed'
+      if (kept.back === null) {
+        this.#kept.free(target)
+        return 'failed'
+      }
       back = kept.back.texture
       const { around: region } = job
       if (region !== undefined) {
@@ -128,7 +135,10 @@ export class Renderer {
           Math.round(region.height * AROUND_SCALE),
           AROUND_SCALE,
         )
-        if (kept.around === null) return 'failed'
+        if (kept.around === null) {
+          this.#kept.free(target)
+          return 'failed'
+        }
         around = kept.around.texture
       }
     }
