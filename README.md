@@ -38,3 +38,5 @@ npm run build   # build every package (vp pack)
 ## License
 
 MIT. The webgl2 tier's fragment shader (`packages/core/src/glass-shader.ts`) is copied from Liquid Glass UI, and the values it is given (`look.ts`), the page-colour resolver, the corner rule, the tinted material (`tinted.ts`), the hover and press of interactive glass (`motion.ts`, `pose.ts`) and the pull of a held button (`pull.ts`) are ported from its engine and GlassLayer; the button's props, sizes and fallback look come from its GlassButton, and the card's from its GlassCard: MIT, Copyright (c) 2026 Bilal Abdullah Gürşen. Its bezel bend is from Glisse, MIT, Copyright (c) 2026 Kelvin Zhang; its light under a press and its pull follow Glass HQ's liquid-glass, MIT. See NOTICE.
+
+Proof only: a docs-only change.
