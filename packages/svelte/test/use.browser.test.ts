@@ -18,7 +18,7 @@ const element = (id: string): HTMLElement => {
 describe('the glass attachment', () => {
   it('makes a link of your own a glass button, with the same look and the same swell', async () => {
     render(Attached, { backdrop: scene() })
-    await expect.poll(() => element('b').dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => element('b').dataset['glassTier']).toBe('webgl2')
     const link = element('b')
     expect(link.tagName).toBe('A')
     link.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))

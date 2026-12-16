@@ -4,7 +4,7 @@ import { commands } from 'vite-plus/test/browser'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { Glass } from '../src/glass.tsx'
-import { cleanup, mount, scene, unmount } from './helpers.ts'
+import { cleanup, frames, mount, scene, unmount } from './helpers.ts'
 
 type Server = { renderServer: (component: 'Glass', props: Record<string, unknown>, text: string) => Promise<string> }
 
@@ -103,7 +103,7 @@ describe('Glass', () => {
       </Glass>
     ))
     const glass = container.querySelector<HTMLElement>('#b')
-    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier']).toBe('webgl2')
     expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
     setText('Saved')
     await expect.poll(() => glass?.textContent).toBe('Saved')
@@ -115,7 +115,7 @@ describe('Glass', () => {
     const backdrop = scene('#00ff00', 200, 200)
     const container = await mount(() => <Glass id="i" backdrop={backdrop} interactive style={place} />)
     const glass = container.querySelector<HTMLElement>('#i')
-    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier']).toBe('webgl2')
     expect(glass?.hasAttribute('interactive')).toBe(false)
     expect(glass?.style.scale).toBe('')
     glass?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
@@ -136,8 +136,8 @@ describe('Glass', () => {
       </>
     ))
     const tier = (id: string): string | undefined => container.querySelector<HTMLElement>(id)?.dataset['glassTier']
-    await expect.poll(() => tier('#v'), { timeout: 5000 }).toBe('webgl2')
-    await expect.poll(() => tier('#f'), { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => tier('#v')).toBe('webgl2')
+    await expect.poll(() => tier('#f')).toBe('webgl2')
   })
 
   it('creates the glass once for a backdrop given as a ref, with no throwaway glass first', async () => {
@@ -160,7 +160,9 @@ describe('Glass', () => {
       </>
     ))
     const tier = (): string | undefined => container.querySelector<HTMLElement>('#r')?.dataset['glassTier']
-    await expect.poll(tier, { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(tier).toBe('webgl2')
+    // A few more frames, for a glass made again after the first draw to show up as a second null.
+    await frames(10)
     seen.push(...watch.takeRecords().map((record) => record.oldValue))
     watch.disconnect()
     // One creation, whole: the value the attribute had before each write, then the one it has now. Core
@@ -174,9 +176,7 @@ describe('Glass', () => {
     const container = await mount(() => <Glass id="s" backdrop={source} style={place} />)
     expect(container.querySelector<HTMLElement>('#s')?.dataset['glassTier']).toBe('svg')
     setSource(scene('#0000ff', 200, 200))
-    await expect
-      .poll(() => container.querySelector<HTMLElement>('#s')?.dataset['glassTier'], { timeout: 5000 })
-      .toBe('webgl2')
+    await expect.poll(() => container.querySelector<HTMLElement>('#s')?.dataset['glassTier']).toBe('webgl2')
     expect(filters()).toBe(0)
   })
 })

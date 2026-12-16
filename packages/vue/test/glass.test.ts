@@ -127,7 +127,7 @@ describe('Glass', () => {
     const text = ref('Save')
     const container = await mount(() => h(Glass, { id: 'b', backdrop: source, style }, () => text.value))
     const glass = container.querySelector<HTMLElement>('#b')
-    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier']).toBe('webgl2')
     expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
     text.value = 'Saved'
     await expect.poll(() => glass?.textContent).toBe('Saved')
@@ -137,9 +137,7 @@ describe('Glass', () => {
 
   it('draws itself from a backdrop passed as an element', async () => {
     const container = await mount(() => h(Glass, { id: 'b', backdrop: backdrop(), style }))
-    await expect
-      .poll(() => container.querySelector<HTMLElement>('#b')?.dataset['glassTier'], { timeout: 5000 })
-      .toBe('webgl2')
+    await expect.poll(() => container.querySelector<HTMLElement>('#b')?.dataset['glassTier']).toBe('webgl2')
   })
 
   it('passes interactive on to the glass, which then swells under the mouse', async () => {
@@ -147,7 +145,7 @@ describe('Glass', () => {
       h(Glass, { id: 'i', backdrop: backdrop('#00ff00', 200, 200), interactive: true, style }),
     )
     const glass = container.querySelector<HTMLElement>('#i')
-    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier']).toBe('webgl2')
     expect(glass?.hasAttribute('interactive')).toBe(false)
     expect(glass?.style.scale).toBe('')
     glass?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
@@ -165,9 +163,7 @@ describe('Glass', () => {
       },
     })
     const container = await mount(() => h(Hero))
-    await expect
-      .poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier'], { timeout: 5000 })
-      .toBe('webgl2')
+    await expect.poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier']).toBe('webgl2')
   })
 
   it("follows the element a template ref gives later, as a template's unwrapped ref does", async () => {
@@ -183,8 +179,6 @@ describe('Glass', () => {
     })
     const container = await mount(() => h(Hero))
     await nextTick()
-    await expect
-      .poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier'], { timeout: 5000 })
-      .toBe('webgl2')
+    await expect.poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier']).toBe('webgl2')
   })
 })

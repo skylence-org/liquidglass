@@ -5,25 +5,9 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { Glass } from './glass.tsx'
+import { frames } from './test-helpers.ts'
 
 let root: Root | null = null
-
-/**
- * Waits this many animation frames: for what must not happen, so the wait follows the page's own
- * pace and not a guess in milliseconds. What must happen is polled for instead.
- */
-function frames(count = 1): Promise<void> {
-  return new Promise<void>((resolve) => {
-    const step = (left: number): void => {
-      if (left <= 0) resolve()
-      else
-        requestAnimationFrame(() => {
-          step(left - 1)
-        })
-    }
-    step(count)
-  })
-}
 
 /** Renders into the root and returns once React has committed (and its effects have run), not later. */
 function commit(node: ReactNode): void {
@@ -150,7 +134,7 @@ describe('Glass', () => {
     const style = { position: 'absolute', left: 20, top: 20, width: 120, height: 40 } as const
     const container = await render(createElement(Glass, { id: 'b', backdrop, style }, 'Save'))
     const glass = container.querySelector<HTMLElement>('#b')
-    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier']).toBe('webgl2')
     const canvases = (): number | undefined => glass?.querySelectorAll('canvas[data-glass-canvas]').length
     await expect.poll(canvases).toBe(1)
     commit(createElement(Glass, { id: 'b', backdrop, style }, 'Saved'))
@@ -171,7 +155,7 @@ describe('Glass', () => {
     const style = { position: 'absolute', left: 20, top: 20, width: 120, height: 40 } as const
     const container = await render(createElement(Glass, { id: 'i', backdrop: scene, interactive: true, style }))
     const glass = container.querySelector<HTMLElement>('#i')
-    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier']).toBe('webgl2')
     expect(glass?.hasAttribute('interactive')).toBe(false)
     expect(glass?.style.scale).toBe('')
     glass?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
@@ -181,9 +165,7 @@ describe('Glass', () => {
 
   it('reads a ref to a sibling backdrop once it is set, with no re-render', async () => {
     const container = await render(createElement(Hero))
-    await expect
-      .poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier'], { timeout: 5000 })
-      .toBe('webgl2')
+    await expect.poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier']).toBe('webgl2')
   })
 })
 
