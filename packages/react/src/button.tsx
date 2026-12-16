@@ -19,8 +19,12 @@ export type GlassButtonProps = ComponentPropsWithoutRef<'button'> &
  * A button made of glass, after Liquid Glass UI's GlassButton: a real `<button>` (type `button`
  * unless you say otherwise) that is the glass itself, so focus, the keyboard, `disabled` and forms
  * are the browser's own. It answers the pointer and the keys (`interactive`, default true) once it
- * draws from a `backdrop` on the webgl2 tier. Its look before that, and where that cannot draw,
- * comes from `glass.css` (`data-glass-button`), as do its sizes; your own classes override both.
+ * draws on the webgl2 tier: clear glass from a `backdrop`, tinted glass (`material="tinted"`, in
+ * the button's own background colour: give it one with a class or a style) with none. Held and
+ * dragged, it follows the pointer a little way, stretches along the pull and swings back when let
+ * go (`pull`, default true, as theirs; a press that does not move clicks as ever). Its look before
+ * that, and where that cannot draw, comes from `glass.css` (`data-glass-button`), as do its sizes;
+ * your own classes override both.
  */
 export function GlassButton({
   size = 'md',
@@ -29,9 +33,11 @@ export function GlassButton({
   refraction,
   bevel,
   tint,
+  material,
   backdrop,
   live,
   interactive = true,
+  pull = true,
   tier,
   type = 'button',
   ref,
@@ -39,12 +45,13 @@ export function GlassButton({
   ...props
 }: GlassButtonProps): ReactElement {
   const element = useRef<HTMLButtonElement | null>(null)
-  useGlass(element, { refraction, bevel, tint, backdrop, live, interactive, tier })
+  useGlass(element, { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier })
   return (
     <button
       data-glass=""
       data-glass-button=""
       data-glass-size={size}
+      data-glass-material={material === 'tinted' ? 'tinted' : undefined}
       type={type}
       {...props}
       ref={useRefs(element, ref)}

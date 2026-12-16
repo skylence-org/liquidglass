@@ -109,6 +109,52 @@ describe('GlassButton', () => {
   it('renders a button of type button that is the glass, on the server and never with a tier', () => {
     const html = renderToString(createElement(GlassButton, { size: 'xl' }, 'Play'))
     expect(html).toBe('<button data-glass="" data-glass-button="" data-glass-size="xl" type="button">Play</button>')
+    const tinted = renderToString(createElement(GlassButton, { material: 'tinted' }, 'Save'))
+    expect(tinted).toContain('data-glass-material="tinted"')
+  })
+
+  it('tinted, draws in its own background colour with no backdrop, and hides its own fill', async () => {
+    const look = { ...style, backgroundColor: '#3b82f6', color: '#fff' }
+    await render(createElement(GlassButton, { id: 'b', material: 'tinted', style: look }, 'Save'))
+    await drawn()
+    const b = button()
+    expect(b.dataset['glassMaterial']).toBe('tinted')
+    expect(b.dataset['glassTone']).toBeUndefined()
+    expect(b.querySelector('canvas')).not.toBeNull()
+    const s = getComputedStyle(b)
+    expect(s.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(s.borderTopWidth).toBe('0px')
+    // uBlobLook carries the glass's own colour (and a saturation of 1).
+    await expect.poll(() => given['uBlobLook']?.map((v) => Math.round(v * 255))).toEqual([59, 130, 246, 255])
+  })
+
+  it('follows a pointer that holds it and drags away, and swings back when let go', async () => {
+    await render(createElement(GlassButton, { id: 'b', backdrop: backdrop(), style }, 'Play'))
+    await drawn()
+    const b = button()
+    const { right, top, height } = b.getBoundingClientRect()
+    const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
+    b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
+    b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
+    await expect.poll(() => Number(b.style.translate.split('px')[0])).toBeGreaterThan(2)
+    // Stretched along the pull: wider than it is tall.
+    const [sx = 1, sy = 1] = b.style.scale.split(' ').map(Number)
+    expect(sx).toBeGreaterThan(sy)
+    b.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: right + 36, pointerType: 'mouse' }))
+    await expect.poll(() => b.style.translate, { timeout: 6000 }).toBe('')
+  })
+
+  it('stays in its place with pull={false}', async () => {
+    await render(createElement(GlassButton, { id: 'b', backdrop: backdrop(), pull: false, style }, 'Play'))
+    await drawn()
+    const b = button()
+    const { right, top, height } = b.getBoundingClientRect()
+    const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
+    b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
+    b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
+    await wait(300)
+    expect(b.style.translate).toBe('')
+    b.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: right + 36, pointerType: 'mouse' }))
   })
 
   it('hydrates the server markup without a mismatch, then adds the tier', async () => {
