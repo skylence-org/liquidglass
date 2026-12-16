@@ -5,10 +5,12 @@
 
 /**
  * What the glass shader (glass-shader.ts) is given: its uniforms for one glass, with the values
- * Liquid Glass UI's engine gives its clear button glass (GlassLayer with its defaults), at rest or
- * in a pose of a hover and a press (motion.ts), so the two look the same. Lengths are in design
- * units: one is 1/120 of the glass's height.
+ * Liquid Glass UI's engine gives its button glass (GlassLayer with its defaults, clear or tinted),
+ * at rest or in a pose of a hover, a press and a pull (motion.ts, pull.ts), so the two look the
+ * same. Lengths are in design units: one is 1/120 of the glass's height.
  */
+
+import { tintedUniforms } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
 export type Rgb = readonly [number, number, number]
@@ -26,7 +28,13 @@ export type LookInput = {
   refraction?: number | undefined
   /** How much of the glass's own colour covers what it shows, 0 to 1. Default 0.6, as the kit's. */
   tint?: number | undefined
-  /** Where interactive glass is on this frame of a hover or a press. Default: at rest. */
+  /**
+   * Tinted glass (the `tinted` material): its colour, the element's own fill laid over the surface
+   * by its alpha, and the colour of its 1 px border line, or null for none. It shows no backdrop
+   * and mirrors nothing. Left out: clear glass.
+   */
+  tinted?: { color: Rgb; border: Rgb | null } | undefined
+  /** Where interactive glass is on this frame of a hover, a press or a pull. Default: at rest. */
   pose?: Pose | undefined
 }
 
@@ -35,12 +43,20 @@ export type LookInput = {
  * the body's centre.
  */
 export type Pose = {
-  /** The body's half width and half height. */
+  /** The body's half width and half height, before a pull stretches it. */
   half: readonly [number, number]
   /** How far a press has gone, 0 to 1. */
   press: number
   /** The canvas's room around the glass. */
   room: Room
+  /**
+   * How a pull stretches the body along each axis (1: not at all; pull.ts). The canvas undoes the
+   * stretch of its host, and the glass draws it itself: still a pill, as long and as thin as the
+   * pull makes it. Default: not stretched.
+   */
+  stretch?: readonly [number, number] | undefined
+  /** The part of the room that is there for a pull's stretch alone: the shadow ends where it would without it. */
+  pulled?: { x: number; top: number } | undefined
   /** The flash of a press (uGlow): its centre, its reach and its amount. Undefined while it is out. */
   glow?: readonly [number, number, number, number] | undefined
   /** The light under a press (uLight): its centre, its radius and how white. Undefined while it is out. */
@@ -69,8 +85,14 @@ export function roomFor(input: LookInput): Room {
   return input.pose?.room ?? roomOf(input.height)
 }
 
+/** The body's half size as it rests in its host, before a pull stretches it. */
 function halfOf(input: LookInput): readonly [number, number] {
   return input.pose?.half ?? [input.width / 2, input.height / 2]
+}
+
+/** The body's half size as drawn: stretched by a pull. */
+export function drawnHalf(half: readonly [number, number], stretch?: readonly [number, number]): [number, number] {
+  return [half[0] * (stretch?.[0] ?? 1), half[1] * (stretch?.[1] ?? 1)]
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
@@ -117,27 +139,30 @@ const PRESSED_BEVEL = 62
 /**
  * The glass's shape as the engine sees it. A corner at least half the shorter side is a pill;
  * glass with real corners has a bevel no deeper than 1.2 × its radius, and its bend follows corners
- * at least as round as the bend is deep (a band of 0.35 × the full bevel), or it breaks on the
- * diagonals. A press deepens the bevel, and real corners swell with the glass.
+ * at least as round as the bend is deep (a band of 0.35 × the full bevel; tinted glass bends
+ * nothing and has none), or it breaks on the diagonals. A press deepens the bevel, and real
+ * corners swell with the glass (but not with a pull's stretch).
  */
 function shapeOf(input: LookInput, unit: number): { radius: number; field: number; bevel: number; band: number } {
-  const [hx, hy] = halfOf(input)
+  const [, hy] = halfOf(input)
+  const [dx, dy] = drawnHalf(halfOf(input), input.pose?.stretch)
   const pill = input.radius >= Math.min(input.width, input.height) / 2 - 0.5
   const corner = pill ? 999 : input.radius * (hy / (input.height / 2))
   const bevel = lerp(BEVEL, PRESSED_BEVEL, input.pose?.press ?? 0)
-  const radius = Math.max(0, Math.min(corner, hx - 0.5, hy - 0.5) / unit)
-  const band = pill ? 0 : bevel * 0.35
-  const field = Math.min(Math.max(radius, band), Math.max(0, (Math.min(hx, hy) - 0.5) / unit))
+  const radius = Math.max(0, Math.min(corner, dx - 0.5, dy - 0.5) / unit)
+  const band = pill || input.tinted !== undefined ? 0 : bevel * 0.35
+  const field = Math.min(Math.max(radius, band), Math.max(0, (Math.min(dx, dy) - 0.5) / unit))
   return { radius, field, bevel: pill ? bevel : Math.min(bevel, (corner / unit) * 1.2), band }
 }
 
 function placement(input: LookInput, unit: number): Record<string, Uniform> {
   const room = roomFor(input)
-  const [hx, hy] = halfOf(input)
+  const [hx, hy] = drawnHalf(halfOf(input), input.pose?.stretch)
+  const pulled = input.pose?.pulled
   const { radius, field, band } = shapeOf(input, unit)
   return {
     uSize: deviceSize(input),
-    uRoom: [0, 0],
+    uRoom: pulled === undefined ? [0, 0] : [pulled.x * input.dpr, pulled.top * input.dpr],
     uUnit: unit * input.dpr,
     uDevicePx: 1 / (unit * input.dpr),
     uCssPx: 1 / unit,
@@ -163,18 +188,8 @@ export function toneOf(surface: Rgb): 'light' | 'dark' {
 }
 
 function material(input: LookInput, unit: number): Record<string, Uniform> {
-  const tint = tintOf(input.surface)
-  // A press bends the rim less: 44 design units at rest, 37 pressed.
-  const bend = lerp(44, 37, input.pose?.press ?? 0)
-  return {
-    uTextured: 1,
-    uRefract: input.refraction === undefined ? bend : (input.refraction / unit) * (bend / 44),
-    uMag: 0,
-    uDisp: 0.12,
-    uBlurCenter: 0.35,
-    uBlurEdge: 2.2,
+  const shared = {
     uBlurShift: Math.log2(Math.max((unit * input.dpr) / 2.27, 1e-3)),
-    uFrost: Math.min(1, Math.max(0, input.tint ?? 0.6)),
     uBackSkip: 0,
     uFrostBlur: 0,
     uFrostMix: 1,
@@ -187,14 +202,28 @@ function material(input: LookInput, unit: number): Record<string, Uniform> {
     uSaturation: 1,
     uFrostEdge: 1,
     uSurface: input.surface,
+    uEdgeClear: 0.2,
+    uBorderAlpha: 1,
+    uOutlineWidth: 0,
+  }
+  if (input.tinted !== undefined) return { ...shared, ...tintedUniforms(input.tinted, unit) }
+  const tint = tintOf(input.surface)
+  // A press bends the rim less: 44 design units at rest, 37 pressed.
+  const bend = lerp(44, 37, input.pose?.press ?? 0)
+  return {
+    ...shared,
+    uTextured: 1,
+    uRefract: input.refraction === undefined ? bend : (input.refraction / unit) * (bend / 44),
+    uMag: 0,
+    uDisp: 0.12,
+    uBlurCenter: 0.35,
+    uBlurEdge: 2.2,
+    uFrost: Math.min(1, Math.max(0, input.tint ?? 0.6)),
     uColor: tint,
     uBorder: tint,
-    uEdgeClear: 0.2,
     uBorderWidth: 0,
-    uBorderAlpha: 1,
     uOutline: [...tint, 0],
     uBlobLook: [...tint, 1],
-    uOutlineWidth: 0,
   }
 }
 
@@ -237,21 +266,28 @@ function light(input: LookInput, unit: number): Record<string, Uniform> {
   }
 }
 
-/** What the rim mirrors of the surroundings (the engine's MIRROR), read from their picture. */
+/**
+ * What the rim mirrors of the surroundings (the engine's MIRROR), read from their picture. Tinted
+ * glass mirrors nothing and takes no picture.
+ */
 function mirror(input: LookInput, unit: number): Record<string, Uniform> {
-  const reach = reachOf(input.height)
+  const tinted = input.tinted !== undefined
+  const reach = tinted ? Infinity : reachOf(input.height)
   const [aw, ah] = aroundSize(input)
-  const [hx, hy] = halfOf(input)
+  const [hx, hy] = drawnHalf(halfOf(input), input.pose?.stretch)
   const deep = (0.58 * Math.max(1, Math.min(hx, hy, reach))) / unit
+  const seen = tinted ? 0 : 1
   return {
-    uMirror: [1, 0.7, deep, 0.65],
-    uSoft: reach / unit,
+    uMirror: [seen, 0.7 * seen, deep, 0.65],
+    uSoft: tinted ? 0 : reach / unit,
     uSeen: [0.25, 0.35, 0.4, 1.8],
-    uBounce: [0.6, 1],
+    uBounce: [0.6, seen],
     uFall: 1,
     uUnder: [0.08, 0.24],
-    uAroundBox: [-reach / unit, -reach / unit, aw / AROUND_SCALE / unit, ah / AROUND_SCALE / unit],
-    uAroundScale: AROUND_SCALE * unit,
-    uReach: reach / unit,
+    uAroundBox: tinted
+      ? [0, 0, 1, 1]
+      : [-reach / unit, -reach / unit, aw / AROUND_SCALE / unit, ah / AROUND_SCALE / unit],
+    uAroundScale: tinted ? 1 : AROUND_SCALE * unit,
+    uReach: tinted ? 0 : reach / unit,
   }
 }

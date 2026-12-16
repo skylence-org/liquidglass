@@ -18,28 +18,41 @@ npx vite   # http://localhost:5199
 ```
 
 Pages: `/` is their Card, `/button.html` their button glass (`?w=`, `?h=`, `?r=` for size and corner
-radius, `?x=`, `?y=` for its place, `?bg=` for the page colour). Their glass only sees content laid
-out in the page's flow, so the scene is four squares in flow.
+radius, `?x=`, `?y=` for its place, `?bg=` for the page colour, `?pull=0` to leave out the pull of a
+held button, `?material=tinted&fill=<css colour>` for tinted glass in that background colour, and
+`?border=<css border>`). Their glass only sees content laid out in the page's flow, so the scene is
+four squares in flow.
 
 The scripts run in Playwright's Chromium at an 800 × 600 window:
 
 - `node shot.mjs <url> <out.png> [dpr] [light|dark]` takes a 420 × 420 screenshot. With `PRESS=x,y`
   the mouse first goes there, rests and holds down until the glass rests.
+- `node clockshot.mjs <query> <out.png> <rest|press|drag> [dpr]` takes the same picture of their
+  button glass on Playwright's clock, after a press (`PRESS=x,y`, as `reference.spec.ts` steps
+  ours) or at the end of a drag's hold. The tinted and pulled pictures in
+  `packages/core/e2e/reference` come from it.
 - `node px.mjs <a.png> [b.png]` prints sample pixels, and with two pictures the difference (max,
   mean, pixels more than 2 apart).
 - `node dump.mjs <url> <out.json> [dpr]` records every uniform the page sends to its shaders, by
-  name. That is where `src/look.ts` and the fixtures in `look.test.ts` come from.
+  name. That is where `src/look.ts` and the fixtures in `look.test.ts` come from; `src/tinted.json`
+  holds its recordings of tinted glass at rest (`?material=tinted&fill=%233b82f6&pull=0`, with
+  `r=24`, a fill at half alpha, `bg=1c1c1e` and a 2 px white border), and the last frame of
+  `trace.mjs theirs press` with `FILL=#3b82f6`.
 - `node trace.mjs <theirs|ours> <sequence> <out.json>` records, frame by frame, what a page sends to
   its glass shader while the mouse hovers and presses the glass, on Playwright's clock (16 ms
-  frames, the same in both pages). `theirs` is `/button.html?pull=0` (the pull of a held button is
-  left out), `ours` is `createGlass(element, { backdrop, interactive: true })` from
-  `packages/core/dist`. Sequences: `hover-press`, `double`, `reduced`, and `hover` and `press`,
-  which run until the springs rest. `R=` (corner radius) and `BG=` (page colour, hex) set the glass
-  and the page. `node compare.mjs <theirs.json> <ours.json>` prints, per uniform, the largest
-  difference over the trace, and on how many frames the host's scale or the canvas's box differ.
-  `node fixture.mjs <trace.json> <out.json>` keeps what changes,
+  frames, the same in both pages), and the host's CSS `scale` and `translate` and its canvas's
+  style. `theirs` is `/button.html`, `ours` is `createGlass(element, { backdrop, interactive: true })`
+  from `packages/core/dist`. Sequences: `hover-press`, `double`, `reduced`, and `hover` and `press`,
+  which run until the springs rest, all with `?pull=0` for theirs; and `drag`, which presses, drags
+  40 px right over 304 ms (`DRAG=dx,dy` for another way), holds for 208 ms and lets go for 800 ms,
+  with the pull on in both (`pull: true` for ours). `R=` (corner radius) and `BG=` (page colour,
+  hex) set the glass and the page; `FILL=` (a CSS colour) makes it tinted glass in that colour,
+  which ours draws with no backdrop. `node compare.mjs <theirs.json> <ours.json>` prints, per
+  uniform, the largest difference over the trace, on how many frames the canvas's box differs,
+  and the largest difference in the host's translate and scale and in the scale its canvas undoes
+  a pull's stretch by. `node fixture.mjs <trace.json> <out.json>` keeps what changes,
   into `packages/core/src/traces.json` (`motion.test.ts`); the settled values in `look.test.ts` are the
   last frames of `hover` and `press`.
 
-Ours is the same scene with `createGlass(element, { backdrop: canvas })`; see
-`packages/core/e2e/reference.spec.ts`, which keeps the result.
+Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
+see `packages/core/e2e/reference.spec.ts`, which keeps the result.

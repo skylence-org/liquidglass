@@ -16,14 +16,23 @@ export function Glass({
   refraction,
   bevel,
   tint,
+  material,
   backdrop,
   live,
   interactive,
+  pull,
   tier,
   ref,
   ...props
 }: GlassProps): ReactElement {
   const element = useRef<HTMLDivElement | null>(null)
-  useGlass(element, { refraction, bevel, tint, backdrop, live, interactive, tier })
-  return <div data-glass="" {...props} ref={useRefs(element, ref)} />
+  useGlass(element, { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier })
+  return (
+    <div
+      data-glass=""
+      data-glass-material={material === 'tinted' ? 'tinted' : undefined}
+      {...props}
+      ref={useRefs(element, ref)}
+    />
+  )
 }

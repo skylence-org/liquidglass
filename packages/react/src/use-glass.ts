@@ -23,7 +23,7 @@ function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undef
  * paint. One glass per element: put it on an element no other glass is on.
  */
 export function useGlass(ref: RefObject<HTMLElement | null>, options: UseGlassOptions = {}): void {
-  const { refraction, bevel, tint, backdrop, live, interactive, tier } = options
+  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier } = options
   useEffect(() => {
     const node = ref.current
     // Read here, not while rendering: a ref to a sibling is only set once React has committed.
@@ -35,15 +35,17 @@ export function useGlass(ref: RefObject<HTMLElement | null>, options: UseGlassOp
             ...(refraction === undefined ? {} : { refraction }),
             ...(bevel === undefined ? {} : { bevel }),
             ...(tint === undefined ? {} : { tint }),
+            ...(material === undefined ? {} : { material }),
             ...(source === undefined ? {} : { backdrop: source }),
             ...(live === undefined ? {} : { live }),
             ...(interactive === undefined ? {} : { interactive }),
+            ...(pull === undefined ? {} : { pull }),
             ...(tier === undefined ? {} : { tier }),
           })
     return () => {
       glass?.destroy()
     }
-  }, [ref, refraction, bevel, tint, backdrop, live, interactive, tier])
+  }, [ref, refraction, bevel, tint, material, backdrop, live, interactive, pull, tier])
 }
 
 /** A ref that sets the component's own ref object and the one its caller passed. */

@@ -21,6 +21,17 @@ export type GlassOptions = {
    */
   tint?: number
   /**
+   * The glass's material, as Liquid Glass UI's: `clear` (the default) bends and tints the backdrop.
+   * `tinted` is glass in the element's own CSS background colour (your class or style colours it,
+   * hover colours included, cross-fading), drawn with the same light, shadow, rim and press, and
+   * a 1 px line where the element has a solid border. It shows nothing of what lies behind it, so
+   * it needs no backdrop: it draws on the webgl2 tier wherever WebGL2 is available (a backdrop
+   * passed with it is not used). Drawn, it hides the element's own fill, border colour and shadow.
+   * Glass it cannot paint (a background image, a dashed border, no colour at all) stays on the
+   * tier below.
+   */
+  material?: GlassMaterial
+  /**
    * An image or canvas on the page under the glass. Where WebGL2 is available the glass then draws
    * itself as Liquid Glass UI's button glass does (the webgl2 tier), in every engine: bend, tint,
    * rim light and drop shadow, from this backdrop. The glass shows only this backdrop: page content
@@ -39,9 +50,21 @@ export type GlassOptions = {
    * once. Default false: the glass stays still.
    */
   interactive?: boolean
-  /** The highest tier to use. Default webgl2 (with a backdrop), else svg. */
+  /**
+   * With `interactive`, hold and drag: a pointer that presses the glass and drags away pulls it
+   * after itself a little way (a rubber band), stretches it along the pull and thins it across,
+   * and it swings back like gel when let go, as Liquid Glass UI's buttons do (their default). It
+   * stays pressed while held, outside it too. The glass's CSS `translate` (added to its own) and
+   * `scale` are set while it moves; its content moves with it. A press that does not move clicks
+   * as ever, and the keys move nothing. Under reduced motion nothing is pulled. Default false.
+   */
+  pull?: boolean
+  /** The highest tier to use. Default webgl2 (with a backdrop, or tinted), else svg. */
   tier?: GlassTier
 }
+
+/** What the glass is made of: see `GlassOptions.material`. */
+export type GlassMaterial = 'clear' | 'tinted'
 
 export type Glass = {
   /** The tier drawing this glass right now. It changes when a preference changes. */
@@ -58,10 +81,12 @@ const RANK: Record<GlassTier, number> = { css: 0, svg: 1, webgl2: 2 }
 /**
  * Puts glass on an element. The look itself comes from glass.css (the element gets
  * `data-glass`); this adds what CSS cannot do alone. With a `backdrop`, a WebGL2 canvas inside the
- * glass bends, blurs and saturates that backdrop (the webgl2 tier, reported once it has drawn).
- * Without one, or where that cannot draw, the rim bends through an SVG filter where the browser
- * draws SVG backdrop filters (svg), else the CSS material stays as it is (css). Refraction is
- * dropped while the user asks for reduced transparency, more contrast or forced colours.
+ * glass bends, blurs and saturates that backdrop (the webgl2 tier, reported once it has drawn);
+ * tinted glass (`material: 'tinted'`, which also sets `data-glass-material`) draws there in the
+ * element's own colour, with no backdrop. Without either, or where that cannot draw, the rim
+ * bends through an SVG filter where the browser draws SVG backdrop filters (svg), else the CSS
+ * material stays as it is (css). Refraction is dropped while the user asks for reduced
+ * transparency, more contrast or forced colours.
  *
  * There is one glass per element: calling it again on the same element returns the glass it
  * already has, and the options of that later call are ignored.
@@ -100,7 +125,7 @@ class GlassView implements Glass {
     this.#element = element
     this.#settings = settings
     const win = element.ownerDocument.defaultView
-    this.#restore = remember(element)
+    this.#restore = remember(element, settings.material === 'tinted')
     this.#svgCapable = drawsSvgBackdrop(win)
     this.#plain = win?.matchMedia(PLAIN_QUERY)
     this.#unwatch = watchShape(element, this.#drawRim)
@@ -132,13 +157,15 @@ class GlassView implements Glass {
   readonly #update = (): void => {
     if (this.#destroyed) return
     const { backdrop } = this.#settings
-    const wanted = backdrop !== undefined && this.#plain?.matches !== true && this.#allows('webgl2')
+    const tinted = this.#settings.material === 'tinted'
+    const wanted = (tinted || backdrop !== undefined) && this.#plain?.matches !== true && this.#allows('webgl2')
     if (wanted && this.#backdrop === null) {
-      this.#backdrop = attachBackdrop(this.#element, backdrop, {
+      this.#backdrop = attachBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
         refraction: this.#settings.ownRefraction,
         tint: this.#settings.tint,
         live: this.#settings.live === true,
         interactive: this.#settings.interactive === true,
+        pull: this.#settings.pull === true,
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()
@@ -190,14 +217,17 @@ function watchShape(element: HTMLElement, draw: () => void): () => void {
   }
 }
 
-/** Marks the element as glass and returns what puts it back exactly as it was. */
-function remember(element: HTMLElement): () => void {
+/** Marks the element as glass (and tinted glass as such) and returns what puts it back exactly as it was. */
+function remember(element: HTMLElement, tinted: boolean): () => void {
   const hadGlass = Object.hasOwn(element.dataset, 'glass')
+  const hadMaterial = Object.hasOwn(element.dataset, 'glassMaterial')
   const hadStyle = element.hasAttribute('style')
   if (!hadGlass) element.dataset['glass'] = ''
+  if (tinted && !hadMaterial) element.dataset['glassMaterial'] = 'tinted'
   return () => {
     delete element.dataset['glassTier']
     if (!hadGlass) delete element.dataset['glass']
+    if (tinted && !hadMaterial) delete element.dataset['glassMaterial']
     if (!hadStyle && element.getAttribute('style') === '') element.removeAttribute('style')
   }
 }

@@ -1,0 +1,120 @@
+/**
+ * The canvas of one webgl2 glass (backdrop.ts): the renderer it shares with the other glass of its
+ * page, where it lies around the glass, and what it shows of the backdrop.
+ */
+
+import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room } from './look.ts'
+import { textureWindow, type Box, type Size } from './mapping.ts'
+import type { StyleCache } from './styles.ts'
+import { Renderer, type BackdropSource, type Region } from './webgl.ts'
+
+/** The renderer of each document, shared by its glasses and given back when the last one goes. */
+const shared = new WeakMap<Document, { renderer: Renderer; users: number; timer: number }>()
+
+/** How long a renderer no glass uses is kept, so glass that comes and goes reuses one context. */
+const KEEP_MS = 1000
+
+export function acquire(doc: Document, win: Window): Renderer | null {
+  const entry = shared.get(doc)
+  if (entry !== undefined) {
+    win.clearTimeout(entry.timer)
+    entry.users++
+    return entry.renderer
+  }
+  const renderer = Renderer.create(doc)
+  if (renderer !== null) shared.set(doc, { renderer, users: 1, timer: 0 })
+  return renderer
+}
+
+export function release(doc: Document, win: Window): void {
+  const entry = shared.get(doc)
+  if (entry === undefined) return
+  entry.users--
+  if (entry.users > 0) return
+  entry.timer = win.setTimeout(() => {
+    if (entry.users > 0) return
+    entry.renderer.dispose()
+    shared.delete(doc)
+  }, KEEP_MS)
+}
+
+/**
+ * The canvas the glass is drawn into, first in the glass. A framework that rewrites the glass's
+ * children (React setting a text child) takes it out with them: each draw puts it back first.
+ */
+export function glassCanvas(element: HTMLElement): HTMLCanvasElement {
+  const canvas = element.ownerDocument.createElement('canvas')
+  canvas.dataset['glassCanvas'] = ''
+  canvas.setAttribute('aria-hidden', 'true')
+  element.prepend(canvas)
+  return canvas
+}
+
+export function listen(
+  target: EventTarget,
+  type: string,
+  handler: () => void,
+  options?: AddEventListenerOptions,
+): () => void {
+  target.addEventListener(type, handler, options)
+  return () => {
+    target.removeEventListener(type, handler, options)
+  }
+}
+
+/** Where the canvas lies on screen, for glass whose layout box is at `left`, `top`: with its room around it. */
+export function canvasBox(look: LookInput, left: number, top: number): Box {
+  const room = roomFor(look)
+  return {
+    x: left - room.x,
+    y: top - room.top,
+    width: look.width + 2 * room.x,
+    height: look.height + room.top + room.bottom,
+  }
+}
+
+/** What the canvas at `at` shows of the backdrop (`natural`: its size), and of its surroundings; null where it shows none. */
+export function regionsOf(
+  at: Box,
+  look: LookInput,
+  styles: StyleCache,
+  natural: Size,
+): { back: Region; around: Region } | null {
+  const reach = reachOf(look.height)
+  const [aw, ah] = aroundSize(look)
+  const near = { x: at.x - reach, y: at.y - reach, width: aw / AROUND_SCALE, height: ah / AROUND_SCALE }
+  const fits = styles.content(natural)
+  const back = fits === null ? null : region(at, fits.box, fits.content)
+  const around = fits === null ? null : region(near, fits.box, fits.content)
+  return back === null || around === null ? null : { back, around }
+}
+
+function region(at: Box, box: Box, content: Box): Region | null {
+  const where = textureWindow(at, box, content)
+  return where === null ? null : { ...where, width: at.width, height: at.height }
+}
+
+/**
+ * Puts the canvas around the glass: room beside and above it, and below for its shadow. A pull
+ * stretches the glass's element: the canvas undoes that about the glass's centre, and the glass
+ * draws the stretch itself.
+ */
+export function place(
+  canvas: HTMLCanvasElement,
+  element: HTMLElement,
+  room: Room,
+  at: Box,
+  stretch: readonly [number, number] | undefined,
+): void {
+  const [sx, sy] = stretch ?? [1, 1]
+  const centre = `${room.x + (at.width - 2 * room.x) / 2}px ${room.top + (at.height - room.top - room.bottom) / 2}px`
+  const undo =
+    sx === 1 && sy === 1 ? '' : `;scale:${(1 / sx).toFixed(6)} ${(1 / sy).toFixed(6)};transform-origin:${centre}`
+  const style = `left:${-room.x - element.clientLeft}px;top:${-room.top - element.clientTop}px;width:${at.width}px;height:${at.height}px${undo}`
+  if (canvas.getAttribute('style') !== style) canvas.setAttribute('style', style)
+}
+
+export function naturalSize(source: BackdropSource): Size {
+  if (source instanceof HTMLImageElement) return { width: source.naturalWidth, height: source.naturalHeight }
+  return { width: source.width, height: source.height }
+}

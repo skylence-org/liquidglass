@@ -148,6 +148,8 @@ export function tuneOf(small: number): typeof GLOW {
 export class Motion {
   hovered = false
   pressed = false
+  /** A pointer holds the glass to pull it (pull.ts): it stays pressed while held, outside the glass too. */
+  held = false
   readonly press: Spring = { x: 0, v: 0 }
   readonly growX: Spring = { x: 0, v: 0 }
   readonly growY: Spring = { x: 0, v: 0 }
@@ -241,8 +243,9 @@ export class Motion {
     }
     const hov = this.hovered ? 1 : 0
     const most = maxScale(width)
-    const target = this.pressed ? Math.min(PRESS_SCALE, most) : hov ? Math.min(HOVER_SCALE, most) : 1
-    const a = stepSpring(this.press, this.pressed ? 1 : 0, SPRINGS.press, dt)
+    const down = this.pressed || this.held
+    const target = down ? Math.min(PRESS_SCALE, most) : hov ? Math.min(HOVER_SCALE, most) : 1
+    const a = stepSpring(this.press, down ? 1 : 0, SPRINGS.press, dt)
     const b = stepSpring(this.growX, hov, SPRINGS.hoverX, dt)
     const c = stepSpring(this.growY, hov, SPRINGS.hoverY, dt)
     const d = stepSpring(this.scale, target, SPRINGS.press, dt)

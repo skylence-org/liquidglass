@@ -5,12 +5,15 @@
 
 /**
  * What interactive glass (motion.ts) looks like on one frame: its body and the room its canvas
- * keeps, the flash of a press and the light under it, and the rim light's lean to the mouse (the
- * cursor light, which comes in while the mouse is over the page), as the shader takes them (Pose).
+ * keeps, a pull's stretch (pull.ts), the flash of a press and the light under it, and the rim
+ * light's lean to the mouse (the cursor light, which comes in while the mouse is over the page), as
+ * the shader takes them (Pose).
  */
 
-import type { Pose, Rgb, Room } from './look.ts'
+import { pressOn, type Pressable } from './interaction.ts'
+import { drawnHalf, type Pose, type Rgb, type Room } from './look.ts'
 import { clamp, HOVER_GROW, lerp, LIGHT, maxScale, PRESS_SCALE, smooth, tuneOf, type Motion } from './motion.ts'
+import { mostStretch, type Pulled } from './pull.ts'
 
 /** The cursor light comes in (and goes) at this rate, per second. */
 const CURSOR_IN = 6
@@ -20,25 +23,43 @@ export function scaleOf(motion: Motion): string {
   return motion.scale.x === 1 ? '' : motion.scale.x.toFixed(4)
 }
 
+/** The body of a frame: its half size, the room its canvas keeps, and a pull's stretch. */
+export type Body = {
+  half: [number, number]
+  room: Room
+  stretch: readonly [number, number]
+  pulled: { x: number; top: number } | undefined
+}
+
 /**
  * The glass's body on this frame: its half size in CSS px of its canvas (the host is scaled, the
  * body inside the canvas is divided by that scale), and the room the canvas keeps around it: 8 px
  * beside it and 10 above, more whenever the swell reaches past that, and below for its shadow.
+ * While a pull stretches it (`stretch`, along each axis), the canvas keeps room for the longest a
+ * pull can make it, taken once: a canvas that changed size on every frame would be painted from
+ * scratch each time.
  */
-export function bodyOf(motion: Motion, width: number, height: number): { half: [number, number]; room: Room } {
+export function bodyOf(
+  motion: Motion,
+  width: number,
+  height: number,
+  stretch: readonly [number, number] = [1, 1],
+): Body {
   const p = clamp(motion.press.x, -0.12, 1.15)
   const s = Math.max(0.5, motion.scale.x)
   const k = lerp(1, Math.min(PRESS_SCALE, maxScale(width)), p) / s
   const grow = (height * HOVER_GROW) / s
   const hx = (width / 2) * k + grow * motion.growX.x
   const hy = (height / 2) * k + grow * motion.growY.x
+  const most = stretch[0] === 1 && stretch[1] === 1 ? 0 : mostStretch(width, height)
+  const beside = (by: number): number => Math.max(8, Math.ceil(Math.max(hx, 0) * (1 + by) - width / 2 + 2))
+  const above = (by: number): number => Math.max(10, Math.ceil(hy * (1 + by) - height / 2 + 2))
   return {
     half: [hx, hy],
-    room: {
-      x: Math.max(8, Math.ceil(Math.max(hx, 0) - width / 2 + 2)),
-      top: Math.max(10, Math.ceil(hy - height / 2 + 2)),
-      bottom: Math.round(height * 0.8 + 4),
-    },
+    room: { x: beside(most), top: above(most), bottom: Math.round(height * 0.8 + 4) },
+    stretch,
+    // The room a pull takes is for the glass alone: the shadow ends where it did before the pull.
+    pulled: most === 0 ? undefined : { x: beside(most) - beside(0), top: above(most) - above(0) },
   }
 }
 
@@ -73,16 +94,18 @@ function aimOf(dx: number, dy: number, mix: number): { dir: [number, number]; mi
  */
 export function poseOf(
   motion: Motion,
-  body: { half: [number, number]; room: Room },
+  body: Body,
   surface: Rgb,
   cursor: { dx: number; dy: number; mix: number },
 ): Pose {
-  const [hx, hy] = body.half
+  const [hx, hy] = drawnHalf(body.half, body.stretch)
   const { dir, mix } = aimOf(cursor.dx, cursor.dy, cursor.mix)
   return {
     half: body.half,
     press: clamp(motion.press.x),
     room: body.room,
+    stretch: body.stretch,
+    pulled: body.pulled,
     glow: glowOf(motion),
     light: lightOf(motion, Math.max(hx, hy), surface),
     lightDir: dir,
@@ -112,19 +135,48 @@ function lightOf(motion: Motion, side: number, surface: Rgb): [number, number, n
 
 /**
  * The rest of a frame of interactive glass, once `motion.step` has run and its host's scale has
- * been written: its body; the light under a press, which comes on here, at the point of the glass
- * the held pointer is on (`press`, from the glass's centre on screen; null when no pointer holds
- * this glass); and its pose. `relit`: that light came on, and the next frame is due.
+ * been written: its body (stretched by a pull as `stretch` says); the light under a press, which
+ * comes on here, at the point of the glass the held pointer is on (`press`, from the glass's centre
+ * on screen; null when no pointer holds this glass); and its pose. `relit`: that light came on, and
+ * the next frame is due.
  */
 export function framePose(
   motion: Motion,
-  glass: { width: number; height: number; surface: Rgb },
+  glass: { width: number; height: number; surface: Rgb; stretch?: readonly [number, number] | undefined },
   cursor: { dx: number; dy: number; mix: number },
   press: { dx: number; dy: number } | null,
 ): { pose: Pose; relit: boolean } {
-  const body = bodyOf(motion, glass.width, glass.height)
-  const [hx, hy] = body.half
+  const body = bodyOf(motion, glass.width, glass.height, glass.stretch)
+  const [hx, hy] = drawnHalf(body.half, body.stretch)
   const relit = press !== null && !motion.light.press && Math.abs(press.dx) <= hx && Math.abs(press.dy) <= hy
   if (relit) motion.lightAt(press.dx, press.dy)
   return { pose: poseOf(motion, body, glass.surface, cursor), relit }
+}
+
+/**
+ * Steps interactive glass by `dt` seconds, as Liquid Glass UI's engine does on a frame: its swell
+ * and its lights, then its pull (which reads the swell of this frame). What its element's CSS
+ * `translate` and `scale` are on this frame, and whether it still moves.
+ */
+export function stepGlass({ element, motion, pull }: Pressable, dt: number, still: boolean): Pulled {
+  const moving = motion.step(dt, element.offsetWidth, still)
+  if (pull === null) return { translate: '', scale: scaleOf(motion), moving }
+  const pulled = pull.step(element, dt, still, motion.scale.x)
+  return { ...pulled, moving: moving || pulled.moving }
+}
+
+/**
+ * The pose of interactive glass whose layout box lies at `box` on screen (laid out unscaled about
+ * its centre), with the mouse at `cursor`: see `framePose`.
+ */
+export function pressedPose(
+  glass: Pressable,
+  cursor: Cursor,
+  box: { x: number; y: number; width: number; height: number },
+  surface: Rgb,
+): { pose: Pose; relit: boolean } {
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const toCursor = { dx: cursor.x - centre.x, dy: cursor.y - centre.y, mix: cursor.mix }
+  const shape = { width: box.width, height: box.height, surface, stretch: glass.pull?.stretch }
+  return framePose(glass.motion, shape, toCursor, pressOn(glass, centre))
 }

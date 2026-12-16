@@ -8,6 +8,9 @@ const y = Number(params.get('y') ?? 160)
 if (params.get('bg'))
   document.documentElement.style.background = document.body.style.background = '#' + params.get('bg')
 const q = (background: string) => <div style={{ width: 200, height: 200, background }} />
+const material = params.get('material') === 'tinted' ? 'tinted' : 'clear'
+const fill = params.get('fill')
+const border = params.get('border')
 
 createRoot(document.getElementById('root')!).render(
   <div style={{ position: 'relative', width: 400, height: 400 }}>
@@ -20,9 +23,20 @@ createRoot(document.getElementById('root')!).render(
     <div
       data-glass-host=""
       className={'absolute ' + (params.get('r') ? 'rounded-[' + params.get('r') + 'px]' : 'rounded-full')}
-      style={{ left: x, top: y, width: Number(params.get('w') ?? 240), height: Number(params.get('h') ?? 80) }}
+      style={{
+        left: x,
+        top: y,
+        width: Number(params.get('w') ?? 240),
+        height: Number(params.get('h') ?? 80),
+        ...(fill ? { background: fill } : {}),
+        ...(border ? { border } : {}),
+      }}
     >
-      <GlassLayer pull={params.get('pull') !== '0'} />
+      <GlassLayer
+        material={material}
+        {...(params.get('tint') === null ? {} : { tint: Number(params.get('tint')) })}
+        pull={params.get('pull') !== '0'}
+      />
     </div>
   </div>,
 )
