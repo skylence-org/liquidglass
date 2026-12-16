@@ -96,4 +96,25 @@ describe('Glass', () => {
     render(Hero, {})
     await expect.poll(() => element('r').dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
   })
+
+  it('makes the glass once, on webgl2, when a sibling bind:this backdrop lands in the same flush', async () => {
+    // The value the tier attribute had before each write: null is "not there", so a null after the first write is a glass made again.
+    const before: (string | null)[] = []
+    const observer = new MutationObserver((records) => {
+      for (const record of records) before.push(record.oldValue)
+    })
+    observer.observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-glass-tier'],
+      attributeOldValue: true,
+    })
+    render(Hero, {})
+    await expect.poll(() => element('r').dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await wait()
+    for (const record of observer.takeRecords()) before.push(record.oldValue)
+    observer.disconnect()
+    // Core starts at svg and moves to webgl2 once the backdrop has drawn; the glass must not be torn down and made again on the way.
+    expect(before.filter((value) => value === null)).toHaveLength(1)
+  })
 })

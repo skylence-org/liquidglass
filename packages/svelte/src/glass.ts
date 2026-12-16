@@ -1,4 +1,5 @@
 import { createGlass, type GlassOptions } from '@skylence-ai/liquidglass'
+import { tick } from 'svelte'
 import type { Action } from 'svelte/action'
 import type { Attachment } from 'svelte/attachments'
 
@@ -34,15 +35,22 @@ function optionsOf(options: GlassAttachmentOptions): GlassOptions {
 
 /**
  * Puts glass on an element once it has mounted (`createGlass`), and takes it off when it unmounts or
- * an option changes: `<div {@attach glass({ backdrop })}>`. An attachment runs in the browser only, so
- * the server and the client render the same markup: give the element `data-glass` yourself for the
+ * an option changes: `<div {@attach glass({ backdrop })}>`. The glass is made after Svelte's pending
+ * flush, so a `bind:this` backdrop that lands in the same flush is read first and the glass is made
+ * once, on its final tier. An attachment runs in the browser only, so the
+ * server and the client render the same markup: give the element `data-glass` yourself for the
  * material's first paint. One glass per element: put it on an element no other glass is on.
  */
 export function glass(options: GlassAttachmentOptions = {}): Attachment<HTMLElement> {
   return (node) => {
-    const made = createGlass(node, optionsOf(options))
+    let made: ReturnType<typeof createGlass> | undefined
+    let live = true
+    void tick().then(() => {
+      if (live) made = createGlass(node, optionsOf(options))
+    })
     return () => {
-      made.destroy()
+      live = false
+      made?.destroy()
     }
   }
 }

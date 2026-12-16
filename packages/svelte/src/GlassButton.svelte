@@ -50,7 +50,5 @@
   {@attach inlineStyle(style)}
   {@attach glass({ refraction, bevel, tint, material, backdrop, live, interactive, pull, tier })}
 >
-  {#if iconPosition === 'start'}{@render icon?.()}{/if}
-  {@render children?.()}
-  {#if iconPosition === 'end'}{@render icon?.()}{/if}
+  {#if iconPosition === 'start'}{@render icon?.()}{/if}{@render children?.()}{#if iconPosition === 'end'}{@render icon?.()}{/if}
 </button>

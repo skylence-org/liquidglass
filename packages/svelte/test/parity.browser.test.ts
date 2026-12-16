@@ -14,7 +14,7 @@ type Shape = { tag: string; attributes: [string, string][]; children: (Shape | s
 /** What the glass adds after mounting, which depends on the tier and not on the binding. */
 const added = new Set(['data-glass-tier', 'data-glass-tone', 'style'])
 
-/** An element's name, its attributes (sorted, without what the glass adds) and its children in order, without comments or blank text. */
+/** An element's name, its attributes (sorted, without what the glass adds) and its children in order, text as it is (raw, whitespace included, only the empty anchors Svelte adds left out), without comments. */
 function shape(element: Element): Shape {
   const attributes = [...element.attributes]
     .filter(({ name }) => !added.has(name))
@@ -23,9 +23,7 @@ function shape(element: Element): Shape {
   const children: (Shape | string)[] = []
   for (const node of element.childNodes) {
     if (node instanceof Element) children.push(shape(node))
-    else if (node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '') {
-      children.push((node.textContent ?? '').trim())
-    }
+    else if (node.nodeType === Node.TEXT_NODE && node.textContent !== '') children.push(node.textContent ?? '')
   }
   return { tag: element.localName, attributes, children }
 }
@@ -90,6 +88,45 @@ describe('the same DOM as the React binding', () => {
     const react = reactShape(ReactButton, { tier: 'css' }, 'Play')
     const svelte = shape(firstOf(render(WrapButton, { tier: 'css', text: 'Play' })))
     expect(svelte).toEqual(react)
+  })
+
+  it('GlassButton textContent is the label alone, for every icon case', () => {
+    const host = render(WrapButton, { tier: 'css', text: 'Play', withIcon: true, iconPosition: 'start' })
+    expect(firstOf(host).textContent).toBe('Play')
+    expect(firstOf(render(WrapButton, { tier: 'css', text: 'Play', withIcon: true })).textContent).toBe('Play')
+    expect(firstOf(render(WrapButton, { tier: 'css', text: 'Play' })).textContent).toBe('Play')
+  })
+
+  it('GlassButton passes everything else to the button, and type=submit', () => {
+    const react = reactShape(
+      ReactButton,
+      { tier: 'css', id: 'b', 'aria-label': 'Go', title: 'Go on', disabled: true, tabIndex: 3, type: 'submit' },
+      'Play',
+    )
+    const svelte = shape(
+      firstOf(
+        render(WrapButton, {
+          tier: 'css',
+          text: 'Play',
+          id: 'b',
+          'aria-label': 'Go',
+          title: 'Go on',
+          disabled: true,
+          tabindex: 3,
+          type: 'submit',
+        }),
+      ),
+    )
+    expect(svelte).toEqual(react)
+  })
+
+  it('GlassButton lets a user data-glass-size win, as React does', () => {
+    const react = reactShape(ReactButton, { tier: 'css', size: 'sm', 'data-glass-size': 'lg' }, 'Play')
+    const svelte = shape(
+      firstOf(render(WrapButton, { tier: 'css', text: 'Play', size: 'sm', 'data-glass-size': 'lg' })),
+    )
+    expect(svelte).toEqual(react)
+    expect(svelte.attributes).toContainEqual(['data-glass-size', 'lg'])
   })
 
   for (const material of [undefined, 'tinted'] as const) {
