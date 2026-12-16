@@ -28,7 +28,7 @@ const button = (): HTMLButtonElement => {
 
 /** Waits until the button is drawn on the webgl2 tier (the first glass of a page sets WebGL up, which takes a while). */
 async function drawn(): Promise<void> {
-  await expect.poll(() => button().dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+  await expect.poll(() => button().dataset['glassTier']).toBe('webgl2')
   expect(button().dataset['glassTier']).toBe('webgl2')
 }
 
@@ -86,7 +86,7 @@ describe('GlassButton', () => {
     const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
-    await expect.poll(() => Number(b.style.translate.split('px')[0]), { timeout: 5000 }).toBeGreaterThan(2)
+    await expect.poll(() => Number(b.style.translate.split('px')[0])).toBeGreaterThan(2)
     // Stretched along the pull: wider than it is tall.
     const [sx = 1, sy = 1] = b.style.scale.split(' ').map(Number)
     expect(sx).toBeGreaterThan(sy)

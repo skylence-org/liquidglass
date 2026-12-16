@@ -57,7 +57,7 @@ describe('useGlass', () => {
     })
     await mount(() => h(LinkButton))
     const link = document.querySelector<HTMLElement>('#b') as HTMLElement
-    await expect.poll(() => link.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => link.dataset['glassTier']).toBe('webgl2')
     expect(link.tagName).toBe('A')
     expect(getComputedStyle(link).height).toBe('48px')
     link.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))

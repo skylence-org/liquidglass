@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { GlassButton } from './button.tsx'
+import { frames } from './test-helpers.ts'
 import { useGlass } from './use-glass.ts'
 
 // The material and the button's look, as a page that imports glass.css has them.
@@ -22,23 +23,6 @@ beforeAll(async () => {
 let root: Root | null = null
 let host: HTMLElement | null = null
 let scene: HTMLCanvasElement | null = null
-
-/**
- * Waits this many animation frames: for what must not happen, so the wait follows the page's own
- * pace and not a guess in milliseconds. What must happen is polled for instead.
- */
-function frames(count = 1): Promise<void> {
-  return new Promise<void>((resolve) => {
-    const step = (left: number): void => {
-      if (left <= 0) resolve()
-      else
-        requestAnimationFrame(() => {
-          step(left - 1)
-        })
-    }
-    step(count)
-  })
-}
 
 async function render(node: ReactNode): Promise<HTMLElement> {
   host = document.createElement('div')
@@ -97,7 +81,7 @@ const given: Record<string, number[]> = {}
 
 /** Waits until the button is drawn on the webgl2 tier (the first glass of a page sets WebGL up, which takes a while). */
 async function drawn(): Promise<void> {
-  await expect.poll(() => button().dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+  await expect.poll(() => button().dataset['glassTier']).toBe('webgl2')
   expect(button().dataset['glassTier']).toBe('webgl2')
 }
 

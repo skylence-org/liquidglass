@@ -61,7 +61,7 @@ describe('Glass', () => {
     })
     render(Wrap, props)
     const glass = element('b')
-    await expect.poll(() => glass.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => glass.dataset['glassTier']).toBe('webgl2')
     expect(glass.querySelectorAll('canvas[data-glass-canvas]')).toHaveLength(1)
     props.text = 'Saved'
     await expect.poll(() => glass.textContent).toContain('Saved')
@@ -77,7 +77,7 @@ describe('Glass', () => {
       style: 'position: absolute; left: 20px; top: 20px; width: 120px; height: 40px',
     })
     const glass = element('i')
-    await expect.poll(() => glass.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => glass.dataset['glassTier']).toBe('webgl2')
     expect(glass.hasAttribute('interactive')).toBe(false)
     expect(glass.style.scale).toBe('')
     glass.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
@@ -86,7 +86,7 @@ describe('Glass', () => {
 
   it('reads a backdrop from a sibling bind:this once it is set', async () => {
     render(Hero, {})
-    await expect.poll(() => element('r').dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => element('r').dataset['glassTier']).toBe('webgl2')
   })
 
   it('makes the glass once, on webgl2, when a sibling bind:this backdrop lands in the same flush', async () => {
@@ -102,7 +102,7 @@ describe('Glass', () => {
       attributeOldValue: true,
     })
     render(Hero, {})
-    await expect.poll(() => element('r').dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => element('r').dataset['glassTier']).toBe('webgl2')
     // A few more frames, for a glass made again after the first draw to show up as a second null.
     await frames(10)
     for (const record of observer.takeRecords()) before.push(record.oldValue)

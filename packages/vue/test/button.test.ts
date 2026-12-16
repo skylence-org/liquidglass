@@ -25,7 +25,7 @@ afterEach(() => {
 
 /** Waits until the button is drawn on the webgl2 tier (the first glass of a page sets WebGL up, which takes a while). */
 async function drawn(): Promise<void> {
-  await expect.poll(() => button().dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
+  await expect.poll(() => button().dataset['glassTier']).toBe('webgl2')
 }
 
 const button = (): HTMLButtonElement => {
