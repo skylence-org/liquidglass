@@ -95,6 +95,8 @@ test('the frame loop also rests while the glass is hovered, and while it is held
 })
 
 test('glasses of two sizes swell without reading styles or making pictures again', async ({ page }) => {
+  // Two glasses step frame by frame; CI's software GL draws them slowly (it ran past 30 s once).
+  test.setTimeout(60_000)
   await mount(page, { a: [40, 40, 240, 80], b: [40, 300, 120, 48] })
   await glass(page, ['a', 'b'])
   const press = async (x: number, y: number): Promise<void> => {
