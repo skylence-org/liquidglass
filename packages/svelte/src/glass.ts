@@ -1,0 +1,89 @@
+import { createGlass, type GlassOptions } from '@skylence-ai/liquidglass'
+import { tick } from 'svelte'
+import type { Action } from 'svelte/action'
+import type { Attachment } from 'svelte/attachments'
+
+/** The image or canvas under the glass: the element itself, such as the value of a `bind:this`. */
+type Backdrop = NonNullable<GlassOptions['backdrop']>
+
+/** What `glass` takes: `createGlass`'s options, with the backdrop also as `null`, for a `bind:this` not yet set. */
+export type GlassAttachmentOptions = {
+  [K in Exclude<keyof GlassOptions, 'backdrop'>]?: GlassOptions[K] | undefined
+} & {
+  /**
+   * The image or canvas under the glass. Where WebGL2 is available the glass then draws itself
+   * from it (the webgl2 tier). Pass the variable of a `bind:this`: the glass is made again when it is set.
+   */
+  backdrop?: Backdrop | null | undefined
+}
+
+/** `createGlass`'s options from these, leaving out what is not given. */
+function optionsOf(options: GlassAttachmentOptions): GlassOptions {
+  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier } = options
+  return {
+    ...(refraction === undefined ? {} : { refraction }),
+    ...(bevel === undefined ? {} : { bevel }),
+    ...(tint === undefined ? {} : { tint }),
+    ...(material === undefined ? {} : { material }),
+    ...(backdrop === undefined || backdrop === null ? {} : { backdrop }),
+    ...(live === undefined ? {} : { live }),
+    ...(interactive === undefined ? {} : { interactive }),
+    ...(pull === undefined ? {} : { pull }),
+    ...(tier === undefined ? {} : { tier }),
+  }
+}
+
+/**
+ * Puts glass on an element once it has mounted (`createGlass`), and takes it off when it unmounts or
+ * an option changes: `<div {@attach glass({ backdrop })}>`. The glass is made after Svelte's pending
+ * flush, so a `bind:this` backdrop that lands in the same flush is read first and the glass is made
+ * once, on its final tier. An attachment runs in the browser only, so the
+ * server and the client render the same markup: give the element `data-glass` yourself for the
+ * material's first paint. One glass per element: put it on an element no other glass is on.
+ */
+export function glass(options: GlassAttachmentOptions = {}): Attachment<HTMLElement> {
+  return (node) => {
+    let made: ReturnType<typeof createGlass> | undefined
+    let live = true
+    void tick().then(() => {
+      if (live) made = createGlass(node, optionsOf(options))
+    })
+    return () => {
+      live = false
+      made?.destroy()
+    }
+  }
+}
+
+/** `glass` as an action: `<div use:glassAction={{ backdrop }}>`. Changed options make the glass again. */
+export const glassAction: Action<HTMLElement, GlassAttachmentOptions | undefined> = (node, options) => {
+  let made = createGlass(node, optionsOf(options ?? {}))
+  return {
+    update(next) {
+      made.destroy()
+      made = createGlass(node, optionsOf(next ?? {}))
+    },
+    destroy() {
+      made.destroy()
+    },
+  }
+}
+
+/**
+ * The inline style, kept apart from what the glass writes on the element (its `--glass-refraction`,
+ * `translate` and `scale`). A `style` attribute that Svelte updates replaces the whole attribute,
+ * glass's properties with it; this sets and removes the declarations of the string one by one. The
+ * component renders the first value as the attribute, so the server markup has it too.
+ */
+export function inlineStyle(value: string | null | undefined): Attachment<HTMLElement> {
+  return (node) => {
+    const parsed = node.ownerDocument.createElement('div').style
+    parsed.cssText = value ?? ''
+    const names = [...parsed]
+    for (const name of names)
+      node.style.setProperty(name, parsed.getPropertyValue(name), parsed.getPropertyPriority(name))
+    return () => {
+      for (const name of names) node.style.removeProperty(name)
+    }
+  }
+}

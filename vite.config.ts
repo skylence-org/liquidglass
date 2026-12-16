@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 
-const ignored = ['**/node_modules/**', '**/dist/**', '**/coverage/**', '**/package-lock.json']
+const ignored = ['**/node_modules/**', '**/dist/**', '**/.svelte-kit/**', '**/coverage/**', '**/package-lock.json']
 
 export default defineConfig({
   fmt: {
@@ -70,6 +70,8 @@ export default defineConfig({
       },
       // The Vue binding's browser tests, with a config of their own in the package.
       'packages/vue/vitest.config.ts',
+      // The Svelte package's component and server rendering tests: its own configs (they need the Svelte compiler).
+      'packages/svelte/vitest.*.config.ts',
     ],
   },
   pack: {

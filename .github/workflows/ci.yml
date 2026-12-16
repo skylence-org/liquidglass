@@ -30,6 +30,8 @@ jobs:
       # --ignore-scripts skips the lefthook prepare step: CI needs no git hooks.
       - run: npm ci --ignore-scripts
       - run: npx --no vp check --deny-warnings
+      # Oxlint does not read .svelte files: svelte-check types them.
+      - run: npm run check --workspace packages/svelte
       - run: npx --no vp test --project unit
       - run: npm run build
 
@@ -61,9 +63,10 @@ jobs:
       - run: npm ci --ignore-scripts
       # The browser tests load the built package (dist), as a user's page would.
       - run: npm run build
-      # The React tests run in Vitest's browser mode, in Chromium.
+      # The React and Svelte tests run in Vitest's browser mode, in Chromium (the Svelte project
+      # names are svelte and svelte-ssr).
       - if: matrix.engine == 'chromium'
-        run: npx --no vp test --project browser
+        run: npx --no vp test --project browser --project 'svelte*'
       # The Vue tests are a project of their own (packages/vue/vitest.config.ts), also in Chromium.
       - if: matrix.engine == 'chromium'
         run: npx --no vp test --project vue
