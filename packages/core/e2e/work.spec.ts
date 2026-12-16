@@ -19,6 +19,7 @@ function count(): void {
     if (tally !== null) tally[what] = (tally[what] ?? 0) + 1
   }
   // Wrapped once the page has loaded: Playwright's clock puts its own in place before that.
+  let moved = ''
   window.addEventListener('DOMContentLoaded', () => {
     // Kept to be called with `window` as `this` below.
     // oxlint-disable-next-line typescript/unbound-method
@@ -28,6 +29,10 @@ function count(): void {
         w.work.now = {}
         w.work.frames.push(w.work.now)
         callback(now)
+        // Whether some glass moved on this frame: its CSS scale changed.
+        const scales = [...document.querySelectorAll<HTMLElement>('[data-glass]')].map((e) => e.style.scale).join()
+        if (scales !== moved) add('moving')
+        moved = scales
         w.work.now = null
       })
   })
@@ -180,8 +185,11 @@ test('twelve interactive glasses: the work of a frame at rest and under a hover 
   await info.attach('work per frame', { body: report, contentType: 'text/markdown' })
 
   expect(sum(rest, 'drawArrays')).toBe(0)
-  // The picture of the surroundings is held while the glass moves: taken (if at all) on its first frame.
-  expect(sum(moving.slice(1), 'around pictures')).toBe(0)
+  // The picture of the surroundings is kept while the glass moves: taken (if at all) on the first
+  // frame of a movement, and once it has come to rest; never on a frame that goes on moving.
+  const goingOn = moving.filter((f, i) => f['moving'] === 1 && moving[i - 1]?.['moving'] === 1)
+  expect(goingOn.length).toBeGreaterThan(20)
+  expect(sum(goingOn, 'around pictures')).toBe(0)
   // Where the glass is handed to its canvas without a copy, nothing is copied.
   if (sum(moving, 'transferToImageBitmap') > 0) expect(sum(moving, 'drawImage')).toBe(0)
   // Only the uniforms that changed are set: far fewer than the glass shader's ~90 per pass.

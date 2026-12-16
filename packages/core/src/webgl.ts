@@ -1,15 +1,16 @@
 /**
  * The WebGL2 renderer behind the webgl2 tier: one context for every glass of a page (browsers keep
  * about 16 per page, and the app may want its own), drawing each glass into the glass's own 2D
- * canvas. Each backdrop is uploaded once, and again only when it changes. Per glass, the part of
- * it under the glass is drawn into a picture the glass's size, which the glass shader reads. The
- * pictures are kept by size, so glasses of different sizes drawn on one frame (or glass that
- * swells) do not make new ones on every frame, and the context's canvas only ever grows.
+ * canvas. Each backdrop is uploaded once, and again only when it changes. Per glass, the parts of
+ * it under the glass and around it are drawn into pictures, which the glass shader reads. Each
+ * glass keeps its own, drawn again only when what they show changes: glass that is drawn again for
+ * its light alone draws no picture. The context's canvas only ever grows.
  */
 
 import { FRAGMENT } from './glass-shader.ts'
-import { AROUND_SCALE, aroundSize, deviceHeight, deviceWidth, writeLook, type LookInput, type Put } from './look.ts'
+import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput, type Put } from './look.ts'
 import type { Box } from './mapping.ts'
+import { differs, made, makeTexture, type Picture, type Pictures } from './pictures.ts'
 import { BLIT, VERTEX } from './shaders.ts'
 import { setter } from './uniforms.ts'
 
@@ -33,11 +34,8 @@ export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
  * last set (a uniform keeps its value in its program, whichever glass it was set for).
  */
 type Program = { program: WebGLProgram; put: Put }
-type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; width: number; height: number }
-type Uploaded = { texture: WebGLTexture; fresh: boolean }
-
-/** How many pictures of each kind are kept, by size: enough for a few glasses swelling at once. */
-const KEPT = 8
+/** A backdrop on the GPU; `version` counts its uploads. */
+type Uploaded = { texture: WebGLTexture; fresh: boolean; version: number }
 
 export class Renderer {
   readonly canvas: HTMLCanvasElement
@@ -46,8 +44,7 @@ export class Renderer {
   #glass: Program | null = null
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
-  #back = new Map<number, Target>()
-  #around = new Map<number, Target>()
+  #pictures = new WeakMap<HTMLCanvasElement, Pictures>()
   #current: WebGLProgram | null = null
   #sources = new WeakMap<BackdropSource, Uploaded>()
   #lost = false
@@ -104,15 +101,16 @@ export class Renderer {
     let around = this.#blank
     if (source !== null && job.back !== undefined && job.around !== undefined) {
       const uploaded = this.#upload(source)
-      if (!(uploaded instanceof WebGLTexture)) return uploaded
-      const [aw, ah] = aroundSize(job.look)
-      const backPicture = this.#target(this.#back, width, height)
-      const aroundPicture = this.#target(this.#around, aw, ah)
-      if (backPicture === null || aroundPicture === null) return 'failed'
-      this.#picture(uploaded, job.back, backPicture, job.look.dpr)
-      this.#picture(uploaded, job.around, aroundPicture, AROUND_SCALE)
-      back = backPicture.texture
-      around = aroundPicture.texture
+      if (typeof uploaded === 'string') return uploaded
+      let kept = this.#pictures.get(target)
+      if (kept === undefined) this.#pictures.set(target, (kept = { back: null, around: null }))
+      const { around: region } = job
+      kept.back = this.#picture(kept.back, uploaded, job.back, width, height, job.look.dpr)
+      const [aw, ah] = [Math.round(region.width * AROUND_SCALE), Math.round(region.height * AROUND_SCALE)]
+      kept.around = this.#picture(kept.around, uploaded, region, aw, ah, AROUND_SCALE)
+      if (kept.back === null || kept.around === null) return 'failed'
+      back = kept.back.texture
+      around = kept.around.texture
     }
     // The glass is drawn into the canvas's lower left corner (the viewport's origin): a canvas that
     // changed size for each glass would be given a new drawing buffer every time.
@@ -128,6 +126,17 @@ export class Renderer {
     return copy(this.canvas, target, width, height)
   }
 
+  /** The glass drawn into `target` is gone: its pictures go too. */
+  forget(target: HTMLCanvasElement): void {
+    const kept = this.#pictures.get(target)
+    this.#pictures.delete(target)
+    for (const picture of [kept?.back, kept?.around]) {
+      if (picture === null || picture === undefined) continue
+      this.#gl.deleteTexture(picture.texture)
+      this.#gl.deleteFramebuffer(picture.framebuffer)
+    }
+  }
+
   /** Gives the context back. The renderer is unusable afterwards. */
   dispose(): void {
     this.#listeners.clear()
@@ -139,8 +148,7 @@ export class Renderer {
     this.#blit = program(gl, BLIT)
     this.#glass = program(gl, FRAGMENT)
     // (The context's objects went with it: nothing to delete.)
-    this.#back.clear()
-    this.#around.clear()
+    this.#pictures = new WeakMap()
     this.#current = null
     this.#sources = new WeakMap()
     this.#blank = makeTexture(gl, false)
@@ -154,14 +162,14 @@ export class Renderer {
   }
 
   /** The backdrop's texture, uploaded if it is new or has changed. */
-  #upload(source: BackdropSource): WebGLTexture | 'tainted' | 'failed' {
+  #upload(source: BackdropSource): Uploaded | 'tainted' | 'failed' {
     const gl = this.#gl
     let uploaded = this.#sources.get(source)
-    if (uploaded?.fresh === true) return uploaded.texture
+    if (uploaded?.fresh === true) return uploaded
     if (uploaded === undefined) {
       const created = makeTexture(gl, true)
       if (created === null) return 'failed'
-      uploaded = { texture: created, fresh: false }
+      uploaded = { texture: created, fresh: false, version: 0 }
       this.#sources.set(source, uploaded)
     }
     gl.bindTexture(gl.TEXTURE_2D, uploaded.texture)
@@ -173,54 +181,47 @@ export class Renderer {
     if (gl.getError() !== gl.NO_ERROR) return 'failed'
     gl.generateMipmap(gl.TEXTURE_2D)
     uploaded.fresh = true
-    return uploaded.texture
+    uploaded.version++
+    return uploaded
   }
 
-  /** Draws a region of the backdrop into a picture (scale: its pixels per CSS px), mipmapped. */
-  #picture(source: WebGLTexture, region: Region, into: Target, scale: number): void {
+  /**
+   * A glass's picture of a region of the backdrop (scale: its pixels per CSS px), mipmapped and
+   * exactly this size, which the shader assumes: the one it has, drawn again only if it showed
+   * something else, or a new one (null where the GPU makes none).
+   */
+  #picture(
+    kept: Picture | null,
+    source: Uploaded,
+    region: Region,
+    width: number,
+    height: number,
+    scale: number,
+  ): Picture | null {
+    const gl = this.#gl
+    const picture = kept ?? made(gl)
+    if (picture === null) return null
+    if (picture.width !== width || picture.height !== height) {
+      gl.bindTexture(gl.TEXTURE_2D, picture.texture)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      picture.width = width
+      picture.height = height
+      picture.shows[0] = Number.NaN
+    }
+    if (!differs(picture.shows, source.version, scale, region)) return picture
     const { put } = this.#use(this.#blit!)
     const { window: w, visible: v } = region
     put('source', 0)
-    put('size', into.width, into.height)
+    put('size', width, height)
     put('scale', scale)
     put('regionSize', region.width, region.height)
     put('window', w.x, w.y, w.width, w.height)
     put('visible', v.x, v.y, v.width, v.height)
-    this.#bind(0, source)
-    this.#pass(into.framebuffer, into.width, into.height)
-    this.#bind(0, into.texture)
-    this.#gl.generateMipmap(this.#gl.TEXTURE_2D)
-  }
-
-  /**
-   * A picture exactly this size, which the shader assumes: one kept from before, or a new one. The
-   * one used longest ago goes once more than KEPT are kept.
-   */
-  #target(kept: Map<number, Target>, width: number, height: number): Target | null {
-    const gl = this.#gl
-    // (A number, not a string: nothing is made to look a picture up.)
-    const key = width * 65_536 + height
-    const found = kept.get(key)
-    if (found !== undefined) {
-      kept.delete(key)
-      kept.set(key, found)
-      return found
-    }
-    for (const [old, target] of kept) {
-      if (kept.size < KEPT) break
-      gl.deleteTexture(target.texture)
-      gl.deleteFramebuffer(target.framebuffer)
-      kept.delete(old)
-    }
-    const made = makeTexture(gl, true)
-    const framebuffer = gl.createFramebuffer()
-    if (made === null || framebuffer === null) return null
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, made, 0)
-    const target = { texture: made, framebuffer, width, height }
-    kept.set(key, target)
-    return target
+    this.#bind(0, source.texture)
+    this.#pass(picture.framebuffer, width, height)
+    this.#bind(0, picture.texture)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    return picture
   }
 
   #use(p: Program): Program {
@@ -253,16 +254,6 @@ function copy(from: HTMLCanvasElement, target: HTMLCanvasElement, width: number,
   // The glass is in the lower left corner of the context's canvas.
   ctx.drawImage(from, 0, from.height - height, width, height, 0, 0, width, height)
   return 'drawn'
-}
-
-function makeTexture(gl: WebGL2RenderingContext, mipmapped: boolean): WebGLTexture | null {
-  const t = gl.createTexture()
-  gl.bindTexture(gl.TEXTURE_2D, t)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmapped ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
-  return t
 }
 
 function program(gl: WebGL2RenderingContext, fragment: string): Program | null {

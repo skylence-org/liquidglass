@@ -8,6 +8,44 @@ import { textureWindow, type Box, type Size } from './mapping.ts'
 import type { StyleCache } from './styles.ts'
 import { Renderer, type BackdropSource, type Region } from './webgl.ts'
 
+/**
+ * The longest a picture of the surroundings is kept while the glass moves, in ms (the engine's
+ * AROUND_WAIT).
+ */
+const AROUND_WAIT = 2000
+
+/**
+ * The picture of a glass's surroundings that its rim reads, kept as Liquid Glass UI's engine keeps
+ * it (engine.ts, its `mirrored` pictures): while the glass moves (a swell, a press, a pull, and
+ * the frame after), the picture it had is kept where it was taken, for AROUND_WAIT at most, and
+ * taken again once the glass is still. The rim reads it where it lies from the canvas now. Live
+ * glass (never `moving` here) takes a new one on every frame.
+ */
+export class Around {
+  #held: { region: Region; left: number; top: number; reach: number; at: number } | null = null
+  #moved = false
+  /** The last frame read a picture kept from before: the next one is due, to take it again. */
+  held = false
+
+  /** The region of the backdrop pictured on this frame (`fresh`, or one kept) and, if kept, where it lies (look.around). */
+  of(fresh: Region, look: LookInput, moving: boolean): Region {
+    const busy = moving || this.#moved
+    this.#moved = moving
+    const room = roomFor(look)
+    const now = performance.now()
+    const held = this.#held
+    this.held = held !== null && busy && now - held.at < AROUND_WAIT
+    if (held === null || !this.held) {
+      this.#held = { region: fresh, left: -room.x, top: -room.top, reach: reachOf(look.height), at: now }
+      return fresh
+    }
+    const [left, top] = [-room.x, -room.top]
+    const { width, height } = held.region
+    look.around = { x: held.left - left - held.reach, y: held.top - top - held.reach, width, height }
+    return held.region
+  }
+}
+
 /** The renderer of each document, shared by its glasses and given back when the last one goes. */
 const shared = new WeakMap<Document, { renderer: Renderer; users: number; timer: number }>()
 

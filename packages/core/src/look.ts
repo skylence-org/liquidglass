@@ -11,6 +11,7 @@
  */
 
 import type { Pose } from './pose.ts'
+import type { Box } from './mapping.ts'
 import { putTinted } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
@@ -35,6 +36,12 @@ export type LookInput = {
    * and mirrors nothing. Left out: clear glass.
    */
   tinted?: { color: Rgb; border: Rgb | null } | undefined
+  /**
+   * Where the picture of the surroundings the rim reads lies from the canvas's top left, and its
+   * size, in CSS px, when it is one kept from an earlier frame (canvas.ts, Around). Default:
+   * one taken around the canvas as it is now.
+   */
+  around?: Box | undefined
   /** Where interactive glass is on this frame of a hover, a press or a pull. Default: at rest. */
   pose?: Pose | undefined
 }
@@ -260,8 +267,9 @@ function mirror(input: LookInput, put: Put, unit: number, dx: number, dy: number
   put('uBounce', 0.6, seen)
   put('uFall', 1)
   put('uUnder', 0.08, 0.24)
+  const around = input.around
   if (tinted) put('uAroundBox', 0, 0, 1, 1)
-  else {
+  else if (around === undefined) {
     put(
       'uAroundBox',
       -reach / unit,
@@ -269,7 +277,7 @@ function mirror(input: LookInput, put: Put, unit: number, dx: number, dy: number
       aroundWidth(input, reach) / AROUND_SCALE / unit,
       aroundHeight(input, reach) / AROUND_SCALE / unit,
     )
-  }
+  } else put('uAroundBox', around.x / unit, around.y / unit, around.width / unit, around.height / unit)
   put('uAroundScale', tinted ? 1 : AROUND_SCALE * unit)
   put('uReach', tinted ? 0 : reach / unit)
 }
