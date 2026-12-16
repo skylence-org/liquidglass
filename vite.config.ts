@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 
-const ignored = ['**/node_modules/**', '**/dist/**', '**/coverage/**', '**/package-lock.json']
+const ignored = ['**/node_modules/**', '**/dist/**', '**/.svelte-kit/**', '**/coverage/**', '**/package-lock.json']
 
 export default defineConfig({
   fmt: {
