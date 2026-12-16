@@ -20,5 +20,6 @@ ours), tinted glass being `material="tinted"` in a host whose background is #3b8
 - `button-pulled.png`: white page, clear glass at (40, 150) with its pull, pressed at (270, 190),
   dragged 40 px right over 19 frames and held for 13 (`PRESS=270,190 node clockshot.mjs 'x=40&y=150'
   out.png drag`).
+- `tinted-pulled.png`: the same drag, the glass tinted.
 
 `reference.spec.ts` draws the same scene with this kit and compares the two.

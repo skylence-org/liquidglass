@@ -136,28 +136,33 @@ for (const [name, background, tinted] of [
   })
 }
 
-test("pulled button glass looks as Liquid Glass UI's does", async ({ page: p, browserName }) => {
-  test.skip(browserName !== 'chromium', 'The reference picture was taken in Chromium.')
-  // Held 10 px inside its right edge and dragged 40 px right over 19 frames, then held for 13: moved
-  // 6.2 px, stretched 1.064 along the pull and 1.043 across, over what lies behind it.
-  await stopped(p, page('#ffffff', 40, 150, true, { pull: true }))
-  await p.mouse.move(270, 190)
-  await p.mouse.down()
-  for (let i = 1; i <= 19; i++) {
-    // One step of the mouse a frame, in order. (Taken with tools/reference/clockshot.mjs `drag`.)
-    // oxlint-disable-next-line no-await-in-loop
-    await p.mouse.move(270 + (40 * i) / 19, 190)
-    // oxlint-disable-next-line no-await-in-loop
-    await p.clock.runFor(16)
-  }
-  await p.clock.runFor(208)
-  const { max, mean } = await difference(p, 'button-pulled.png', [0, 120, 360, 320])
-  await p.mouse.up()
-  console.log(`button-pulled.png: mean ${mean.toFixed(3)}, max ${max}`)
+for (const [name, tinted, most] of [
   // 0.042 and 9 where it was taken, 734 pixels more than 2 apart: in one column along the red |
-  // green edge behind the glass, which now lies 6.175 px over, and along the rim. The motion is
-  // equal on every frame (tools/reference/compare.mjs); what the rim mirrors is not: their glass
-  // keeps the picture of its surroundings it took before the pull, ours takes it where it now is.
-  expect(mean).toBeLessThan(0.2)
-  expect(max).toBeLessThanOrEqual(12)
-})
+  // green edge behind the glass, which now lies 6.175 px over, and along the rim. Tinted glass,
+  // which shows nothing behind it, matches (below): what differs is what clear glass shows of
+  // the page behind and around it while it is moved, not its shape, place or stretch.
+  ['button-pulled.png', undefined, 12],
+  ['tinted-pulled.png', '#3b82f6', 8],
+] as const) {
+  test(`pulled button glass looks as Liquid Glass UI's does: ${name}`, async ({ page: p, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The reference picture was taken in Chromium.')
+    // Held 10 px inside its right edge and dragged 40 px right over 19 frames, then held for 13:
+    // moved 6.2 px, stretched 1.064 along the pull and 1.043 across.
+    await stopped(p, page('#ffffff', 40, 150, true, { pull: true, ...(tinted === undefined ? {} : { tinted }) }))
+    await p.mouse.move(270, 190)
+    await p.mouse.down()
+    for (let i = 1; i <= 19; i++) {
+      // One step of the mouse a frame, in order. (Taken with tools/reference/clockshot.mjs `drag`.)
+      // oxlint-disable-next-line no-await-in-loop
+      await p.mouse.move(270 + (40 * i) / 19, 190)
+      // oxlint-disable-next-line no-await-in-loop
+      await p.clock.runFor(16)
+    }
+    await p.clock.runFor(208)
+    const { max, mean } = await difference(p, name, [0, 120, 360, 320])
+    await p.mouse.up()
+    console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
+    expect(mean).toBeLessThan(0.2)
+    expect(max).toBeLessThanOrEqual(most)
+  })
+}
