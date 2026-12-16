@@ -21,6 +21,12 @@ export type Ticker = (dt: number, relight: boolean) => boolean
 
 type Clock = { requestAnimationFrame(callback: (now: number) => void): number }
 
+/**
+ * What draws a frame's glass together (webgl.ts, the renderer): opened before the frame's glass is
+ * stepped and measured, flushed once every glass has been, inside the same frame.
+ */
+export type Batch = { open(): void; flush(): void }
+
 export class FrameLoop {
   /** The mouse over the page, for the cursor light. Whoever hears the mouse moves it, then calls `moved`. */
   readonly cursor: Cursor = { x: 0, y: 0, active: false, mix: 0 }
@@ -28,6 +34,7 @@ export class FrameLoop {
   readonly #still: () => boolean
   readonly #due = new Set<Ticker>()
   readonly #leaning = new Set<Ticker>()
+  readonly #batches = new Set<Batch>()
   #moved = false
   #pending = false
   #framing = false
@@ -53,6 +60,14 @@ export class FrameLoop {
   /** Calls `ticker` on every frame on which the cursor light changes, until it is removed. */
   lean(ticker: Ticker): void {
     this.#leaning.add(ticker)
+  }
+
+  /** Opens and flushes `batch` around every frame. Returns what stops it. */
+  batch(batch: Batch): () => void {
+    this.#batches.add(batch)
+    return () => {
+      this.#batches.delete(batch)
+    }
   }
 
   /** No more frames for `ticker`. */
@@ -87,9 +102,11 @@ export class FrameLoop {
     const due = [...this.#due]
     this.#due.clear()
     this.#framing = true
+    for (const batch of this.#batches) batch.open()
     try {
       for (const ticker of due) if (ticker(dt, relight)) this.#due.add(ticker)
     } finally {
+      for (const batch of this.#batches) batch.flush()
       this.#framing = false
     }
     if (this.#due.size > 0 || coming) this.#wake()

@@ -1,6 +1,19 @@
-/** Uniforms set by name, and only when their value has changed (the webgl2 tier's renderer, webgl.ts). */
+/**
+ * The programs of the webgl2 tier's renderer (webgl.ts), and their uniforms: set by name, and only
+ * when their value has changed.
+ */
 
 import type { Put } from './look.ts'
+import { VERTEX } from './shaders.ts'
+
+/**
+ * A program, and what sets its uniforms by name: only those whose value changed since they were
+ * last set (a uniform keeps its value in its program, whichever glass it was set for).
+ */
+export type Program = { program: WebGLProgram } & Setter
+
+/** Sets uniforms by name (`put`); `resend` makes the next value of each one sent, changed or not. */
+type Setter = { put: Put; resend(): void }
 
 /** One uniform: where it is, whether it takes an integer, and the value it was last given. */
 type Slot = { at: WebGLUniformLocation; int: boolean; value: number[] }
@@ -37,9 +50,12 @@ function slotsOf(gl: WebGL2RenderingContext, p: WebGLProgram): Map<string, Slot>
  * again. (Compared as given, not as the GPU keeps it, a 32-bit float: a value that changes is
  * sent as it is, as it always was.)
  */
-export function setter(gl: WebGL2RenderingContext, program: WebGLProgram): Put {
-  const slots = slotsOf(gl, program)
-  return (name, a, b = 0, c = 0, d = 0) => {
+export function setter(gl: WebGL2RenderingContext, linked: WebGLProgram): Setter {
+  const slots = slotsOf(gl, linked)
+  const resend = (): void => {
+    for (const slot of slots.values()) slot.value[0] = Number.NaN
+  }
+  const put: Put = (name, a, b = 0, c = 0, d = 0) => {
     const slot = slots.get(name)
     if (slot === undefined) return
     const { at, value } = slot
@@ -58,4 +74,23 @@ export function setter(gl: WebGL2RenderingContext, program: WebGLProgram): Put {
     else if (n === 3) gl.uniform3fv(at, value)
     else gl.uniform4fv(at, value)
   }
+  return { put, resend }
+}
+
+export function program(gl: WebGL2RenderingContext, fragment: string): Program | null {
+  const p = gl.createProgram()
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, VERTEX],
+    [gl.FRAGMENT_SHADER, fragment],
+  ] as const) {
+    const shader = gl.createShader(type)
+    if (shader === null) return null
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    gl.attachShader(p, shader)
+  }
+  gl.bindAttribLocation(p, 0, 'a')
+  gl.linkProgram(p)
+  if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true) return null
+  return { program: p, ...setter(gl, p) }
 }

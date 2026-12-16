@@ -3,6 +3,7 @@
  * page, where it lies around the glass, and what it shows of the backdrop.
  */
 
+import { loopOf } from './frames.ts'
 import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room } from './look.ts'
 import { textureWindow, type Box, type Size } from './mapping.ts'
 import type { StyleCache } from './styles.ts'
@@ -47,7 +48,7 @@ export class Around {
 }
 
 /** The renderer of each document, shared by its glasses and given back when the last one goes. */
-const shared = new WeakMap<Document, { renderer: Renderer; users: number; timer: number }>()
+const shared = new WeakMap<Document, { renderer: Renderer; users: number; timer: number; unbatch: () => void }>()
 
 /** How long a renderer no glass uses is kept, so glass that comes and goes reuses one context. */
 const KEEP_MS = 1000
@@ -60,7 +61,8 @@ export function acquire(doc: Document, win: Window): Renderer | null {
     return entry.renderer
   }
   const renderer = Renderer.create(doc)
-  if (renderer !== null) shared.set(doc, { renderer, users: 1, timer: 0 })
+  // The glass of a frame is drawn together at its end, by size.
+  if (renderer !== null) shared.set(doc, { renderer, users: 1, timer: 0, unbatch: loopOf(win).batch(renderer) })
   return renderer
 }
 
@@ -71,6 +73,7 @@ export function release(doc: Document, win: Window): void {
   if (entry.users > 0) return
   entry.timer = win.setTimeout(() => {
     if (entry.users > 0) return
+    entry.unbatch()
     entry.renderer.dispose()
     shared.delete(doc)
   }, KEEP_MS)

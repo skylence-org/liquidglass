@@ -4,15 +4,18 @@
  * canvas. Each backdrop is uploaded once, and again only when it changes. Per glass, the parts of
  * it under the glass and around it are drawn into pictures, which the glass shader reads. Each
  * glass keeps its own, drawn again only when what they show changes: glass that is drawn again for
- * its light alone draws no picture. The context's canvas only ever grows.
+ * its light alone draws no picture. Where the browser draws WebGL2 into an OffscreenCanvas, the
+ * glass is handed to its canvas as an ImageBitmap (a `bitmaprenderer` context), with no pixel
+ * copied; elsewhere it is copied there with drawImage.
  */
 
 import { FRAGMENT } from './glass-shader.ts'
-import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput, type Put } from './look.ts'
+import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } from './look.ts'
 import type { Box } from './mapping.ts'
 import { differs, made, makeTexture, type Picture, type Pictures } from './pictures.ts'
-import { BLIT, VERTEX } from './shaders.ts'
-import { setter } from './uniforms.ts'
+import { BLIT } from './shaders.ts'
+import { fit, handOff, order, surfaceOf, type Pass, type Surface } from './surface.ts'
+import { program, type Program } from './uniforms.ts'
 
 /** What a glass can refract: an image or a canvas on the page. */
 export type BackdropSource = HTMLImageElement | HTMLCanvasElement
@@ -29,17 +32,17 @@ export type RenderJob = { back?: Region | undefined; around?: Region | undefined
 /** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). */
 export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
 
-/**
- * A program, and what sets its uniforms by name: only those whose value changed since they were
- * last set (a uniform keeps its value in its program, whichever glass it was set for).
- */
-type Program = { program: WebGLProgram; put: Put }
 /** A backdrop on the GPU; `version` counts its uploads. */
 type Uploaded = { texture: WebGLTexture; fresh: boolean; version: number }
 
 export class Renderer {
-  readonly canvas: HTMLCanvasElement
+  readonly #surface: Surface
   readonly #gl: WebGL2RenderingContext
+  /** The glass waiting for the end of the frame (open, flush): the first `#queued` of `#passes`; -1 outside a frame. */
+  readonly #passes: Pass[] = []
+  #queued = -1
+  /** The canvases drawn into so far: a glass's first frame sends every uniform it has, changed or not. */
+  #seen = new WeakSet<HTMLCanvasElement>()
   #blit: Program | null = null
   #glass: Program | null = null
   #quad: WebGLVertexArrayObject | null = null
@@ -52,14 +55,14 @@ export class Renderer {
 
   /** Null where the browser gives no WebGL2 context. */
   static create(doc: Document): Renderer | null {
-    const canvas = doc.createElement('canvas')
-    const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, depth: false })
-    return gl === null ? null : new Renderer(canvas, gl)
+    const found = surfaceOf(doc)
+    return found === null ? null : new Renderer(found.surface, found.gl)
   }
 
-  private constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
-    this.canvas = canvas
+  private constructor(surface: Surface, gl: WebGL2RenderingContext) {
+    this.#surface = surface
     this.#gl = gl
+    const { canvas } = surface
     canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.#lost = true
@@ -112,18 +115,57 @@ export class Renderer {
       back = kept.back.texture
       around = kept.around.texture
     }
-    // The glass is drawn into the canvas's lower left corner (the viewport's origin): a canvas that
-    // changed size for each glass would be given a new drawing buffer every time.
-    if (this.canvas.width < width) this.canvas.width = width
-    if (this.canvas.height < height) this.canvas.height = height
-    this.#use(this.#glass)
-    writeLook(job.look, this.#glass.put)
+    if (this.#queued < 0) return this.#glassPass(target, job.look, back, around, width, height)
+    // Within a frame (open): drawn at its end, with the frame's other glass, by size.
+    let pass = this.#passes[this.#queued]
+    if (pass === undefined) this.#passes.push((pass = { target, look: null, back, around, width, height }))
+    Object.assign(pass, { target, look: job.look, back, around, width, height })
+    this.#queued++
+    return 'drawn'
+  }
+
+  /**
+   * A frame begins (frames.ts): from here until `flush`, each glass's pictures are drawn as it
+   * comes, and the glass itself waits to be drawn with the others, by size.
+   */
+  open(): void {
+    this.#queued = 0
+  }
+
+  /** The frame's glass, drawn by size: the surface changes size once per size at most. */
+  flush(): void {
+    const count = Math.max(0, this.#queued)
+    this.#queued = -1
+    order(this.#passes, count, this.#surface)
+    for (let i = 0; i < count; i++) {
+      const pass = this.#passes[i]
+      if (pass === undefined || pass.target === null || pass.look === null) continue
+      if (!this.#lost) this.#glassPass(pass.target, pass.look, pass.back, pass.around, pass.width, pass.height)
+      pass.target = null
+      pass.look = null
+    }
+  }
+
+  #glassPass(
+    target: HTMLCanvasElement,
+    look: LookInput,
+    back: WebGLTexture | null,
+    around: WebGLTexture | null,
+    width: number,
+    height: number,
+  ): RenderResult {
+    fit(this.#surface, width, height)
+    this.#gl.bindVertexArray(this.#quad)
+    const glass = this.#use(this.#glass!)
+    if (!this.#seen.has(target)) glass.resend()
+    this.#seen.add(target)
+    writeLook(look, glass.put)
     if (back !== null) this.#bind(0, back)
     if (this.#blank !== null) this.#bind(1, this.#blank)
     if (around !== null) this.#bind(2, around)
     if (this.#blank !== null) this.#bind(3, this.#blank)
     this.#pass(null, width, height)
-    return copy(this.canvas, target, width, height)
+    return handOff(this.#surface, target, width, height)
   }
 
   /** The glass drawn into `target` is gone: its pictures go too. */
@@ -241,35 +283,4 @@ export class Renderer {
     gl.viewport(0, 0, width, height)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
-}
-
-function copy(from: HTMLCanvasElement, target: HTMLCanvasElement, width: number, height: number): RenderResult {
-  if (target.width !== width || target.height !== height) {
-    target.width = width
-    target.height = height
-  }
-  const ctx = target.getContext('2d')
-  if (ctx === null) return 'lost'
-  ctx.clearRect(0, 0, width, height)
-  // The glass is in the lower left corner of the context's canvas.
-  ctx.drawImage(from, 0, from.height - height, width, height, 0, 0, width, height)
-  return 'drawn'
-}
-
-function program(gl: WebGL2RenderingContext, fragment: string): Program | null {
-  const p = gl.createProgram()
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(type)
-    if (shader === null) return null
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    gl.attachShader(p, shader)
-  }
-  gl.bindAttribLocation(p, 0, 'a')
-  gl.linkProgram(p)
-  if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true) return null
-  return { program: p, put: setter(gl, p) }
 }

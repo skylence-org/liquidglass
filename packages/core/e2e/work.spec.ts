@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 import { glass, mount, run } from './interactive-page.ts'
 
@@ -94,7 +94,13 @@ function count(): void {
   wrap(CanvasRenderingContext2D.prototype, 'drawImage', counted('drawImage'))
   wrap(globalThis.OffscreenCanvas?.prototype, 'transferToImageBitmap', counted('transferToImageBitmap'))
   wrap(globalThis.ImageBitmapRenderingContext?.prototype, 'transferFromImageBitmap', counted('transferFromImageBitmap'))
-  // A canvas given a new size is given a new drawing buffer.
+  // A canvas given a new size is given a new drawing buffer: counted once, whether its width, its
+  // height or both change (the width first, as the renderer and the browser set them).
+  let widened: unknown = null
+  const sized = (canvas: unknown, side: string, changed: boolean): void => {
+    if (changed && !(side === 'height' && widened === canvas)) add('canvas resizes')
+    widened = side === 'width' && changed ? canvas : null
+  }
   for (const proto of [HTMLCanvasElement.prototype, globalThis.OffscreenCanvas?.prototype]) {
     for (const side of ['width', 'height']) {
       const property = proto === undefined ? undefined : Object.getOwnPropertyDescriptor(proto, side)
@@ -106,7 +112,7 @@ function count(): void {
         configurable: true,
         get,
         set(this: unknown, value: unknown) {
-          if (Reflect.apply(get, this, []) !== value) add('canvas resizes')
+          sized(this, side, Reflect.apply(get, this, []) !== value)
           Reflect.apply(set, this, [value])
         },
       })
@@ -150,28 +156,44 @@ function table(title: string, frames: Tally[]): string {
   return [`${title}: ${frames.length} frames`, '| per frame | mean | max |', '| --- | --- | --- |', ...rows].join('\n')
 }
 
-/** Twelve pills of one size, three across and four down, over the scene. */
-const TWELVE = Object.fromEntries(
-  Array.from({ length: 12 }, (_, i) => [`g${i}`, [20 + (i % 3) * 130, 40 + Math.floor(i / 3) * 90, 110, 40] as const]),
-) as Record<string, [number, number, number, number]>
+type Layout = Record<string, [number, number, number, number]>
 
-test('twelve interactive glasses: the work of a frame at rest and under a hover and a press', async ({
-  page,
-}, info) => {
-  // Every fake frame is drawn: on CI's software GL twelve glasses take a while.
-  test.setTimeout(60_000)
+/** Twelve pills of one size, three across and four down, over the scene. */
+const SAME: Layout = Object.fromEntries(
+  Array.from({ length: 12 }, (_, i) => [`g${i}`, [20 + (i % 3) * 130, 40 + Math.floor(i / 3) * 90, 110, 40]]),
+)
+
+/**
+ * Twelve pills in GlassButton's four heights (sm 32, md 40, lg 48, xl 64 px), three of each, and
+ * each one beside one of another size: glass drawn one after another is a new size every time.
+ */
+const SIZES = [
+  [90, 32],
+  [110, 40],
+  [120, 48],
+  [130, 64],
+] as const
+const MIXED: Layout = Object.fromEntries(
+  Array.from({ length: 12 }, (_, i) => {
+    const [w, h] = SIZES[i % 4] ?? [0, 0]
+    return [`g${i}`, [10 + (i % 3) * 135, 20 + Math.floor(i / 3) * 95, w, h]]
+  }),
+)
+
+/**
+ * The frames of the glass at rest, then while g4 is hovered and pressed (and the frame loop as it
+ * comes to rest afterwards, not counted).
+ */
+async function measure(page: Page, layout: Layout): Promise<{ rest: Tally[]; moving: Tally[] }> {
   await page.addInitScript(count)
-  await mount(page, TWELVE)
-  await glass(page, Object.keys(TWELVE))
+  await mount(page, layout)
+  await glass(page, Object.keys(layout))
   await run(page, 500)
   await take(page)
-
-  // At rest: nothing is drawn, and no frame is asked for.
   await run(page, 1000)
   const rest = await take(page)
-
-  // One glass hovered, then pressed (g4: the middle of the second row).
-  await page.mouse.move(20 + 130 + 55, 40 + 90 + 20)
+  const [x, y, w, h] = layout['g4'] ?? [0, 0, 0, 0]
+  await page.mouse.move(x + w / 2, y + h / 2)
   await run(page, 320)
   await page.mouse.down()
   await run(page, 320)
@@ -179,11 +201,18 @@ test('twelve interactive glasses: the work of a frame at rest and under a hover 
   await page.mouse.up()
   await page.mouse.move(700, 560)
   await run(page, 3000)
+  return { rest, moving }
+}
 
-  const report = [table('at rest', rest), table('hover and press of one glass', moving)].join('\n\n')
-  console.log(`\n[${info.project.name}]\n${report}\n`)
-  await info.attach('work per frame', { body: report, contentType: 'text/markdown' })
+async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
+  const body = [table('at rest', rest), table('hover and press of one glass', moving)].join('\n\n')
+  console.log(`\n[${info.project.name}] ${title}\n${body}\n`)
+  await info.attach(title, { body, contentType: 'text/markdown' })
+}
 
+/** What holds of a frame's work on every page. */
+function expectLittleWork(rest: Tally[], moving: Tally[]): void {
+  // At rest: nothing is drawn, and no frame is asked for.
   expect(sum(rest, 'drawArrays')).toBe(0)
   // The picture of the surroundings is kept while the glass moves: taken (if at all) on the first
   // frame of a movement, and once it has come to rest; never on a frame that goes on moving.
@@ -194,4 +223,39 @@ test('twelve interactive glasses: the work of a frame at rest and under a hover 
   if (sum(moving, 'transferToImageBitmap') > 0) expect(sum(moving, 'drawImage')).toBe(0)
   // Only the uniforms that changed are set: far fewer than the glass shader's ~90 per pass.
   expect(sum(moving, 'uniform calls') / Math.max(1, sum(moving, 'drawArrays'))).toBeLessThan(30)
+}
+
+// Every fake frame is drawn: on CI's software GL twelve glasses take a while.
+test.describe.configure({ timeout: 60_000 })
+
+test('twelve glasses of one size: the work of a frame at rest and under a hover and a press', async ({
+  page,
+}, info) => {
+  const { rest, moving } = await measure(page, SAME)
+  await report(info, 'one size', rest, moving)
+  expectLittleWork(rest, moving)
+})
+
+test('twelve glasses of four sizes: the work of a frame at rest and under a hover and a press', async ({
+  page,
+}, info) => {
+  const { rest, moving } = await measure(page, MIXED)
+  await report(info, 'four sizes', rest, moving)
+  expectLittleWork(rest, moving)
+  // A frame's glass is drawn by size: the canvas it is drawn in changes size once per size at most.
+  expect(Math.max(...moving.map((f) => f['canvas resizes'] ?? 0))).toBeLessThanOrEqual(SIZES.length)
+})
+
+test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas and still draws', async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'OffscreenCanvas')
+  })
+  // glass() waits for every glass to report the webgl2 tier: drawn.
+  const { rest, moving } = await measure(page, SAME)
+  await report(info, 'no OffscreenCanvas', rest, moving)
+  expect(sum(moving, 'transferToImageBitmap')).toBe(0)
+  expect(sum(moving, 'glass passes')).toBeGreaterThan(0)
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
 })
