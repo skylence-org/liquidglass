@@ -39,7 +39,10 @@ const AROUND_WAIT = 2000
  * it (engine.ts, its `mirrored` pictures): while the glass moves (a swell, a press, a pull, and
  * the frame after), the picture it had is kept where it was taken, for AROUND_WAIT at most, and
  * taken again once the glass is still. The rim reads it where it lies from the canvas now. Live
- * glass (never `moving` here) takes a new one on every frame.
+ * glass (never `moving` here) takes a new one on every frame. Whether the glass moves is its own:
+ * the engine asks it of the whole page (engine.ts, `busy`: any glass moving or the cursor light
+ * fading), so there a glass scrolled while another is pressed keeps its picture too, and here it
+ * takes a new one (a deviation the traces, of one glass each, do not see).
  */
 export class Around {
   #held: { region: Region; left: number; top: number; reach: number; at: number } | null = null

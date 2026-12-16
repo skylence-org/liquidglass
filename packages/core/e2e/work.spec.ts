@@ -19,7 +19,9 @@ function count(): void {
     if (tally !== null) tally[what] = (tally[what] ?? 0) + 1
   }
   // Wrapped once the page has loaded: Playwright's clock puts its own in place before that.
-  let moved = ''
+  let moved: string[] = []
+  // The canvases drawn into on this frame.
+  const drawn = new Set<unknown>()
   window.addEventListener('DOMContentLoaded', () => {
     // Kept to be called with `window` as `this` below.
     // oxlint-disable-next-line typescript/unbound-method
@@ -28,10 +30,17 @@ function count(): void {
       frame.call(window, (now) => {
         w.work.now = {}
         w.work.frames.push(w.work.now)
+        drawn.clear()
         callback(now)
-        // Whether some glass moved on this frame: its CSS scale changed.
-        const scales = [...document.querySelectorAll<HTMLElement>('[data-glass]')].map((e) => e.style.scale).join()
-        if (scales !== moved) add('moving')
+        // Whether some glass moved on this frame (its CSS scale changed), and whether a glass that
+        // moved was not drawn on it: its canvas would show it where it was a frame late.
+        const glasses = [...document.querySelectorAll<HTMLElement>('[data-glass]')]
+        const scales = glasses.map((e) => e.style.scale)
+        if (scales.join() !== moved.join()) add('moving')
+        for (const [i, element] of glasses.entries()) {
+          const late = scales[i] !== moved[i] && !drawn.has(element.querySelector('canvas[data-glass-canvas]'))
+          if (late) add('late hand-offs')
+        }
         moved = scales
         w.work.now = null
       })
@@ -91,7 +100,10 @@ function count(): void {
     add(what)
   }
   for (const name of ['texImage2D', 'generateMipmap', 'bindFramebuffer']) wrap(P, name, counted(name))
-  wrap(CanvasRenderingContext2D.prototype, 'drawImage', counted('drawImage'))
+  wrap(CanvasRenderingContext2D.prototype, 'drawImage', (self) => {
+    add('drawImage')
+    drawn.add((self as CanvasRenderingContext2D).canvas)
+  })
   wrap(globalThis.OffscreenCanvas?.prototype, 'transferToImageBitmap', counted('transferToImageBitmap'))
   wrap(globalThis.ImageBitmapRenderingContext?.prototype, 'transferFromImageBitmap', counted('transferFromImageBitmap'))
   // A canvas given a new size is given a new drawing buffer: counted once, whether its width, its
@@ -134,6 +146,7 @@ const COUNTED = [
   'drawImage',
   'transferToImageBitmap',
   'transferFromImageBitmap',
+  'late hand-offs',
   'canvas resizes',
   'surface resizes',
 ]
@@ -225,6 +238,8 @@ function expectLittleWork(rest: Tally[], moving: Tally[]): void {
   // Each glass drawn is copied to its canvas once.
   expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
   // Only the uniforms that changed are set: far fewer than the glass shader's ~90 per pass.
+  // A glass that moves on a frame shows it on that frame: its canvas is drawn in the same frame.
+  expect(sum(moving, 'late hand-offs')).toBe(0)
   expect(sum(moving, 'uniform calls') / Math.max(1, sum(moving, 'drawArrays'))).toBeLessThan(30)
 }
 
@@ -293,11 +308,11 @@ test('six cards: no work at all at rest, and a press lights the card under it al
   // At rest: not a call of any kind, and no frame asked for.
   expect(rest.length).toBe(0)
   for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
-  // Under the press only c1 is drawn again, from the pictures it has: one glass handed to its canvas
+  // Under the press only c1 is drawn again, from the pictures it has: one glass copied to its canvas
   // a frame at most, in one pass, or two where its frost has a pass of its own (WebKit's 2 device px
   // per CSS px).
   expect(sum(moving, 'glass passes')).toBeGreaterThan(0)
-  expect(Math.max(...moving.map((f) => (f['transferToImageBitmap'] ?? 0) + (f['drawImage'] ?? 0)))).toBe(1)
+  expect(Math.max(...moving.map((f) => f['drawImage'] ?? 0))).toBe(1)
   expect(Math.max(...moving.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(2)
   expect(sum(moving, 'back pictures') + sum(moving, 'around pictures') + sum(moving, 'texImage2D')).toBe(0)
 })

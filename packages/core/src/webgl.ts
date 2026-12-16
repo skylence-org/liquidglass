@@ -15,7 +15,7 @@ import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } fr
 import type { Box } from './mapping.ts'
 import { differs, made, makeTexture, upload, type Picture, type Pictures, type Uploaded } from './pictures.ts'
 import { BLIT } from './shaders.ts'
-import { fit, handOff, surfaceOf, type Pass, type Surface } from './surface.ts'
+import { fit, handOff, Queue, surfaceOf, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
 
 /** What a glass can refract: an image or a canvas on the page. */
@@ -37,9 +37,7 @@ export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
 export class Renderer {
   readonly #surface: Surface
   readonly #gl: WebGL2RenderingContext
-  /** The glass waiting for the end of the frame (open, flush): the first `#queued` of `#passes`; -1 outside a frame. */
-  readonly #passes: Pass[] = []
-  #queued = -1
+  readonly #queue = new Queue()
   /** The canvases drawn into so far: a glass's first frame sends every uniform it has, changed or not. */
   #seen = new WeakSet<HTMLCanvasElement>()
   #blit: Program | null = null
@@ -47,6 +45,8 @@ export class Renderer {
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
   readonly #frost: FrostPass
+  /** The glass whose frost was last drawn in a pass of its own (FrostPass): its picture stays while there is one. */
+  readonly #frosted = new Set<HTMLCanvasElement>()
   readonly #draw = (framebuffer: WebGLFramebuffer | null, width: number, height: number): void => {
     this.#pass(framebuffer, width, height)
   }
@@ -132,39 +132,29 @@ export class Renderer {
         around = kept.around.texture
       }
     }
-    if (this.#queued < 0) return this.#glassPass(target, job.look, back, around, width, height)
-    // Within a frame (open): drawn at its end, with the frame's other glass.
-    let pass = this.#passes[this.#queued]
-    if (pass === undefined) this.#passes.push((pass = { target, look: null, back, around, width, height }))
-    pass.target = target
-    pass.look = job.look
-    pass.back = back
-    pass.around = around
-    pass.width = width
-    pass.height = height
-    this.#queued++
+    if (!this.#queue.open) return this.#glassPass(target, job.look, back, around)
+    // Within a frame (open): drawn at its end, with the frame's other glass (Queue).
+    this.#queue.add(target, job.look, back, around)
     return 'drawn'
   }
 
-  /**
-   * A frame begins (frames.ts): from here until `flush`, each glass's pictures are drawn as it
-   * comes, and the glass itself waits to be drawn with the others, after every picture.
-   */
+  /** A frame begins (frames.ts): its glass is drawn at its end (Queue). */
   open(): void {
-    this.#queued = 0
+    this.#queue.begin()
   }
 
   /** The frame's glass, drawn one after another. */
   flush(): void {
-    const count = Math.max(0, this.#queued)
-    this.#queued = -1
-    for (let i = 0; i < count; i++) {
-      const pass = this.#passes[i]
-      if (pass === undefined || pass.target === null || pass.look === null) continue
-      if (!this.#lost) this.#glassPass(pass.target, pass.look, pass.back, pass.around, pass.width, pass.height)
-      pass.target = null
-      pass.look = null
-    }
+    this.#queue.end(this.#drawQueued)
+  }
+
+  readonly #drawQueued = (
+    target: HTMLCanvasElement,
+    look: LookInput,
+    back: WebGLTexture | null,
+    around: WebGLTexture | null,
+  ): void => {
+    if (!this.#lost) this.#glassPass(target, look, back, around)
   }
 
   #glassPass(
@@ -172,9 +162,9 @@ export class Renderer {
     look: LookInput,
     back: WebGLTexture | null,
     around: WebGLTexture | null,
-    width: number,
-    height: number,
   ): RenderResult {
+    const width = deviceWidth(look)
+    const height = deviceHeight(look)
     fit(this.#surface, width, height)
     this.#gl.bindVertexArray(this.#quad)
     const glass = this.#use(this.#glass!)
@@ -185,13 +175,17 @@ export class Renderer {
     if (this.#blank !== null) this.#bind(1, this.#blank)
     if (around !== null) this.#bind(2, around)
     const frost = this.#blank === null ? null : this.#frost.draw(look, glass, width, height, this.#blank, this.#draw)
-    if (frost !== null) this.#bind(3, frost)
+    if (frost !== null) {
+      this.#bind(3, frost)
+      this.#frosted.add(target)
+    }
     this.#pass(null, width, height)
     return handOff(this.#surface, target, width, height)
   }
 
-  /** The glass drawn into `target` is gone: its pictures go too. */
+  /** The glass drawn into `target` is gone: its pictures go too, and it is not drawn at the end of this frame. */
   forget(target: HTMLCanvasElement): void {
+    this.#queue.drop(target)
     const kept = this.#pictures.get(target)
     this.#pictures.delete(target)
     for (const picture of [kept?.back, kept?.around]) {
@@ -199,6 +193,8 @@ export class Renderer {
       this.#gl.deleteTexture(picture.texture)
       this.#gl.deleteFramebuffer(picture.framebuffer)
     }
+    // The last glass whose frost had a pass of its own is gone: so is the frost's picture.
+    if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
   }
 
   /** Gives the context back. The renderer is unusable afterwards. */

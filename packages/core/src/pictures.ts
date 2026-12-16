@@ -36,7 +36,8 @@ const near = (a: number | undefined, b: number, by: number): boolean => a !== un
 export function differs(shows: number[], version: number, scale: number, region: Region): boolean {
   const { window: w, visible: v } = region
   // What SAME_PX is in texture coordinates, across and down.
-  const [x, y] = [(SAME_PX * w.width) / region.width, (SAME_PX * w.height) / region.height]
+  const x = (SAME_PX * w.width) / region.width
+  const y = (SAME_PX * w.height) / region.height
   if (
     shows[0] === version &&
     shows[1] === scale &&
