@@ -108,14 +108,7 @@ export function handOff(surface: Surface, target: HTMLCanvasElement, width: numb
   const ctx = target.getContext('2d')
   if (ctx === null) return 'lost'
   ctx.clearRect(0, 0, width, height)
-  // The glass is in the lower left corner of the surface. An OffscreenCanvas hands its drawing
-  // buffer over as an ImageBitmap, which is copied from more cheaply than the canvas itself.
-  if (surface instanceof HTMLCanvasElement) {
-    ctx.drawImage(surface, 0, surface.height - height, width, height, 0, 0, width, height)
-    return 'drawn'
-  }
-  const bitmap = surface.transferToImageBitmap()
-  ctx.drawImage(bitmap, 0, bitmap.height - height, width, height, 0, 0, width, height)
-  bitmap.close()
+  // The glass is in the lower left corner of the surface.
+  ctx.drawImage(surface, 0, surface.height - height, width, height, 0, 0, width, height)
   return 'drawn'
 }

@@ -308,11 +308,15 @@ test('six cards: no work at all at rest, and a press lights the card under it al
   // At rest: not a call of any kind, and no frame asked for.
   expect(rest.length).toBe(0)
   for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
-  // Under the press only c1 is drawn again, from the pictures it has: one glass copied to its canvas
+  // Under the press only c1 is drawn again: one glass copied to its canvas
   // a frame at most, in one pass, or two where its frost has a pass of its own (WebKit's 2 device px
   // per CSS px).
   expect(sum(moving, 'glass passes')).toBeGreaterThan(0)
   expect(Math.max(...moving.map((f) => f['drawImage'] ?? 0))).toBe(1)
   expect(Math.max(...moving.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(2)
-  expect(sum(moving, 'back pictures') + sum(moving, 'around pictures') + sum(moving, 'texImage2D')).toBe(0)
+  // Its pictures were given back while it rested (pictures.ts, Kept): the press makes the one it
+  // reads again, once.
+  expect(sum(moving, 'back pictures')).toBeLessThanOrEqual(1)
+  expect(sum(moving, 'around pictures')).toBe(0)
+  expect(sum(moving, 'texImage2D')).toBeLessThanOrEqual(1)
 })

@@ -1,5 +1,6 @@
 /** The pictures of the backdrop that the glass shader reads (webgl.ts), and their textures. */
 
+import type { LookInput } from './look.ts'
 import type { BackdropSource, Region } from './webgl.ts'
 
 /** A picture of a part of the backdrop, and what it shows: the upload, its scale and the region. */
@@ -106,4 +107,71 @@ export function upload(
   uploaded.fresh = true
   uploaded.version++
   return uploaded
+}
+
+/** How long a glass that is not drawn keeps its pictures, in ms (see Kept). */
+const REST_MS = 500
+
+/** Draws a glass again as it was last drawn: into `target`, with this look and these pictures. */
+type Redraw = (target: HTMLCanvasElement, look: LookInput, pictures: Pictures) => void
+
+/**
+ * Each glass's pictures, by its canvas, and the look it was last drawn with. A glass not drawn for
+ * REST_MS rests: its canvas is given a new drawing buffer and the glass is drawn into it once more
+ * (a 2D canvas drawn again and again keeps several buffers, about four in Chromium), and then its
+ * pictures go, most of the rest of what it holds on the GPU. Its next draw makes them again: a few
+ * passes, once.
+ */
+export class Kept {
+  readonly #gl: WebGL2RenderingContext
+  readonly #redraw: Redraw
+  readonly #glass = new Map<HTMLCanvasElement, Pictures & { at: number; look: LookInput }>()
+  #timer = 0
+
+  constructor(gl: WebGL2RenderingContext, redraw: Redraw) {
+    this.#gl = gl
+    this.#redraw = redraw
+  }
+
+  /** The pictures of the glass drawn into `target` on this frame, with this look. */
+  of(target: HTMLCanvasElement, look: LookInput): Pictures {
+    let kept = this.#glass.get(target)
+    if (kept === undefined) this.#glass.set(target, (kept = { back: null, around: null, at: 0, look }))
+    kept.at = performance.now()
+    kept.look = look
+    if (this.#timer === 0) this.#timer = setTimeout(this.#sweep, REST_MS)
+    return kept
+  }
+
+  /** The glass drawn into `target` is gone, or rests: its pictures go. */
+  free(target: HTMLCanvasElement): void {
+    const kept = this.#glass.get(target)
+    if (kept === undefined) return
+    this.#glass.delete(target)
+    for (const picture of [kept.back, kept.around]) {
+      if (picture === null) continue
+      this.#gl.deleteTexture(picture.texture)
+      this.#gl.deleteFramebuffer(picture.framebuffer)
+    }
+  }
+
+  /** The context was restored: the pictures went with the old one. */
+  reset(): void {
+    this.#glass.clear()
+  }
+
+  /** The glass that rests is drawn once more and gives its pictures back; runs between frames, never in one. */
+  readonly #sweep = (): void => {
+    this.#timer = 0
+    const now = performance.now()
+    let next = Infinity
+    for (const [target, kept] of this.#glass) {
+      if (now - kept.at < REST_MS) next = Math.min(next, kept.at + REST_MS - now)
+      else {
+        this.#redraw(target, kept.look, kept)
+        this.free(target)
+      }
+    }
+    if (next < Infinity) this.#timer = setTimeout(this.#sweep, next)
+  }
 }

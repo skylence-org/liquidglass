@@ -13,7 +13,7 @@ import { backSkipOf } from './card-look.ts'
 import { FrostPass } from './frost.ts'
 import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } from './look.ts'
 import type { Box } from './mapping.ts'
-import { differs, made, makeTexture, upload, type Picture, type Pictures, type Uploaded } from './pictures.ts'
+import { differs, Kept, made, makeTexture, upload, type Picture, type Pictures, type Uploaded } from './pictures.ts'
 import { BLIT } from './shaders.ts'
 import { fit, handOff, Queue, surfaceOf, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
@@ -50,7 +50,7 @@ export class Renderer {
   readonly #draw = (framebuffer: WebGLFramebuffer | null, width: number, height: number): void => {
     this.#pass(framebuffer, width, height)
   }
-  #pictures = new WeakMap<HTMLCanvasElement, Pictures>()
+  readonly #kept: Kept
   #current: WebGLProgram | null = null
   #sources = new WeakMap<BackdropSource, Uploaded>()
   #lost = false
@@ -66,6 +66,7 @@ export class Renderer {
     this.#surface = surface
     this.#gl = gl
     this.#frost = new FrostPass(gl)
+    this.#kept = new Kept(gl, this.#rest)
     surface.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.#lost = true
@@ -103,13 +104,12 @@ export class Renderer {
     const width = deviceWidth(job.look)
     const height = deviceHeight(job.look)
     this.#gl.bindVertexArray(this.#quad)
+    const kept = this.#kept.of(target, job.look)
     let back = this.#blank
     let around = this.#blank
     if (source !== null && job.back !== undefined) {
       const uploaded = upload(this.#gl, this.#sources, source)
       if (typeof uploaded === 'string') return uploaded
-      let kept = this.#pictures.get(target)
-      if (kept === undefined) this.#pictures.set(target, (kept = { back: null, around: null }))
       // Glass frosted all over reads its backdrop that many halvings smaller (BACK_SKIP).
       const skip = 2 ** backSkipOf(job.look)
       const [bw, bh] =
@@ -157,6 +157,13 @@ export class Renderer {
     if (!this.#lost) this.#glassPass(target, look, back, around)
   }
 
+  /** A glass at rest (Kept) is drawn once more into a new drawing buffer: its canvas lets go of the ones it kept. */
+  readonly #rest = (target: HTMLCanvasElement, look: LookInput, pictures: Pictures): void => {
+    if (this.#lost || !target.isConnected) return
+    target.width = 0
+    this.#glassPass(target, look, pictures.back?.texture ?? this.#blank, pictures.around?.texture ?? this.#blank)
+  }
+
   #glassPass(
     target: HTMLCanvasElement,
     look: LookInput,
@@ -186,13 +193,7 @@ export class Renderer {
   /** The glass drawn into `target` is gone: its pictures go too, and it is not drawn at the end of this frame. */
   forget(target: HTMLCanvasElement): void {
     this.#queue.drop(target)
-    const kept = this.#pictures.get(target)
-    this.#pictures.delete(target)
-    for (const picture of [kept?.back, kept?.around]) {
-      if (picture === null || picture === undefined) continue
-      this.#gl.deleteTexture(picture.texture)
-      this.#gl.deleteFramebuffer(picture.framebuffer)
-    }
+    this.#kept.free(target)
     // The last glass whose frost had a pass of its own is gone: so is the frost's picture.
     if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
   }
@@ -208,7 +209,7 @@ export class Renderer {
     this.#blit = program(gl, BLIT)
     this.#glass = program(gl, FRAGMENT)
     // (The context's objects went with it: nothing to delete.)
-    this.#pictures = new WeakMap()
+    this.#kept.reset()
     this.#current = null
     this.#sources = new WeakMap()
     this.#frost.reset()
