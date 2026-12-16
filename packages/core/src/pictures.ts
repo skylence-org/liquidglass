@@ -161,7 +161,7 @@ export class Kept {
     kept.at = now
     kept.look = look
     kept.compacted = false
-    if (this.#timer === 0) this.#timer = setTimeout(this.#sweep, COMPACT_MS)
+    if (this.#timer === 0) this.#timer = window.setTimeout(this.#sweep, COMPACT_MS)
     return kept
   }
 
@@ -200,6 +200,6 @@ export class Kept {
       } else next = Math.min(next, (kept.compacted ? kept.at + kept.rest : kept.at + COMPACT_MS) - now)
     }
     if (this.#glass.size === 0) this.#idle()
-    else this.#timer = setTimeout(this.#sweep, Math.max(0, next))
+    else this.#timer = window.setTimeout(this.#sweep, Math.max(0, next))
   }
 }
