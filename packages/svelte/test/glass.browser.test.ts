@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import Hero from './fixtures/Hero.svelte'
 import Wrap from './fixtures/Wrap.svelte'
-import { cleanup, filters, render, scale, scene, wait } from './helpers.ts'
+import { cleanup, filters, frames, render, scale, scene } from './helpers.ts'
 import { reactive } from './reactive.svelte.ts'
 
 afterEach(cleanup)
@@ -16,9 +16,8 @@ const element = (id: string): HTMLElement => {
 describe('Glass', () => {
   it('adds the refraction tier after mounting, and takes it off on unmount', async () => {
     render(Wrap, { id: 'g' })
-    await wait()
+    await expect.poll(() => element('g').dataset['glassTier']).toBe('svg')
     const glass = element('g')
-    expect(glass.dataset['glassTier']).toBe('svg')
     expect(filters()).toBe(1)
     await cleanup()
     expect(glass.dataset['glassTier']).toBeUndefined()
@@ -28,12 +27,11 @@ describe('Glass', () => {
   it('keeps the tier and its filter when its class and style change', async () => {
     const props = reactive({ id: 'g', class: 'a', style: 'width: 200px' })
     render(Wrap, props)
-    await wait()
+    await expect.poll(() => element('g').dataset['glassTier']).toBe('svg')
     props.class = 'b'
     props.style = 'width: 260px; height: 80px'
-    await wait()
+    await expect.poll(() => element('g').className).toBe('b')
     const glass = element('g')
-    expect(glass.className).toBe('b')
     expect(glass.dataset['glassTier']).toBe('svg')
     expect(glass.style.getPropertyValue('--glass-refraction')).toMatch(/^url\(#liquidglass-\d+\)$/u)
     expect(filters()).toBe(1)
@@ -42,19 +40,16 @@ describe('Glass', () => {
   it('remakes the filter when the refraction changes', async () => {
     const props = reactive({ id: 'g', refraction: 4 })
     render(Wrap, props)
-    await wait()
-    expect(scale()).toBe('8')
+    await expect.poll(scale).toBe('8')
     props.refraction = 10
-    await wait()
-    expect(scale()).toBe('20')
+    await expect.poll(scale).toBe('20')
     expect(filters()).toBe(1)
   })
 
   it('passes the element to bind:ref', async () => {
     const props = reactive<{ id: string; ref: HTMLDivElement | null }>({ id: 'g', ref: null })
     render(Wrap, props)
-    await wait()
-    expect(props.ref).toBe(element('g'))
+    await expect.poll(() => props.ref).toBe(element('g'))
   })
 
   it('draws itself from a backdrop element, and keeps its canvas when its text changes', async () => {
@@ -65,13 +60,11 @@ describe('Glass', () => {
       text: 'Save',
     })
     render(Wrap, props)
-    await wait()
     const glass = element('b')
-    expect(glass.dataset['glassTier']).toBe('webgl2')
+    await expect.poll(() => glass.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
     expect(glass.querySelectorAll('canvas[data-glass-canvas]')).toHaveLength(1)
     props.text = 'Saved'
-    await wait()
-    expect(glass.textContent).toContain('Saved')
+    await expect.poll(() => glass.textContent).toContain('Saved')
     expect(glass.querySelectorAll('canvas[data-glass-canvas]')).toHaveLength(1)
     expect(glass.dataset['glassTier']).toBe('webgl2')
   })
@@ -83,9 +76,8 @@ describe('Glass', () => {
       interactive: true,
       style: 'position: absolute; left: 20px; top: 20px; width: 120px; height: 40px',
     })
-    await wait()
     const glass = element('i')
-    expect(glass.dataset['glassTier']).toBe('webgl2')
+    await expect.poll(() => glass.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
     expect(glass.hasAttribute('interactive')).toBe(false)
     expect(glass.style.scale).toBe('')
     glass.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
@@ -111,7 +103,8 @@ describe('Glass', () => {
     })
     render(Hero, {})
     await expect.poll(() => element('r').dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
-    await wait()
+    // A few more frames, for a glass made again after the first draw to show up as a second null.
+    await frames(10)
     for (const record of observer.takeRecords()) before.push(record.oldValue)
     observer.disconnect()
     // Core starts at svg and moves to webgl2 once the backdrop has drawn; the glass must not be torn down and made again on the way.

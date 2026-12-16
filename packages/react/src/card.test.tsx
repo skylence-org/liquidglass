@@ -1,4 +1,5 @@
 import { createElement, useRef, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
@@ -21,9 +22,27 @@ let root: Root | null = null
 let host: HTMLElement | null = null
 let scene: HTMLCanvasElement | null = null
 
-function wait(ms = 50): Promise<void> {
+/**
+ * Waits this many animation frames: for what must not happen, so the wait follows the page's own
+ * pace and not a guess in milliseconds. What must happen is polled for instead.
+ */
+function frames(count = 1): Promise<void> {
   return new Promise<void>((resolve) => {
-    setTimeout(resolve, ms)
+    const step = (left: number): void => {
+      if (left <= 0) resolve()
+      else
+        requestAnimationFrame(() => {
+          step(left - 1)
+        })
+    }
+    step(count)
+  })
+}
+
+/** Renders into the root and returns once React has committed (and its effects have run), not later. */
+function commit(node: ReactNode): void {
+  flushSync(() => {
+    root?.render(node)
   })
 }
 
@@ -31,8 +50,8 @@ async function render(node: ReactNode): Promise<void> {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  root.render(node)
-  await wait()
+  commit(node)
+  await frames()
 }
 
 /** Four squares at the top left of the page, for the card to draw from. */
@@ -158,15 +177,12 @@ describe('GlassCard', () => {
     await drawn()
     const canvas = card().querySelector('canvas')
     expect(canvas).not.toBeNull()
-    root?.render(createElement(GlassCard, { id: 'c', backdrop: scene, optics: again, style }, 'Hi'))
-    await wait()
+    commit(createElement(GlassCard, { id: 'c', backdrop: scene, optics: again, style }, 'Hi'))
+    await frames(10)
     // The same glass: its canvas was not taken off and made again.
     expect(card().querySelector('canvas')).toBe(canvas)
-    root?.render(
-      createElement(GlassCard, { id: 'c', backdrop: scene, optics: { ...again, borderAlpha: 0.25 }, style }, 'Hi'),
-    )
-    await wait()
-    expect(card().querySelector('canvas')).not.toBe(canvas)
+    commit(createElement(GlassCard, { id: 'c', backdrop: scene, optics: { ...again, borderAlpha: 0.25 }, style }, 'Hi'))
+    await expect.poll(() => card().querySelector('canvas')).not.toBe(canvas)
   })
 
   it('never takes the svg tier: css with no backdrop, and css then webgl2 with one', async () => {
@@ -178,12 +194,11 @@ describe('GlassCard', () => {
     document.body.append(host)
     watch.observe(host, { subtree: true, attributes: true, attributeFilter: ['data-glass-tier'] })
     root = createRoot(host)
-    root.render(createElement(GlassCard, { id: 'c', style }, 'Hi'))
-    await wait()
-    expect(card().dataset['glassTier']).toBe('css')
+    commit(createElement(GlassCard, { id: 'c', style }, 'Hi'))
+    await expect.poll(() => card().dataset['glassTier']).toBe('css')
     // Their card's fallback is tint, blur and saturate: no rim filter.
     expect(getComputedStyle(card()).backdropFilter).not.toContain('url(')
-    root.render(createElement(GlassCard, { id: 'c', backdrop: backdrop(), style }, 'Hi'))
+    commit(createElement(GlassCard, { id: 'c', backdrop: backdrop(), style }, 'Hi'))
     await drawn()
     watch.disconnect()
     expect(tiers).not.toContain('svg')

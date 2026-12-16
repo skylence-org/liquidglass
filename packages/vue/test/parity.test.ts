@@ -7,7 +7,12 @@ import { renderToString as renderVue } from 'vue/server-renderer'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { GlassButton } from '../src/index.ts'
-import { cleanup, mount, wait } from './support.ts'
+import { cleanup, mount } from './support.ts'
+
+/** React renders after `render` returns: waits until its button has the css tier on it. */
+async function reactRendered(host: HTMLElement): Promise<void> {
+  await expect.poll(() => host.querySelector('[data-glass-tier]') !== null).toBe(true)
+}
 
 /** The shapes of what is inside `node`: elements and text, with the comments and empty text nodes Vue puts around a fragment left out. */
 function shapes(node: Node): Shape[] {
@@ -95,7 +100,7 @@ describe('GlassButton next to the React one', () => {
           { default: () => 'Play', icon: () => h('svg', { 'data-icon': '' }) },
         ),
       )
-      await wait()
+      await reactRendered(reactHost)
       expect(shapes(vueHost)).toEqual(shapes(reactHost))
       expect(vueHost.querySelector('button')?.dataset['glassTier']).toBe('css')
       root.unmount()
@@ -120,7 +125,7 @@ describe('GlassButton attributes next to the React one', () => {
     const root = createRoot(reactHost)
     root.render(createElement(ReactGlassButton, { ...attributes, tier: 'css' }, 'Play'))
     const vueHost = await mount(() => h(GlassButton, { ...attributes, tier: 'css' }, { default: () => 'Play' }))
-    await wait()
+    await reactRendered(reactHost)
     expect(shapes(vueHost)).toEqual(shapes(reactHost))
     root.unmount()
     reactHost.remove()

@@ -6,5 +6,7 @@ import { defineConfig } from 'vite-plus'
 export default defineConfig({
   plugins: [svelte({ configFile: false })],
   resolve: { conditions: ['@liquidglass/source', 'module', 'development|production'] },
-  test: { name: 'svelte-ssr', environment: 'node', include: ['test/**/*.ssr.test.ts'] },
+  // The server environment has its own conditions: without these it would load the built package (dist).
+  ssr: { resolve: { conditions: ['@liquidglass/source', 'module', 'development|production'] } },
+  test: { name: 'unit:svelte', environment: 'node', include: ['test/**/*.ssr.test.ts'] },
 })

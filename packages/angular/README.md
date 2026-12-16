@@ -44,4 +44,8 @@ Tinted, it needs no backdrop: the glass is the button's own background colour.
 
 Inputs: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `iconPosition` (`start` or `end`, default `end`), `material` (`clear` or `tinted`, default `clear`), `backdrop`, `interactive` (default true), `pull` (hold and drag: it follows the pointer a little way, stretches along the pull and swings back when let go; default true, as theirs), `tint`, `refraction`, `tier`, `live`, `type` (default `button`). A backdrop is an `<img>` or `<canvas>`: a template reference to one, the element itself or an `ElementRef` to it. For glass on an element of your own, such as a router link, put the `lgGlass` directive on it (`GlassDirective`, with the same inputs) and give the element `data-glass` and `data-glass-button` (and `data-glass-material="tinted"` for tinted glass's first paint).
 
+Attributes you write plainly stay on the element as they are: `size="xl"` sets the size and also leaves a `size="xl"` attribute (so do `iconPosition` and `material`), which the React button never has. Bind them for React's exact markup: `[size]="'xl'"`, `[iconPosition]="'start'"`, `[material]="'tinted'"`. The `lgGlassButton` attribute stays either way.
+
+To reach the element, give it a template reference and read it with `viewChild` and `ElementRef`: `<button lgGlassButton #play>` and `readonly play = viewChild('play', { read: ElementRef })`, then `this.play()?.nativeElement` is the button (for `<lg-glass #card>`, the glass).
+
 The server renders the same markup the browser does: the glass is added after rendering, in the browser only, so hydration finds the button as the server left it. MIT.

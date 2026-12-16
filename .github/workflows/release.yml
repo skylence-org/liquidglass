@@ -38,7 +38,7 @@ jobs:
             if [ "$version" != "$tag" ]; then echo "$dir is $version, the tag is $tag"; exit 1; fi
           done
       - run: npx --no vp check --deny-warnings
-      - run: npx --no vp test --project unit
+      - run: npx --no vp test --project 'unit*'
       - run: npm run build
       # The core first: the React package depends on it. The ports go last, so a port that has no
       # trusted publisher on npmjs.com yet cannot stop the core or React from publishing.

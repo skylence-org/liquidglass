@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import OverCanvas from './fixtures/OverCanvas.svelte'
 import WrapButton from './fixtures/WrapButton.svelte'
-import { cleanup, given, render, scene, wait } from './helpers.ts'
+import { cleanup, frames, given, render, scene } from './helpers.ts'
 import { reactive } from './reactive.svelte.ts'
 
 // The material and the button's look, as a page that imports glass.css has them.
@@ -77,7 +77,7 @@ describe('GlassButton', () => {
     const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(b.style.translate).toBe('')
     b.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: right + 36, pointerType: 'mouse' }))
   })
@@ -96,7 +96,7 @@ describe('GlassButton', () => {
       },
     })
     render(WrapButton, props)
-    await wait()
+    await expect.poll(() => props.ref).not.toBeNull()
     const b = button()
     expect(b.tagName).toBe('BUTTON')
     expect(b.className).toBe('mine')
@@ -165,7 +165,7 @@ describe('GlassButton', () => {
     render(WrapButton, { id: 'b', backdrop: scene(), interactive: false, style, text: 'Play' })
     await drawn()
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(button().style.scale).toBe('')
   })
 
@@ -201,7 +201,7 @@ describe('GlassButton', () => {
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.focus()
     b.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-    await wait(300)
+    await frames(20)
     expect(b.style.scale).toBe('')
     expect(given['uGlow']).toEqual([0, 0, 0, 0])
     expect(given['uLight']?.[3]).toBe(0)

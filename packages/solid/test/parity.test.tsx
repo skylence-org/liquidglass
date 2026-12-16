@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { GlassButton, type GlassButtonProps } from '../src/button.tsx'
 import { Glass } from '../src/glass.tsx'
-import { wait } from './helpers.ts'
+import { frames } from './helpers.ts'
 
 // The React binding is the reference: for the same props the two render the same DOM. The React
 // binding is the published build (dist), whose JSX is React's: see the alias in vite.config.ts.
@@ -50,7 +50,14 @@ async function both(
   roots.push(root)
   root.render(react)
   disposers.push(render(solid, solidHost))
-  await wait()
+  // React renders after this returns; the css tier is on the element once the glass is made.
+  await expect
+    .poll(
+      () =>
+        reactHost.querySelector('[data-glass-tier]') !== null && solidHost.querySelector('[data-glass-tier]') !== null,
+    )
+    .toBe(true)
+  await frames()
   return [shape(reactHost), shape(solidHost)]
 }
 

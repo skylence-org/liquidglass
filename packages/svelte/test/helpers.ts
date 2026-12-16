@@ -3,10 +3,20 @@ import { flushSync, mount, unmount, type Component } from 'svelte'
 const mounted: { host: HTMLElement; instance: Record<string, unknown> }[] = []
 const scenes: HTMLElement[] = []
 
-/** Waits this long on the wall clock (effects run, springs move). */
-export function wait(ms = 50): Promise<void> {
+/**
+ * Waits this many animation frames: for what must not happen, so the wait follows the page's own
+ * pace and not a guess in milliseconds. What must happen is polled for instead.
+ */
+export function frames(count = 1): Promise<void> {
   return new Promise<void>((resolve) => {
-    setTimeout(resolve, ms)
+    const step = (left: number): void => {
+      if (left <= 0) resolve()
+      else
+        requestAnimationFrame(() => {
+          step(left - 1)
+        })
+    }
+    step(count)
   })
 }
 
