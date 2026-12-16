@@ -20,24 +20,27 @@ npx vite   # http://localhost:5199
 Pages: `/` is their Card, `/button.html` their button glass (`?w=`, `?h=`, `?r=` for size and corner
 radius, `?x=`, `?y=` for its place, `?bg=` for the page colour, `?pull=0` to leave out the pull of a
 held button, `?material=tinted&fill=<css colour>` for tinted glass in that background colour, and
-`?border=<css border>`). Their glass only sees content laid out in the page's flow, so the scene is
-four squares in flow.
+`?border=<css border>`). On `/`, their 200 × 200 GlassCard at 100, 100, `?bg=`, `?material=tinted&fill=`,
+`?tint=` and `?blur=` do the same for the card. Their glass only sees content laid out in the page's
+flow, so the scene is four squares in flow.
 
 The scripts run in Playwright's Chromium at an 800 × 600 window:
 
 - `node shot.mjs <url> <out.png> [dpr] [light|dark]` takes a 420 × 420 screenshot. With `PRESS=x,y`
   the mouse first goes there, rests and holds down until the glass rests.
-- `node clockshot.mjs <query> <out.png> <rest|press|drag> [dpr]` takes the same picture of their
+- `node clockshot.mjs <query> <out.png> <rest|press|drag> [dpr]` (`PAGE=` for `/`, their card) takes the same picture of their
   button glass on Playwright's clock, after a press (`PRESS=x,y`, as `reference.spec.ts` steps
   ours) or at the end of a drag's hold. The tinted and pulled pictures in
   `packages/core/e2e/reference` come from it.
 - `node px.mjs <a.png> [b.png]` prints sample pixels, and with two pictures the difference (max,
   mean, pixels more than 2 apart).
-- `node dump.mjs <url> <out.json> [dpr]` records every uniform the page sends to its shaders, by
+- `node dump.mjs <url> <out.json> [dpr] [light|dark]` records every uniform the page sends to its shaders, by
   name. That is where `src/look.ts` and the fixtures in `look.test.ts` come from; `src/tinted.json`
   holds its recordings of tinted glass at rest (`?material=tinted&fill=%233b82f6&pull=0`, with
   `r=24`, a fill at half alpha, `bg=1c1c1e` and a 2 px white border), and the last frame of
-  `trace.mjs theirs press` with `FILL=#3b82f6`.
+  `trace.mjs theirs press` with `FILL=#3b82f6`. `src/card.json` holds its recordings of the card on `/`:
+  clear and tinted (`?material=tinted&fill=%233b82f6`), on a light and a dark (`?bg=1c1c1e`) page, at 1
+  and 2 device px per CSS px (their dark glass follows the page's colour, not the colour scheme).
 - `node trace.mjs <theirs|ours> <sequence> <out.json>` records, frame by frame, what a page sends to
   its glass shader while the mouse hovers and presses the glass, on Playwright's clock (16 ms
   frames, the same in both pages), and the host's CSS `scale` and `translate` and its canvas's

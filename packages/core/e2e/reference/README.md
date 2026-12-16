@@ -22,4 +22,17 @@ ours), tinted glass being `material="tinted"` in a host whose background is #3b8
   out.png drag`).
 - `tinted-pulled.png`: the same drag, the glass tinted.
 
+Their card, the harness's `/` (a `GlassCard` of 200 × 200 px at (100, 100), in a block laid out as
+theirs: `reference.spec.ts` lays its page out the same, as Chromium draws the card's blurred CSS
+shadow up to 2 levels apart at 2 device px per CSS px otherwise):
+
+- `card-light.png`, `card-dark.png`: white page and page #1c1c1e (`?bg=1c1c1e`, dark colour
+  scheme), at rest (`node shot.mjs <url> <out.png> 1 light|dark`).
+- `card-light@2x.png`, `card-dark@2x.png`: the same at device pixel ratio 2 (840 × 840 px): the
+  frost then has a pass of its own, from a picture of the page half the size.
+- `card-tinted-light.png`, `card-tinted-dark.png`: tinted (`?material=tinted&fill=%233b82f6`).
+- `card-pressed.png`, `card-pressed-dark.png`: hovered at (170, 180) for 1.5 s, then held down
+  2.5 s, on the clock (`PAGE= PRESS=170,180 node clockshot.mjs '' out.png press`): the light under
+  a press, which a card takes alone.
+
 `reference.spec.ts` draws the same scene with this kit and compares the two.

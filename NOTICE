@@ -23,6 +23,10 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   (src/components/liquid-glass/glass-button.tsx): its props (size, icon, iconPosition, tint,
   material, pull), its four sizes, its layout and its look before the glass draws (the `sizes` and
   `fallback` tables and the classes every button gets), rewritten as plain CSS.
+- packages/core/src/card.ts, card-look.ts and frost.ts, the card section of packages/core/glass.css
+  and packages/react/src/card.tsx: its GlassCard (src/components/liquid-glass/glass-card.tsx): its
+  optics, its dark glass, its tint and frost, its CSS look and shadow, and its props (material,
+  tint, blur, live, optics); and its engine's radial bend, frost, BACK_SKIP and FROST_PASS.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
@@ -40,8 +44,8 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Its bezel bend comes from Glisse (https://github.com/0kzh/glisse), MIT License, Copyright (c) 2026
-Kelvin Zhang, under the same terms. Its light under a press (LIGHT) and the numbers of that light,
+Its bezel bend, and its card's dark tint, frost and saturation, come from Glisse
+(https://github.com/0kzh/glisse), MIT License, Copyright (c) 2026 Kelvin Zhang, under the same terms.
 and the motion of the pull of a held button (PULL) and its numbers, are, by Liquid Glass UI's
 account, those of Glass HQ's liquid-glass 0.0.2 (https://github.com/Glass-HQ/liquid-glass), MIT
 License, under the same terms.
