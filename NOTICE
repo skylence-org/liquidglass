@@ -17,8 +17,8 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   PULL, rubberBand and stepPull, and GlassLayer's stretch undone on its canvas and drawn by the
   glass, with the room its canvas keeps for it).
 - packages/core/glass.css (the button section, and the rule that hides a drawn tinted glass's own
-  fill), packages/react/src/button.tsx, packages/vue/src/button.ts and
-  packages/svelte/src/GlassButton.svelte: its GlassButton
+  fill), packages/react/src/button.tsx, packages/vue/src/button.ts,
+  packages/svelte/src/GlassButton.svelte and packages/solid/src/button.tsx: its GlassButton
   (src/components/liquid-glass/glass-button.tsx): its props (size, icon, iconPosition, tint,
   material, pull), its four sizes, its layout and its look before the glass draws (the `sizes` and
   `fallback` tables and the classes every button gets), rewritten as plain CSS.
