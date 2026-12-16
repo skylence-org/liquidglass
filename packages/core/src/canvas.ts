@@ -29,7 +29,7 @@ export type BackdropOptions = {
 }
 
 /**
- * The longest a picture of the surroundings is kept while the glass moves
+ * The longest a picture of the surroundings is kept while the glass moves, in ms (the engine's
  * AROUND_WAIT).
  */
 const AROUND_WAIT = 2000
