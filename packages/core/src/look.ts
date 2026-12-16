@@ -12,6 +12,7 @@
 
 import type { Pose } from './pose.ts'
 import type { Box } from './mapping.ts'
+import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
 import { putTinted } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
@@ -44,6 +45,8 @@ export type LookInput = {
   around?: Box | undefined
   /** Where interactive glass is on this frame of a hover, a press or a pull. Default: at rest. */
   pose?: Pose | undefined
+  /** Card glass (createGlass's `kind: 'card'`, card.ts). Left out: button glass. */
+  card?: CardLook | undefined
 }
 
 /** Where the canvas lies around the glass, in CSS px: room for the shadow below. */
@@ -64,15 +67,19 @@ export function roomOf(height: number): Room {
   return { x: ROOM_X, top: ROOM_TOP, bottom: Math.round(height * 0.8 + 4) }
 }
 
+/** The room around card glass: it casts no shadow, so it keeps no more below it than above. */
+export const CARD_ROOM: Room = { x: ROOM_X, top: ROOM_TOP, bottom: ROOM_TOP }
+
 /** The canvas's room around this glass: at rest, or as its pose has it. */
 export function roomFor(input: LookInput): Room {
-  return input.pose?.room ?? roomOf(input.height)
+  return input.pose?.room ?? (input.card === undefined ? roomOf(input.height) : CARD_ROOM)
 }
 
 // The room's sides one by one, so a frame's uniforms are worked out without making a Room.
 const roomX = (input: LookInput): number => input.pose?.room.x ?? ROOM_X
 const roomTop = (input: LookInput): number => input.pose?.room.top ?? ROOM_TOP
-const roomBottom = (input: LookInput): number => input.pose?.room.bottom ?? Math.round(input.height * 0.8 + 4)
+const roomBottom = (input: LookInput): number =>
+  input.pose?.room.bottom ?? (input.card === undefined ? Math.round(input.height * 0.8 + 4) : ROOM_TOP)
 
 /** The body's half size as drawn: stretched by a pull. */
 export function drawnHalf(half: readonly [number, number], stretch?: readonly [number, number]): [number, number] {
@@ -146,7 +153,7 @@ export function writeLook(input: LookInput, put: Put): void {
   const corner = pill ? 999 : input.radius * (hy / (input.height / 2))
   const bevel = lerp(BEVEL, PRESSED_BEVEL, pressed)
   const radius = Math.max(0, Math.min(corner, dx - 0.5, dy - 0.5) / unit)
-  const band = pill || input.tinted !== undefined ? 0 : bevel * 0.35
+  const band = pill || input.tinted !== undefined ? 0 : bevel * 0.35 * Math.max(0.05, input.card?.bendDepth ?? 1)
   const field = Math.min(Math.max(radius, band), Math.max(0, (Math.min(dx, dy) - 0.5) / unit))
   const { dpr } = input
   const pulled = pose?.pulled
@@ -164,6 +171,7 @@ export function writeLook(input: LookInput, put: Put): void {
   put('uCorners', radius, radius, radius, radius)
   put('uFieldCorners', field, field, field, field)
   put('uBodyX', 0)
+  putFrostPass(input, put, deviceWidth(input), deviceHeight(input))
   material(input, put, unit, Math.max(pill ? bevel : Math.min(bevel, (corner / unit) * 1.2), 2), pressed)
   light(input, put, unit, pressed)
   mirror(input, put, unit, dx, dy)
@@ -177,19 +185,23 @@ export function toneOf(surface: Rgb): 'light' | 'dark' {
 function material(input: LookInput, put: Put, unit: number, bevel: number, pressed: number): void {
   const { surface } = input
   put('uBlurShift', Math.log2(Math.max((unit * input.dpr) / 2.27, 1e-3)))
+  put('uBezel', 0, 0, 1, 0)
+  put('uBezelShine', 0)
+  put('uBevel', bevel)
+  put('uSurface', surface[0], surface[1], surface[2])
+  put('uEdgeClear', 0.2)
+  if (input.card !== undefined) {
+    putCard(input, input.card, put, unit, pressed)
+    return
+  }
   put('uBackSkip', 0)
   put('uFrostBlur', 0)
   put('uFrostMix', 1)
   put('uRadial', 0, 0)
-  put('uBezel', 0, 0, 1, 0)
-  put('uBezelShine', 0)
-  put('uBevel', bevel)
   put('uBendCurve', 1.6)
   put('uEdgeBand', 0.35)
   put('uSaturation', 1)
   put('uFrostEdge', 1)
-  put('uSurface', surface[0], surface[1], surface[2])
-  put('uEdgeClear', 0.2)
   put('uBorderAlpha', 1)
   put('uOutlineWidth', 0)
   if (input.tinted !== undefined) {
@@ -221,14 +233,15 @@ function material(input: LookInput, put: Put, unit: number, bevel: number, press
 function light(input: LookInput, put: Put, unit: number, pressed: number): void {
   const glow = input.pose?.glow
   const lit = input.pose?.light
-  put('uRim', 0.55)
-  put('uCaustic', 0.08)
-  put('uInner', 0.1)
-  put('uTopRefl', 0.3)
-  put('uTopBase', 0.02)
+  const strength = input.card === undefined ? 1 : UNLIT
+  put('uRim', 0.55 * strength)
+  put('uCaustic', 0.08 * strength)
+  put('uInner', 0.1 * strength)
+  put('uTopRefl', 0.3 * strength)
+  put('uTopBase', 0.02 * strength)
   put('uRimWidth', 1)
   put('uFresnel', 0.02)
-  put('uShadow', 0.12 * lerp(0.55, 1, pressed))
+  put('uShadow', input.card === undefined ? 0.12 * lerp(0.55, 1, pressed) : 0)
   put('uShadowSoft', 34 * lerp(0.6, 1, pressed))
   put('uShadowOffset', 22 * lerp(0.5, 1, pressed))
   put('uShadowFlush', 0)
@@ -240,7 +253,6 @@ function light(input: LookInput, put: Put, unit: number, pressed: number): void 
   put('uGlowBlob', 1)
   if (lit === undefined) put('uLight', 0, 0, 1, 0)
   else put('uLight', lit[0] / unit, lit[1] / unit, lit[2] / unit, lit[3])
-  put('uFrostPass', 0, 0, 0, 0)
   put('uDrop', 0, 0, 0)
   put('uDropCount', 0)
   put('uBlob', 0, 0, 0, 0)
@@ -260,6 +272,10 @@ function mirror(input: LookInput, put: Put, unit: number, dx: number, dy: number
   const tinted = input.tinted !== undefined
   const reach = tinted ? Infinity : reachOf(input.height)
   const deep = (0.58 * Math.max(1, Math.min(dx, dy, reach))) / unit
+  if (input.card !== undefined) {
+    putCardMirror(input, put, unit, deep, reach)
+    return
+  }
   const seen = tinted ? 0 : 1
   put('uMirror', seen, 0.7 * seen, deep, 0.65)
   put('uSoft', tinted ? 0 : reach / unit)

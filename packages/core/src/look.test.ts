@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { lookUniforms, type LookInput, type Rgb, type Uniform } from './look.ts'
+import card from './card.json' with { type: 'json' }
+import { cardOf, cardOptics } from './card.ts'
+import { backSkipOf, frostPassOf } from './card-look.ts'
+import { deviceHeight, deviceWidth, lookUniforms, roomFor, type LookInput, type Rgb, type Uniform } from './look.ts'
 import { Motion } from './motion.ts'
 import { bodyOf, poseOf } from './pose.ts'
 import { tintedOf } from './tinted.ts'
@@ -720,5 +723,86 @@ describe('lookUniforms, tinted', () => {
     expect(tintedOf({ ...paint, fill: [1, 0, 0, 0], borderWidth: 1, border: [0, 0, 0, 1] }, white).unpaintable).toBe(
       false,
     )
+  })
+})
+
+type CardCase = (typeof card.cases)[keyof typeof card.cases]
+
+/** A colour as card.ts takes it, for the hex colours the card uses. */
+const hex = (value: string): readonly [number, number, number, number] => {
+  const n = Number.parseInt(value.slice(1), 16)
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1]
+}
+
+/** The card of a recorded case, as backdrop.ts works it out from the page. */
+function cardInput(c: CardCase): LookInput {
+  const surface = rgb(unit(c.surface))
+  const { card: look, tint } = cardOf(cardOptics(), undefined, undefined, surface, [800, 600], hex)
+  const fill = 'fill' in c ? c.fill : undefined
+  const paint =
+    fill === undefined
+      ? undefined
+      : tintedOf(
+          {
+            fill: rgba([...unit(fill.slice(0, 3)), fill[3] ?? 1]),
+            borderWidth: 0,
+            border: [0, 0, 0, 0],
+            cannot: false,
+          },
+          surface,
+        )
+  return {
+    width: 200,
+    height: 200,
+    dpr: c.dpr,
+    radius: 28,
+    surface,
+    tint,
+    card: look,
+    ...(paint === undefined ? {} : { tinted: { color: paint.color, border: paint.border } }),
+  }
+}
+
+const pass = (input: LookInput) => frostPassOf(input, deviceWidth(input), deviceHeight(input))
+
+// What the engine sent for Liquid Glass UI's GlassCard
+// page, at 1 and 2 device pixels per CSS px (card.json, from dump.mjs).
+describe('lookUniforms, card', () => {
+  it.each(Object.entries(card.cases))(
+    "gives the shader what Liquid Glass UI's engine gives its card glass: %s",
+    (_, c) => {
+      const names = Object.keys(c.engine)
+      expect(rounded(lookUniforms(cardInput(c)), names)).toEqual(rounded(c.engine, names))
+    },
+  )
+
+  it('keeps no more room below the card than above it, and frosts larger cards in two passes', () => {
+    const input = cardInput(card.cases['clear, light page, dpr 1'])
+    expect(roomFor(input)).toEqual({ x: 8, top: 10, bottom: 10 })
+    expect(pass(input)).toBeNull()
+    expect(backSkipOf(input)).toBe(0)
+    const sharp = { ...input, dpr: 2 }
+    expect(pass(sharp)).toEqual({ texel: 2, width: 217, height: 221 })
+    expect(backSkipOf(sharp)).toBe(1)
+    // Tinted glass frosts nothing.
+    expect(pass(cardInput(card.cases['tinted, light page, dpr 2']))).toBeNull()
+  })
+
+  it('takes a tint, lines and colours of yours over its own, and its dark glass follows them', () => {
+    const white: Rgb = [1, 1, 1]
+    const dark: Rgb = [0.1, 0.1, 0.1]
+    const optics = cardOptics({ borderAlpha: 0.3, borderColor: '#ff0000' }, 0.4)
+    const light = cardOf(optics, 0.4, 0, white, [800, 600], hex)
+    expect(light.tint).toBe(0.4)
+    expect(light.tone).toBe('light')
+    expect(light.card.blur).toBe(0)
+    expect(light.card.border).toEqual({ color: [1, 0, 0], alpha: 0.3, width: 0.95 })
+    expect(light.card.outline).toBeNull()
+    const onDark = cardOf(optics, 0.4, undefined, dark, [800, 600], hex)
+    expect(onDark.tint).toBe(0.4)
+    expect(onDark.tone).toBe('dark')
+    expect(onDark.card.color).toEqual([40 / 255, 40 / 255, 40 / 255])
+    expect(onDark.card.border).toEqual({ color: [1, 0, 0], alpha: 0.3, width: 0.95 })
+    expect(onDark.card.outline).toEqual({ color: [0, 0, 0], alpha: 0.17, width: 0.1 })
   })
 })
