@@ -6,9 +6,12 @@
 // theirs: Liquid Glass UI's button glass from the harness (http://localhost:5199/button.html).
 // ours:   createGlass(element, { backdrop, interactive: true }) over the same scene, from
 //         packages/core/dist (npm run build first).
-// sequence: hover-press | double | hover | press | reduced (hover-press under reduced motion)
+// sequence: hover-press | double | hover | press | reduced (hover-press under reduced motion) |
+//           drag (press, 40 px right over 300 ms, hold 200 ms, let go, 800 ms: the pull of a held
+//           button; the only sequence that leaves theirs its pull, and gives ours `pull: true`)
 // px, py: where the pointer goes, in the page (default: 30 px right of the glass's centre, 10 above).
-// Environment: R (corner radius, px; default a pill), BG (the page's colour, hex without #).
+// Environment: R (corner radius, px; default a pill), BG (the page's colour, hex without #), FILL
+// (a CSS colour: tinted glass in that background colour, which ours draws without a backdrop).
 import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
@@ -21,6 +24,8 @@ const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '')
 const ORIGIN = 'https://liquidglass.test'
 const radius = process.env.R === undefined ? 9999 : Number(process.env.R)
 const bg = process.env.BG ?? 'ffffff'
+const fill = process.env.FILL
+const pull = sequence === 'drag'
 
 const browser = await chromium.launch()
 const page = await browser.newPage({
@@ -82,7 +87,10 @@ await page.addInitScript(() => {
 await page.clock.install()
 if (who === 'theirs') {
   const r = process.env.R === undefined ? '' : `&r=${process.env.R}`
-  await page.goto(`http://localhost:5199/button.html?x=${x}&y=${y}&w=${w}&h=${h}&bg=${bg}&pull=0${r}`)
+  const tinted = fill === undefined ? '' : `&material=tinted&fill=${encodeURIComponent(fill)}`
+  await page.goto(
+    `http://localhost:5199/button.html?x=${x}&y=${y}&w=${w}&h=${h}&bg=${bg}${pull ? '' : '&pull=0'}${r}${tinted}`,
+  )
 } else {
   await page.route(`${ORIGIN}/glass.css`, (r) =>
     r.fulfill({ path: `${ROOT}/packages/core/glass.css`, contentType: 'text/css' }),
@@ -95,7 +103,7 @@ if (who === 'theirs') {
       contentType: 'text/html',
       body: `<!doctype html><html style="background:#${bg}"><head><link rel="stylesheet" href="/glass.css"></head><body style="margin:0;background:#${bg}">
 <canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
-<div data-glass-host id="glass" data-glass style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${radius}px"></div>
+<div data-glass-host id="glass" data-glass style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${radius}px${fill === undefined ? '' : `;background:${fill}`}"></div>
 <script type="module">
   import { createGlass } from '/core.mjs'
   const ctx = document.getElementById('scene').getContext('2d')
@@ -103,7 +111,11 @@ if (who === 'theirs') {
     ctx.fillStyle = c
     ctx.fillRect(x, y, 200, 200)
   }
-  createGlass(document.getElementById('glass'), { backdrop: document.getElementById('scene'), interactive: true })
+  createGlass(document.getElementById('glass'), {
+    ${fill === undefined ? "backdrop: document.getElementById('scene')," : "material: 'tinted',"}
+    interactive: true,
+    pull: ${pull},
+  })
 </script></body></html>`,
     }),
   )
@@ -125,14 +137,20 @@ const snap = async (label) =>
         label,
         draws: window.__glass.draws,
         scale: host?.style.scale ?? '',
+        translate: host?.style.translate ?? '',
         canvas: canvas ? canvas.getAttribute('style') : null,
         tone: host?.dataset.glassTone ?? null,
         values: structuredClone(window.__glass.values),
       }
     }, label),
   )
-const run = async (ms, label) => {
+// `still`: the mouse is moved to where it is before each frame. Glass that moves under a resting
+// mouse (a pull swinging back) gets its pointerleave from the browser's own timer otherwise, on a
+// frame that differs from run to run.
+let mouse = { x: 0, y: 0 }
+const run = async (ms, label, still = false) => {
   for (let at = 0; at < ms; at += 16) {
+    if (still) await page.mouse.move(mouse.x, mouse.y)
     await page.clock.runFor(16)
     await snap(label)
   }
@@ -156,14 +174,25 @@ const steps = {
   ],
   hover: [['move'], ['run', 2400, 'hover']],
   press: [['move'], ['run', 1200, 'hover'], ['down'], ['run', 2400, 'press']],
+  drag: [['move'], ['down'], ['drag', 40, 304, 'drag'], ['run', 208, 'hold'], ['up'], ['still', 800, 'release']],
 }[sequence]
-for (const [what, ms, label] of steps) {
-  if (what === 'move') await page.mouse.move(px, py)
+for (const [what, ms, label, more] of steps) {
+  if (what === 'move') await page.mouse.move((mouse = { x: px, y: py }).x, py)
   if (what === 'down') await page.mouse.down()
   if (what === 'up') await page.mouse.up()
-  if (what === 'run') await run(ms, label)
+  if (what === 'run' || what === 'still') await run(ms, label, what === 'still')
+  // `ms` px to the right over `label` ms, a step every 16 ms frame.
+  if (what === 'drag') {
+    const n = Math.round(label / 16)
+    for (let i = 1; i <= n; i++) {
+      mouse = { x: px + (ms * i) / n, y: py }
+      await page.mouse.move(mouse.x, mouse.y)
+      await page.clock.runFor(16)
+      await snap(more)
+    }
+  }
 }
-writeFileSync(out, JSON.stringify({ who, sequence, x, y, w, h, radius, bg, px, py, dpr, frames }))
+writeFileSync(out, JSON.stringify({ who, sequence, x, y, w, h, radius, bg, fill, px, py, dpr, frames }))
 const last = frames.at(-1)
 console.log(
   JSON.stringify({ frames: frames.length, draws: last.draws, scale: last.scale, canvas: last.canvas, tone: last.tone }),

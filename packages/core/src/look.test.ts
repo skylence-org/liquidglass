@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { lookUniforms, type LookInput, type Uniform } from './look.ts'
+import { lookUniforms, type LookInput, type Rgb, type Uniform } from './look.ts'
 import { Motion } from './motion.ts'
 import { bodyOf, poseOf } from './pose.ts'
+import { tintedOf } from './tinted.ts'
+import tinted from './tinted.json' with { type: 'json' }
 
 // What Liquid Glass UI's engine (bilalgursen/liquid-glass at ce60ac1) sent to its shader for a clear
 // GlassLayer at rest on a white page, in a host of each size and corner radius: recorded from its
@@ -660,4 +662,63 @@ describe('lookUniforms', () => {
       expect(rounded(lookUniforms(input), names)).toEqual(rounded(engine, names))
     },
   )
+})
+
+type Tinted = (typeof tinted.rest)[keyof typeof tinted.rest]
+
+/** A colour of 0 to 255 as 0 to 1. */
+const unit = (c: readonly number[]): number[] => c.map((v) => v / 255)
+const rgb = (c: readonly number[]): Rgb => [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0]
+const rgba = (c: readonly number[]): readonly [number, number, number, number] => [...rgb(c), c[3] ?? 1]
+
+/** The tinted glass of a recorded case, as tinted.ts works it out from the page's colours. */
+function tintedInput(c: Tinted): LookInput['tinted'] {
+  const [width, colour] = (c.border ?? [0, [0, 0, 0, 0]]) as [number, number[]]
+  const paint = { fill: rgba(unit(c.fill)), borderWidth: width, border: rgba(unit(colour)), cannot: false }
+  const { color, border } = tintedOf(paint, rgb(unit(c.surface)))
+  return { color, border }
+}
+
+// What the engine sent for a tinted GlassLayer (`material="tinted"`) in a 240 × 80 host whose CSS
+// background is #3b82f6 unless said otherwise: at rest (dump.mjs), and hovered and pressed until it
+// rests (the last frame of trace.mjs `press` with FILL). `fill` and `border` are the colours as the
+// page resolves them (the half-alpha fill comes back from the canvas as 60 129 245 at 128).
+describe('lookUniforms, tinted', () => {
+  it.each(Object.entries(tinted.rest))(
+    "gives the shader what Liquid Glass UI's engine gives its tinted button glass: %s",
+    (_, c) => {
+      const input: LookInput = {
+        width: 240,
+        height: 80,
+        dpr: 1,
+        radius: c.radius,
+        surface: rgb(unit(c.surface)),
+        tinted: tintedInput(c),
+      }
+      const names = Object.keys(c.engine)
+      expect(rounded(lookUniforms(input), names)).toEqual(rounded(c.engine, names))
+    },
+  )
+
+  it("gives the shader what Liquid Glass UI's engine gives its tinted button glass, hovered and pressed", () => {
+    const input = { ...settled(true), tinted: tintedInput(tinted.rest['pill on a white page']) }
+    // The engine draws its last frame of this press one frame before the spread of its flash
+    // settles (557.807 of 558): nothing asks for another frame then on tinted glass, as the rim's
+    // picture of the surroundings does on clear glass (where the recording ends on 558). Here the
+    // flash has settled.
+    const engine = { ...tinted.pressed, uGlow: [42.8571537562779, -14.285703386579241, 558, 3.55] }
+    expect(offBy(lookUniforms(input), engine)).toEqual([])
+  })
+
+  it('cannot paint a background image, a dashed border, or nothing at all', () => {
+    const paint = { fill: [1, 0, 0, 1] as const, borderWidth: 0, border: [0, 0, 0, 0] as const, cannot: false }
+    const white: Rgb = [1, 1, 1]
+    expect(tintedOf(paint, white).unpaintable).toBe(false)
+    expect(tintedOf({ ...paint, cannot: true }, white).unpaintable).toBe(true)
+    expect(tintedOf({ ...paint, fill: [1, 0, 0, 0.01] }, white).unpaintable).toBe(true)
+    // A border alone is enough: the glass is the surface's colour with a line.
+    expect(tintedOf({ ...paint, fill: [1, 0, 0, 0], borderWidth: 1, border: [0, 0, 0, 1] }, white).unpaintable).toBe(
+      false,
+    )
+  })
 })

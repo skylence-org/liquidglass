@@ -3,29 +3,49 @@ import type { Rgb } from './look.ts'
 import { contentRect, type Box, type Size } from './mapping.ts'
 import type { BackdropSource } from './webgl.ts'
 
+/** Tinted glass's own colours as its CSS has them: its fill and its border line (0 to 1, with alpha). */
+export type Paint = {
+  fill: Rgba
+  /** The top border's width, where it is solid (0 otherwise), and its colour. */
+  borderWidth: number
+  border: Rgba
+  /** It has a background image, or a border that is neither solid nor none: tinted glass cannot paint it. */
+  cannot: boolean
+}
+
+export type Rgba = readonly [number, number, number, number]
+
 /**
  * What a glass reads of computed styles to draw a frame: its corner, the colour it sits on, and how
- * its backdrop fits its box. Read once and kept, so a frame of a glass that moves reads layout
- * (where things are) and no styles; read again when the observers say something changed.
+ * its backdrop fits its box (or, for tinted glass, its own fill). Read once and kept, so a frame of
+ * a glass that moves reads layout (where things are) and no styles; read again when the observers
+ * say something changed.
  */
 export class StyleCache {
   readonly #element: HTMLElement
-  readonly #source: BackdropSource
+  readonly #source: BackdropSource | null
   readonly #view: Window
   #radius: string | null = null
   #surface: Rgb | null = null
+  #paint: Paint | null = null
   #fit: { fit: string; position: string; insets: [number, number, number, number] } | null = null
 
-  constructor(element: HTMLElement, source: BackdropSource, view: Window) {
+  constructor(element: HTMLElement, source: BackdropSource | null, view: Window) {
     this.#element = element
     this.#source = source
     this.#view = view
   }
 
-  /** The glass's own class or style changed: its corner, and the colour it sits on, are read again. */
+  /** The glass's own class or style changed: its corner, its fill and the colour it sits on are read again. */
   glassChanged(): void {
     this.#radius = null
     this.#surface = null
+    this.#paint = null
+  }
+
+  /** The glass's own colours may have changed (a hover that has a colour of its own): they are read again. */
+  repainted(): void {
+    this.#paint = null
   }
 
   /** The page's theme (or anything around the glass) changed: the colour it sits on is read again. */
@@ -36,6 +56,46 @@ export class StyleCache {
   /** The backdrop's class or style changed: how it fits its box is read again. */
   sourceChanged(): void {
     this.#fit = null
+  }
+
+  /** Whether the glass's fill is read and kept (`paint` reads nothing then). */
+  get painted(): boolean {
+    return this.#paint !== null
+  }
+
+  /**
+   * Tinted glass's fill and border line, as Liquid Glass UI reads them: with the drawn glass
+   * briefly lifted (its tier taken off, transitions held), since a drawn tinted glass hides the
+   * element's own fill. The same object until it is read again. The lift writes the element's
+   * style: whoever observes it should not hear that.
+   */
+  paint(): Paint {
+    if (this.#paint !== null) return this.#paint
+    const element = this.#element
+    const doc = this.#view.document
+    const tier = element.dataset['glassTier']
+    const lifted = tier === 'webgl2'
+    const transition = element.style.transition
+    if (lifted) {
+      element.style.transition = 'none'
+      delete element.dataset['glassTier']
+    }
+    const s = this.#view.getComputedStyle(element)
+    const solid = s.borderTopStyle === 'solid'
+    const paint = {
+      fill: resolveRgba(s.backgroundColor, doc),
+      borderWidth: solid ? px(s.borderTopWidth) : 0,
+      border: resolveRgba(s.borderTopColor, doc),
+      cannot: s.backgroundImage !== 'none' || (!solid && s.borderTopStyle !== 'none'),
+    }
+    if (lifted) {
+      element.dataset['glassTier'] = tier
+      // Styles settle with the tier back on before transitions may run again.
+      void this.#view.getComputedStyle(element).getPropertyValue('background-color')
+      element.style.transition = transition
+    }
+    this.#paint = paint
+    return paint
   }
 
   /** The corner radius of glass this size, in px. */
@@ -54,7 +114,8 @@ export class StyleCache {
    * Where the backdrop is on the page: its content box (its border box less borders and padding),
    * and the rectangle its content is drawn in, given its natural size (which the box crops).
    */
-  content(natural: Size): { box: Box; content: Box } {
+  content(natural: Size): { box: Box; content: Box } | null {
+    if (this.#source === null) return null
     if (this.#fit === null) {
       const s = this.#view.getComputedStyle(this.#source)
       const insets: [number, number, number, number] = [
@@ -92,7 +153,7 @@ function surfaceOf(from: Element | null, view: Window): Rgb {
  */
 export function observe(
   element: HTMLElement,
-  source: BackdropSource,
+  source: BackdropSource | null,
   styles: StyleCache,
   moved: () => void,
   changed: () => void,
@@ -112,10 +173,13 @@ export function observe(
   })
   const replaced = new MutationObserver(changed)
   resize.observe(element)
-  resize.observe(source)
-  restyle.observe(element, { attributes: true, attributeFilter: ['class', 'style'], childList: true })
-  restyle.observe(source, { attributes: true, attributeFilter: ['class', 'style'] })
-  replaced.observe(source, { attributes: true, attributeFilter: ['src', 'srcset', 'width', 'height'] })
+  // (A state that may bring colours of its own, as Liquid Glass UI hears it, is a change of style too.)
+  restyle.observe(element, { attributes: true, attributeFilter: GLASS_ATTRIBUTES, childList: true })
+  if (source !== null) {
+    resize.observe(source)
+    restyle.observe(source, { attributes: true, attributeFilter: ['class', 'style'] })
+    replaced.observe(source, { attributes: true, attributeFilter: ['src', 'srcset', 'width', 'height'] })
+  }
   return {
     stop: () => {
       resize.disconnect()
@@ -142,15 +206,32 @@ export function watchTheme(doc: Document, win: Window, changed: () => void): () 
   }
 }
 
+const GLASS_ATTRIBUTES = [
+  'class',
+  'style',
+  'disabled',
+  'aria-pressed',
+  'aria-checked',
+  'aria-selected',
+  'aria-expanded',
+  'data-state',
+]
+
 /** Computed colours already resolved, and the 1 × 1 canvas each document resolves them on. */
-const resolved = new Map<string, Rgb | null>()
+const resolved = new Map<string, Rgba>()
 const probes = new WeakMap<Document, CanvasRenderingContext2D | null>()
 
-/**
- * A computed colour as sRGB 0 to 1, or null where it is not painted (transparent). Any CSS colour
- * (oklch, color(), lab…) is painted into a 1 × 1 canvas and read back, as Liquid Glass UI does.
- */
+/** A computed colour as sRGB 0 to 1, or null where it is not painted (transparent). */
 function resolve(value: string, doc: Document): Rgb | null {
+  const [r, g, b, a] = resolveRgba(value, doc)
+  return a === 0 ? null : [r, g, b]
+}
+
+/**
+ * A computed colour as sRGB and alpha, 0 to 1. Any CSS colour (oklch, color(), lab…) is painted
+ * into a 1 × 1 canvas and read back, as Liquid Glass UI does.
+ */
+function resolveRgba(value: string, doc: Document): Rgba {
   const known = resolved.get(value)
   if (known !== undefined) return known
   let probe = probes.get(doc)
@@ -161,12 +242,12 @@ function resolve(value: string, doc: Document): Rgb | null {
     probe = canvas.getContext('2d', { willReadFrequently: true })
     probes.set(doc, probe)
   }
-  if (probe === null) return [1, 1, 1]
+  if (probe === null) return [1, 1, 1, 1]
   probe.clearRect(0, 0, 1, 1)
   probe.fillStyle = value
   probe.fillRect(0, 0, 1, 1)
   const [r = 0, g = 0, b = 0, a = 0] = probe.getImageData(0, 0, 1, 1).data
-  const colour: Rgb | null = a === 0 ? null : [r / 255, g / 255, b / 255]
+  const colour: Rgba = [r / 255, g / 255, b / 255, a / 255]
   if (resolved.size > 400) resolved.clear()
   resolved.set(value, colour)
   return colour

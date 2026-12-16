@@ -73,6 +73,15 @@
     pointer-events: none;
   }
 
+  /* Tinted glass (`material: 'tinted'`) is the element's own background colour: drawn, the canvas
+     paints that colour, so the element's own fill, border colour and shadow are hidden. Important,
+     as Liquid Glass UI's rule is: your own class is the colour it takes, and must not paint too. */
+  :where([data-glass][data-glass-material='tinted'][data-glass-tier='webgl2']) {
+    background-color: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
   /* Until it has drawn, the canvas stays out of the way. */
   :where([data-glass]:not([data-glass-tier='webgl2'])) > :where([data-glass-canvas]) {
     display: none;
@@ -227,6 +236,16 @@
     --glass-clear: rgb(255 255 255 / 0.6);
     border-color: rgb(0 0 0 / 0.1);
     color: oklch(20.5% 0 0);
+  }
+
+  /* A tinted button has Liquid Glass UI's tinted look before the glass draws: your own fill alone,
+     no border, blur or shadow. Give it a colour with a class or a style (with none, it keeps the
+     material's light fill). */
+  :where([data-glass-button][data-glass-material='tinted']) {
+    border-width: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
   }
 
   /* Once the webgl2 tier draws, the glass is the whole look: the border keeps its width (the

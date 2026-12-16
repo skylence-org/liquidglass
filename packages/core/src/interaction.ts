@@ -9,15 +9,27 @@
  * end when the pointer leaves it). On the page: a press with the main button lights the innermost
  * glass under it where it lands (the flash, held until that pointer is up), and the glass the held
  * pointer is on takes the light under a press, until it is up; Space or Enter does both at the
- * centre of the glass in the focused element. The mouse anywhere over the page brings the cursor
+ * centre of the glass in the focused element. The press also holds the innermost glass under it
+ * that can be pulled (pull.ts), which is then pressed and follows that pointer over the whole page
+ * until it is up (not under reduced motion). The mouse anywhere over the page brings the cursor
  * light in.
  */
 
 import type { FrameLoop } from './frames.ts'
 import type { Motion } from './motion.ts'
+import type { Pull } from './pull.ts'
 
-/** An interactive glass: its element, its state, and what asks for its next frame. */
-export type Pressable = { element: HTMLElement; motion: Motion; wake: () => void }
+/**
+ * An interactive glass: its element, its state, its pull (null: it is not pulled), what asks for
+ * its next frame, and what hears a hover come or go (its colours may change with it).
+ */
+export type Pressable = {
+  element: HTMLElement
+  motion: Motion
+  pull: Pull | null
+  wake: () => void
+  hovered?: () => void
+}
 
 /** Glass that a hover or a press leaves alone. */
 const OFF = ':disabled, [aria-disabled="true"]'
@@ -62,7 +74,8 @@ export function pressOn(glass: Pressable, centre: { x: number; y: number }): { d
 }
 
 /** The hover and the press of one glass. */
-function listenGlass({ element, motion, wake }: Pressable): () => void {
+/** The hover and the press of one glass. */
+function listenGlass({ element, motion, wake, hovered }: Pressable): () => void {
   const up = (): void => {
     motion.pressed = false
     wake()
@@ -70,6 +83,7 @@ function listenGlass({ element, motion, wake }: Pressable): () => void {
   const leave = (): void => {
     motion.pressed = false
     motion.hovered = false
+    hovered?.()
     wake()
   }
   const offs = [
@@ -83,6 +97,7 @@ function listenGlass({ element, motion, wake }: Pressable): () => void {
     on(element, 'pointerenter', (event) => {
       if (event.pointerType !== 'mouse' || element.matches(OFF)) return
       motion.hovered = true
+      hovered?.()
       wake()
     }),
     on(element, 'pointerleave', leave),
@@ -145,6 +160,9 @@ class PageInput {
       cursor.active = true
       this.#loop.moved()
     }
+    for (const glass of this.glasses) {
+      if (glass.pull?.move(event.pointerId, event.clientX, event.clientY) === true) glass.wake()
+    }
     if (event.pointerId !== this.beam.id) return
     this.beam.x = event.clientX
     this.beam.y = event.clientY
@@ -157,11 +175,15 @@ class PageInput {
     this.#loop.moved()
   }
 
-  /** A press with the main button: the light under it starts, and the innermost glass under it flashes where it lands. */
+  /**
+   * A press with the main button: the light under it starts, the innermost glass under it flashes
+   * where it lands, and the innermost one that can be pulled is held.
+   */
   readonly #down = (event: PointerEvent): void => {
     if (event.button !== 0) return
     Object.assign(this.beam, { x: event.clientX, y: event.clientY, over: event.target, id: event.pointerId })
     this.#loop.moved()
+    this.#hold(event)
     const hit = innermost(this.glasses, event.target)
     if (hit === null) return
     const rect = hit.element.getBoundingClientRect()
@@ -177,13 +199,31 @@ class PageInput {
     hit.wake()
   }
 
+  /** The innermost glass under the press that can be pulled is held by it, unless a pointer holds it already. */
+  #hold(event: PointerEvent): void {
+    if (this.#loop.still || !(event.target instanceof Node)) return
+    let held: Pressable | null = null
+    for (const glass of this.glasses) {
+      if (glass.pull === null || !glass.element.contains(event.target) || glass.element.matches(UNLIT)) continue
+      if (glass.pull.by !== null) return
+      if (held === null || held.element.contains(glass.element)) held = glass
+    }
+    if (held === null || held.pull === null) return
+    held.pull.hold(held.element, { id: event.pointerId, x: event.clientX, y: event.clientY })
+    held.motion.held = true
+    held.wake()
+  }
+
   readonly #up = (event: PointerEvent): void => {
     if (event.pointerId === this.beam.id) {
       this.beam.id = -1
       for (const glass of this.glasses) glass.motion.light.press = false
       this.#loop.moved()
     }
-    for (const glass of this.glasses) glass.motion.release(event.pointerId)
+    for (const glass of this.glasses) {
+      glass.motion.release(event.pointerId)
+      if (glass.pull?.release(event.pointerId) === true) glass.motion.held = false
+    }
     this.#wakeAll()
   }
 

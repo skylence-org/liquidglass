@@ -18,8 +18,11 @@ export type BackdropSource = HTMLImageElement | HTMLCanvasElement
 /** A part of the page to picture: where it lies in the backdrop (texture coordinates) and its size in CSS px. */
 export type Region = { window: Box; visible: Box; width: number; height: number }
 
-/** One glass's frame: what lies under its canvas, what surrounds it, and its look. */
-export type RenderJob = { back: Region; around: Region; look: LookInput }
+/**
+ * One glass's frame: what lies under its canvas, what surrounds it, and its look. Tinted glass
+ * shows neither (its look says so), and has neither.
+ */
+export type RenderJob = { back?: Region | undefined; around?: Region | undefined; look: LookInput }
 
 /** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). */
 export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
@@ -85,27 +88,33 @@ export class Renderer {
     if (uploaded !== undefined) uploaded.fresh = false
   }
 
-  /** Draws one glass into its canvas. */
-  draw(target: HTMLCanvasElement, source: BackdropSource, job: RenderJob): RenderResult {
+  /** Draws one glass into its canvas: from the backdrop, or (tinted glass) from its look alone. */
+  draw(target: HTMLCanvasElement, source: BackdropSource | null, job: RenderJob): RenderResult {
     if (this.#lost || this.#blit === null || this.#glass === null) return 'lost'
-    const uploaded = this.#upload(source)
-    if (!(uploaded instanceof WebGLTexture)) return uploaded
     const [width, height] = deviceSize(job.look)
-    const [aw, ah] = aroundSize(job.look)
-    const back = this.#target(this.#back, width, height)
-    const around = this.#target(this.#around, aw, ah)
-    if (back === null || around === null) return 'failed'
     this.#gl.bindVertexArray(this.#quad)
-    this.#picture(uploaded, job.back, back, job.look.dpr)
-    this.#picture(uploaded, job.around, around, AROUND_SCALE)
+    let back = this.#blank
+    let around = this.#blank
+    if (source !== null && job.back !== undefined && job.around !== undefined) {
+      const uploaded = this.#upload(source)
+      if (!(uploaded instanceof WebGLTexture)) return uploaded
+      const [aw, ah] = aroundSize(job.look)
+      const backPicture = this.#target(this.#back, width, height)
+      const aroundPicture = this.#target(this.#around, aw, ah)
+      if (backPicture === null || aroundPicture === null) return 'failed'
+      this.#picture(uploaded, job.back, backPicture, job.look.dpr)
+      this.#picture(uploaded, job.around, aroundPicture, AROUND_SCALE)
+      back = backPicture.texture
+      around = aroundPicture.texture
+    }
     // The glass is drawn into the canvas's lower left corner (the viewport's origin): a canvas that
     // changed size for each glass would be given a new drawing buffer every time.
     if (this.canvas.width < width) this.canvas.width = width
     if (this.canvas.height < height) this.canvas.height = height
     this.#use(this.#glass, lookUniforms(job.look))
-    this.#bind(0, back.texture)
+    if (back !== null) this.#bind(0, back)
     if (this.#blank !== null) this.#bind(1, this.#blank)
-    this.#bind(2, around.texture)
+    if (around !== null) this.#bind(2, around)
     if (this.#blank !== null) this.#bind(3, this.#blank)
     this.#pass(null, width, height)
     return copy(this.canvas, target, width, height)
