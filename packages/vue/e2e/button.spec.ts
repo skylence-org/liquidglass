@@ -1,0 +1,102 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// The Vue GlassButton from the built package (dist), over a canvas, in a real browser: it draws on
+// the webgl2 tier and swells under a hover, as core's button does (packages/core/e2e/button.spec.ts).
+// Clock-driven: once the glass has drawn, the page's clock stands still and each test moves it on.
+const ORIGIN = 'https://liquidglass.test'
+
+/**
+ * Serves the page: the four-colour scene, and a Vue app that mounts a GlassButton over it. The
+ * built packages and Vue's browser build are what the page imports, through an import map.
+ */
+async function mount(page: Page, props = '{ backdrop: scene, size: "xl" }'): Promise<void> {
+  await page.clock.install()
+  await page.route(`${ORIGIN}/glass.css`, (route) =>
+    route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
+  )
+  await page.route(`${ORIGIN}/core.mjs`, (route) =>
+    route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
+  )
+  await page.route(`${ORIGIN}/vue-binding.mjs`, (route) =>
+    route.fulfill({ path: 'packages/vue/dist/index.mjs', contentType: 'text/javascript' }),
+  )
+  await page.route(`${ORIGIN}/vue.mjs`, (route) =>
+    route.fulfill({ path: 'node_modules/vue/dist/vue.runtime.esm-browser.prod.js', contentType: 'text/javascript' }),
+  )
+  await page.route(`${ORIGIN}/`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html style="background:#fff"><head><link rel="stylesheet" href="/glass.css">
+<script type="importmap">{"imports":{"vue":"/vue.mjs","@skylence-ai/liquidglass":"/core.mjs"}}</script></head>
+<body style="margin:0;background:#fff;font-family:Arial,sans-serif">
+<canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
+<div id="app"></div>
+<script type="module">
+  import { createApp, h } from 'vue'
+  import { GlassButton } from '/vue-binding.mjs'
+  const scene = document.getElementById('scene')
+  const ctx = scene.getContext('2d')
+  for (const [x, y, c] of [[0, 0, '#ff0000'], [200, 0, '#00ff00'], [0, 200, '#0000ff'], [200, 200, '#ffff00']]) {
+    ctx.fillStyle = c
+    ctx.fillRect(x, y, 200, 200)
+  }
+  window.app = createApp({
+    render: () => h(GlassButton, { id: 'b', style: { position: 'absolute', left: '80px', top: '160px' }, ...${props} }, () => 'Play'),
+  })
+  window.app.mount('#app')
+  document.body.dataset.ready = ''
+</script></body></html>`,
+    }),
+  )
+  await page.setViewportSize({ width: 800, height: 600 })
+  await page.goto(`${ORIGIN}/`)
+  await page.waitForSelector('body[data-ready]', { state: 'attached' })
+}
+
+/** Waits until the button draws on the webgl2 tier, then stops the clock. */
+async function drawn(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#b')?.dataset['glassTier'] === 'webgl2')
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + 1000)
+}
+
+const scaleOf = (page: Page): Promise<number> =>
+  page.evaluate(() => Number(document.querySelector<HTMLElement>('#b')?.style.scale ?? '') || 1)
+
+test('the Vue button draws over a canvas on the webgl2 tier and swells under a hover', async ({ page }) => {
+  test.setTimeout(60_000)
+  await mount(page)
+  await drawn(page)
+  expect(await page.locator('#b').evaluate((b) => b.tagName)).toBe('BUTTON')
+  expect(await page.locator('#b > canvas[data-glass-canvas]').count()).toBe(1)
+  const box = await page.locator('#b').boundingBox()
+  if (box === null) throw new Error('no box')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.clock.runFor(2500)
+  expect(await scaleOf(page)).toBe(1.04)
+  await page.mouse.move(600, 500)
+  await page.clock.runFor(3000)
+  expect(await scaleOf(page)).toBe(1)
+})
+
+test('the Vue button, tinted, draws with no backdrop', async ({ page }) => {
+  test.setTimeout(60_000)
+  await mount(
+    page,
+    '{ material: "tinted", style: { position: "absolute", left: "80px", top: "160px", backgroundColor: "#3b82f6", color: "#fff" } }',
+  )
+  await drawn(page)
+  expect(await page.locator('#b').getAttribute('data-glass-material')).toBe('tinted')
+  expect(await page.locator('#b > canvas[data-glass-canvas]').count()).toBe(1)
+})
+
+test('unmounting the app takes the glass off the button', async ({ page }) => {
+  test.setTimeout(60_000)
+  await mount(page)
+  await drawn(page)
+  await page.evaluate(() => {
+    ;(window as unknown as { app: { unmount(): void } }).app.unmount()
+  })
+  expect(await page.locator('#b').count()).toBe(0)
+  expect(await page.locator('canvas[data-glass-canvas]').count()).toBe(0)
+})

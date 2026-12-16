@@ -1,0 +1,18 @@
+import { defineConfig } from 'vite-plus'
+import { playwright } from 'vite-plus/test/browser-playwright'
+
+// This package's browser tests (Vitest browser mode, Chromium). They live in test/, not src/, so the
+// root's unit and browser globs never pick them up; the root vite.config.ts lists this file.
+export default defineConfig({
+  root: import.meta.dirname,
+  resolve: { conditions: ['@liquidglass/source', 'module', 'browser', 'development|production'] },
+  // Vue's bundler build wants its feature flags set; these are the defaults, set once so it stays quiet.
+  define: { __VUE_OPTIONS_API__: true, __VUE_PROD_DEVTOOLS__: false, __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false },
+  // Found in the first test run otherwise, which reloads the page and the run.
+  optimizeDeps: { include: ['vue', 'vue/server-renderer'] },
+  test: {
+    name: 'vue',
+    include: ['test/**/*.test.ts'],
+    browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' }] },
+  },
+})
