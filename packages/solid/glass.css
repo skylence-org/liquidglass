@@ -1,0 +1,3 @@
+/* The liquidglass material, from @skylence-ai/liquidglass. Importing it from here works where a package
+   manager only lets an app reach its direct dependencies (pnpm). */
+@import '@skylence-ai/liquidglass/glass.css';

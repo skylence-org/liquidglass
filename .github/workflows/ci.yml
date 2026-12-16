@@ -63,10 +63,10 @@ jobs:
       - run: npm ci --ignore-scripts
       # The browser tests load the built package (dist), as a user's page would.
       - run: npm run build
-      # The React and Svelte tests run in Vitest's browser mode, in Chromium (the Svelte project
-      # names are svelte and svelte-ssr).
+      # The React, Solid and Svelte tests run in Vitest's browser mode, in Chromium (the projects are
+      # named browser or browser:<framework>, and svelte and svelte-ssr).
       - if: matrix.engine == 'chromium'
-        run: npx --no vp test --project browser --project 'svelte*'
+        run: npx --no vp test --project 'browser*' --project 'svelte*'
       # The Vue tests are a project of their own (packages/vue/vitest.config.ts), also in Chromium.
       - if: matrix.engine == 'chromium'
         run: npx --no vp test --project vue

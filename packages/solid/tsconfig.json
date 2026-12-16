@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "isolatedDeclarations": true,
+    "declaration": true
+  },
+  "include": ["src"]
+}

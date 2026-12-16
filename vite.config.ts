@@ -72,6 +72,8 @@ export default defineConfig({
       'packages/vue/vitest.config.ts',
       // The Svelte package's component and server rendering tests: its own configs (they need the Svelte compiler).
       'packages/svelte/vitest.*.config.ts',
+      // The Solid binding's own config: its JSX is compiled by Solid's compiler, not React's.
+      'packages/solid/vite.config.ts',
     ],
   },
   pack: {

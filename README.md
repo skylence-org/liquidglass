@@ -15,6 +15,7 @@ Liquid glass UI for the web. Early work, nothing is published yet.
 - **Svelte.** `@skylence-ai/liquidglass-svelte` (Svelte 5) has `<Glass>` and `<GlassButton>` with the same markup and props as React's (the icon is a snippet), and the glass as an attachment for any element of your own: `<a {@attach glass({ backdrop })}>`.
 - **Framework-free core.** The core package holds the material, the tier detection and `createGlass`. Framework bindings (React first) stay thin.
 - **Vue.** `@skylence-ai/liquidglass-vue` has the same `<Glass>` and `<GlassButton>` for Vue 3.5 and later, and `useGlass(target, options)` for an element of your own: the same markup as React's, with the glass added after mounting.
+- **Solid.** `@skylence-ai/liquidglass-solid` has the same `<Glass>` and `<GlassButton>` and a `useGlass(element, options)` primitive, rendering the same DOM as the React package; see `packages/solid`.
 - **Behaviour from Zag.js.** Keyboard, focus and ARIA will come from Zag.js state machines where a component needs more than the native element, not from the glass.
 
 ## Development
