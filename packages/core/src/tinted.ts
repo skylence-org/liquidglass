@@ -10,7 +10,7 @@
  * cross-fades over about a tenth of a second.
  */
 
-import type { Rgb, Uniform } from './look.ts'
+import type { Put, Rgb } from './look.ts'
 import type { Paint, StyleCache } from './styles.ts'
 
 /** How fast a change of colour cross-fades, per second. */
@@ -40,24 +40,20 @@ export function tintedOf(paint: Paint, surface: Rgb): { color: Rgb; border: Rgb 
  * surface at the rim, and a 1 px line inside it where it has a border; nothing bent, blurred or
  * frosted.
  */
-export function tintedUniforms(
-  { color, border }: { color: Rgb; border: Rgb | null },
-  unit: number,
-): Record<string, Uniform> {
-  return {
-    uTextured: 0,
-    uRefract: 0,
-    uMag: 0,
-    uDisp: 0,
-    uBlurCenter: 0,
-    uBlurEdge: 0,
-    uFrost: 0,
-    uColor: color,
-    uBorder: border ?? color,
-    uBorderWidth: border === null ? 0 : 1 / unit,
-    uOutline: [...color, 0],
-    uBlobLook: [...color, 1],
-  }
+export function putTinted({ color, border }: { color: Rgb; border: Rgb | null }, unit: number, put: Put): void {
+  const line = border ?? color
+  put('uTextured', 0)
+  put('uRefract', 0)
+  put('uMag', 0)
+  put('uDisp', 0)
+  put('uBlurCenter', 0)
+  put('uBlurEdge', 0)
+  put('uFrost', 0)
+  put('uColor', color[0], color[1], color[2])
+  put('uBorder', line[0], line[1], line[2])
+  put('uBorderWidth', border === null ? 0 : 1 / unit)
+  put('uOutline', color[0], color[1], color[2], 0)
+  put('uBlobLook', color[0], color[1], color[2], 1)
 }
 
 /** The colour of one tinted glass, and its cross-fade from the colour it had before. */

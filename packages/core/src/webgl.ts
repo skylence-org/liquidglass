@@ -8,9 +8,10 @@
  */
 
 import { FRAGMENT } from './glass-shader.ts'
-import { AROUND_SCALE, aroundSize, deviceSize, lookUniforms, SAMPLERS, type LookInput, type Uniform } from './look.ts'
+import { AROUND_SCALE, aroundSize, deviceHeight, deviceWidth, writeLook, type LookInput, type Put } from './look.ts'
 import type { Box } from './mapping.ts'
 import { BLIT, VERTEX } from './shaders.ts'
+import { setter } from './uniforms.ts'
 
 /** What a glass can refract: an image or a canvas on the page. */
 export type BackdropSource = HTMLImageElement | HTMLCanvasElement
@@ -27,7 +28,11 @@ export type RenderJob = { back?: Region | undefined; around?: Region | undefined
 /** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). */
 export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
 
-type Program = { program: WebGLProgram; uniforms: Map<string, WebGLUniformLocation | null> }
+/**
+ * A program, and what sets its uniforms by name: only those whose value changed since they were
+ * last set (a uniform keeps its value in its program, whichever glass it was set for).
+ */
+type Program = { program: WebGLProgram; put: Put }
 type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; width: number; height: number }
 type Uploaded = { texture: WebGLTexture; fresh: boolean }
 
@@ -41,8 +46,9 @@ export class Renderer {
   #glass: Program | null = null
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
-  #back = new Map<string, Target>()
-  #around = new Map<string, Target>()
+  #back = new Map<number, Target>()
+  #around = new Map<number, Target>()
+  #current: WebGLProgram | null = null
   #sources = new WeakMap<BackdropSource, Uploaded>()
   #lost = false
   readonly #listeners = new Set<(lost: boolean) => void>()
@@ -91,7 +97,8 @@ export class Renderer {
   /** Draws one glass into its canvas: from the backdrop, or (tinted glass) from its look alone. */
   draw(target: HTMLCanvasElement, source: BackdropSource | null, job: RenderJob): RenderResult {
     if (this.#lost || this.#blit === null || this.#glass === null) return 'lost'
-    const [width, height] = deviceSize(job.look)
+    const width = deviceWidth(job.look)
+    const height = deviceHeight(job.look)
     this.#gl.bindVertexArray(this.#quad)
     let back = this.#blank
     let around = this.#blank
@@ -111,7 +118,8 @@ export class Renderer {
     // changed size for each glass would be given a new drawing buffer every time.
     if (this.canvas.width < width) this.canvas.width = width
     if (this.canvas.height < height) this.canvas.height = height
-    this.#use(this.#glass, lookUniforms(job.look))
+    this.#use(this.#glass)
+    writeLook(job.look, this.#glass.put)
     if (back !== null) this.#bind(0, back)
     if (this.#blank !== null) this.#bind(1, this.#blank)
     if (around !== null) this.#bind(2, around)
@@ -133,6 +141,7 @@ export class Renderer {
     // (The context's objects went with it: nothing to delete.)
     this.#back.clear()
     this.#around.clear()
+    this.#current = null
     this.#sources = new WeakMap()
     this.#blank = makeTexture(gl, false)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
@@ -169,14 +178,14 @@ export class Renderer {
 
   /** Draws a region of the backdrop into a picture (scale: its pixels per CSS px), mipmapped. */
   #picture(source: WebGLTexture, region: Region, into: Target, scale: number): void {
-    this.#use(this.#blit!, {
-      source: 0,
-      size: [into.width, into.height],
-      scale,
-      regionSize: [region.width, region.height],
-      window: [region.window.x, region.window.y, region.window.width, region.window.height],
-      visible: [region.visible.x, region.visible.y, region.visible.width, region.visible.height],
-    })
+    const { put } = this.#use(this.#blit!)
+    const { window: w, visible: v } = region
+    put('source', 0)
+    put('size', into.width, into.height)
+    put('scale', scale)
+    put('regionSize', region.width, region.height)
+    put('window', w.x, w.y, w.width, w.height)
+    put('visible', v.x, v.y, v.width, v.height)
     this.#bind(0, source)
     this.#pass(into.framebuffer, into.width, into.height)
     this.#bind(0, into.texture)
@@ -187,9 +196,10 @@ export class Renderer {
    * A picture exactly this size, which the shader assumes: one kept from before, or a new one. The
    * one used longest ago goes once more than KEPT are kept.
    */
-  #target(kept: Map<string, Target>, width: number, height: number): Target | null {
+  #target(kept: Map<number, Target>, width: number, height: number): Target | null {
     const gl = this.#gl
-    const key = `${width}x${height}`
+    // (A number, not a string: nothing is made to look a picture up.)
+    const key = width * 65_536 + height
     const found = kept.get(key)
     if (found !== undefined) {
       kept.delete(key)
@@ -213,20 +223,10 @@ export class Renderer {
     return target
   }
 
-  #use(p: Program, values: Record<string, Uniform>): void {
-    const gl = this.#gl
-    gl.useProgram(p.program)
-    for (const [name, value] of Object.entries(values)) {
-      if (!p.uniforms.has(name)) p.uniforms.set(name, gl.getUniformLocation(p.program, name))
-      const at = p.uniforms.get(name) ?? null
-      if (at === null) continue
-      if (typeof value === 'number') {
-        if (name in SAMPLERS || name === 'source') gl.uniform1i(at, value)
-        else gl.uniform1f(at, value)
-      } else if (value.length === 2) gl.uniform2fv(at, value)
-      else if (value.length === 3) gl.uniform3fv(at, value)
-      else gl.uniform4fv(at, value)
-    }
+  #use(p: Program): Program {
+    if (this.#current !== p.program) this.#gl.useProgram(p.program)
+    this.#current = p.program
+    return p
   }
 
   #bind(unit: number, t: WebGLTexture): void {
@@ -280,5 +280,5 @@ function program(gl: WebGL2RenderingContext, fragment: string): Program | null {
   gl.bindAttribLocation(p, 0, 'a')
   gl.linkProgram(p)
   if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true) return null
-  return { program: p, uniforms: new Map() }
+  return { program: p, put: setter(gl, p) }
 }

@@ -11,9 +11,37 @@
  */
 
 import { pressOn, type Pressable } from './interaction.ts'
-import { drawnHalf, type Pose, type Rgb, type Room } from './look.ts'
+import { drawnHalf, type Rgb, type Room } from './look.ts'
 import { clamp, HOVER_GROW, lerp, LIGHT, maxScale, PRESS_SCALE, smooth, tuneOf, type Motion } from './motion.ts'
 import { mostStretch, type Pulled } from './pull.ts'
+
+/**
+ * Interactive glass on one frame (see motion.ts). Lengths in CSS px of the glass's canvas, from
+ * the body's centre.
+ */
+export type Pose = {
+  /** The body's half width and half height, before a pull stretches it. */
+  half: readonly [number, number]
+  /** How far a press has gone, 0 to 1. */
+  press: number
+  /** The canvas's room around the glass. */
+  room: Room
+  /**
+   * How a pull stretches the body along each axis (1: not at all; pull.ts). The canvas undoes the
+   * stretch of its host, and the glass draws it itself: still a pill, as long and as thin as the
+   * pull makes it. Default: not stretched.
+   */
+  stretch?: readonly [number, number] | undefined
+  /** The part of the room that is there for a pull's stretch alone: the shadow ends where it would without it. */
+  pulled?: { x: number; top: number } | undefined
+  /** The flash of a press (uGlow): its centre, its reach and its amount. Undefined while it is out. */
+  glow?: readonly [number, number, number, number] | undefined
+  /** The light under a press (uLight): its centre, its radius and how white. Undefined while it is out. */
+  light?: readonly [number, number, number, number] | undefined
+  /** Where the rim light comes from (a unit vector) and how much the rim leans to it. */
+  lightDir: readonly [number, number]
+  lightMix: number
+}
 
 /** The cursor light comes in (and goes) at this rate, per second. */
 const CURSOR_IN = 6
