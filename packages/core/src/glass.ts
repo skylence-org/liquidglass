@@ -205,7 +205,9 @@ class GlassView implements Glass {
   /** The tier is webgl2 once the backdrop has drawn, else svg where it can draw, else css. */
   #apply(): void {
     if (this.#destroyed) return
-    const svg = this.#svgCapable && this.#plain?.matches !== true && this.#allows('svg')
+    // (A card has no bevel bend: until webgl2 draws it, it is tint, blur and saturate only, as theirs.)
+    const svg =
+      this.#svgCapable && this.#settings.kind !== 'card' && this.#plain?.matches !== true && this.#allows('svg')
     this.#tier = this.#backdrop !== null && this.#drawn ? 'webgl2' : svg ? 'svg' : 'css'
     if (this.#tier === 'svg' && this.#rim === null) {
       this.#rim = new RimFilter(this.#element.ownerDocument, this.#settings.refraction)

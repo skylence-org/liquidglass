@@ -7,7 +7,8 @@
  * The frost's own pass (the engine's FROST_PASS, card-look.ts frostPassOf): frost is 32 readings
  * of the backdrop for every pixel of the glass, most of what the GPU does for a frosted card. On
  * large, softly frosted glass it is first drawn into a smaller picture, which the glass then reads
- * but along its rim. One picture serves every glass of the renderer; it only grows.
+ * but along its rim. One picture serves every glass of the renderer; it only grows, and goes with the
+ * renderer (after the last glass has gone), as in the engine it is ported from.
  */
 
 import { frostPassOf } from './card-look.ts'

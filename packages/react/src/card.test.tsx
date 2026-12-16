@@ -151,6 +151,45 @@ describe('GlassCard', () => {
     expect(given['uBorderAlpha']).toEqual([0.5])
   })
 
+  it('keeps its glass when the same optics are written with their keys in another order', async () => {
+    const first = { saturation: 1, borderAlpha: 0.5, dark: { tint: 0.4, tintColor: '#202020' } }
+    const again = { dark: { tintColor: '#202020', tint: 0.4 }, borderAlpha: 0.5, saturation: 1 }
+    await render(createElement(GlassCard, { id: 'c', backdrop: backdrop(), optics: first, style }, 'Hi'))
+    await drawn()
+    const canvas = card().querySelector('canvas')
+    expect(canvas).not.toBeNull()
+    root?.render(createElement(GlassCard, { id: 'c', backdrop: scene, optics: again, style }, 'Hi'))
+    await wait()
+    // The same glass: its canvas was not taken off and made again.
+    expect(card().querySelector('canvas')).toBe(canvas)
+    root?.render(
+      createElement(GlassCard, { id: 'c', backdrop: scene, optics: { ...again, borderAlpha: 0.25 }, style }, 'Hi'),
+    )
+    await wait()
+    expect(card().querySelector('canvas')).not.toBe(canvas)
+  })
+
+  it('never takes the svg tier: css with no backdrop, and css then webgl2 with one', async () => {
+    const tiers: (string | undefined)[] = []
+    const watch = new MutationObserver((records) => {
+      for (const record of records) tiers.push((record.target as HTMLElement).dataset['glassTier'])
+    })
+    host = document.createElement('div')
+    document.body.append(host)
+    watch.observe(host, { subtree: true, attributes: true, attributeFilter: ['data-glass-tier'] })
+    root = createRoot(host)
+    root.render(createElement(GlassCard, { id: 'c', style }, 'Hi'))
+    await wait()
+    expect(card().dataset['glassTier']).toBe('css')
+    // Their card's fallback is tint, blur and saturate: no rim filter.
+    expect(getComputedStyle(card()).backdropFilter).not.toContain('url(')
+    root.render(createElement(GlassCard, { id: 'c', backdrop: backdrop(), style }, 'Hi'))
+    await drawn()
+    watch.disconnect()
+    expect(tiers).not.toContain('svg')
+    expect(tiers.at(-1)).toBe('webgl2')
+  })
+
   it('tinted, draws in its own background colour with no backdrop', async () => {
     const look = { ...style, backgroundColor: '#3b82f6' }
     await render(createElement(GlassCard, { id: 'c', material: 'tinted', style: look }, 'Hi'))
