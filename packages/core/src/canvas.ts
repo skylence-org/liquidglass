@@ -105,12 +105,15 @@ export function release(doc: Document, win: Window): void {
 
 /**
  * The canvas the glass is drawn into, first in the glass. A framework that rewrites the glass's
- * children (React setting a text child) takes it out with them: each draw puts it back first.
+ * children (React setting a text child) takes it out with them: each draw puts it back first. A
+ * glass at rest is only the pixels of its canvas: if the browser takes the canvas's context back,
+ * `restored` is called once it gives it back, to draw the glass again.
  */
-export function glassCanvas(element: HTMLElement): HTMLCanvasElement {
+export function glassCanvas(element: HTMLElement, restored: () => void): HTMLCanvasElement {
   const canvas = element.ownerDocument.createElement('canvas')
   canvas.dataset['glassCanvas'] = ''
   canvas.setAttribute('aria-hidden', 'true')
+  canvas.addEventListener('contextrestored', restored)
   element.prepend(canvas)
   return canvas
 }

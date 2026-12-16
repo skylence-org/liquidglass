@@ -107,7 +107,9 @@ export function handOff(surface: Surface, target: HTMLCanvasElement, width: numb
   if (target.height !== height) target.height = height
   const ctx = target.getContext('2d')
   if (ctx === null) return 'lost'
-  ctx.clearRect(0, 0, width, height)
+  // The glass takes the place of what the canvas showed: nothing to clear first. (A canvas given a
+  // new size forgets its composite operation.)
+  if (ctx.globalCompositeOperation !== 'copy') ctx.globalCompositeOperation = 'copy'
   // The glass is in the lower left corner of the surface.
   ctx.drawImage(surface, 0, surface.height - height, width, height, 0, 0, width, height)
   return 'drawn'

@@ -66,7 +66,7 @@ export class Renderer {
     this.#surface = surface
     this.#gl = gl
     this.#frost = new FrostPass(gl)
-    this.#kept = new Kept(gl, this.#rest)
+    this.#kept = new Kept(gl, this.#rest, this.#idle)
     surface.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.#lost = true
@@ -155,6 +155,12 @@ export class Renderer {
     around: WebGLTexture | null,
   ): void => {
     if (!this.#lost) this.#glassPass(target, look, back, around)
+  }
+
+  /** Every glass rests: the surface lets go of its drawing buffer, and grows again on the next draw. */
+  readonly #idle = (): void => {
+    this.#surface.width = 1
+    this.#surface.height = 1
   }
 
   /** A glass at rest (Kept) is drawn once more into a new drawing buffer: its canvas lets go of the ones it kept. */

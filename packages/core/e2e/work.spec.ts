@@ -260,9 +260,11 @@ test('twelve glasses of four sizes: the work of a frame at rest and under a hove
   const { rest, moving } = await measure(page, MIXED)
   await report(info, 'four sizes', rest, moving)
   expectLittleWork(rest, moving)
-  // Glass of every size is drawn into one surface that only grows: once the first frame has sized
-  // it, it is never given a new drawing buffer again.
-  expect(sum(rest, 'surface resizes') + sum(moving, 'surface resizes')).toBe(0)
+  // Glass of every size is drawn into one surface that only grows. Once every glass rests it gives
+  // its drawing buffer back (pictures.ts, Kept): the frame that wakes them grows it again, and no
+  // frame after that.
+  expect(sum(rest, 'surface resizes')).toBe(0)
+  expect(moving.filter((f) => (f['surface resizes'] ?? 0) > 0).length).toBeLessThanOrEqual(1)
 })
 
 test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas and still draws', async ({

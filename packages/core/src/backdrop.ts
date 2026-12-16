@@ -83,7 +83,7 @@ class BackdropGlass {
     this.#options = options
     this.#renderer = renderer
     this.#win = win
-    this.#canvas = glassCanvas(element)
+    this.#canvas = glassCanvas(element, this.#schedule)
     this.#loop = loopOf(win)
     this.#styles = new StyleCache(element, source, win)
     this.#tinted = source === null ? new TintedColour() : null
