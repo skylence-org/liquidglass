@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, ci-speed-proof-base]
   push:
-    branches: [main]
+    branches: [main, ci-speed-proof-base]
   # The merge queue builds the merge result and runs the whole matrix on it.
   merge_group:
     types: [checks_requested]
