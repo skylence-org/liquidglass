@@ -52,21 +52,20 @@ export type Pass = {
  * size it has first, then by width and height (glass of one size keeps the order it came in).
  */
 export function order(passes: Pass[], count: number, { canvas }: Surface): void {
-  const first = (a: Pass, b: Pass): boolean => {
-    const [hasA, hasB] = [
-      a.width === canvas.width && a.height === canvas.height,
-      b.width === canvas.width && b.height === canvas.height,
-    ]
-    if (hasA !== hasB) return hasA
-    return a.width < b.width || (a.width === b.width && a.height < b.height)
-  }
   for (let i = 1; i < count; i++) {
     const pass = passes[i]
     if (pass === undefined) break
     let j = i - 1
-    for (; j >= 0 && first(pass, passes[j]!); j--) passes[j + 1] = passes[j]!
+    for (; j >= 0 && first(pass, passes[j]!, canvas.width, canvas.height); j--) passes[j + 1] = passes[j]!
     passes[j + 1] = pass
   }
+}
+
+/** Whether pass `a` goes before `b` on a surface this size (see order). */
+function first(a: Pass, b: Pass, width: number, height: number): boolean {
+  const hasA = a.width === width && a.height === height
+  if (hasA !== (b.width === width && b.height === height)) return hasA
+  return a.width < b.width || (a.width === b.width && a.height < b.height)
 }
 
 /** Gives the glass just drawn on the surface to its own canvas. */

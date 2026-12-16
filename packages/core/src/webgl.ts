@@ -109,8 +109,15 @@ export class Renderer {
       if (kept === undefined) this.#pictures.set(target, (kept = { back: null, around: null }))
       const { around: region } = job
       kept.back = this.#picture(kept.back, uploaded, job.back, width, height, job.look.dpr)
-      const [aw, ah] = [Math.round(region.width * AROUND_SCALE), Math.round(region.height * AROUND_SCALE)]
-      kept.around = this.#picture(kept.around, uploaded, region, aw, ah, AROUND_SCALE)
+      const aw = Math.round(region.width * AROUND_SCALE)
+      kept.around = this.#picture(
+        kept.around,
+        uploaded,
+        region,
+        aw,
+        Math.round(region.height * AROUND_SCALE),
+        AROUND_SCALE,
+      )
       if (kept.back === null || kept.around === null) return 'failed'
       back = kept.back.texture
       around = kept.around.texture
@@ -119,7 +126,12 @@ export class Renderer {
     // Within a frame (open): drawn at its end, with the frame's other glass, by size.
     let pass = this.#passes[this.#queued]
     if (pass === undefined) this.#passes.push((pass = { target, look: null, back, around, width, height }))
-    Object.assign(pass, { target, look: job.look, back, around, width, height })
+    pass.target = target
+    pass.look = job.look
+    pass.back = back
+    pass.around = around
+    pass.width = width
+    pass.height = height
     this.#queued++
     return 'drawn'
   }

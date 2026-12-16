@@ -40,7 +40,9 @@ export class Around {
       this.#held = { region: fresh, left: -room.x, top: -room.top, reach: reachOf(look.height), at: now }
       return fresh
     }
-    const [left, top] = [-room.x, -room.top]
+    // The canvas's top left corner now, from the glass's (their m.left, m.top), as it was when taken.
+    const left = -room.x
+    const top = -room.top
     const { width, height } = held.region
     look.around = { x: held.left - left - held.reach, y: held.top - top - held.reach, width, height }
     return held.region
