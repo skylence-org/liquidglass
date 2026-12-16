@@ -41,6 +41,9 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      // One worker runs the tests, so this only changes how `--shard` cuts them: by test, not by file. By file,
+      // interactive.spec.ts (a third of the run) left one shard at 220 s and another at 60 s.
+      fullyParallel: true,
       use: {
         ...devices['Desktop Chrome'],
         viewport,

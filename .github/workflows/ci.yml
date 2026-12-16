@@ -88,7 +88,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: |
+      - shell: bash
+        run: |
           set -f
           args=()
           for project in $PROJECTS; do args+=(--project "$project"); done
