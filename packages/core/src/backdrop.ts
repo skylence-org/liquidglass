@@ -93,6 +93,7 @@ class BackdropGlass {
           motion: new Motion(),
           pull: options.pull ? new Pull() : null,
           wake: this.#wake,
+          surface: options.card !== null,
           // A hover may bring tinted glass a colour of its own.
           ...(source === null ? { hovered: this.#repainted } : {}),
         }
@@ -125,7 +126,7 @@ class BackdropGlass {
     }
     if (this.#pressable !== null) {
       offs.push(interact(this.#pressable, this.#loop))
-      this.#loop.lean(this.#tick)
+      if (this.#options.card === null) this.#loop.lean(this.#tick)
     }
     return offs
   }
@@ -290,8 +291,7 @@ class BackdropGlass {
       ;({ pose, relit } = pressedPose(this.#pressable, this.#loop.cursor, box, surface))
     }
     if (this.#tinted?.unpaintable === true) return { look: null, left, top, relit, recoloured }
-    const { refraction } = this.#options
-    const tint = card?.tint ?? this.#options.tint
+    const { refraction, tint } = this.#options
     const radius = this.#styles.radius(width, height)
     const dpr = this.#win.devicePixelRatio
     const look = { width, height, dpr, radius, surface, refraction, tint, tinted, pose, card: card?.card }

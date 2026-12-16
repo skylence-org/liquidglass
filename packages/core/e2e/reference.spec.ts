@@ -225,3 +225,24 @@ for (const [name, background, colorScheme, dpr, tinted] of [
     expect(max).toBeLessThanOrEqual(1)
   })
 }
+
+for (const [name, background] of [
+  ['card-pressed.png', '#ffffff'],
+  ['card-pressed-dark.png', '#1c1c1e'],
+] as const) {
+  test(`pressed card glass looks as Liquid Glass UI's does: ${name}`, async ({ page: p, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+    // A card is a surface: under a press it takes the light alone, where the press landed (taken
+    // with tools/reference/clockshot.mjs, PAGE= PRESS=170,180 press). It neither swells nor flashes.
+    await stopped(p, cardPage(background))
+    await p.mouse.move(170, 180)
+    await p.clock.runFor(1500)
+    await p.mouse.down()
+    await p.clock.runFor(2500)
+    const { max, mean } = await difference(p, name, [0, 0, 420, 420])
+    await p.mouse.up()
+    console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
+    expect(mean).toBeLessThan(0.2)
+    expect(max).toBeLessThanOrEqual(1)
+  })
+}

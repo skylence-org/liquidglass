@@ -118,7 +118,7 @@ export function cardOf(
   surface: Rgb,
   viewport: readonly [number, number],
   resolve: (colour: string) => Rgba,
-): { card: CardLook; tint: number; tone: 'light' | 'dark' } {
+): { card: CardLook; tone: 'light' | 'dark' } {
   const custom = optics.tintColor ?? (luminance(surface) > 0.5 ? undefined : optics.dark?.tintColor)
   const resolved = custom === undefined || custom === '' ? null : resolve(custom)
   const white = luminance(surface) > 0.5 ? 1 : 0
@@ -138,6 +138,7 @@ export function cardOf(
       viewport,
       blur: Math.max(0, blur ?? CARD_BLUR),
       color,
+      tint: clamp(dark ? (optics.dark?.tint ?? tint ?? CARD_TINT) : (tint ?? CARD_TINT)),
       border,
       outline,
       frostMix: optics.frostMix ?? 1,
@@ -148,7 +149,6 @@ export function cardOf(
       bendCurve: optics.bendCurve ?? 1.6,
       dispersion: optics.dispersion ?? 0.12,
     },
-    tint: clamp(dark ? (optics.dark?.tint ?? tint ?? CARD_TINT) : (tint ?? CARD_TINT)),
     tone: dark ? 'dark' : 'light',
   }
 }

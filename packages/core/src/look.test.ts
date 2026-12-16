@@ -737,7 +737,7 @@ const hex = (value: string): readonly [number, number, number, number] => {
 /** The card of a recorded case, as backdrop.ts works it out from the page. */
 function cardInput(c: CardCase): LookInput {
   const surface = rgb(unit(c.surface))
-  const { card: look, tint } = cardOf(cardOptics(), undefined, undefined, surface, [800, 600], hex)
+  const { card: look } = cardOf(cardOptics(), undefined, undefined, surface, [800, 600], hex)
   const fill = 'fill' in c ? c.fill : undefined
   const paint =
     fill === undefined
@@ -757,7 +757,6 @@ function cardInput(c: CardCase): LookInput {
     dpr: c.dpr,
     radius: 28,
     surface,
-    tint,
     card: look,
     ...(paint === undefined ? {} : { tinted: { color: paint.color, border: paint.border } }),
   }
@@ -793,13 +792,13 @@ describe('lookUniforms, card', () => {
     const dark: Rgb = [0.1, 0.1, 0.1]
     const optics = cardOptics({ borderAlpha: 0.3, borderColor: '#ff0000' }, 0.4)
     const light = cardOf(optics, 0.4, 0, white, [800, 600], hex)
-    expect(light.tint).toBe(0.4)
+    expect(light.card.tint).toBe(0.4)
     expect(light.tone).toBe('light')
     expect(light.card.blur).toBe(0)
     expect(light.card.border).toEqual({ color: [1, 0, 0], alpha: 0.3, width: 0.95 })
     expect(light.card.outline).toBeNull()
     const onDark = cardOf(optics, 0.4, undefined, dark, [800, 600], hex)
-    expect(onDark.tint).toBe(0.4)
+    expect(onDark.card.tint).toBe(0.4)
     expect(onDark.tone).toBe('dark')
     expect(onDark.card.color).toEqual([40 / 255, 40 / 255, 40 / 255])
     expect(onDark.card.border).toEqual({ color: [1, 0, 0], alpha: 0.3, width: 0.95 })

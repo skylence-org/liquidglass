@@ -18,7 +18,7 @@ export type Line = { color: Rgb; alpha: number; width: number }
 /**
  * Card glass, as Liquid Glass UI's GlassCard draws it (card.ts): the rim pulls the backdrop towards
  * the centre by a share of the window (a radial bend), then a frost of `blur` CSS px, more
- * saturated, under the tint (LookInput.tint, in `color`). Unlit: no rim light, no drop shadow,
+ * saturated, under the tint (`tint` of `color`). Unlit: no rim light, no drop shadow,
  * nothing of the surroundings mirrored, and its canvas keeps no more room below the glass than
  * above it. Tinted card glass (LookInput.tinted) takes the saturation and the bend's curve alone.
  */
@@ -27,8 +27,9 @@ export type CardLook = {
   viewport: readonly [number, number]
   /** The frost: a gaussian deviation in CSS px, as CSS `blur()`. */
   blur: number
-  /** The tint's colour. */
+  /** The tint's colour, and how much of it covers what the glass shows (0 to 1). */
   color: Rgb
+  tint: number
   /** A line just inside the rim, and a finer one on its very edge; null for none. */
   border: Line | null
   outline: Line | null
@@ -126,7 +127,7 @@ export function putCard(input: LookInput, card: CardLook, put: Put, unit: number
   put('uDisp', Math.max(0, frosted.dispersion))
   put('uBlurCenter', 0.35)
   put('uBlurEdge', 2.2)
-  put('uFrost', clamp01(input.tint ?? 0.85))
+  put('uFrost', clamp01(frosted.tint))
   put('uColor', color[0], color[1], color[2])
   put('uBorder', line[0], line[1], line[2])
   put('uBorderWidth', border === null ? 0 : (Math.max(0, border.width) + outlined) / unit)
@@ -137,7 +138,7 @@ export function putCard(input: LookInput, card: CardLook, put: Put, unit: number
 /** What unlit card glass mirrors of its surroundings: (all but) nothing. It takes no picture of them. */
 export function putCardMirror(input: LookInput, put: Put, unit: number, deep: number, reach: number): void {
   const tinted = input.tinted !== undefined
-  const clear = tinted ? 0 : clamp01((1 - clamp01(input.tint ?? 0.85)) / 0.4)
+  const clear = tinted || input.card === undefined ? 0 : clamp01((1 - clamp01(input.card.tint)) / 0.4)
   const faint = UNLIT * clear
   put('uMirror', faint, 0.7 * faint, deep, 0.65)
   put('uSoft', tinted ? 0 : reach / unit)

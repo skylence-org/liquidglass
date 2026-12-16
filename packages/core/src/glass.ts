@@ -184,7 +184,8 @@ class GlassView implements Glass {
         refraction: this.#settings.ownRefraction,
         tint: this.#settings.tint,
         live: this.#settings.live === true,
-        interactive: !card && this.#settings.interactive === true,
+        // (A card is a surface: it takes the light under a press, and nothing else.)
+        interactive: card || this.#settings.interactive === true,
         pull: !card && this.#settings.pull === true,
         card: card ? new CardGlass(this.#settings.optics, this.#settings.tint, this.#settings.blur) : null,
         onDrawn: (drawn) => {
