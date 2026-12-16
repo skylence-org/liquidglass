@@ -5,15 +5,17 @@ import { expect, test, type Page } from '@playwright/test'
 // Our webgl2 glass against Liquid Glass UI's own, drawn over the same scene (see reference/README.md).
 const ORIGIN = 'https://liquidglass.test'
 
+/** The scene and a 240 × 80 pill of glass at (x, y). `tinted`: its background colour, tinted glass with no backdrop. */
 const page = (
   background: string,
   x: number,
   y: number,
   interactive = false,
+  { tinted, pull = false }: { tinted?: string; pull?: boolean } = {},
 ): string => `<!doctype html><html style="background:${background}"><head>
 <link rel="stylesheet" href="/glass.css"></head><body style="margin:0;background:${background}">
 <canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
-<div id="glass" data-glass style="position:absolute;left:${x}px;top:${y}px;width:240px;height:80px;border-radius:9999px"></div>
+<div id="glass" data-glass style="position:absolute;left:${x}px;top:${y}px;width:240px;height:80px;border-radius:9999px${tinted === undefined ? '' : `;background:${tinted}`}"></div>
 <script type="module">
   import { createGlass } from '/core.mjs'
   const ctx = document.getElementById('scene').getContext('2d')
@@ -21,7 +23,11 @@ const page = (
     ctx.fillStyle = c
     ctx.fillRect(x, y, 200, 200)
   }
-  createGlass(document.getElementById('glass'), { backdrop: document.getElementById('scene'), interactive: ${interactive} })
+  createGlass(document.getElementById('glass'), {
+    ${tinted === undefined ? "backdrop: document.getElementById('scene')" : "material: 'tinted'"},
+    interactive: ${interactive},
+    pull: ${pull},
+  })
 </script></body></html>`
 
 /** How far our picture is from the reference over a box of it (left, top, right, bottom): the glass and the room around it. */
@@ -78,13 +84,15 @@ async function open(p: Page, html: string): Promise<void> {
   await p.goto(`${ORIGIN}/`)
 }
 
-for (const [name, background, x, y] of [
-  ['button-light.png', '#ffffff', 80, 160],
-  ['button-dark.png', '#1c1c1e', 120, 330],
+for (const [name, background, x, y, tinted] of [
+  ['button-light.png', '#ffffff', 80, 160, undefined],
+  ['button-dark.png', '#1c1c1e', 120, 330, undefined],
+  ['tinted-light.png', '#ffffff', 80, 160, '#3b82f6'],
+  ['tinted-dark.png', '#1c1c1e', 120, 330, '#3b82f6'],
 ] as const) {
   test(`button glass looks as Liquid Glass UI's does: ${name}`, async ({ page: p, browserName }) => {
     test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
-    await open(p, page(background, x, y))
+    await open(p, page(background, x, y, false, tinted === undefined ? {} : { tinted }))
     // 240 × 80 glass: 8 px beside it, 10 above and 68 below (its shadow), cut to the picture.
     const { max, mean } = await difference(p, name, [x - 8, y - 10, Math.min(x + 248, 420), Math.min(y + 148, 420)])
     console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
@@ -95,24 +103,61 @@ for (const [name, background, x, y] of [
   })
 }
 
-test("pressed button glass looks as Liquid Glass UI's does", async ({ page: p, browserName }) => {
-  test.skip(browserName !== 'chromium', 'The reference picture was taken in Chromium.')
-  // Off the squares' edges, so that the picture behind the glass, scaled with it about its centre,
-  // shows where it is drawn. Hovered, then held down 40 px right of its centre and 10 above it.
-  // The page's clock is stepped, not waited on: on a slow software GPU fewer frames fit in a second
-  // of wall time, and the springs had not settled when the picture was taken.
+/** Opens the page on a stopped clock, once the glass has drawn: from there it moves only by `runFor`. */
+async function stopped(p: Page, html: string): Promise<void> {
   await p.clock.install()
-  await open(p, page('#ffffff', 40, 150, true))
+  await open(p, html)
   await p.waitForFunction(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'] === 'webgl2')
   await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
-  await p.mouse.move(200, 180)
-  await p.clock.runFor(1500)
+}
+
+for (const [name, background, tinted] of [
+  ['button-pressed.png', '#ffffff', undefined],
+  ['tinted-pressed.png', '#ffffff', '#3b82f6'],
+  ['tinted-pressed-dark.png', '#1c1c1e', '#3b82f6'],
+] as const) {
+  test(`pressed button glass looks as Liquid Glass UI's does: ${name}`, async ({ page: p, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The reference picture was taken in Chromium.')
+    // Off the squares' edges, so that the picture behind the glass, scaled with it about its centre,
+    // shows where it is drawn. Hovered, then held down 40 px right of its centre and 10 above it.
+    // The page's clock is stepped, not waited on: on a slow software GPU fewer frames fit in a second
+    // of wall time, and the springs had not settled when the picture was taken.
+    await stopped(p, page(background, 40, 150, true, tinted === undefined ? {} : { tinted }))
+    await p.mouse.move(200, 180)
+    await p.clock.runFor(1500)
+    await p.mouse.down()
+    await p.clock.runFor(2500)
+    // The glass scaled 1.05 about its centre, with the room its canvas keeps (9 px beside it pressed).
+    const { max, mean } = await difference(p, name, [20, 130, 300, 310])
+    await p.mouse.up()
+    console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
+    expect(mean).toBeLessThan(0.2)
+    expect(max).toBeLessThanOrEqual(8)
+  })
+}
+
+test("pulled button glass looks as Liquid Glass UI's does", async ({ page: p, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The reference picture was taken in Chromium.')
+  // Held 10 px inside its right edge and dragged 40 px right over 19 frames, then held for 13: moved
+  // 6.2 px, stretched 1.064 along the pull and 1.043 across, over what lies behind it.
+  await stopped(p, page('#ffffff', 40, 150, true, { pull: true }))
+  await p.mouse.move(270, 190)
   await p.mouse.down()
-  await p.clock.runFor(2500)
-  // The glass scaled 1.05 about its centre, with the room its canvas keeps (9 px beside it pressed).
-  const { max, mean } = await difference(p, 'button-pressed.png', [20, 130, 300, 310])
+  for (let i = 1; i <= 19; i++) {
+    // One step of the mouse a frame, in order. (Taken with tools/reference/clockshot.mjs `drag`.)
+    // oxlint-disable-next-line no-await-in-loop
+    await p.mouse.move(270 + (40 * i) / 19, 190)
+    // oxlint-disable-next-line no-await-in-loop
+    await p.clock.runFor(16)
+  }
+  await p.clock.runFor(208)
+  const { max, mean } = await difference(p, 'button-pulled.png', [0, 120, 360, 320])
   await p.mouse.up()
-  console.log(`button-pressed.png: mean ${mean.toFixed(3)}, max ${max}`)
+  console.log(`button-pulled.png: mean ${mean.toFixed(3)}, max ${max}`)
+  // 0.042 and 9 where it was taken, 734 pixels more than 2 apart: in one column along the red |
+  // green edge behind the glass, which now lies 6.175 px over, and along the rim. The motion is
+  // equal on every frame (tools/reference/compare.mjs); what the rim mirrors is not: their glass
+  // keeps the picture of its surroundings it took before the pull, ours takes it where it now is.
   expect(mean).toBeLessThan(0.2)
-  expect(max).toBeLessThanOrEqual(8)
+  expect(max).toBeLessThanOrEqual(12)
 })

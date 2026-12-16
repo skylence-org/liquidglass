@@ -7,11 +7,13 @@
 // ours:   createGlass(element, { backdrop, interactive: true }) over the same scene, from
 //         packages/core/dist (npm run build first).
 // sequence: hover-press | double | hover | press | reduced (hover-press under reduced motion) |
-//           drag (press, 40 px right over 300 ms, hold 200 ms, let go, 800 ms: the pull of a held
-//           button; the only sequence that leaves theirs its pull, and gives ours `pull: true`)
+//           drag (press, 40 px right over 300 ms, hold 200 ms, let go, 800 ms with the mouse moved
+//           to where it is before each frame: the pull of a held button; the only sequence that
+//           leaves theirs its pull, and gives ours `pull: true`)
 // px, py: where the pointer goes, in the page (default: 30 px right of the glass's centre, 10 above).
 // Environment: R (corner radius, px; default a pill), BG (the page's colour, hex without #), FILL
-// (a CSS colour: tinted glass in that background colour, which ours draws without a backdrop).
+// (a CSS colour: tinted glass in that background colour, which ours draws without a backdrop),
+// DRAG (how far the drag goes, `dx,dy` in px; default 40,0).
 import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
@@ -26,6 +28,7 @@ const radius = process.env.R === undefined ? 9999 : Number(process.env.R)
 const bg = process.env.BG ?? 'ffffff'
 const fill = process.env.FILL
 const pull = sequence === 'drag'
+const [dragX, dragY] = (process.env.DRAG ?? '40,0').split(',').map(Number)
 
 const browser = await chromium.launch()
 const page = await browser.newPage({
@@ -174,18 +177,18 @@ const steps = {
   ],
   hover: [['move'], ['run', 2400, 'hover']],
   press: [['move'], ['run', 1200, 'hover'], ['down'], ['run', 2400, 'press']],
-  drag: [['move'], ['down'], ['drag', 40, 304, 'drag'], ['run', 208, 'hold'], ['up'], ['still', 800, 'release']],
+  drag: [['move'], ['down'], ['drag', 1, 304, 'drag'], ['run', 208, 'hold'], ['up'], ['still', 800, 'release']],
 }[sequence]
 for (const [what, ms, label, more] of steps) {
   if (what === 'move') await page.mouse.move((mouse = { x: px, y: py }).x, py)
   if (what === 'down') await page.mouse.down()
   if (what === 'up') await page.mouse.up()
   if (what === 'run' || what === 'still') await run(ms, label, what === 'still')
-  // `ms` px to the right over `label` ms, a step every 16 ms frame.
+  // DRAG's way, `ms` times, over `label` ms, a step every 16 ms frame.
   if (what === 'drag') {
     const n = Math.round(label / 16)
     for (let i = 1; i <= n; i++) {
-      mouse = { x: px + (ms * i) / n, y: py }
+      mouse = { x: px + (dragX * ms * i) / n, y: py + (dragY * ms * i) / n }
       await page.mouse.move(mouse.x, mouse.y)
       await page.clock.runFor(16)
       await snap(more)

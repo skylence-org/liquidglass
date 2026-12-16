@@ -137,6 +137,7 @@ export class Pull {
     this.x.x = this.x.v = this.y.x = this.y.v = this.driftX = this.driftY = 0
     this.by = null
     this.stretch = [1, 1]
+    this.#moved = this.#scaled = ''
   }
 
   /**
