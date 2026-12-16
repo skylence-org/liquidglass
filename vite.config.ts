@@ -68,6 +68,8 @@ export default defineConfig({
           browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' }] },
         },
       },
+      // The Vue binding's browser tests, with a config of their own in the package.
+      'packages/vue/vitest.config.ts',
     ],
   },
   pack: {

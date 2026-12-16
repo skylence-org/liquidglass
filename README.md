@@ -13,6 +13,7 @@ Liquid glass UI for the web. Early work, nothing is published yet.
 - **Light or dark glass.** Webgl2 glass sets `data-glass-tone` to `light` (white glass, on a light page) or `dark` (black glass, on a dark one), so its text can follow, for example with Tailwind: `data-[glass-tone=dark]:text-white`.
 - **Buttons.** `data-glass-button` on a `<button>` (or a link) gives it Liquid Glass UI's GlassButton layout, its four sizes (`data-glass-size`: `sm`, `md`, `lg`, `xl`) and its look until the glass draws, from glass.css alone. In React, `<GlassButton>` renders that button with the glass on it, interactive and pulled by default (`pull={false}` keeps it in place), clear over a `backdrop` or tinted (`material="tinted"` with a background colour of yours); focus, the keyboard, `disabled` and forms are the browser's own.
 - **Framework-free core.** The core package holds the material, the tier detection and `createGlass`. Framework bindings (React first) stay thin.
+- **Vue.** `@skylence-ai/liquidglass-vue` has the same `<Glass>` and `<GlassButton>` for Vue 3.5 and later, and `useGlass(target, options)` for an element of your own: the same markup as React's, with the glass added after mounting.
 - **Behaviour from Zag.js.** Keyboard, focus and ARIA will come from Zag.js state machines where a component needs more than the native element, not from the glass.
 
 ## Development

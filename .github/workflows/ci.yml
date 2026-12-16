@@ -64,6 +64,9 @@ jobs:
       # The React tests run in Vitest's browser mode, in Chromium.
       - if: matrix.engine == 'chromium'
         run: npx --no vp test --project browser
+      # The Vue tests are a project of their own (packages/vue/vitest.config.ts), also in Chromium.
+      - if: matrix.engine == 'chromium'
+        run: npx --no vp test --project vue
       # Firefox runs with a window inside a virtual display: headless it has no WebGL here.
       # Chromium's software WebGL takes a whole core per page: two workers starved each other's
       # frame-stepping tests past their timeouts, so Chromium runs one test at a time.
