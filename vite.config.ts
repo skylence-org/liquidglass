@@ -58,12 +58,16 @@ export default defineConfig({
     conditions: ['@liquidglass/source', 'module', 'browser', 'development|production'],
   },
   test: {
+    // Polls wait up to 5 s, not Vitest's 1 s: the first glass of a page sets WebGL up, and on a software GL a frame is slow.
+    expect: { poll: { timeout: 5000 } },
     projects: [
+      // Named `unit` or `unit:<framework>` (Node) and `browser:<framework>` (Chromium): `--project 'unit*'` and
+      // `--project 'browser*'` each run a whole kind, for every framework.
       { extends: true, test: { name: 'unit', include: ['packages/*/src/**/*.test.ts'] } },
       {
         extends: true,
         test: {
-          name: 'browser',
+          name: 'browser:react',
           include: ['packages/*/src/**/*.test.tsx'],
           browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' }] },
         },

@@ -62,6 +62,8 @@ export default defineConfig({
   optimizeDeps: { include: ['react', 'react/jsx-runtime', 'react-dom/client'] },
   test: {
     name: 'browser:solid',
+    // Polls wait up to 5 s, not Vitest's 1 s: the first glass of a page sets WebGL up, and on a software GL a frame is slow.
+    expect: { poll: { timeout: 5000 } },
     include: ['test/**/*.test.tsx'],
     browser: {
       enabled: true,

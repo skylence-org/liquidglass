@@ -2,7 +2,7 @@ import { defineComponent, h, reactive, ref, shallowRef } from 'vue'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { useGlass } from '../src/index.ts'
-import { backdrop, cleanup, filters, forget, mount, scale, unmount, wait } from './support.ts'
+import { backdrop, cleanup, filters, forget, mount, scale, unmount } from './support.ts'
 
 beforeAll(async () => {
   const link = document.createElement('link')
@@ -76,8 +76,7 @@ describe('useGlass', () => {
     await mount(() => h(Probe))
     expect(scale()).toBe('8')
     options.refraction = 10
-    await wait()
-    expect(scale()).toBe('20')
+    await expect.poll(scale).toBe('20')
     expect(filters()).toBe(1)
   })
 
@@ -93,8 +92,7 @@ describe('useGlass', () => {
     await mount(() => h(Probe))
     expect(scale()).toBe('10')
     options.value = { refraction: 6 }
-    await wait()
-    expect(scale()).toBe('12')
+    await expect.poll(scale).toBe('12')
   })
 
   it('does nothing while its element is not there, and takes the glass off when the component unmounts', async () => {
@@ -102,8 +100,7 @@ describe('useGlass', () => {
     await mount(() => h(Appearing))
     expect(filters()).toBe(0)
     shown.value = true
-    await wait()
-    expect(filters()).toBe(1)
+    await expect.poll(filters).toBe(1)
     unmount()
     expect(filters()).toBe(0)
   })

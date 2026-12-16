@@ -37,17 +37,21 @@ function optionsOf(options: GlassAttachmentOptions): GlassOptions {
  * Puts glass on an element once it has mounted (`createGlass`), and takes it off when it unmounts or
  * an option changes: `<div {@attach glass({ backdrop })}>`. The glass is made after Svelte's pending
  * flush, so a `bind:this` backdrop that lands in the same flush is read first and the glass is made
- * once, on its final tier. An attachment runs in the browser only, so the
- * server and the client render the same markup: give the element `data-glass` yourself for the
- * material's first paint. One glass per element: put it on an element no other glass is on.
+ * once, on its final tier. A throw while making it is reported like any uncaught error
+ * (`reportError`: the page's `error` event), not left as a rejected promise. An attachment runs in
+ * the browser only, so the server and the client render the same markup: give the element
+ * `data-glass` yourself for the material's first paint. One glass per element: put it on an element
+ * no other glass is on.
  */
 export function glass(options: GlassAttachmentOptions = {}): Attachment<HTMLElement> {
   return (node) => {
     let made: ReturnType<typeof createGlass> | undefined
     let live = true
-    void tick().then(() => {
-      if (live) made = createGlass(node, optionsOf(options))
-    })
+    void tick()
+      .then(() => {
+        if (live) made = createGlass(node, optionsOf(options))
+      })
+      .catch(reportError)
     return () => {
       live = false
       made?.destroy()
@@ -55,16 +59,33 @@ export function glass(options: GlassAttachmentOptions = {}): Attachment<HTMLElem
   }
 }
 
-/** `glass` as an action: `<div use:glassAction={{ backdrop }}>`. Changed options make the glass again. */
+/**
+ * `glass` as an action: `<div use:glassAction={{ backdrop }}>`. Changed options make the glass again.
+ * Like the attachment it makes the glass after Svelte's pending flush, so a `bind:this` backdrop
+ * that lands in the same flush is read first, and a glass the element loses before then is never made.
+ */
 export const glassAction: Action<HTMLElement, GlassAttachmentOptions | undefined> = (node, options) => {
-  let made = createGlass(node, optionsOf(options ?? {}))
+  let made: ReturnType<typeof createGlass> | undefined
+  // Counts the requests: a glass made after the flush is the latest one's, or nobody's once destroyed.
+  let latest = 0
+  const make = (given: GlassAttachmentOptions | undefined): void => {
+    latest += 1
+    const mine = latest
+    made?.destroy()
+    made = undefined
+    void tick()
+      .then(() => {
+        if (latest === mine) made = createGlass(node, optionsOf(given ?? {}))
+      })
+      .catch(reportError)
+  }
+  make(options)
   return {
-    update(next) {
-      made.destroy()
-      made = createGlass(node, optionsOf(next ?? {}))
-    },
+    update: make,
     destroy() {
-      made.destroy()
+      latest += 1
+      made?.destroy()
+      made = undefined
     },
   }
 }

@@ -25,7 +25,9 @@ export default defineConfig({
     conditions: ['@liquidglass/source', 'module', 'browser', 'development|production'],
   },
   test: {
-    name: 'angular',
+    name: 'browser:angular',
+    // Polls wait up to 5 s, not Vitest's 1 s: the first glass of a page sets WebGL up, and on a software GL a frame is slow.
+    expect: { poll: { timeout: 5000 } },
     include: ['test/**/*.test.ts'],
     setupFiles: ['test/setup.ts'],
     browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' }] },

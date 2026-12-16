@@ -6,5 +6,5 @@ import { defineConfig } from 'vite-plus'
 export default defineConfig({
   plugins: [svelte({ configFile: false })],
   resolve: { conditions: ['@liquidglass/source', 'module', 'development|production'] },
-  test: { name: 'svelte-ssr', environment: 'node', include: ['test/**/*.ssr.test.ts'] },
+  test: { name: 'unit:svelte', environment: 'node', include: ['test/**/*.ssr.test.ts'] },
 })

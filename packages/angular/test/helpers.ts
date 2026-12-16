@@ -15,10 +15,20 @@ export async function loadGlassCss(): Promise<void> {
   await loaded
 }
 
-/** Waits this long on the wall clock (springs move, frames draw). */
-export function wait(ms = 50): Promise<void> {
+/**
+ * Waits this many animation frames: for what must not happen, so the wait follows the page's own
+ * pace and not a guess in milliseconds. What must happen is polled for instead.
+ */
+export function frames(count = 1): Promise<void> {
   return new Promise<void>((resolve) => {
-    setTimeout(resolve, ms)
+    const step = (left: number): void => {
+      if (left <= 0) resolve()
+      else
+        requestAnimationFrame(() => {
+          step(left - 1)
+        })
+    }
+    step(count)
   })
 }
 

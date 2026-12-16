@@ -3,7 +3,7 @@ import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { GlassButton } from '../src/index.ts'
-import { backdrop, cleanup, forget, given, mount, wait } from './support.ts'
+import { backdrop, cleanup, forget, frames, given, mount } from './support.ts'
 
 // The material and the button's look, as a page that imports glass.css has them.
 beforeAll(async () => {
@@ -84,7 +84,7 @@ describe('GlassButton', () => {
     const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(b.style.translate).toBe('')
     b.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: right + 36, pointerType: 'mouse' }))
   })
@@ -103,9 +103,8 @@ describe('GlassButton', () => {
       warnings.push(message)
     }
     app.mount(host)
-    await wait()
+    await expect.poll(() => host.querySelector<HTMLElement>('#b')?.dataset['glassTier']).toBe('svg')
     expect(warnings).toEqual([])
-    expect(button().dataset['glassTier']).toBe('svg')
     expect(button().firstElementChild?.tagName).toBe('svg')
     app.unmount()
     host.remove()
@@ -219,7 +218,7 @@ describe('GlassButton', () => {
     await mount(() => h(GlassButton, { id: 'b', backdrop: backdrop(), interactive: false, style }, label('Play')))
     await drawn()
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(button().style.scale).toBe('')
   })
 
@@ -227,7 +226,7 @@ describe('GlassButton', () => {
     const material = ref<'clear' | 'tinted'>('clear')
     const look = { ...style, backgroundColor: '#3b82f6', color: '#fff' }
     await mount(() => h(GlassButton, { id: 'b', material: material.value, style: look }, label('Save')))
-    await wait(300)
+    await expect.poll(() => button().dataset['glassTier']).toBe('svg')
     expect(button().dataset['glassMaterial']).toBeUndefined()
     material.value = 'tinted'
     await drawn()
@@ -269,7 +268,7 @@ describe('GlassButton', () => {
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.focus()
     b.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-    await wait(300)
+    await frames(20)
     expect(b.style.scale).toBe('')
     expect(given['uGlow']).toEqual([0, 0, 0, 0])
     expect(given['uLight']?.[3]).toBe(0)

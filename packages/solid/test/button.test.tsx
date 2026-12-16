@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/
 
 import { GlassButton } from '../src/button.tsx'
 import { useGlass } from '../src/use-glass.ts'
-import { cleanup, forget, given, loadGlassCss, mount, scene, wait } from './helpers.ts'
+import { cleanup, forget, frames, given, loadGlassCss, mount, scene } from './helpers.ts'
 
 type Server = {
   renderServer: (component: 'GlassButton', props: Record<string, unknown>, text: string) => Promise<string>
@@ -86,7 +86,7 @@ describe('GlassButton', () => {
     const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
-    await expect.poll(() => Number(b.style.translate.split('px')[0])).toBeGreaterThan(2)
+    await expect.poll(() => Number(b.style.translate.split('px')[0]), { timeout: 5000 }).toBeGreaterThan(2)
     // Stretched along the pull: wider than it is tall.
     const [sx = 1, sy = 1] = b.style.scale.split(' ').map(Number)
     expect(sx).toBeGreaterThan(sy)
@@ -107,7 +107,7 @@ describe('GlassButton', () => {
     const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(b.style.translate).toBe('')
     b.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: right + 36, pointerType: 'mouse' }))
   })
@@ -121,7 +121,7 @@ describe('GlassButton', () => {
     document.body.append(host)
     const server = host.querySelector('#b')
     const dispose = hydrate(() => <GlassButton id="b">Play</GlassButton>, host)
-    await wait()
+    await expect.poll(() => host.querySelector<HTMLElement>('#b')?.dataset['glassTier']).toBe('svg')
     // The element the server sent is the one on the page: nothing was thrown away and rebuilt.
     expect(host.querySelector('#b')).toBe(server)
     expect(button().dataset['glassTier']).toBe('svg')
@@ -250,7 +250,7 @@ describe('GlassButton', () => {
     ))
     await drawn()
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(button().style.scale).toBe('')
   })
 
@@ -264,10 +264,9 @@ describe('GlassButton', () => {
     ))
     await drawn()
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(button().style.scale).toBe('')
     setInteractive(true)
-    await wait()
     await drawn()
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
     await expect.poll(() => Number(button().style.scale)).toBeGreaterThan(1)
@@ -316,7 +315,7 @@ describe('GlassButton', () => {
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.focus()
     b.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-    await wait(300)
+    await frames(20)
     expect(b.style.scale).toBe('')
     expect(given['uGlow']).toEqual([0, 0, 0, 0])
     expect(given['uLight']?.[3]).toBe(0)

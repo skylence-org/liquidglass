@@ -4,7 +4,7 @@ import { commands } from 'vite-plus/test/browser'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { Glass } from '../src/glass.tsx'
-import { cleanup, mount, scene, unmount, wait } from './helpers.ts'
+import { cleanup, mount, scene, unmount } from './helpers.ts'
 
 type Server = { renderServer: (component: 'Glass', props: Record<string, unknown>, text: string) => Promise<string> }
 
@@ -36,7 +36,7 @@ describe('Glass', () => {
     document.body.append(host)
     const server = host.querySelector('#h')
     const dispose = hydrate(() => <Glass id="h">Hello</Glass>, host)
-    await wait()
+    await expect.poll(() => host.querySelector<HTMLElement>('#h')?.dataset['glassTier']).toBe('svg')
     // The element the server sent is the one on the page: nothing was thrown away and rebuilt.
     expect(host.querySelector('#h')).toBe(server)
     expect(host.querySelector<HTMLElement>('#h')?.dataset['glassTier']).toBe('svg')
@@ -58,9 +58,8 @@ describe('Glass', () => {
     const [look, setLook] = createSignal({ class: 'a', width: '200px' })
     await mount(() => <Glass id="g" class={look().class} style={{ width: look().width }} />)
     setLook({ class: 'b', width: '260px' })
-    await wait()
+    await expect.poll(() => document.querySelector<HTMLElement>('#g')?.className).toBe('b')
     const element = document.querySelector<HTMLElement>('#g')
-    expect(element?.className).toBe('b')
     expect(element?.style.width).toBe('260px')
     expect(element?.dataset['glassTier']).toBe('svg')
     expect(element?.style.getPropertyValue('--glass-refraction')).toMatch(/^url\(#liquidglass-\d+\)$/u)
@@ -72,8 +71,7 @@ describe('Glass', () => {
     await mount(() => <Glass id="g" refraction={refraction()} />)
     expect(scale()).toBe('8')
     setRefraction(10)
-    await wait()
-    expect(scale()).toBe('20')
+    await expect.poll(scale).toBe('20')
     expect(filters()).toBe(1)
   })
 
@@ -105,12 +103,10 @@ describe('Glass', () => {
       </Glass>
     ))
     const glass = container.querySelector<HTMLElement>('#b')
-    await wait()
-    expect(glass?.dataset['glassTier']).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
     expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
     setText('Saved')
-    await wait()
-    expect(glass?.textContent).toBe('Saved')
+    await expect.poll(() => glass?.textContent).toBe('Saved')
     expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
     expect(glass?.dataset['glassTier']).toBe('webgl2')
   })
@@ -119,13 +115,11 @@ describe('Glass', () => {
     const backdrop = scene('#00ff00', 200, 200)
     const container = await mount(() => <Glass id="i" backdrop={backdrop} interactive style={place} />)
     const glass = container.querySelector<HTMLElement>('#i')
-    await wait()
-    expect(glass?.dataset['glassTier']).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
     expect(glass?.hasAttribute('interactive')).toBe(false)
     expect(glass?.style.scale).toBe('')
     glass?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
-    expect(Number(glass?.style.scale)).toBeGreaterThan(1)
+    await expect.poll(() => Number(glass?.style.scale)).toBeGreaterThan(1)
   })
 
   it('reads a backdrop given as a variable, or as a function, once it is set', async () => {
@@ -141,9 +135,9 @@ describe('Glass', () => {
         <Glass id="f" backdrop={() => image} style={{ width: '120px', height: '40px' }} />
       </>
     ))
-    await wait()
-    expect(container.querySelector<HTMLElement>('#v')?.dataset['glassTier']).toBe('webgl2')
-    expect(container.querySelector<HTMLElement>('#f')?.dataset['glassTier']).toBe('webgl2')
+    const tier = (id: string): string | undefined => container.querySelector<HTMLElement>(id)?.dataset['glassTier']
+    await expect.poll(() => tier('#v'), { timeout: 5000 }).toBe('webgl2')
+    await expect.poll(() => tier('#f'), { timeout: 5000 }).toBe('webgl2')
   })
 
   it('creates the glass once for a backdrop given as a ref, with no throwaway glass first', async () => {
@@ -165,11 +159,13 @@ describe('Glass', () => {
         <Glass id="r" backdrop={canvas} style={{ width: '120px', height: '40px' }} />
       </>
     ))
+    const tier = (): string | undefined => container.querySelector<HTMLElement>('#r')?.dataset['glassTier']
+    await expect.poll(tier, { timeout: 5000 }).toBe('webgl2')
     seen.push(...watch.takeRecords().map((record) => record.oldValue))
     watch.disconnect()
-    expect(container.querySelector<HTMLElement>('#r')?.dataset['glassTier']).toBe('webgl2')
-    // One creation: the tier attribute appears once (its old value is null once) and is never taken off.
-    expect(seen.filter((value) => value === null)).toHaveLength(1)
+    // One creation, whole: the value the attribute had before each write, then the one it has now. Core
+    // draws the SVG tier while WebGL sets up, then the WebGL2 tier; a null in between is a glass made again.
+    expect([...seen, tier()]).toEqual([null, 'svg', 'webgl2'])
     expect(filters()).toBe(0)
   })
 
@@ -178,8 +174,9 @@ describe('Glass', () => {
     const container = await mount(() => <Glass id="s" backdrop={source} style={place} />)
     expect(container.querySelector<HTMLElement>('#s')?.dataset['glassTier']).toBe('svg')
     setSource(scene('#0000ff', 200, 200))
-    await wait()
-    expect(container.querySelector<HTMLElement>('#s')?.dataset['glassTier']).toBe('webgl2')
+    await expect
+      .poll(() => container.querySelector<HTMLElement>('#s')?.dataset['glassTier'], { timeout: 5000 })
+      .toBe('webgl2')
     expect(filters()).toBe(0)
   })
 })

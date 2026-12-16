@@ -4,10 +4,20 @@ let app: App | null = null
 let host: HTMLElement | null = null
 let scene: HTMLCanvasElement | null = null
 
-/** Waits this long on the wall clock (Vue patches, effects run, springs move). */
-export function wait(ms = 50): Promise<void> {
+/**
+ * Waits this many animation frames: for what must not happen, so the wait follows the page's own
+ * pace and not a guess in milliseconds. What must happen is polled for instead.
+ */
+export function frames(count = 1): Promise<void> {
   return new Promise<void>((resolve) => {
-    setTimeout(resolve, ms)
+    const step = (left: number): void => {
+      if (left <= 0) resolve()
+      else
+        requestAnimationFrame(() => {
+          step(left - 1)
+        })
+    }
+    step(count)
   })
 }
 
@@ -17,7 +27,7 @@ export async function mount(render: () => VNode | VNode[]): Promise<HTMLElement>
   document.body.append(host)
   app = createApp({ render: () => h(Fragment, null, [render()].flat()) })
   app.mount(host)
-  await wait()
+  await frames()
   return host
 }
 

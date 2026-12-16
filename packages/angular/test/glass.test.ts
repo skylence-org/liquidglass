@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing'
 import { Glass } from '@skylence-ai/liquidglass-angular'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { backdrop, removeBackdrops, render, wait, watchTier } from './helpers.ts'
+import { backdrop, removeBackdrops, render, watchTier } from './helpers.ts'
 
 /** The displacement scale of the filter in the page. */
 const scale = (): string | null =>
@@ -96,8 +96,7 @@ describe('Glass', () => {
     expect(glass.getAttributeNames()).not.toContain('interactive')
     expect(glass.style.scale).toBe('')
     glass.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
-    expect(Number(glass.style.scale)).toBeGreaterThan(1)
+    await expect.poll(() => Number(glass.style.scale)).toBeGreaterThan(1)
   })
 
   it('reads a template reference to a sibling backdrop once it has rendered, making one glass', async () => {

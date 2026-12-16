@@ -7,11 +7,11 @@ import {
   children,
   drawn,
   forgetUniforms,
+  frames,
   given,
   loadGlassCss,
   removeBackdrops,
   render,
-  wait,
   watchTier,
 } from './helpers.ts'
 
@@ -90,7 +90,7 @@ describe('GlassButton', () => {
     await drawn()
     const b = button()
     const release = drag(b)
-    await wait(300)
+    await frames(20)
     expect(b.style.translate).toBe('')
     release()
   })
@@ -172,7 +172,7 @@ describe('GlassButton', () => {
     await overGreen('[interactive]="false"')
     await drawn()
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
-    await wait(300)
+    await frames(20)
     expect(button().style.scale).toBe('')
   })
 
@@ -208,7 +208,7 @@ describe('GlassButton', () => {
     b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
     b.focus()
     b.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-    await wait(300)
+    await frames(20)
     expect(b.style.scale).toBe('')
     expect(given['uGlow']).toEqual([0, 0, 0, 0])
     expect(given['uLight']?.[3]).toBe(0)

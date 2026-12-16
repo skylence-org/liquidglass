@@ -3,7 +3,7 @@ import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { Glass } from '../src/index.ts'
-import { backdrop, cleanup, filters, mount, scale, unmount, wait } from './support.ts'
+import { backdrop, cleanup, filters, mount, scale, unmount } from './support.ts'
 
 afterEach(cleanup)
 
@@ -27,9 +27,8 @@ describe('Glass', () => {
       warnings.push(message)
     }
     app.mount(host)
-    await wait()
+    await expect.poll(() => host.querySelector<HTMLElement>('#h')?.dataset['glassTier']).toBe('svg')
     expect(warnings).toEqual([])
-    expect(host.querySelector<HTMLElement>('#h')?.dataset['glassTier']).toBe('svg')
     app.unmount()
     host.remove()
   })
@@ -63,9 +62,8 @@ describe('Glass', () => {
     const props = ref<Record<string, unknown>>({ class: 'a', style: { width: '200px' } })
     await mount(() => h(Glass, { id: 'g', ...props.value }))
     props.value = { class: 'b', style: { width: '260px', height: '80px' } }
-    await wait()
+    await expect.poll(() => document.querySelector<HTMLElement>('#g')?.className).toBe('b')
     const element = document.querySelector<HTMLElement>('#g')
-    expect(element?.className).toBe('b')
     expect(element?.dataset['glassTier']).toBe('svg')
     expect(element?.style.getPropertyValue('--glass-refraction')).toMatch(/^url\(#liquidglass-\d+\)$/u)
     expect(filters()).toBe(1)
@@ -75,9 +73,8 @@ describe('Glass', () => {
     const css = ref('width: 200px')
     await mount(() => h(Glass, { id: 'g', style: css.value }))
     css.value = 'width: 260px; height: 80px'
-    await wait()
+    await expect.poll(() => document.querySelector<HTMLElement>('#g')?.style.width).toBe('260px')
     const element = document.querySelector<HTMLElement>('#g')
-    expect(element?.style.width).toBe('260px')
     expect(element?.style.getPropertyValue('--glass-refraction')).toMatch(/^url\(#liquidglass-\d+\)$/u)
   })
 
@@ -86,8 +83,7 @@ describe('Glass', () => {
     await mount(() => h(Glass, { id: 'g', refraction: refraction.value }))
     expect(scale()).toBe('8')
     refraction.value = 10
-    await wait()
-    expect(scale()).toBe('20')
+    await expect.poll(scale).toBe('20')
     expect(filters()).toBe(1)
   })
 
@@ -96,8 +92,7 @@ describe('Glass', () => {
     const container = await mount(() => h(Glass, { id: 'g' }, () => text.value))
     const before = container.querySelector<HTMLElement>('#g')?.style.getPropertyValue('--glass-refraction')
     text.value = 'b'
-    await wait()
-    expect(container.querySelector<HTMLElement>('#g')?.textContent).toBe('b')
+    await expect.poll(() => container.querySelector<HTMLElement>('#g')?.textContent).toBe('b')
     expect(container.querySelector<HTMLElement>('#g')?.style.getPropertyValue('--glass-refraction')).toBe(before)
     expect(filters()).toBe(1)
   })
@@ -132,20 +127,19 @@ describe('Glass', () => {
     const text = ref('Save')
     const container = await mount(() => h(Glass, { id: 'b', backdrop: source, style }, () => text.value))
     const glass = container.querySelector<HTMLElement>('#b')
-    await wait()
-    expect(glass?.dataset['glassTier']).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
     expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
     text.value = 'Saved'
-    await wait()
-    expect(glass?.textContent).toBe('Saved')
+    await expect.poll(() => glass?.textContent).toBe('Saved')
     expect(glass?.querySelectorAll('canvas[data-glass-canvas]').length).toBe(1)
     expect(glass?.dataset['glassTier']).toBe('webgl2')
   })
 
   it('draws itself from a backdrop passed as an element', async () => {
     const container = await mount(() => h(Glass, { id: 'b', backdrop: backdrop(), style }))
-    await wait()
-    expect(container.querySelector<HTMLElement>('#b')?.dataset['glassTier']).toBe('webgl2')
+    await expect
+      .poll(() => container.querySelector<HTMLElement>('#b')?.dataset['glassTier'], { timeout: 5000 })
+      .toBe('webgl2')
   })
 
   it('passes interactive on to the glass, which then swells under the mouse', async () => {
@@ -153,8 +147,7 @@ describe('Glass', () => {
       h(Glass, { id: 'i', backdrop: backdrop('#00ff00', 200, 200), interactive: true, style }),
     )
     const glass = container.querySelector<HTMLElement>('#i')
-    await wait()
-    expect(glass?.dataset['glassTier']).toBe('webgl2')
+    await expect.poll(() => glass?.dataset['glassTier'], { timeout: 5000 }).toBe('webgl2')
     expect(glass?.hasAttribute('interactive')).toBe(false)
     expect(glass?.style.scale).toBe('')
     glass?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
@@ -172,8 +165,9 @@ describe('Glass', () => {
       },
     })
     const container = await mount(() => h(Hero))
-    await wait()
-    expect(container.querySelector<HTMLElement>('#r')?.dataset['glassTier']).toBe('webgl2')
+    await expect
+      .poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier'], { timeout: 5000 })
+      .toBe('webgl2')
   })
 
   it("follows the element a template ref gives later, as a template's unwrapped ref does", async () => {
@@ -189,7 +183,8 @@ describe('Glass', () => {
     })
     const container = await mount(() => h(Hero))
     await nextTick()
-    await wait()
-    expect(container.querySelector<HTMLElement>('#r')?.dataset['glassTier']).toBe('webgl2')
+    await expect
+      .poll(() => container.querySelector<HTMLElement>('#r')?.dataset['glassTier'], { timeout: 5000 })
+      .toBe('webgl2')
   })
 })

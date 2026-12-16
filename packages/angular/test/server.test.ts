@@ -4,7 +4,7 @@ import { provideServerRendering, renderApplication } from '@angular/platform-ser
 import { Glass, GlassButton } from '@skylence-ai/liquidglass-angular'
 import { expect, it } from 'vite-plus/test'
 
-import { button, children, wait } from './helpers.ts'
+import { button, children } from './helpers.ts'
 
 @Component({
   selector: 'app-root',
@@ -60,7 +60,7 @@ it('hydrates the server markup without a mismatch, then adds the tier', async ()
     console.error = log
   })
   await app.whenStable()
-  await wait()
+  await expect.poll(() => button().dataset['glassTier']).toBe('svg')
   expect(errors).toEqual([])
   // Hydrated: the button the server rendered is the one Angular kept, and it has its glass now.
   expect(button()).toBe(served)
