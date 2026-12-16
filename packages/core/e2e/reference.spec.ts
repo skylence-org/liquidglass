@@ -99,12 +99,16 @@ test("pressed button glass looks as Liquid Glass UI's does", async ({ page: p, b
   test.skip(browserName !== 'chromium', 'The reference picture was taken in Chromium.')
   // Off the squares' edges, so that the picture behind the glass, scaled with it about its centre,
   // shows where it is drawn. Hovered, then held down 40 px right of its centre and 10 above it.
+  // The page's clock is stepped, not waited on: on a slow software GPU fewer frames fit in a second
+  // of wall time, and the springs had not settled when the picture was taken.
+  await p.clock.install()
   await open(p, page('#ffffff', 40, 150, true))
   await p.waitForFunction(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'] === 'webgl2')
+  await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
   await p.mouse.move(200, 180)
-  await p.waitForTimeout(1500)
+  await p.clock.runFor(1500)
   await p.mouse.down()
-  await p.waitForTimeout(2500)
+  await p.clock.runFor(2500)
   // The glass scaled 1.05 about its centre, with the room its canvas keeps (9 px beside it pressed).
   const { max, mean } = await difference(p, 'button-pressed.png', [20, 130, 300, 310])
   await p.mouse.up()

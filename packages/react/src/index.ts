@@ -1,1 +1,5 @@
+'use client'
+
+export { GlassButton, type GlassButtonProps, type GlassButtonSize } from './button.tsx'
 export { Glass, type GlassProps } from './glass.tsx'
+export { useGlass, type UseGlassOptions } from './use-glass.ts'

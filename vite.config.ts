@@ -74,5 +74,14 @@ export default defineConfig({
     dts: true,
     format: ['esm'],
     sourcemap: true,
+    inputOptions: {
+      // The React package's entry starts with 'use client' (for React Server Components), and the
+      // directive of an entry module is kept at the top of its bundle: the warning about directives
+      // that bundling may lose does not apply to it.
+      onLog(level, log, handler) {
+        if (log.code === 'MODULE_LEVEL_DIRECTIVE' && log.message.includes('"use client" in "src/index.ts"')) return
+        handler(level, log)
+      },
+    },
   },
 })

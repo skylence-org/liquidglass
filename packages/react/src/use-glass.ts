@@ -1,0 +1,59 @@
+import { createGlass, type BackdropSource, type GlassOptions } from '@skylence-ai/liquidglass'
+import { useCallback, useEffect, type Ref, type RefCallback, type RefObject } from 'react'
+
+/** What `useGlass` takes: `createGlass`'s options, with the backdrop also as a ref. */
+export type UseGlassOptions = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?: GlassOptions[K] | undefined } & {
+  /**
+   * The image or canvas under the glass, or a ref to it. Where WebGL2 is available the glass then
+   * draws itself from it (the webgl2 tier). A ref is read when the glass mounts.
+   */
+  backdrop?: RefObject<BackdropSource | null> | BackdropSource | null | undefined
+}
+
+function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
+  if (backdrop === null || backdrop === undefined) return undefined
+  if (backdrop instanceof HTMLImageElement || backdrop instanceof HTMLCanvasElement) return backdrop
+  return backdrop.current ?? undefined
+}
+
+/**
+ * Puts glass on the element in `ref` once it has mounted (`createGlass`), and takes it off when it
+ * unmounts or an option changes. It runs in an effect, after hydration, so the server and the
+ * client render the same markup: give the element `data-glass` yourself for the material's first
+ * paint. One glass per element: put it on an element no other glass is on.
+ */
+export function useGlass(ref: RefObject<HTMLElement | null>, options: UseGlassOptions = {}): void {
+  const { refraction, bevel, tint, backdrop, live, interactive, tier } = options
+  useEffect(() => {
+    const node = ref.current
+    // Read here, not while rendering: a ref to a sibling is only set once React has committed.
+    const source = sourceOf(backdrop)
+    const glass =
+      node === null
+        ? null
+        : createGlass(node, {
+            ...(refraction === undefined ? {} : { refraction }),
+            ...(bevel === undefined ? {} : { bevel }),
+            ...(tint === undefined ? {} : { tint }),
+            ...(source === undefined ? {} : { backdrop: source }),
+            ...(live === undefined ? {} : { live }),
+            ...(interactive === undefined ? {} : { interactive }),
+            ...(tier === undefined ? {} : { tier }),
+          })
+    return () => {
+      glass?.destroy()
+    }
+  }, [ref, refraction, bevel, tint, backdrop, live, interactive, tier])
+}
+
+/** A ref that sets the component's own ref object and the one its caller passed. */
+export function useRefs<T>(own: RefObject<T | null>, theirs: Ref<T> | undefined): RefCallback<T> {
+  return useCallback(
+    (node: T | null) => {
+      own.current = node
+      if (typeof theirs === 'function') theirs(node)
+      else if (theirs !== null && theirs !== undefined) theirs.current = node
+    },
+    [own, theirs],
+  )
+}

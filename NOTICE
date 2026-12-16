@@ -9,6 +9,10 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
 - packages/core/src/motion.ts, pose.ts, interaction.ts and frames.ts: the hover and press of its
   button glass (GlassLayer): its springs, the swell and the press, the flash of a press (GLOW),
   the light under a press (LIGHT), the rim's lean to the mouse, and the timing of its frame loop.
+- packages/core/glass.css (the button section) and packages/react/src/button.tsx: its GlassButton
+  (src/components/liquid-glass/glass-button.tsx): its props (size, icon, iconPosition, tint), its
+  four sizes, its layout and its look before the glass draws (the `sizes` and `fallback` tables and
+  the classes every button gets), rewritten as plain CSS.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
