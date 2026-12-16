@@ -1,0 +1,72 @@
+{
+  "name": "@skylence-ai/liquidglass-angular",
+  "version": "0.2.1",
+  "description": "Angular binding for liquidglass: a Glass element over an optional backdrop.",
+  "keywords": [
+    "angular",
+    "glass",
+    "liquid glass",
+    "refraction",
+    "webgl2"
+  ],
+  "homepage": "https://github.com/skylence-org/liquidglass#readme",
+  "bugs": {
+    "url": "https://github.com/skylence-org/liquidglass/issues"
+  },
+  "license": "MIT",
+  "author": "Skylence",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skylence-org/liquidglass.git",
+    "directory": "packages/angular"
+  },
+  "files": [
+    "dist",
+    "glass.css"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "types": "./dist/types/skylence-ai-liquidglass-angular.d.ts",
+  "exports": {
+    ".": {
+      "@liquidglass/source": "./src/index.ts",
+      "types": "./dist/types/skylence-ai-liquidglass-angular.d.ts",
+      "default": "./dist/fesm2022/skylence-ai-liquidglass-angular.mjs"
+    },
+    "./glass.css": "./glass.css",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json && node -e \"for (const f of ['package.json', 'README.md', 'LICENSE']) require('node:fs').rmSync('dist/' + f)\""
+  },
+  "dependencies": {
+    "@skylence-ai/liquidglass": "0.2.1"
+  },
+  "devDependencies": {
+    "@analogjs/vite-plugin-angular": "3.2.0",
+    "@angular/build": "22.3.1",
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/compiler-cli": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "@angular/platform-server": "22.3.3",
+    "@skylence-ai/liquidglass-react": "*",
+    "ng-packagr": "22.3.0",
+    "rxjs": "7.8.2",
+    "typescript": "6.0.3"
+  },
+  "peerDependencies": {
+    "@angular/common": ">=22.0.0",
+    "@angular/core": ">=22.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

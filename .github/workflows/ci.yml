@@ -70,6 +70,9 @@ jobs:
       # The Vue tests are a project of their own (packages/vue/vitest.config.ts), also in Chromium.
       - if: matrix.engine == 'chromium'
         run: npx --no vp test --project vue
+      # The Angular tests: their own Vitest project (the Angular compiler), also in Chromium.
+      - if: matrix.engine == 'chromium'
+        run: npx --no vp test --project angular
       # Firefox runs with a window inside a virtual display: headless it has no WebGL here.
       # Chromium's software WebGL takes a whole core per page: two workers starved each other's
       # frame-stepping tests past their timeouts, so Chromium runs one test at a time.

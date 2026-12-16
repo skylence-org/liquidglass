@@ -74,6 +74,8 @@ export default defineConfig({
       'packages/svelte/vitest.*.config.ts',
       // The Solid binding's own config: its JSX is compiled by Solid's compiler, not React's.
       'packages/solid/vite.config.ts',
+      // The Angular binding's own config: Analog compiles its components.
+      'packages/angular/vitest.config.ts',
     ],
   },
   pack: {
