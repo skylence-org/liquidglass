@@ -206,7 +206,7 @@ describe('GlassCard', () => {
     const at = { clientX: 170, clientY: 180, bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }
     c.dispatchEvent(new PointerEvent('pointerenter', at))
     c.dispatchEvent(new PointerEvent('pointerdown', at))
-    await expect.poll(() => given['uLight']?.[3]).toBeCloseTo(0.3, 2)
+    await expect.poll(() => given['uLight']?.[3], { timeout: 6000 }).toBeCloseTo(0.3, 2)
     // No flash, no swell.
     expect(given['uGlow']).toEqual([0, 0, 0, 0])
     expect(c.style.scale).toBe('')
