@@ -33,7 +33,7 @@ jobs:
       - name: The tag matches every package's version
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          for dir in packages/core packages/react packages/vue; do
+          for dir in packages/core packages/react packages/vue packages/svelte; do
             version=$(node -p "require('./$dir/package.json').version")
             if [ "$version" != "$tag" ]; then echo "$dir is $version, the tag is $tag"; exit 1; fi
           done
@@ -45,3 +45,4 @@ jobs:
       - run: npm publish --workspace packages/core
       - run: npm publish --workspace packages/react
       - run: npm publish --workspace packages/vue
+      - run: npm publish --workspace packages/svelte
