@@ -4,9 +4,8 @@
  * canvas. Each backdrop is uploaded once, and again only when it changes. Per glass, the parts of
  * it under the glass and around it are drawn into pictures, which the glass shader reads. Each
  * glass keeps its own, drawn again only when what they show changes: glass that is drawn again for
- * its light alone draws no picture. Where the browser draws WebGL2 into an OffscreenCanvas, the
- * glass is handed to its canvas as an ImageBitmap (a `bitmaprenderer` context), with no pixel
- * copied; elsewhere it is copied there with drawImage.
+ * its light alone draws no picture. Every glass is drawn into one surface (surface.ts) and copied
+ * from there to its canvas.
  */
 
 import { FRAGMENT } from './glass-shader.ts'
@@ -16,7 +15,7 @@ import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } fr
 import type { Box } from './mapping.ts'
 import { differs, made, makeTexture, upload, type Picture, type Pictures, type Uploaded } from './pictures.ts'
 import { BLIT } from './shaders.ts'
-import { fit, handOff, order, surfaceOf, type Pass, type Surface } from './surface.ts'
+import { fit, handOff, surfaceOf, type Pass, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
 
 /** What a glass can refract: an image or a canvas on the page. */
@@ -67,13 +66,12 @@ export class Renderer {
     this.#surface = surface
     this.#gl = gl
     this.#frost = new FrostPass(gl)
-    const { canvas } = surface
-    canvas.addEventListener('webglcontextlost', (event) => {
+    surface.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.#lost = true
       for (const listener of this.#listeners) listener(true)
     })
-    canvas.addEventListener('webglcontextrestored', () => {
+    surface.addEventListener('webglcontextrestored', () => {
       this.#lost = false
       this.#setup()
       for (const listener of this.#listeners) listener(false)
@@ -135,7 +133,7 @@ export class Renderer {
       }
     }
     if (this.#queued < 0) return this.#glassPass(target, job.look, back, around, width, height)
-    // Within a frame (open): drawn at its end, with the frame's other glass, by size.
+    // Within a frame (open): drawn at its end, with the frame's other glass.
     let pass = this.#passes[this.#queued]
     if (pass === undefined) this.#passes.push((pass = { target, look: null, back, around, width, height }))
     pass.target = target
@@ -150,17 +148,16 @@ export class Renderer {
 
   /**
    * A frame begins (frames.ts): from here until `flush`, each glass's pictures are drawn as it
-   * comes, and the glass itself waits to be drawn with the others, by size.
+   * comes, and the glass itself waits to be drawn with the others, after every picture.
    */
   open(): void {
     this.#queued = 0
   }
 
-  /** The frame's glass, drawn by size: the surface changes size once per size at most. */
+  /** The frame's glass, drawn one after another. */
   flush(): void {
     const count = Math.max(0, this.#queued)
     this.#queued = -1
-    order(this.#passes, count, this.#surface)
     for (let i = 0; i < count; i++) {
       const pass = this.#passes[i]
       if (pass === undefined || pass.target === null || pass.look === null) continue

@@ -95,10 +95,12 @@ function count(): void {
   wrap(globalThis.OffscreenCanvas?.prototype, 'transferToImageBitmap', counted('transferToImageBitmap'))
   wrap(globalThis.ImageBitmapRenderingContext?.prototype, 'transferFromImageBitmap', counted('transferFromImageBitmap'))
   // A canvas given a new size is given a new drawing buffer: counted once, whether its width, its
-  // height or both change (the width first, as the renderer and the browser set them).
+  // height or both change (the width first, as the renderer and the browser set them). The
+  // renderer's surface (an OffscreenCanvas, or a canvas not in the page) is counted apart.
   let widened: unknown = null
   const sized = (canvas: unknown, side: string, changed: boolean): void => {
-    if (changed && !(side === 'height' && widened === canvas)) add('canvas resizes')
+    const surface = !(canvas instanceof HTMLCanvasElement) || !canvas.isConnected
+    if (changed && !(side === 'height' && widened === canvas)) add(surface ? 'surface resizes' : 'canvas resizes')
     widened = side === 'width' && changed ? canvas : null
   }
   for (const proto of [HTMLCanvasElement.prototype, globalThis.OffscreenCanvas?.prototype]) {
@@ -133,6 +135,7 @@ const COUNTED = [
   'transferToImageBitmap',
   'transferFromImageBitmap',
   'canvas resizes',
+  'surface resizes',
 ]
 
 /** The frames counted since the last call, and nothing kept. */
@@ -219,8 +222,8 @@ function expectLittleWork(rest: Tally[], moving: Tally[]): void {
   const goingOn = moving.filter((f, i) => f['moving'] === 1 && moving[i - 1]?.['moving'] === 1)
   expect(goingOn.length).toBeGreaterThan(20)
   expect(sum(goingOn, 'around pictures')).toBe(0)
-  // Where the glass is handed to its canvas without a copy, nothing is copied.
-  if (sum(moving, 'transferToImageBitmap') > 0) expect(sum(moving, 'drawImage')).toBe(0)
+  // Each glass drawn is copied to its canvas once.
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
   // Only the uniforms that changed are set: far fewer than the glass shader's ~90 per pass.
   expect(sum(moving, 'uniform calls') / Math.max(1, sum(moving, 'drawArrays'))).toBeLessThan(30)
 }
@@ -242,8 +245,9 @@ test('twelve glasses of four sizes: the work of a frame at rest and under a hove
   const { rest, moving } = await measure(page, MIXED)
   await report(info, 'four sizes', rest, moving)
   expectLittleWork(rest, moving)
-  // A frame's glass is drawn by size: the canvas it is drawn in changes size once per size at most.
-  expect(Math.max(...moving.map((f) => f['canvas resizes'] ?? 0))).toBeLessThanOrEqual(SIZES.length)
+  // Glass of every size is drawn into one surface that only grows: once the first frame has sized
+  // it, it is never given a new drawing buffer again.
+  expect(sum(rest, 'surface resizes') + sum(moving, 'surface resizes')).toBe(0)
 })
 
 test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas and still draws', async ({
