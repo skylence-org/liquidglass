@@ -70,6 +70,8 @@ export default defineConfig({
       },
       // The Vue binding's browser tests, with a config of their own in the package.
       'packages/vue/vitest.config.ts',
+      // The Svelte package's component and server rendering tests: its own configs (they need the Svelte compiler).
+      'packages/svelte/vitest.*.config.ts',
     ],
   },
   pack: {

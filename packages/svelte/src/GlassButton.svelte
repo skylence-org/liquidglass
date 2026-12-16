@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { glass } from './glass.js'
+  import { untrack } from 'svelte'
+
+  import { glass, inlineStyle } from './glass.js'
   import type { GlassButtonProps } from './types.js'
 
   /**
@@ -29,8 +31,11 @@
     type = 'button',
     ref = $bindable(null),
     children,
+    style,
     ...rest
   }: GlassButtonProps = $props()
+  // The first style is the attribute, so the server renders it; later ones go through `inlineStyle`.
+  const firstStyle = untrack(() => style)
 </script>
 
 <button
@@ -39,8 +44,10 @@
   data-glass-size={size}
   data-glass-material={material === 'tinted' ? 'tinted' : undefined}
   {type}
+  style={firstStyle}
   {...rest}
   bind:this={ref}
+  {@attach inlineStyle(style)}
   {@attach glass({ refraction, bevel, tint, material, backdrop, live, interactive, pull, tier })}
 >
   {#if iconPosition === 'start'}{@render icon?.()}{/if}

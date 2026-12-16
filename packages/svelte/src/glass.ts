@@ -60,3 +60,22 @@ export const glassAction: Action<HTMLElement, GlassAttachmentOptions | undefined
     },
   }
 }
+
+/**
+ * The inline style, kept apart from what the glass writes on the element (its `--glass-refraction`,
+ * `translate` and `scale`). A `style` attribute that Svelte updates replaces the whole attribute,
+ * glass's properties with it; this sets and removes the declarations of the string one by one. The
+ * component renders the first value as the attribute, so the server markup has it too.
+ */
+export function inlineStyle(value: string | null | undefined): Attachment<HTMLElement> {
+  return (node) => {
+    const parsed = node.ownerDocument.createElement('div').style
+    parsed.cssText = value ?? ''
+    const names = [...parsed]
+    for (const name of names)
+      node.style.setProperty(name, parsed.getPropertyValue(name), parsed.getPropertyPriority(name))
+    return () => {
+      for (const name of names) node.style.removeProperty(name)
+    }
+  }
+}
