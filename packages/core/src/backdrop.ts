@@ -1,9 +1,9 @@
-import { acquire, canvasBox, glassCanvas, listen, naturalSize, place, regionsOf, release } from './canvas.ts'
+import { acquire, Around, canvasBox, glassCanvas, listen, naturalSize, place, regionsOf, release } from './canvas.ts'
 import { loopOf, type FrameLoop, type Ticker } from './frames.ts'
 import { interact, type Pressable } from './interaction.ts'
-import { roomFor, toneOf, type LookInput, type Pose } from './look.ts'
+import { roomFor, toneOf, type LookInput } from './look.ts'
 import { Motion } from './motion.ts'
-import { pressedPose, stepGlass } from './pose.ts'
+import { pressedPose, stepGlass, type Pose } from './pose.ts'
 import { Pull } from './pull.ts'
 import { observe, StyleCache, watchTheme } from './styles.ts'
 import { TintedColour } from './tinted.ts'
@@ -73,6 +73,7 @@ class BackdropGlass {
   /** The CSS translate and scale last written on the glass. */
   #moved = ''
   #scaled = ''
+  readonly #around = new Around()
 
   constructor(
     element: HTMLElement,
@@ -107,11 +108,10 @@ class BackdropGlass {
 
   /** Hears what changes the glass's frame. Returns what stops each. */
   #listen(): (() => void)[] {
-    const win = this.#win
     const offs = [
-      listen(win, 'resize', this.#resized, { passive: true }),
+      listen(this.#win, 'resize', this.#resized, { passive: true }),
       this.#watched.stop,
-      watchTheme(this.#element.ownerDocument, win, () => {
+      watchTheme(this.#element.ownerDocument, this.#win, () => {
         this.#styles.pageChanged()
         this.#schedule()
       }),
@@ -123,7 +123,7 @@ class BackdropGlass {
     // Tinted glass shows nothing of what lies behind it: a scroll changes nothing it draws.
     if (this.#source !== null) {
       offs.push(
-        listen(win, 'scroll', this.#schedule, { capture: true, passive: true }),
+        listen(this.#win, 'scroll', this.#schedule, { capture: true, passive: true }),
         listen(this.#source, 'load', this.#changed),
       )
     }
@@ -139,6 +139,7 @@ class BackdropGlass {
     for (const off of this.#offs) off()
     this.#transform('', '')
     delete this.#element.dataset['glassTone']
+    this.#renderer.forget(this.#canvas)
     this.#canvas.remove()
   }
 
@@ -194,7 +195,7 @@ class BackdropGlass {
       this.#renderer.invalidate(this.#source)
       this.#stale = true
     }
-    const { result, relit, recoloured } = this.#frame()
+    const { result, relit, recoloured } = this.#frame(moving && !live)
     if (result !== 'same') this.#show(result === 'drawn')
     this.#refused = result === 'tainted' || result === 'failed'
     // Glass that is not drawn (no backdrop yet, or one it cannot show) neither swells nor follows.
@@ -202,7 +203,7 @@ class BackdropGlass {
       this.#rest()
       return false
     }
-    return moving || fading || relit || recoloured || (live && result === 'drawn')
+    return moving || fading || relit || recoloured || this.#around.held || (live && result === 'drawn')
   }
 
   #show(drawn: boolean): void {
@@ -235,14 +236,13 @@ class BackdropGlass {
   }
 
   /** Measures the glass, works out its frame and draws it, unless it is the frame already shown. */
-  #frame(): Frame {
+  #frame(moving: boolean): Frame {
     const source = this.#source
     const natural = source === null ? null : naturalSize(source)
     // An image that has not arrived (or never will) has nothing to show yet.
     if (natural !== null && (natural.width <= 0 || natural.height <= 0)) {
       return { result: 'empty', relit: false, recoloured: false }
     }
-    const element = this.#element
     const { look, left, top, relit, recoloured } = this.#look()
     // Tinted glass it cannot paint (see tinted.ts) is not drawn.
     if (look === null) return { result: 'empty', relit, recoloured }
@@ -251,9 +251,9 @@ class BackdropGlass {
     if (natural !== null) {
       const regions = regionsOf(at, look, this.#styles, natural)
       if (regions === null) return { result: 'empty', relit, recoloured }
-      job = { ...regions, look }
+      job = { back: regions.back, around: this.#around.of(regions.around, look, moving), look }
     }
-    place(this.#canvas, element, roomFor(look), at, look.pose?.stretch)
+    place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
     const key = JSON.stringify(job)
     if (!this.#stale && key === this.#last) return { result: 'same', relit, recoloured }
     this.#stale = false

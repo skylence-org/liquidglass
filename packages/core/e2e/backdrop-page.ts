@@ -48,6 +48,18 @@ export async function mount(page: Page): Promise<void> {
       }
       return context
     } as typeof original
+    // The renderer draws into an OffscreenCanvas where it can (webgl.ts): its context counts too.
+    // It is applied with the canvas as `this` below.
+    // oxlint-disable-next-line typescript/unbound-method
+    const offscreen = OffscreenCanvas.prototype.getContext
+    OffscreenCanvas.prototype.getContext = function (this: OffscreenCanvas, ...args: Parameters<typeof offscreen>) {
+      const context = offscreen.apply(this, args)
+      if (args[0] === 'webgl2' && context !== null) {
+        w.contexts++
+        w.gl = context as WebGL2RenderingContext
+      }
+      return context
+    } as typeof offscreen
     // Counts uploads of a picture (an image or a canvas) to the GPU.
     w.uploads = 0
     // It is applied with the context as `this` below.
