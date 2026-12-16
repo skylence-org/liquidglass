@@ -11,7 +11,7 @@
  */
 
 import { pressOn, type Pressable } from './interaction.ts'
-import { drawnHalf, type Rgb, type Room } from './look.ts'
+import { CARD_ROOM, drawnHalf, type Rgb, type Room } from './look.ts'
 import { clamp, HOVER_GROW, lerp, LIGHT, maxScale, PRESS_SCALE, smooth, tuneOf, type Motion } from './motion.ts'
 import { mostStretch, type Pulled } from './pull.ts'
 
@@ -204,7 +204,26 @@ export function pressedPose(
   surface: Rgb,
 ): { pose: Pose; relit: boolean } {
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  if (glass.surface === true) return surfacePose(glass.motion, box, surface, pressOn(glass, centre))
   const toCursor = { dx: cursor.x - centre.x, dy: cursor.y - centre.y, mix: cursor.mix }
   const shape = { width: box.width, height: box.height, surface, stretch: glass.pull?.stretch }
   return framePose(glass.motion, shape, toCursor, pressOn(glass, centre))
+}
+
+/**
+ * A surface (card glass) on one frame, as Liquid Glass UI's engine draws one: it neither swells
+ * nor flashes, and its rim does not lean to the mouse. It takes the light under a press alone
+ * (LIGHT), from the point of it the held pointer came onto (`press`, from its centre on screen).
+ */
+function surfacePose(
+  motion: Motion,
+  box: { width: number; height: number },
+  surface: Rgb,
+  press: { dx: number; dy: number } | null,
+): { pose: Pose; relit: boolean } {
+  const half: [number, number] = [box.width / 2, box.height / 2]
+  const relit = press !== null && !motion.light.press && Math.abs(press.dx) <= half[0] && Math.abs(press.dy) <= half[1]
+  if (relit) motion.lightAt(press.dx, press.dy)
+  const light = lightOf(motion, Math.max(half[0], half[1]), surface)
+  return { pose: { half, press: 0, room: CARD_ROOM, light, lightDir: [0, -1], lightMix: 0 }, relit }
 }

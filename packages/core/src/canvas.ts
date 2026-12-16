@@ -3,11 +3,30 @@
  * page, where it lies around the glass, and what it shows of the backdrop.
  */
 
+import type { CardGlass } from './card.ts'
 import { loopOf } from './frames.ts'
 import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room } from './look.ts'
 import { textureWindow, type Box, type Size } from './mapping.ts'
 import type { StyleCache } from './styles.ts'
 import { Renderer, type BackdropSource, type Region } from './webgl.ts'
+
+/** What the webgl2 tier of one glass is given (backdrop.ts, attachBackdrop). */
+export type BackdropOptions = {
+  /** How far the very edge reads into the glass, in CSS px; undefined: the kit's own. */
+  refraction: number | undefined
+  /** How much of the glass's own colour covers what it shows; undefined: the kit's own. */
+  tint: number | undefined
+  /** Upload and redraw on every frame, for a canvas that changes. */
+  live: boolean
+  /** Swell under a hover and a press, and light up under a press (motion.ts). */
+  interactive: boolean
+  /** With `interactive`: follow a pointer that holds the glass, stretched (pull.ts). */
+  pull: boolean
+  /** Card glass (card.ts); null: button glass. */
+  card: CardGlass | null
+  /** Told whether the glass shows the backdrop, whenever that changes. */
+  onDrawn(drawn: boolean): void
+}
 
 /**
  * The longest a picture of the surroundings is kept while the glass moves, in ms (the engine's

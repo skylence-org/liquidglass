@@ -12,7 +12,7 @@
  * centre of the glass in the focused element. The press also holds the innermost glass under it
  * that can be pulled (pull.ts), which is then pressed and follows that pointer over the whole page
  * until it is up (not under reduced motion). The mouse anywhere over the page brings the cursor
- * light in.
+ * light in. A surface (card glass) takes the light under a press alone.
  */
 
 import type { FrameLoop } from './frames.ts'
@@ -29,6 +29,8 @@ export type Pressable = {
   pull: Pull | null
   wake: () => void
   hovered?: () => void
+  /** A surface (card glass): it takes the light under a press, and answers nothing else. */
+  surface?: boolean
 }
 
 /** Glass that a hover or a press leaves alone. */
@@ -48,7 +50,7 @@ export function interact(glass: Pressable, loop: FrameLoop): () => void {
   }
   const input = page
   input.glasses.add(glass)
-  const stop = listenGlass(glass)
+  const stop = glass.surface === true ? (): void => {} : listenGlass(glass)
   return () => {
     stop()
     input.glasses.delete(glass)
@@ -195,7 +197,7 @@ class PageInput {
     }
     const x = event.clientX - (rect.left + rect.width / 2)
     const y = event.clientY - (rect.top + rect.height / 2)
-    hit.motion.flashAt(x, y, box, event.pointerId)
+    if (hit.surface !== true) hit.motion.flashAt(x, y, box, event.pointerId)
     hit.wake()
   }
 
@@ -236,8 +238,8 @@ class PageInput {
     }
     if (event.repeat) return
     const focused = this.#doc.activeElement
-    for (const { element, motion } of this.glasses) {
-      if (focused === null || !focused.contains(element) || element.matches(UNLIT)) {
+    for (const { element, motion, surface } of this.glasses) {
+      if (surface === true || focused === null || !focused.contains(element) || element.matches(UNLIT)) {
         motion.light.key = false
         continue
       }

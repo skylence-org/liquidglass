@@ -259,3 +259,41 @@ test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas a
   expect(sum(moving, 'glass passes')).toBeGreaterThan(0)
   expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
 })
+
+/** Six cards of Liquid Glass UI's default look, 200 × 200 with 28 px corners, three across and two down. */
+const CARDS: Record<string, [number, number, number, number, string]> = Object.fromEntries(
+  Array.from({ length: 6 }, (_, i) => [
+    `c${i}`,
+    [10 + (i % 3) * 210, 10 + Math.floor(i / 3) * 210, 200, 200, 'border-radius:28px'],
+  ]),
+)
+
+test('six cards: no work at all at rest, and a press lights the card under it alone', async ({ page }, info) => {
+  await page.addInitScript(count)
+  await mount(page, CARDS)
+  await glass(page, Object.keys(CARDS), { kind: 'card' })
+  await run(page, 500)
+  await take(page)
+  await run(page, 1000)
+  const rest = await take(page)
+  // Over c1, then held down: a card does not swell under a hover, and takes the light under a press.
+  await page.mouse.move(320, 110)
+  await run(page, 320)
+  await page.mouse.down()
+  await run(page, 320)
+  const moving = await take(page)
+  await page.mouse.up()
+  await page.mouse.move(700, 560)
+  await run(page, 1000)
+  await report(info, 'six cards', rest, moving)
+  // At rest: not a call of any kind, and no frame asked for.
+  expect(rest.length).toBe(0)
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  // Under the press only c1 is drawn again, from the pictures it has: one glass handed to its canvas
+  // a frame at most, in one pass, or two where its frost has a pass of its own (WebKit's 2 device px
+  // per CSS px).
+  expect(sum(moving, 'glass passes')).toBeGreaterThan(0)
+  expect(Math.max(...moving.map((f) => (f['transferToImageBitmap'] ?? 0) + (f['drawImage'] ?? 0)))).toBe(1)
+  expect(Math.max(...moving.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(2)
+  expect(sum(moving, 'back pictures') + sum(moving, 'around pictures') + sum(moving, 'texImage2D')).toBe(0)
+})

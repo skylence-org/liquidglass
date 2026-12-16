@@ -40,7 +40,12 @@ export function tintedOf(paint: Paint, surface: Rgb): { color: Rgb; border: Rgb 
  * surface at the rim, and a 1 px line inside it where it has a border; nothing bent, blurred or
  * frosted.
  */
-export function putTinted({ color, border }: { color: Rgb; border: Rgb | null }, unit: number, put: Put): void {
+export function putTinted(
+  { color, border }: { color: Rgb; border: Rgb | null },
+  unit: number,
+  put: Put,
+  saturation = 1,
+): void {
   const line = border ?? color
   put('uTextured', 0)
   put('uRefract', 0)
@@ -53,7 +58,7 @@ export function putTinted({ color, border }: { color: Rgb; border: Rgb | null },
   put('uBorder', line[0], line[1], line[2])
   put('uBorderWidth', border === null ? 0 : 1 / unit)
   put('uOutline', color[0], color[1], color[2], 0)
-  put('uBlobLook', color[0], color[1], color[2], 1)
+  put('uBlobLook', color[0], color[1], color[2], saturation)
 }
 
 /** The colour of one tinted glass, and its cross-fade from the colour it had before. */

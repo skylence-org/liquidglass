@@ -10,9 +10,11 @@
  */
 
 import { FRAGMENT } from './glass-shader.ts'
+import { backSkipOf } from './card-look.ts'
+import { FrostPass } from './frost.ts'
 import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } from './look.ts'
 import type { Box } from './mapping.ts'
-import { differs, made, makeTexture, type Picture, type Pictures } from './pictures.ts'
+import { differs, made, makeTexture, upload, type Picture, type Pictures, type Uploaded } from './pictures.ts'
 import { BLIT } from './shaders.ts'
 import { fit, handOff, order, surfaceOf, type Pass, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
@@ -25,15 +27,13 @@ export type Region = { window: Box; visible: Box; width: number; height: number 
 
 /**
  * One glass's frame: what lies under its canvas, what surrounds it, and its look. Tinted glass
- * shows neither (its look says so), and has neither.
+ * shows neither (its look says so), and has neither; card glass mirrors nothing, and has no
+ * picture of its surroundings.
  */
 export type RenderJob = { back?: Region | undefined; around?: Region | undefined; look: LookInput }
 
 /** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). */
 export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
-
-/** A backdrop on the GPU; `version` counts its uploads. */
-type Uploaded = { texture: WebGLTexture; fresh: boolean; version: number }
 
 export class Renderer {
   readonly #surface: Surface
@@ -47,6 +47,10 @@ export class Renderer {
   #glass: Program | null = null
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
+  readonly #frost: FrostPass
+  readonly #draw = (framebuffer: WebGLFramebuffer | null, width: number, height: number): void => {
+    this.#pass(framebuffer, width, height)
+  }
   #pictures = new WeakMap<HTMLCanvasElement, Pictures>()
   #current: WebGLProgram | null = null
   #sources = new WeakMap<BackdropSource, Uploaded>()
@@ -62,6 +66,7 @@ export class Renderer {
   private constructor(surface: Surface, gl: WebGL2RenderingContext) {
     this.#surface = surface
     this.#gl = gl
+    this.#frost = new FrostPass(gl)
     const { canvas } = surface
     canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
@@ -102,25 +107,32 @@ export class Renderer {
     this.#gl.bindVertexArray(this.#quad)
     let back = this.#blank
     let around = this.#blank
-    if (source !== null && job.back !== undefined && job.around !== undefined) {
-      const uploaded = this.#upload(source)
+    if (source !== null && job.back !== undefined) {
+      const uploaded = upload(this.#gl, this.#sources, source)
       if (typeof uploaded === 'string') return uploaded
       let kept = this.#pictures.get(target)
       if (kept === undefined) this.#pictures.set(target, (kept = { back: null, around: null }))
-      const { around: region } = job
-      kept.back = this.#picture(kept.back, uploaded, job.back, width, height, job.look.dpr)
-      const aw = Math.round(region.width * AROUND_SCALE)
-      kept.around = this.#picture(
-        kept.around,
-        uploaded,
-        region,
-        aw,
-        Math.round(region.height * AROUND_SCALE),
-        AROUND_SCALE,
-      )
-      if (kept.back === null || kept.around === null) return 'failed'
+      // Glass frosted all over reads its backdrop that many halvings smaller (BACK_SKIP).
+      const skip = 2 ** backSkipOf(job.look)
+      const [bw, bh] =
+        skip === 1 ? [width, height] : [Math.max(2, Math.ceil(width / skip)), Math.max(2, Math.ceil(height / skip))]
+      kept.back = this.#picture(kept.back, uploaded, job.back, bw, bh, job.look.dpr / skip)
+      if (kept.back === null) return 'failed'
       back = kept.back.texture
-      around = kept.around.texture
+      const { around: region } = job
+      if (region !== undefined) {
+        const aw = Math.round(region.width * AROUND_SCALE)
+        kept.around = this.#picture(
+          kept.around,
+          uploaded,
+          region,
+          aw,
+          Math.round(region.height * AROUND_SCALE),
+          AROUND_SCALE,
+        )
+        if (kept.around === null) return 'failed'
+        around = kept.around.texture
+      }
     }
     if (this.#queued < 0) return this.#glassPass(target, job.look, back, around, width, height)
     // Within a frame (open): drawn at its end, with the frame's other glass, by size.
@@ -175,7 +187,8 @@ export class Renderer {
     if (back !== null) this.#bind(0, back)
     if (this.#blank !== null) this.#bind(1, this.#blank)
     if (around !== null) this.#bind(2, around)
-    if (this.#blank !== null) this.#bind(3, this.#blank)
+    const frost = this.#blank === null ? null : this.#frost.draw(look, glass, width, height, this.#blank, this.#draw)
+    if (frost !== null) this.#bind(3, frost)
     this.#pass(null, width, height)
     return handOff(this.#surface, target, width, height)
   }
@@ -205,6 +218,7 @@ export class Renderer {
     this.#pictures = new WeakMap()
     this.#current = null
     this.#sources = new WeakMap()
+    this.#frost.reset()
     this.#blank = makeTexture(gl, false)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
     this.#quad = gl.createVertexArray()
@@ -213,30 +227,6 @@ export class Renderer {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-  }
-
-  /** The backdrop's texture, uploaded if it is new or has changed. */
-  #upload(source: BackdropSource): Uploaded | 'tainted' | 'failed' {
-    const gl = this.#gl
-    let uploaded = this.#sources.get(source)
-    if (uploaded?.fresh === true) return uploaded
-    if (uploaded === undefined) {
-      const created = makeTexture(gl, true)
-      if (created === null) return 'failed'
-      uploaded = { texture: created, fresh: false, version: 0 }
-      this.#sources.set(source, uploaded)
-    }
-    gl.bindTexture(gl.TEXTURE_2D, uploaded.texture)
-    try {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
-    } catch {
-      return 'tainted'
-    }
-    if (gl.getError() !== gl.NO_ERROR) return 'failed'
-    gl.generateMipmap(gl.TEXTURE_2D)
-    uploaded.fresh = true
-    uploaded.version++
-    return uploaded
   }
 
   /**

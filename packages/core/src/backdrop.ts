@@ -1,4 +1,15 @@
-import { acquire, Around, canvasBox, glassCanvas, listen, naturalSize, place, regionsOf, release } from './canvas.ts'
+import {
+  acquire,
+  Around,
+  canvasBox,
+  glassCanvas,
+  listen,
+  naturalSize,
+  place,
+  regionsOf,
+  release,
+  type BackdropOptions,
+} from './canvas.ts'
 import { loopOf, type FrameLoop, type Ticker } from './frames.ts'
 import { interact, type Pressable } from './interaction.ts'
 import { roomFor, toneOf, type LookInput } from './look.ts'
@@ -8,21 +19,6 @@ import { Pull } from './pull.ts'
 import { observe, StyleCache, watchTheme } from './styles.ts'
 import { TintedColour } from './tinted.ts'
 import type { BackdropSource, Renderer, RenderJob, RenderResult } from './webgl.ts'
-
-export type BackdropOptions = {
-  /** How far the very edge reads into the glass, in CSS px; undefined: the kit's own. */
-  refraction: number | undefined
-  /** How much of the glass's own colour covers what it shows; undefined: the kit's own. */
-  tint: number | undefined
-  /** Upload and redraw on every frame, for a canvas that changes. */
-  live: boolean
-  /** Swell under a hover and a press, and light up under a press (motion.ts). */
-  interactive: boolean
-  /** With `interactive`: follow a pointer that holds the glass, stretched (pull.ts). */
-  pull: boolean
-  /** Told whether the glass shows the backdrop, whenever that changes. */
-  onDrawn(drawn: boolean): void
-}
 
 type Frame = { result: RenderResult | 'empty' | 'same'; relit: boolean; recoloured: boolean }
 
@@ -97,6 +93,7 @@ class BackdropGlass {
           motion: new Motion(),
           pull: options.pull ? new Pull() : null,
           wake: this.#wake,
+          surface: options.card !== null,
           // A hover may bring tinted glass a colour of its own.
           ...(source === null ? { hovered: this.#repainted } : {}),
         }
@@ -129,7 +126,7 @@ class BackdropGlass {
     }
     if (this.#pressable !== null) {
       offs.push(interact(this.#pressable, this.#loop))
-      this.#loop.lean(this.#tick)
+      if (this.#options.card === null) this.#loop.lean(this.#tick)
     }
     return offs
   }
@@ -251,7 +248,8 @@ class BackdropGlass {
     if (natural !== null) {
       const regions = regionsOf(at, look, this.#styles, natural)
       if (regions === null) return { result: 'empty', relit, recoloured }
-      job = { back: regions.back, around: this.#around.of(regions.around, look, moving), look }
+      const around = look.card === undefined ? this.#around.of(regions.around, look, moving) : undefined
+      job = { back: regions.back, around, look }
     }
     place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
     const key = JSON.stringify(job)
@@ -277,8 +275,9 @@ class BackdropGlass {
     const surface = this.#styles.surface()
     let tinted: LookInput['tinted']
     let recoloured = false
+    const card = this.#options.card?.of(surface, this.#win)
     if (this.#tinted === null) {
-      const tone = toneOf(surface)
+      const tone = card?.tone ?? toneOf(surface)
       if (element.dataset['glassTone'] !== tone) element.dataset['glassTone'] = tone
     } else ({ tinted, recoloured } = this.#tinted.frame(this.#styles, surface, this.#watched.quiet))
     const rect = element.getBoundingClientRect()
@@ -294,7 +293,8 @@ class BackdropGlass {
     if (this.#tinted?.unpaintable === true) return { look: null, left, top, relit, recoloured }
     const { refraction, tint } = this.#options
     const radius = this.#styles.radius(width, height)
-    const look = { width, height, dpr: this.#win.devicePixelRatio, radius, surface, refraction, tint, tinted, pose }
+    const dpr = this.#win.devicePixelRatio
+    const look = { width, height, dpr, radius, surface, refraction, tint, tinted, pose, card: card?.card }
     return { look, left, top, relit, recoloured }
   }
 }

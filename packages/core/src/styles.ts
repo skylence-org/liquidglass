@@ -231,7 +231,7 @@ function resolve(value: string, doc: Document): Rgb | null {
  * A computed colour as sRGB and alpha, 0 to 1. Any CSS colour (oklch, color(), lab…) is painted
  * into a 1 × 1 canvas and read back, as Liquid Glass UI does.
  */
-function resolveRgba(value: string, doc: Document): Rgba {
+export function resolveRgba(value: string, doc: Document): Rgba {
   const known = resolved.get(value)
   if (known !== undefined) return known
   let probe = probes.get(doc)

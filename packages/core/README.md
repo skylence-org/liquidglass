@@ -17,6 +17,9 @@ glass.destroy()
 // Swells under the mouse and lights up under a press, as Liquid Glass UI's buttons do.
 createGlass(button, { backdrop: heroImage, interactive: true })
 
+// A card, as Liquid Glass UI's GlassCard: a frosted face, the rim pulling the backdrop in.
+createGlass(card, { backdrop: heroImage, kind: 'card' })
+
 // Glass in the button's own background colour, needing no backdrop; held and dragged, it follows
 // the pointer a little way, stretches along the pull and swings back.
 createGlass(saveButton, { material: 'tinted', interactive: true, pull: true })

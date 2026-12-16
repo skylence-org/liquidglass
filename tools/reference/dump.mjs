@@ -1,8 +1,13 @@
 import { chromium } from 'playwright'
 import { writeFileSync } from 'node:fs'
-const [url, out, dpr = '1'] = process.argv.slice(2)
+// node dump.mjs <url> <out.json> [dpr] [light|dark]
+const [url, out, dpr = '1', scheme = 'light'] = process.argv.slice(2)
 const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: Number(dpr) })
+const page = await browser.newPage({
+  viewport: { width: 800, height: 600 },
+  deviceScaleFactor: Number(dpr),
+  colorScheme: scheme,
+})
 await page.addInitScript(() => {
   const names = new WeakMap()
   const values = {}

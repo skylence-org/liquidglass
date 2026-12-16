@@ -35,6 +35,7 @@ async function difference(
   p: Page,
   reference: string,
   box: readonly [number, number, number, number],
+  dpr = 1,
 ): Promise<{ max: number; mean: number }> {
   await p.waitForFunction(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTier'] === 'webgl2')
   const shot = await p.screenshot({ clip: { x: 0, y: 0, width: 420, height: 420 } })
@@ -67,7 +68,7 @@ async function difference(
       }
       return { max, mean: sum / count }
     },
-    [[...shot], [...expected], box] as const,
+    [[...shot], [...expected], [box[0] * dpr, box[1] * dpr, box[2] * dpr, box[3] * dpr]] as const,
   )
 }
 
@@ -164,5 +165,84 @@ for (const [name, tinted, most] of [
     console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
     expect(mean).toBeLessThan(0.2)
     expect(max).toBeLessThanOrEqual(most)
+  })
+}
+
+/**
+ * The scene and a 200 × 200 card of glass at 100, 100, laid out as on the harness's `/` (at 2 device
+ * px per CSS px Chromium draws the card's blurred CSS shadow up to 2 levels apart on a page laid out
+ * otherwise). `tinted`: its background colour, tinted glass.
+ */
+const cardPage = (
+  background: string,
+  tinted?: string,
+): string => `<!doctype html><html style="background:${background}"><head>
+<link rel="stylesheet" href="/glass.css"></head><body style="margin:0;background:${background}">
+<canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
+<div style="position:relative;width:400px;height:400px"><div style="position:absolute;left:100px;top:100px">
+<div id="glass" data-glass data-glass-card style="width:200px;height:200px${tinted === undefined ? '' : `;background:${tinted}`}"></div>
+</div></div>
+<script type="module">
+  import { createGlass } from '/core.mjs'
+  // The scene as sharp as the page: one pixel of it for every device pixel.
+  const scene = document.getElementById('scene')
+  scene.width = scene.height = 400 * devicePixelRatio
+  const ctx = scene.getContext('2d')
+  ctx.scale(devicePixelRatio, devicePixelRatio)
+  for (const [x, y, c] of [[0, 0, '#ff0000'], [200, 0, '#00ff00'], [0, 200, '#0000ff'], [200, 200, '#ffff00']]) {
+    ctx.fillStyle = c
+    ctx.fillRect(x, y, 200, 200)
+  }
+  createGlass(document.getElementById('glass'), {
+    kind: 'card',
+    ${tinted === undefined ? "backdrop: document.getElementById('scene')" : "material: 'tinted'"},
+  })
+</script></body></html>`
+
+for (const [name, background, colorScheme, dpr, tinted] of [
+  ['card-light.png', '#ffffff', 'light', 1, undefined],
+  ['card-dark.png', '#1c1c1e', 'dark', 1, undefined],
+  ['card-light@2x.png', '#ffffff', 'light', 2, undefined],
+  ['card-dark@2x.png', '#1c1c1e', 'dark', 2, undefined],
+  ['card-tinted-light.png', '#ffffff', 'light', 1, '#3b82f6'],
+  ['card-tinted-dark.png', '#1c1c1e', 'dark', 1, '#3b82f6'],
+] as const) {
+  test(`card glass looks as Liquid Glass UI's does: ${name}`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+    // At 2 device px per CSS px the card frosts in two passes, from a picture of the scene half the size.
+    const context = await browser.newContext({
+      viewport: { width: 800, height: 600 },
+      deviceScaleFactor: dpr,
+      colorScheme,
+    })
+    const p = await context.newPage()
+    await open(p, cardPage(background, tinted))
+    // The whole picture: the card, its canvas's room and its CSS shadow.
+    const { max, mean } = await difference(p, name, [0, 0, 420, 420], dpr)
+    await context.close()
+    console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
+    expect(mean).toBeLessThan(0.2)
+    expect(max).toBeLessThanOrEqual(1)
+  })
+}
+
+for (const [name, background] of [
+  ['card-pressed.png', '#ffffff'],
+  ['card-pressed-dark.png', '#1c1c1e'],
+] as const) {
+  test(`pressed card glass looks as Liquid Glass UI's does: ${name}`, async ({ page: p, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+    // A card is a surface: under a press it takes the light alone, where the press landed (taken
+    // with tools/reference/clockshot.mjs, PAGE= PRESS=170,180 press). It neither swells nor flashes.
+    await stopped(p, cardPage(background))
+    await p.mouse.move(170, 180)
+    await p.clock.runFor(1500)
+    await p.mouse.down()
+    await p.clock.runFor(2500)
+    const { max, mean } = await difference(p, name, [0, 0, 420, 420])
+    await p.mouse.up()
+    console.log(`${name}: mean ${mean.toFixed(3)}, max ${max}`)
+    expect(mean).toBeLessThan(0.2)
+    expect(max).toBeLessThanOrEqual(1)
   })
 }
