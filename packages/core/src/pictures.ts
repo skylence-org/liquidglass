@@ -1,6 +1,6 @@
 /** The pictures of the backdrop that the glass shader reads (webgl.ts), and their textures. */
 
-import type { Region } from './webgl.ts'
+import type { BackdropSource, Region } from './webgl.ts'
 
 /** A picture of a part of the backdrop, and what it shows: the upload, its scale and the region. */
 export type Picture = {
@@ -14,9 +14,9 @@ export type Picture = {
 /** One glass's pictures: of what lies under it, and of what surrounds it. */
 export type Pictures = { back: Picture | null; around: Picture | null }
 
-/** A new picture, with no storage yet. */
-export function made(gl: WebGL2RenderingContext): Picture | null {
-  const texture = makeTexture(gl, true)
+/** A new picture, with no storage yet (mipmapped unless said otherwise). */
+export function made(gl: WebGL2RenderingContext, mipmapped = true): Picture | null {
+  const texture = makeTexture(gl, mipmapped)
   const framebuffer = gl.createFramebuffer()
   if (texture === null || framebuffer === null) return null
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
@@ -75,4 +75,34 @@ export function makeTexture(gl: WebGL2RenderingContext, mipmapped: boolean): Web
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmapped ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
   return t
+}
+
+/** A backdrop on the GPU; `version` counts its uploads. */
+export type Uploaded = { texture: WebGLTexture; fresh: boolean; version: number }
+
+/** The backdrop's texture (kept in `sources`), uploaded if it is new or has changed. */
+export function upload(
+  gl: WebGL2RenderingContext,
+  sources: WeakMap<BackdropSource, Uploaded>,
+  source: BackdropSource,
+): Uploaded | 'tainted' | 'failed' {
+  let uploaded = sources.get(source)
+  if (uploaded?.fresh === true) return uploaded
+  if (uploaded === undefined) {
+    const created = makeTexture(gl, true)
+    if (created === null) return 'failed'
+    uploaded = { texture: created, fresh: false, version: 0 }
+    sources.set(source, uploaded)
+  }
+  gl.bindTexture(gl.TEXTURE_2D, uploaded.texture)
+  try {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+  } catch {
+    return 'tainted'
+  }
+  if (gl.getError() !== gl.NO_ERROR) return 'failed'
+  gl.generateMipmap(gl.TEXTURE_2D)
+  uploaded.fresh = true
+  uploaded.version++
+  return uploaded
 }

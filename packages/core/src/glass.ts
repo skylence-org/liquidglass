@@ -1,4 +1,5 @@
 import { attachBackdrop } from './backdrop.ts'
+import { CardGlass, type GlassOptics } from './card.ts'
 import { drawsSvgBackdrop, RimFilter, shapeOf } from './svg.ts'
 import { PLAIN_QUERY, type GlassTier } from './tier.ts'
 import type { BackdropSource } from './webgl.ts'
@@ -17,9 +18,24 @@ export type GlassOptions = {
   bevel?: number
   /**
    * On the webgl2 tier, how much of the glass's own colour (white on a light page, black on a dark
-   * one) covers what it shows: 0 is clear glass, 1 opaque. Default 0.6, as Liquid Glass UI's.
+   * one) covers what it shows: 0 is clear glass, 1 opaque. Default 0.6, as Liquid Glass UI's; on
+   * card glass 0.85 on a light page and 0.62 on a dark one (yours applies to both).
    */
   tint?: number
+  /**
+   * What the glass is: `button` (the default), Liquid Glass UI's button glass, or `card`, its
+   * card glass (GlassCard): the rim pulls the backdrop towards the centre, then a frost of `blur`
+   * px, 1.5 times as saturated, under an 85% white tint (62% of rgb(40 40 40) on a dark page, with
+   * a white line just inside its rim), and no rim light or drop shadow of its own: give the element
+   * `data-glass-card` for the card's CSS look and shadow. A card is a surface: it takes the light
+   * under a press, as theirs does, and nothing else (`interactive`, `pull`, `refraction` and
+   * `bevel` do not apply to it).
+   */
+  kind?: GlassKind
+  /** Card glass: its frost in CSS px, as CSS `blur()`. Default 3; 0 shows the backdrop sharp. */
+  blur?: number
+  /** Card glass: fine-tuning of its glass (lines, frost, bend, saturation), merged over its own. */
+  optics?: GlassOptics
   /**
    * The glass's material, as Liquid Glass UI's: `clear` (the default) bends and tints the backdrop.
    * `tinted` is glass in the element's own CSS background colour (your class or style colours it,
@@ -62,6 +78,9 @@ export type GlassOptions = {
   /** The highest tier to use. Default webgl2 (with a backdrop, or tinted), else svg. */
   tier?: GlassTier
 }
+
+/** What the glass is: see `GlassOptions.kind`. */
+export type GlassKind = 'button' | 'card'
 
 /** What the glass is made of: see `GlassOptions.material`. */
 export type GlassMaterial = 'clear' | 'tinted'
@@ -160,12 +179,14 @@ class GlassView implements Glass {
     const tinted = this.#settings.material === 'tinted'
     const wanted = (tinted || backdrop !== undefined) && this.#plain?.matches !== true && this.#allows('webgl2')
     if (wanted && this.#backdrop === null) {
+      const card = this.#settings.kind === 'card'
       this.#backdrop = attachBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
         refraction: this.#settings.ownRefraction,
         tint: this.#settings.tint,
         live: this.#settings.live === true,
-        interactive: this.#settings.interactive === true,
-        pull: this.#settings.pull === true,
+        interactive: !card && this.#settings.interactive === true,
+        pull: !card && this.#settings.pull === true,
+        card: card ? new CardGlass(this.#settings.optics, this.#settings.tint, this.#settings.blur) : null,
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()

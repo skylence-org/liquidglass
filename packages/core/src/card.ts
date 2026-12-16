@@ -16,7 +16,7 @@
 
 import type { CardLook, Line } from './card-look.ts'
 import type { Rgb } from './look.ts'
-import type { Rgba } from './styles.ts'
+import { resolveRgba, type Rgba } from './styles.ts'
 
 /**
  * Fine-tuning of card glass, as Liquid Glass UI's GlassOptics where it applies to a card: merged
@@ -155,4 +155,36 @@ export function cardOf(
 
 function lineOf(colour: Rgba, alpha: number, width: number): Line {
   return { color: [colour[0], colour[1], colour[2]], alpha: clamp(alpha * colour[3]), width }
+}
+
+/** Card glass as `cardOf` works it out: its look, its tint's cover and its tone. */
+export type Card = ReturnType<typeof cardOf>
+
+/**
+ * The card glass of one element (createGlass's `kind: 'card'`): worked out again only when the
+ * colour it sits on or the window's size has changed.
+ */
+export class CardGlass {
+  readonly #optics: GlassOptics
+  readonly #tint: number | undefined
+  readonly #blur: number | undefined
+  #kept: { surface: Rgb; width: number; height: number; card: Card } | null = null
+
+  constructor(optics: GlassOptics | undefined, tint: number | undefined, blur: number | undefined) {
+    this.#optics = cardOptics(optics, tint)
+    this.#tint = tint
+    this.#blur = blur
+  }
+
+  /** The card on this surface (the style cache's, kept until it is read again), in this window. */
+  of(surface: Rgb, win: Window): Card {
+    const width = win.innerWidth
+    const height = win.innerHeight
+    const kept = this.#kept
+    if (kept?.surface === surface && kept.width === width && kept.height === height) return kept.card
+    const resolve = (colour: string): Rgba => resolveRgba(colour, win.document)
+    const card = cardOf(this.#optics, this.#tint, this.#blur, surface, [width, height], resolve)
+    this.#kept = { surface, width, height, card }
+    return card
+  }
 }

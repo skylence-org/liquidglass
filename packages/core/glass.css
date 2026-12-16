@@ -262,6 +262,84 @@
     color: #fff;
   }
 
+  /*
+   * Card: glass that holds content, as Liquid Glass UI's GlassCard renders it:
+   * `<div data-glass data-glass-card>`, with createGlass's `kind: 'card'`. 28 px corners (yours
+   * win), a 1 px clear border (white at 45% in the dark) and, until the webgl2 tier draws or where it
+   * cannot, the card's tint and frost in CSS: white at --glass-card-tint (rgb(40 40 40) at
+   * --glass-card-tint-dark in the dark) over a --glass-card-blur frost, 1.5 times as saturated. Its
+   * drop shadow, two soft layers under the card (--glass-card-shadow), is CSS on every tier: the
+   * glass casts none. It is cast by a layer under the glass that fills the card inside its border,
+   * as theirs is, so it reads the same at every card size.
+   */
+  :where([data-glass-card]) {
+    --glass-radius: 28px;
+    --glass-card-tint: 85%;
+    --glass-card-tint-dark: 62%;
+    --glass-card-blur: 3px;
+    --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+    --glass-blur: var(--glass-card-blur);
+    --glass-saturate: 150%;
+    --glass-rim: transparent;
+    --glass-edge: transparent;
+    --glass-shadow: none;
+    --glass-card-shadow: 0 16.5px 36px rgb(0 0 0 / 0.08), 0 26.4px 55.9px rgb(0 0 0 / 0.08);
+
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    color: oklch(20.5% 0 0);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-card]) {
+      --glass-clear: rgb(40 40 40 / var(--glass-card-tint-dark));
+      border-color: rgb(255 255 255 / 0.45);
+      color: #fff;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-card]) {
+    --glass-clear: rgb(40 40 40 / var(--glass-card-tint-dark));
+    border-color: rgb(255 255 255 / 0.45);
+    color: #fff;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-card]) {
+    --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+    border-color: transparent;
+    color: oklch(20.5% 0 0);
+  }
+
+  /* A tinted card is your own fill alone until the glass draws: no border, frost or tint of its own. */
+  :where([data-glass-card][data-glass-material='tinted']) {
+    border-width: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :where([data-glass-card])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    box-shadow: var(--glass-card-shadow);
+    pointer-events: none;
+  }
+
+  /* Drawn, the glass is the card's whole look but its shadow, and the text follows its tone. */
+  :where([data-glass-card][data-glass-tier='webgl2']) {
+    border-color: transparent;
+  }
+
+  :where([data-glass-card][data-glass-tone='light']) {
+    color: oklch(20.5% 0 0);
+  }
+
+  :where([data-glass-card][data-glass-tone='dark']) {
+    color: #fff;
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {
