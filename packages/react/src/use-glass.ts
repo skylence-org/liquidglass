@@ -1,4 +1,4 @@
-import { createGlass, type BackdropSource, type GlassOptions } from '@skylence-ai/liquidglass'
+import { createGlass, type BackdropSource, type GlassOptics, type GlassOptions } from '@skylence-ai/liquidglass'
 import { useCallback, useEffect, type Ref, type RefCallback, type RefObject } from 'react'
 
 /** What `useGlass` takes: `createGlass`'s options, with the backdrop also as a ref. */
@@ -23,7 +23,9 @@ function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undef
  * paint. One glass per element: put it on an element no other glass is on.
  */
 export function useGlass(ref: RefObject<HTMLElement | null>, options: UseGlassOptions = {}): void {
-  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier } = options
+  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, optics } = options
+  // Optics written in place are a new object on every render: the glass is made again only when they change.
+  const shown = optics === undefined ? undefined : JSON.stringify(optics)
   useEffect(() => {
     const node = ref.current
     // Read here, not while rendering: a ref to a sibling is only set once React has committed.
@@ -41,11 +43,16 @@ export function useGlass(ref: RefObject<HTMLElement | null>, options: UseGlassOp
             ...(interactive === undefined ? {} : { interactive }),
             ...(pull === undefined ? {} : { pull }),
             ...(tier === undefined ? {} : { tier }),
+            ...(kind === undefined ? {} : { kind }),
+            ...(blur === undefined ? {} : { blur }),
+            // The optics given, read back from what the effect hangs on.
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+            ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),
           })
     return () => {
       glass?.destroy()
     }
-  }, [ref, refraction, bevel, tint, material, backdrop, live, interactive, pull, tier])
+  }, [ref, refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, shown])
 }
 
 /** A ref that sets the component's own ref object and the one its caller passed. */
