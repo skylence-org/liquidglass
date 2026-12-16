@@ -4,15 +4,23 @@ Copyright (c) 2026 Skylence. MIT License (see LICENSE).
 This project includes code from Liquid Glass UI (https://github.com/bilalgursen/liquid-glass,
 commit ce60ac1563d41a28db965233eeb793e6608b7774):
 - packages/core/src/glass-shader.ts: the fragment shader of its engine, copied unchanged.
-- packages/core/src/look.ts: the values its engine gives that shader for its button glass.
-- packages/core/src/styles.ts: its page-colour resolver and surface lookup.
+- packages/core/src/look.ts: the values its engine gives that shader for its button glass, clear
+  and tinted.
+- packages/core/src/styles.ts: its page-colour resolver and surface lookup, and the way its
+  GlassLayer reads a tinted host's own fill and border with the drawn glass lifted.
+- packages/core/src/tinted.ts: its tinted material (GlassLayer's `material="tinted"`): the host's
+  fill laid over the surface, its border line, what cannot be painted, and the colour's cross-fade.
 - packages/core/src/motion.ts, pose.ts, interaction.ts and frames.ts: the hover and press of its
   button glass (GlassLayer): its springs, the swell and the press, the flash of a press (GLOW),
   the light under a press (LIGHT), the rim's lean to the mouse, and the timing of its frame loop.
-- packages/core/glass.css (the button section) and packages/react/src/button.tsx: its GlassButton
-  (src/components/liquid-glass/glass-button.tsx): its props (size, icon, iconPosition, tint), its
-  four sizes, its layout and its look before the glass draws (the `sizes` and `fallback` tables and
-  the classes every button gets), rewritten as plain CSS.
+- packages/core/src/pull.ts (with pose.ts and canvas.ts): the pull of a held button (its engine's
+  PULL, rubberBand and stepPull, and GlassLayer's stretch undone on its canvas and drawn by the
+  glass, with the room its canvas keeps for it).
+- packages/core/glass.css (the button section, and the rule that hides a drawn tinted glass's own
+  fill) and packages/react/src/button.tsx: its GlassButton
+  (src/components/liquid-glass/glass-button.tsx): its props (size, icon, iconPosition, tint,
+  material, pull), its four sizes, its layout and its look before the glass draws (the `sizes` and
+  `fallback` tables and the classes every button gets), rewritten as plain CSS.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
@@ -31,6 +39,7 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Its bezel bend comes from Glisse (https://github.com/0kzh/glisse), MIT License, Copyright (c) 2026
-Kelvin Zhang, under the same terms. Its light under a press (LIGHT) and the numbers of that light
-are, by Liquid Glass UI's account, those of Glass HQ's liquid-glass 0.0.2
-(https://github.com/Glass-HQ/liquid-glass), MIT License, under the same terms.
+Kelvin Zhang, under the same terms. Its light under a press (LIGHT) and the numbers of that light,
+and the motion of the pull of a held button (PULL) and its numbers, are, by Liquid Glass UI's
+account, those of Glass HQ's liquid-glass 0.0.2 (https://github.com/Glass-HQ/liquid-glass), MIT
+License, under the same terms.

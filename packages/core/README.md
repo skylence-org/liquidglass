@@ -16,8 +16,12 @@ glass.destroy()
 
 // Swells under the mouse and lights up under a press, as Liquid Glass UI's buttons do.
 createGlass(button, { backdrop: heroImage, interactive: true })
+
+// Glass in the button's own background colour, needing no backdrop; held and dragged, it follows
+// the pointer a little way, stretches along the pull and swings back.
+createGlass(saveButton, { material: 'tinted', interactive: true, pull: true })
 ```
 
-Webgl2 glass sets `data-glass-tone` (`light` or `dark`) from its own colour, for the text on it: `data-[glass-tone=dark]:text-white`.
+Clear webgl2 glass sets `data-glass-tone` (`light` or `dark`) from its own colour, for the text on it: `data-[glass-tone=dark]:text-white`. Tinted glass takes its colour from the element's CSS background (`bg-blue-500`), and your text colour stays yours.
 
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.
