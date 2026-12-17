@@ -77,8 +77,8 @@ function count(): void {
     })
   }
   const P = WebGL2RenderingContext.prototype
-  // Each program is told apart by its shader: the pictures of the backdrop (shaders.ts BLIT), the
-  // controls' lens (switch-shader.ts, a uniform block) or the glass.
+  // Each program is told apart: the pictures of the backdrop (shaders.ts BLIT) by their shader, the
+  // controls' lens (switch-shader.ts) by its uniform block, else the glass.
   const kinds = new WeakMap<WebGLProgram, string>()
   const names = new WeakMap<WebGLUniformLocation, string>()
   let current: WebGLProgram | null = null
@@ -103,11 +103,12 @@ function count(): void {
     let kind = kinds.get(current)
     if (kind === undefined) {
       const sources = (gl.getAttachedShaders(current) ?? []).map((s) => gl.getShaderSource(s) ?? '')
+      // (The controls' program lets go of its shaders once linked: it is told by its uniform block.)
       kind = sources.some((s) => s.includes('regionSize'))
         ? 'picture'
-        : sources.some((s) => s.includes('uniform Lens'))
-          ? 'control'
-          : 'glass'
+        : gl.getUniformBlockIndex(current, 'Lens') === gl.INVALID_INDEX
+          ? 'glass'
+          : 'control'
       kinds.set(current, kind)
     }
     // The picture of the surroundings is drawn at half a pixel per CSS px (look.ts AROUND_SCALE).
