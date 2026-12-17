@@ -18,7 +18,7 @@ export type Uploaded = {
   /** Its bottom half came on frame `at`: no glass is drawn from it before the next one. */
   late: boolean
   size: string
-  /** The frame the top half came on. */
+  /** The frame the last half came on. */
   at: number
 }
 
