@@ -3,3 +3,4 @@ export { createGlass, type Glass, type GlassKind, type GlassMaterial, type Glass
 export type { BackdropSource } from './webgl.ts'
 export { displacementAt, insideDistance, type GlassShape } from './displacement.ts'
 export { detectGlassTier, type GlassEnvironment, type GlassTier } from './tier.ts'
+export { createSwitch, type GlassSwitch, type GlassSwitchOptions, type SwitchSize } from './switch.ts'

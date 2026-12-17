@@ -26,6 +26,14 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   and packages/react/src/card.tsx: its GlassCard (src/components/liquid-glass/glass-card.tsx): its
   optics, its dark glass, its tint and frost, its CSS look and shadow, and its props (material,
   tint, blur, live, optics); and its engine's radial bend, frost, BACK_SKIP and FROST_PASS.
+- packages/core/src/switch-shader.ts: the shaders of its controls' renderer
+  (src/components/liquid-glass/controls/glass/runtime.ts), copied unchanged.
+- packages/core/src/switch.ts, switch-lens.ts, switch-look.ts, switch-input.ts, switch-page.ts,
+  control.ts and control-pass.ts, the switch section of packages/core/glass.css and
+  packages/react/src/switch.tsx: its Switch (src/components/liquid-glass/controls/Switch.tsx) and
+  the renderer of its controls (controls/glass/runtime.ts, physics.ts, draw.ts and tokens.ts):
+  its track, knob and lens, its springs, drag and flick, its cursor light and the light under a
+  press, the uniforms it gives the shader, and its sizes and colours.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

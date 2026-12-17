@@ -17,10 +17,14 @@ npm init -y && npm i vite@8 @vitejs/plugin-react react@19 react-dom@19 tailwindc
 npx vite   # http://localhost:5199
 ```
 
+The switch page needs their controls too (`src/components/liquid-glass/controls/`, the whole folder, into
+`src/kit/controls/`) and the UI SDK their Switch is built on: `npm i @ui-sdk/core@0.1.0-beta.13 @ui-sdk/react@0.1.0-beta.13`.
+
 Pages: `/` is their Card, `/button.html` their button glass (`?w=`, `?h=`, `?r=` for size and corner
 radius, `?x=`, `?y=` for its place, `?bg=` for the page colour, `?pull=0` to leave out the pull of a
 held button, `?material=tinted&fill=<css colour>` for tinted glass in that background colour, and
-`?border=<css border>`). On `/`, their 200 × 200 GlassCard at 100, 100, `?bg=`, `?material=tinted&fill=`,
+`?border=<css border>`). `/switch.html` is their Switch alone, its canvas's top left corner at 40, 40 (`?checked=1`,
+`?theme=dark`, `?size=sm|md|lg`, `?color=`, `?n=` for that many in a grid of four across). On `/`, their 200 × 200 GlassCard at 100, 100, `?bg=`, `?material=tinted&fill=`,
 `?tint=` and `?blur=` do the same for the card. Their glass only sees content laid out in the page's
 flow, so the scene is four squares in flow.
 
@@ -56,6 +60,14 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   a pull's stretch by. `node fixture.mjs <trace.json> <out.json>` keeps what changes,
   into `packages/core/src/traces.json` (`motion.test.ts`); the settled values in `look.test.ts` are the
   last frames of `hover` and `press`.
+
+- `node switch.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` records a switch on Playwright's clock:
+  every Lens block its shader is given, frame by frame (their controls send their uniforms as one std140 block, which
+  `dump.mjs` cannot see), and a picture of its canvas. `theirs` is `/switch.html` (`HARNESS=` for another origin),
+  `ours` is `createSwitch` from `packages/core/dist`. Sequences: `rest`, `press` (held on the knob until it rests),
+  `drag` (half its travel over 19 frames, held 13), `toggle` (a click, then 1.5 s) and `release` (the drag, let go,
+  then 1.5 s); `CHECKED=1` starts it on. The switch pictures in `packages/core/e2e/reference` and
+  `switch-traces.json` (the `toggle` and `release` traces, light, dpr 1) come from it; `switch.spec.ts` compares.
 
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.
