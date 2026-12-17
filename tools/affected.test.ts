@@ -51,6 +51,7 @@ describe('select', () => {
       browserProjects: 'browser:vue',
       e2e: true,
       matrix: [{ engine: 'chromium', shard: '1/1', paths: 'packages/vue/e2e' }],
+      examples: ['nuxt'],
     })
   })
 
@@ -68,6 +69,7 @@ describe('select', () => {
       browserProjects: 'browser:react',
       e2e: false,
       matrix: [],
+      examples: ['next'],
     })
   })
 
@@ -79,8 +81,10 @@ describe('select', () => {
       'tools/affected.test.ts',
       'tools/reference/px.mjs',
       'LICENSE',
+      'examples/README.md',
+      'examples/next/README.md',
     ]
-    expect(pr(...files)).toEqual({ full: false, browserProjects: '', e2e: false, matrix: [] })
+    expect(pr(...files)).toEqual({ full: false, browserProjects: '', e2e: false, matrix: [], examples: [] })
   })
 
   it('lets one core file override documents and bindings', () => {
@@ -97,6 +101,41 @@ describe('select', () => {
   })
 })
 
+describe('select, example apps', () => {
+  it('runs both apps for everything', () => {
+    expect(pr('packages/core/src/glass.ts').examples).toEqual(['next', 'nuxt'])
+    expect(select(['examples/next/src/app/page.tsx'], 'push').examples).toEqual(['next', 'nuxt'])
+  })
+
+  it('runs one app for a change in its own files, with no browser job', () => {
+    expect(pr('examples/nuxt/app/pages/glass.vue')).toEqual({
+      full: false,
+      browserProjects: '',
+      e2e: false,
+      matrix: [],
+      examples: ['nuxt'],
+    })
+    expect(pr('examples/next/package-lock.json').examples).toEqual(['next'])
+  })
+
+  it('runs the app that uses a binding when the binding changes, and no other', () => {
+    expect(pr('packages/react/src/glass.tsx').examples).toEqual(['next'])
+    expect(pr('packages/vue/src/glass.ts').examples).toEqual(['nuxt'])
+    expect(pr('packages/svelte/src/Glass.svelte').examples).toEqual([])
+  })
+
+  it('runs every app for the smoke tests and their config', () => {
+    expect(pr('examples/smoke/smoke.spec.ts').examples).toEqual(['next', 'nuxt'])
+    expect(pr('examples/playwright.config.ts').examples).toEqual(['next', 'nuxt'])
+  })
+
+  it('adds the apps of every touched binding and every touched app, sorted once', () => {
+    expect(
+      pr('packages/vue/src/glass.ts', 'examples/next/src/app/page.tsx', 'examples/nuxt/nuxt.config.ts').examples,
+    ).toEqual(['next', 'nuxt'])
+  })
+})
+
 describe('outputsOf', () => {
   it('writes every value as a string, the matrix as JSON', () => {
     expect(outputsOf(pr('packages/vue/src/a.ts'))).toEqual({
@@ -104,6 +143,7 @@ describe('outputsOf', () => {
       browser_projects: 'browser:vue',
       e2e: 'true',
       matrix: '[{"engine":"chromium","shard":"1/1","paths":"packages/vue/e2e"}]',
+      examples: '["nuxt"]',
     })
   })
 })

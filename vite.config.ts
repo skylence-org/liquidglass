@@ -1,7 +1,16 @@
 import { defineConfig } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 
-const ignored = ['**/node_modules/**', '**/dist/**', '**/.svelte-kit/**', '**/coverage/**', '**/package-lock.json']
+const ignored = [
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/.svelte-kit/**',
+  '**/.next/**',
+  '**/.nuxt/**',
+  '**/.output/**',
+  '**/coverage/**',
+  '**/package-lock.json',
+]
 
 export default defineConfig({
   fmt: {
@@ -12,8 +21,10 @@ export default defineConfig({
   },
   lint: {
     // The reference tools are one-off comparison scripts and a harness around another project's
-    // code (tools/reference/README.md): they are formatted, not held to the library's lint.
-    ignorePatterns: [...ignored, 'tools/reference/**'],
+    // code (tools/reference/README.md): they are formatted, not held to the library's lint. The two example
+    // apps are formatted too, but typed by their own build (next build, nuxt build): they have dependencies
+    // of their own, installed in their folders and not in the root install this check runs on.
+    ignorePatterns: [...ignored, 'tools/reference/**', 'examples/next/**', 'examples/nuxt/**'],
     plugins: ['typescript', 'unicorn', 'oxc', 'import'],
     // Everything in these groups fails the check. `style` stays off (Oxfmt owns style) and
     // `restriction` and `nursery` are opt-in per rule.
@@ -44,6 +55,11 @@ export default defineConfig({
           // Recorded fixtures make a test file long without making it complex.
           'eslint/max-lines': 'off',
         },
+      },
+      {
+        // The example apps' smoke tests run their steps in order: each awaits the page the one before left.
+        files: ['examples/smoke/**/*.ts'],
+        rules: { 'eslint/no-await-in-loop': 'off' },
       },
       {
         // Copied unchanged from Liquid Glass UI so the glass looks the same: its length is theirs.

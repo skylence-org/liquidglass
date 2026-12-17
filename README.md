@@ -33,6 +33,8 @@ npm run test:browser  # browser tests; first run: npx playwright install chromiu
 npm run build   # build every package (vp pack)
 ```
 
+[`examples/`](examples) holds a Next.js app and a Nuxt app that use the React and Vue packages, with a smoke test each (`npm run test:examples`); see [examples/README.md](examples/README.md) for running them.
+
 `npm install` installs the git hooks (lefthook) through the `prepare` script. Before a commit, staged files are formatted and linted. Before a push, the full check and the tests run. Once installed, the hooks fail instead of being skipped when lefthook is missing.
 
 ## License
