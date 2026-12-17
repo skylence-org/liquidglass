@@ -21,8 +21,10 @@ export default defineConfig({
   },
   lint: {
     // The reference tools are one-off comparison scripts and a harness around another project's
-    // code (tools/reference/README.md): they are formatted, not held to the library's lint.
-    ignorePatterns: [...ignored, 'tools/reference/**'],
+    // code (tools/reference/README.md): they are formatted, not held to the library's lint. The two example
+    // apps are formatted too, but typed by their own build (next build, nuxt build): they have dependencies
+    // of their own, installed in their folders and not in the root install this check runs on.
+    ignorePatterns: [...ignored, 'tools/reference/**', 'examples/next/**', 'examples/nuxt/**'],
     plugins: ['typescript', 'unicorn', 'oxc', 'import'],
     // Everything in these groups fails the check. `style` stays off (Oxfmt owns style) and
     // `restriction` and `nursery` are opt-in per rule.
@@ -58,11 +60,6 @@ export default defineConfig({
         // The example apps' smoke tests run their steps in order: each awaits the page the one before left.
         files: ['examples/smoke/**/*.ts'],
         rules: { 'eslint/no-await-in-loop': 'off' },
-      },
-      {
-        // A stylesheet is imported for its effect: the app has no other way to load it.
-        files: ['examples/next/src/app/layout.tsx'],
-        rules: { 'import/no-unassigned-import': 'off' },
       },
       {
         // Copied unchanged from Liquid Glass UI so the glass looks the same: its length is theirs.
