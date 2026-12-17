@@ -84,7 +84,7 @@ export function acquire(doc: Document, win: Window): Renderer | null {
     entry.users++
     return entry.renderer
   }
-  const renderer = Renderer.create(doc)
+  const renderer = Renderer.create(doc, win)
   // The glass of a frame is drawn together at its end, by size.
   if (renderer !== null) shared.set(doc, { renderer, users: 1, timer: 0, unbatch: loopOf(win).batch(renderer) })
   return renderer

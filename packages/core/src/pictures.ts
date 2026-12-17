@@ -135,6 +135,7 @@ type Entry = Pictures & { at: number; look: LookInput; compacted: boolean; rest:
  */
 export class Kept {
   readonly #gl: WebGL2RenderingContext
+  readonly #win: Window
   readonly #redraw: Redraw
   readonly #idle: () => void
   readonly #glass = new Map<HTMLCanvasElement, Entry>()
@@ -142,15 +143,16 @@ export class Kept {
   readonly #rested = new WeakMap<HTMLCanvasElement, { at: number; rest: number }>()
   #timer = 0
 
-  constructor(gl: WebGL2RenderingContext, redraw: Redraw, idle: () => void) {
+  constructor(gl: WebGL2RenderingContext, win: Window, redraw: Redraw, idle: () => void) {
     this.#gl = gl
+    this.#win = win
     this.#redraw = redraw
     this.#idle = idle
   }
 
   /** The pictures of the glass drawn into `target` on this frame, with this look. */
   of(target: HTMLCanvasElement, look: LookInput): Pictures {
-    const now = performance.now()
+    const now = this.#win.performance.now()
     let kept = this.#glass.get(target)
     if (kept === undefined) {
       const rested = this.#rested.get(target)
@@ -161,7 +163,7 @@ export class Kept {
     kept.at = now
     kept.look = look
     kept.compacted = false
-    if (this.#timer === 0) this.#timer = window.setTimeout(this.#sweep, COMPACT_MS)
+    if (this.#timer === 0) this.#timer = this.#win.setTimeout(this.#sweep, COMPACT_MS)
     return kept
   }
 
@@ -182,10 +184,17 @@ export class Kept {
     this.#glass.clear()
   }
 
+  /** The renderer is given back: no sweep comes after it. */
+  stop(): void {
+    this.#win.clearTimeout(this.#timer)
+    this.#timer = 0
+    this.#glass.clear()
+  }
+
   /** Glass not drawn lately is drawn once more, then rests; runs between frames, never in one. */
   readonly #sweep = (): void => {
     this.#timer = 0
-    const now = performance.now()
+    const now = this.#win.performance.now()
     let next = Infinity
     let budget = PER_TASK
     for (const [target, kept] of this.#glass) {
@@ -200,6 +209,6 @@ export class Kept {
       } else next = Math.min(next, (kept.compacted ? kept.at + kept.rest : kept.at + COMPACT_MS) - now)
     }
     if (this.#glass.size === 0) this.#idle()
-    else this.#timer = window.setTimeout(this.#sweep, Math.max(0, next))
+    else this.#timer = this.#win.setTimeout(this.#sweep, Math.max(0, next))
   }
 }
