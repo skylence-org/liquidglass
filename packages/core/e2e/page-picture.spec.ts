@@ -100,6 +100,9 @@ for (const scale of [1, 2]) {
 
     test('take pictures the viewport, canvases included, by feature', async ({ page }) => {
       await load(page)
+      // A slow machine (CI's software GL) may measure the top half over 8 ms and finish at scale 1,
+      // as it should; here the bands are timed at 1 ms, so the picture keeps the device's scale.
+      await slowBands(page, 1)
       const picture = await take(page)
       const hic = await page.evaluate(() => 'drawElementImage' in CanvasRenderingContext2D.prototype)
       expect(picture.engine).toBe(hic ? 'html-in-canvas' : 'dom-snapshot')
