@@ -107,12 +107,15 @@ function Head({
   first: number | undefined
   counter: RefObject<HTMLSpanElement | null>
 }): ReactElement {
+  // What React puts in the value, once: the number as text, there before any script. The drums
+  // take its place, and React never writes there again (it would wipe them).
+  const initial = useRef(first === undefined ? '' : String(first)).current
   return (
     <div data-glass-slider-head="">
       {label !== undefined && <label htmlFor={inputId}>{label}</label>}
       {showValue && (
         <span data-glass-slider-value="" aria-hidden="true" ref={counter} suppressHydrationWarning>
-          {first === undefined ? '' : String(first)}
+          {initial}
         </span>
       )}
     </div>

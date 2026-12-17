@@ -5,7 +5,7 @@ import { RangeSlider } from './kit/controls/RangeSlider'
 // Their RangeSlider alone (no label, no value), its canvas's top left corner at 40, 40, its track
 // ?w= px long (default 320). ?value=, ?min=, ?max=, ?step=, ?theme=dark, ?size=sm|md|lg|xl,
 // ?color=, ?frost= (restFrost), ?scale= (lensScale), ?bg= (page colour, hex), ?label=1 (their
-// label row: "Volume" and the value).
+// label row: "Volume" and the value), ?n= for that many in a grid of three across, 400 px apart.
 const params = new URLSearchParams(location.search)
 if (params.get('bg'))
   document.documentElement.style.background = document.body.style.background = '#' + params.get('bg')
@@ -16,10 +16,13 @@ const areaH = 68 * unit + 8
 const w = Number(params.get('w') ?? 320)
 const num = (name: string) => (params.get(name) === null ? {} : { [name]: Number(params.get(name)) })
 const labelled = params.get('label') === '1'
+const n = Number(params.get('n') ?? 1)
 
 createRoot(document.getElementById('root')!).render(
+  Array.from({ length: n }, (_, i) => (
   <div
-    style={{ position: 'absolute', left: 40 + 80 * unit, top: 40 + 80 * unit - areaH / 2, width: w }}
+    key={i}
+    style={{ position: 'absolute', left: 40 + 80 * unit + (i % 3) * 400, top: 40 + 80 * unit - areaH / 2 + Math.floor(i / 3) * 140, width: w }}
     data-slider-host=""
   >
     <RangeSlider
@@ -34,5 +37,6 @@ createRoot(document.getElementById('root')!).render(
       {...(params.get('scale') === null ? {} : { lensScale: Number(params.get('scale')) })}
       {...(params.get('color') ? { color: params.get('color')! } : {})}
     />
-  </div>,
+  </div>
+  )),
 )
