@@ -16,6 +16,7 @@ const next: Demo[] = [
   { path: '/button', link: 'Button', glass: 5 },
   { path: '/card', link: 'Card', glass: 2 },
   { path: '/switch', link: 'Switch', glass: 3 },
+  { path: '/lean', link: 'Lean', glass: 1 },
 ]
 // Vue has no GlassSwitch yet.
 const nuxt: Demo[] = next.filter((demo) => demo.path !== '/switch')
@@ -94,5 +95,16 @@ test('moving between pages by link keeps the glass working and leaves no canvas 
   await page.goBack()
   await expectDrawn(page, demos[0]?.glass ?? 0)
   expect(await stayed()).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('the lean page leans on a click and leaves nothing behind', async ({ page }) => {
+  const errors = errorsOf(page)
+  await page.goto('/lean')
+  await expectDrawn(page, 1)
+  await page.getByRole('button', { name: 'Lean the page' }).click()
+  // The lean's field is on the page once the picture of the page is in, and goes by itself after about 1.5 s.
+  await expect(page.locator('canvas[data-page-lean]')).toHaveCount(1, { timeout: 15_000 })
+  await expect(page.locator('canvas[data-page-lean]')).toHaveCount(0, { timeout: 15_000 })
   expect(errors).toEqual([])
 })
