@@ -21,10 +21,17 @@ export default defineConfig({
   },
   lint: {
     // The reference tools are one-off comparison scripts and a harness around another project's
-    // code (tools/reference/README.md): they are formatted, not held to the library's lint. The two example
-    // apps are formatted too, but typed by their own build (next build, nuxt build): they have dependencies
-    // of their own, installed in their folders and not in the root install this check runs on.
-    ignorePatterns: [...ignored, 'tools/reference/**', 'examples/next/**', 'examples/nuxt/**'],
+    // code (tools/reference/README.md), and dom-snapshot.ts is Liquid Glass UI's painter copied with two
+    // marked patches (NOTICE): they are formatted, not held to the library's lint. The two example apps are
+    // formatted too, but typed by their own build (next build, nuxt build): they have dependencies of their
+    // own, installed in their folders and not in the root install this check runs on.
+    ignorePatterns: [
+      ...ignored,
+      'tools/reference/**',
+      'examples/next/**',
+      'examples/nuxt/**',
+      'packages/core/src/page-picture/dom-snapshot.ts',
+    ],
     plugins: ['typescript', 'unicorn', 'oxc', 'import'],
     // Everything in these groups fails the check. `style` stays off (Oxfmt owns style) and
     // `restriction` and `nursery` are opt-in per rule.
