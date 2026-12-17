@@ -339,6 +339,20 @@ test('twelve glasses come to rest: each canvas is emptied once, the pictures go,
   await run(page, 6000)
   expect((await take(page)).length).toBe(0)
   expect(await outside(page)).toEqual(rested)
+  // What may change a glass's frame but here changes nothing (a resize, a scroll, the page's theme
+  // and the glass's own style, written again as they were) draws no glass and undoes no rest: a
+  // late notice of one of them once drew every glass again in a frame at rest (WebKit on CI).
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('scroll'))
+    document.documentElement.classList.add('unrelated')
+    for (const element of document.querySelectorAll('[data-glass]')) {
+      element.setAttribute('style', element.getAttribute('style') ?? '')
+    }
+  })
+  await run(page, 2000)
+  expect(sum(await take(page), 'drawArrays')).toBe(0)
+  expect(await outside(page)).toEqual(rested)
 })
 
 test('a glass whose backdrop WebGL refuses is not drawn, compacted or kept by the sweep', async ({ page }) => {

@@ -59,7 +59,7 @@ class BackdropGlass {
   readonly #tinted: TintedColour | null
   readonly #watched: { stop: () => void; quiet: () => void }
   readonly #offs: (() => void)[]
-  /** Something behind the glass changed, not its size or style: the next frame is drawn even if it reads the same. */
+  /** The backdrop's pixels changed (a load, a live frame, a context back): the next frame is drawn even if it reads the same. */
   #stale = true
   #refused = false
   #shown: boolean | null = null
@@ -110,7 +110,7 @@ class BackdropGlass {
       listen(this.#canvas, 'contextrestored', this.#schedule),
       watchTheme(this.#element.ownerDocument, this.#win, () => {
         this.#styles.pageChanged()
-        this.#schedule()
+        this.#wake()
       }),
       this.#renderer.onContext((lost) => {
         if (lost) this.#show(false)
@@ -120,7 +120,7 @@ class BackdropGlass {
     // Tinted glass shows nothing of what lies behind it: a scroll changes nothing it draws.
     if (this.#source !== null) {
       offs.push(
-        listen(this.#win, 'scroll', this.#schedule, { capture: true, passive: true }),
+        listen(this.#win, 'scroll', this.#wake, { capture: true, passive: true }),
         listen(this.#source, 'load', this.#changed),
       )
     }
@@ -159,7 +159,7 @@ class BackdropGlass {
   readonly #resized = (): void => {
     this.#styles.glassChanged()
     this.#styles.sourceChanged()
-    this.#schedule()
+    this.#wake()
   }
 
   /** The backdrop itself changed (loaded, a new src, a new size): upload it again. */
