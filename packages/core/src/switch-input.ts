@@ -57,7 +57,8 @@ export class Gesture {
   readonly #down = (event: PointerEvent): void => {
     if (this.#input.disabled || event.button !== 0 || this.#drag !== null) return
     event.preventDefault()
-    this.#input.focus({ preventScroll: true })
+    // Focused by a pointer: no focus ring, as a native press gives none (a key pressed next brings it).
+    this.#input.focus({ preventScroll: true, focusVisible: false })
     try {
       this.#element.setPointerCapture(event.pointerId)
     } catch {
