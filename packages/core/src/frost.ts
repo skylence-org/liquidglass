@@ -50,9 +50,9 @@ export class FrostPass {
   ): WebGLTexture | null {
     const gl = this.#gl
     const frost = frostPassOf(look, width, height)
-    const picture = frost === null ? null : this.#room(frost.width, frost.height)
-    // (Making room binds the picture: the pass must not read what it draws into.)
+    // Making room binds the picture, on unit 3: the pass samples units 0 to 2 and must not read what it draws into.
     gl.activeTexture(gl.TEXTURE3)
+    const picture = frost === null ? null : this.#room(frost.width, frost.height)
     gl.bindTexture(gl.TEXTURE_2D, blank)
     if (frost === null || picture === null) {
       glass.put('uFrostPass', 0, 1, 0, 0)
