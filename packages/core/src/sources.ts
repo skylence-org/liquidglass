@@ -15,6 +15,8 @@ export type Uploaded = {
   fresh: boolean
   version: number
   half: boolean
+  /** Its bottom half came on frame `at`: no glass is drawn from it before the next one. */
+  late: boolean
   size: string
   /** The frame the top half came on. */
   at: number
@@ -43,8 +45,8 @@ export class Sources {
 
   /**
    * The texture of `source` for the glass drawn into `target`, uploaded if it is new or has changed.
-   * A large one (unless `whole`) comes in two halves: 'pending' after the first, the texture after
-   * the second, on the next frame.
+   * A large one (unless `whole`) comes in two halves, each on a frame of its own: 'pending' after the
+   * first, and again after the second, the texture on the frame after that.
    */
   upload(
     target: HTMLCanvasElement,
@@ -54,18 +56,36 @@ export class Sources {
     this.#use(target, source)
     const gl = this.#gl
     let uploaded = this.#uploaded.get(source)
-    if (uploaded?.fresh === true) return uploaded
+    if (uploaded?.fresh === true) {
+      if (uploaded.late && uploaded.at === this.#frame()) return 'pending'
+      uploaded.late = false
+      return uploaded
+    }
     if (uploaded === undefined) {
       const created = makeTexture(gl, true)
       if (created === null) return 'failed'
-      uploaded = { texture: created, fresh: false, version: 0, half: false, size: '', at: Number.NaN }
+      uploaded = { texture: created, fresh: false, version: 0, half: false, late: false, size: '', at: Number.NaN }
       this.#uploaded.set(source, uploaded)
     }
-    // An error left by other work this frame is not this upload's: clear them first (getError gives one at a time).
-    for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++);
-    gl.bindTexture(gl.TEXTURE_2D, uploaded.texture)
     // The other half of a large backdrop comes on a later frame, whichever glass asks for it.
     if (uploaded.half && uploaded.at === this.#frame()) return 'pending'
+    // An error left by other work this frame is not this upload's: clear them first (getError gives one at a time).
+    // (After the check above: a glass that is told to wait does not pay for the GPU to catch up.)
+    for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++);
+    gl.bindTexture(gl.TEXTURE_2D, uploaded.texture)
+    uploaded.late = false
+    if (!this.#send(uploaded, source, whole)) return 'tainted'
+    if (gl.getError() !== gl.NO_ERROR) return 'failed'
+    if (uploaded.half) return 'pending'
+    gl.generateMipmap(gl.TEXTURE_2D)
+    uploaded.fresh = true
+    uploaded.version++
+    return uploaded.late ? 'pending' : uploaded
+  }
+
+  /** Sends `source` to its texture, whole or the half that is next; false where the page may not read it. */
+  #send(uploaded: Uploaded, source: BackdropSource, whole: boolean): boolean {
+    const gl = this.#gl
     const [width, height] =
       'naturalWidth' in source ? [source.naturalWidth, source.naturalHeight] : [source.width, source.height]
     const top = Math.ceil(height / 2)
@@ -77,23 +97,20 @@ export class Sources {
         gl.pixelStorei(gl.UNPACK_SKIP_ROWS, top)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, top, width, height - top, gl.RGBA, gl.UNSIGNED_BYTE, source)
         uploaded.half = false
+        uploaded.late = true
+        uploaded.at = this.#frame()
       } else {
         this.#store(uploaded, width, height)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, top, gl.RGBA, gl.UNSIGNED_BYTE, source)
         uploaded.half = true
         uploaded.at = this.#frame()
       }
+      return true
     } catch {
-      return 'tainted'
+      return false
     } finally {
       gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0)
     }
-    if (gl.getError() !== gl.NO_ERROR) return 'failed'
-    if (uploaded.half) return 'pending'
-    gl.generateMipmap(gl.TEXTURE_2D)
-    uploaded.fresh = true
-    uploaded.version++
-    return uploaded
   }
 
   /** Storage for a picture this size, made again only for a new size: a later take uploads into it. */
