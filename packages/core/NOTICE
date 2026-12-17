@@ -37,6 +37,14 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
 - packages/core/src/page-picture/dom-snapshot.ts: its dom-snapshot.ts, which paints a page into a
   2D canvas, copied and formatted, with two liquidglass patches marked in the file: outer
   box-shadows drawn from blurred sprites, and the root of the walk always visited.
+- packages/core/src/page-effects/ (lean-math.ts, lean-shader.ts, lean-pass.ts, lean-picture.ts,
+  lean-run.ts and lean.ts): its glass-gather.ts (src/components/liquid-glass/glass-gather.ts):
+  the page that leans in towards a point and ripples (gatherPage, leanPage, canGather, GATHER),
+  with its numbers and curves, its fragment shader (the pull, the haze, the crest, the trough and
+  the wake, copied with two uniforms added for the picture's place), and its field, its picture
+  retaken every 120 ms while something in it moves, and what is left as it is (`keep`). Drawn
+  here by the one renderer of the glass, from page-picture's picture, instead of by a context of
+  its own.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
@@ -59,3 +67,5 @@ Its bezel bend, and its card's dark tint, frost and saturation, come from Glisse
 and the motion of the pull of a held button (PULL) and its numbers, are, by Liquid Glass UI's
 account, those of Glass HQ's liquid-glass 0.0.2 (https://github.com/Glass-HQ/liquid-glass), MIT
 License, under the same terms.
+glass-gather.ts is, by Liquid Glass UI's account, itself ported from GlimmScope, the page effect of
+glimm (https://glimm.dev), MIT License, Copyright (c) Noman Ijaz, under the same terms.
