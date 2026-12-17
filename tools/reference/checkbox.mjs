@@ -156,6 +156,13 @@ if (sequence === 'toggle') {
   await page.mouse.up()
   await run(1500, 'toggle')
 }
+if (sequence === 'set') {
+  await page.evaluate(() => {
+    const input = document.querySelector('input[type="checkbox"]')
+    input.checked = !input.checked
+  })
+  await run(1500, 'set')
+}
 if (sequence === 'key') {
   await page.focus('[role="checkbox"], input[type="checkbox"]')
   await page.keyboard.down(' ')
