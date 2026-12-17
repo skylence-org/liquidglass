@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and a `<GlassSwitch>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -49,4 +49,15 @@ Props: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `icon`, 
 </GlassCard>
 ```
 
-All three render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+`<GlassSwitch>` is Liquid Glass UI's Switch, a real `<input type="checkbox" role="switch">` inside a glass track. Use it controlled (`checked` with `onChange` or `onCheckedChange`) or not (`defaultChecked`); `name` and `value` submit with a form while it is on.
+
+```tsx
+<label className="flex items-center gap-3">
+  <GlassSwitch checked={wifi} onCheckedChange={setWifi} name="wifi" />
+  Wi-Fi
+</label>
+```
+
+Props: `size` (`sm`, `md`, `lg`: 22 to 36 px high, default `md`), `color`, `lensScale`, `refraction`, `knobBounce`, `tier`, `onCheckedChange`; `className` and `style` go to the track, everything else to the `<input>`, `ref` included.
+
+All four render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

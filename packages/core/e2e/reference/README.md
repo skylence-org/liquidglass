@@ -36,3 +36,10 @@ shadow up to 2 levels apart at 2 device px per CSS px otherwise):
   a press, which a card takes alone.
 
 `reference.spec.ts` draws the same scene with this kit and compares the two.
+
+Their Switch, the harness's `/switch.html` (md: a 28 px track, its canvas 120 × 112 px at 40, 40), taken with
+`tools/reference/switch.mjs theirs` on Playwright's clock, light and dark (`theme=dark`), at 1 and 2 (`@2x`) device px per
+CSS px, clipped to the canvas: `switch-off-*.png` and `switch-on-*.png` at rest (`rest`, `CHECKED=1 rest`),
+`switch-pressed-*.png` held down on the knob for 1.2 s (`press`), `switch-dragged-*.png` dragged half its travel
+(`drag`). `switch-traces.json` holds the Lens block of every frame of their `toggle` and `release` traces (light, 1 device
+px per CSS px): the members that change, and the first block whole. `switch.spec.ts` compares ours with both.
