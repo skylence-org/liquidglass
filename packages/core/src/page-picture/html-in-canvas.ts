@@ -119,8 +119,7 @@ export class HtmlInCanvas implements Producer {
     }
     ctx.fillStyle = pageColour(this.#doc, win)
     ctx.fillRect(0, 0, this.#canvas.width, this.#canvas.height)
-    // The clone is laid out from the top of the page: the part in view is where the page is scrolled to.
-    ctx.drawElementImage(host, -win.scrollX * s, -win.scrollY * s, host.offsetWidth * s, host.offsetHeight * s)
+    ctx.drawElementImage(host, 0, 0, host.offsetWidth * s, host.offsetHeight * s)
     ctx.restore()
   }
 
@@ -132,16 +131,20 @@ export class HtmlInCanvas implements Producer {
     const doc = this.#doc
     const body = doc.body
     const margins = this.#win.getComputedStyle(body)
+    // The viewport, clipped: only what is in view is drawn (a page-tall clone cost more to draw).
     const host = doc.createElement('div')
     host.setAttribute('drawable', '')
-    // Positioned like the initial containing block, and as tall as the page, so that what is placed
-    // absolutely on the page is placed alike here, and a body of no height still has its content drawn.
-    host.style.cssText = `position:relative;width:${this.#win.innerWidth}px;min-height:${doc.documentElement.scrollHeight}px;box-sizing:border-box;display:flow-root;visibility:visible;padding:${margins.marginTop} ${margins.marginRight} ${margins.marginBottom} ${margins.marginLeft}`
+    host.style.cssText = `position:relative;overflow:hidden;width:${this.#win.innerWidth}px;height:${this.#win.innerHeight}px;visibility:visible`
+    // The page in it, moved by the scroll: placed like the initial containing block and as tall as
+    // the page, so that what is positioned absolutely lands alike and a body of no height still draws.
+    const content = doc.createElement('div')
+    content.style.cssText = `position:absolute;left:${-this.#win.scrollX}px;top:${-this.#win.scrollY}px;width:${this.#win.innerWidth}px;min-height:${doc.documentElement.scrollHeight}px;box-sizing:border-box;display:flow-root;padding:${margins.marginTop} ${margins.marginRight} ${margins.marginBottom} ${margins.marginLeft}`
+    host.append(content)
     for (const child of body.childNodes) {
       if (child instanceof HTMLScriptElement || (child instanceof Element && child.hasAttribute(OWN))) continue
       const copy = child.cloneNode(true)
       if (child instanceof Element && copy instanceof Element) this.#prepare(child, copy)
-      host.append(copy)
+      content.append(copy)
     }
     return host
   }

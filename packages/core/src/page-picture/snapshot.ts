@@ -1,8 +1,8 @@
 /**
  * Pictures from dom-snapshot (dom-snapshot.ts), where the browser has no html-in-canvas: at the
  * device's resolution (2 at most), and kept within a frame's budget by measurement, never by
- * engine: the top half is painted first and timed; past BAND_MS the take finishes at scale 1, past
- * ONE_FRAME_MS the bottom half waits for the next frame. Between the halves the page may scroll or
+ * engine: the top half is painted first and timed; past BAND_MS a take at scale 2 finishes at
+ * scale 1, past ONE_FRAME_MS the bottom half waits for the next frame. Between the halves the page may scroll or
  * change: then the top half is painted again before the picture is handed over, so it never tears.
  * The picture is handed over as the canvas, or as its bytes (an ImageData) where the browser reads
  * a canvas back slowly when WebGL uploads it.
@@ -66,7 +66,8 @@ export class Snapshot implements Producer {
     this.#bytes = options.bytes ?? readsBackSlowly()
     this.#now = options.now ?? (() => win.performance.now())
     this.#canvas = pictureCanvas(doc)
-    const ctx = this.#canvas.getContext('2d', { willReadFrequently: this.#bytes })
+    // Not willReadFrequently: a canvas kept in memory for reading paints slower (spike 2: 8.7 ms on the realistic page in WebKit).
+    const ctx = this.#canvas.getContext('2d')
     if (ctx === null) throw new Error('page-picture: no 2D canvas')
     this.#ctx = ctx
     this.#observer = new MutationObserver((records) => {
@@ -90,17 +91,13 @@ export class Snapshot implements Producer {
     const bottom = { left: 0, top: top.bottom, right: width, bottom: height }
     this.#scale = scale
     fit(this.#canvas, win, scale)
-    if (scale === 1) {
-      this.#paint({ left: 0, top: 0, right: width, bottom: height })
-      return this.#handOver()
-    }
     const scroll = [win.scrollX, win.scrollY]
     this.#observer.takeRecords()
     this.#mutated = false
     const start = this.#now()
     this.#paint(top)
     const spent = this.#now() - start
-    if (spent > BAND_MS) {
+    if (spent > BAND_MS && scale > 1) {
       // Too slow for this page at this scale: this take finishes at scale 1.
       this.#scale = 1
       fit(this.#canvas, win, 1)
