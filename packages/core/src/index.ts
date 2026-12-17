@@ -10,6 +10,13 @@ export type { BackdropSource } from './webgl.ts'
 export { redrawBackdrop } from './canvas.ts'
 export { displacementAt, insideDistance, type GlassShape } from './displacement.ts'
 export { detectGlassTier, type GlassEnvironment, type GlassTier } from './tier.ts'
+export {
+  createCheckbox,
+  type CheckboxShape,
+  type CheckboxSize,
+  type GlassCheckbox,
+  type GlassCheckboxOptions,
+} from './checkbox.ts'
 export { createSwitch, type GlassSwitch, type GlassSwitchOptions, type SwitchSize } from './switch.ts'
 export { createSlider, type GlassSlider, type GlassSliderOptions, type SliderSize } from './slider.ts'
 export { createCounter, type GlassCounter } from './counter.ts'

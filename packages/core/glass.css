@@ -645,6 +645,136 @@
     }
   }
 
+  /* A checkbox (createCheckbox): Liquid Glass UI's Checkbox, its glass cap drawn over the box once it
+     can. Until then, and where it cannot, a plain box of the same size and colours: the recess with
+     an edge, the accent and a white check while checked. The input covers the box and takes the
+     click. */
+  :where([data-glass-checkbox]) {
+    --glass-checkbox-size: 22px;
+    --glass-checkbox-well: rgb(0 0 0 / 0.055);
+    --glass-checkbox-edge: rgb(0 0 0 / 0.25);
+    --glass-checkbox-color: #3291ff;
+    --glass-checkbox-mark: #fff;
+
+    position: relative;
+    display: inline-block;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: var(--glass-checkbox-size);
+    height: var(--glass-checkbox-size);
+    border-radius: calc(var(--glass-checkbox-size) * 0.3);
+    background: var(--glass-checkbox-well);
+    box-shadow: inset 0 0 0 1px var(--glass-checkbox-edge);
+    vertical-align: middle;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 0.2s,
+      box-shadow 0.2s;
+  }
+
+  :where([data-glass-checkbox][data-glass-size='sm']) {
+    --glass-checkbox-size: 18px;
+  }
+
+  :where([data-glass-checkbox][data-glass-size='lg']) {
+    --glass-checkbox-size: 28px;
+  }
+
+  :where([data-glass-checkbox][data-glass-shape='circle']) {
+    border-radius: 50%;
+  }
+
+  :where([data-glass-checkbox]:has(> input:checked)) {
+    background: var(--glass-checkbox-color);
+    box-shadow: none;
+  }
+
+  /* The check: a turned corner, its stroke 0.13 of the box as theirs. */
+  :where([data-glass-checkbox])::after {
+    content: '';
+    position: absolute;
+    left: 37%;
+    top: 20%;
+    width: 24%;
+    height: 44%;
+    box-sizing: border-box;
+    border: solid var(--glass-checkbox-mark);
+    border-width: 0 calc(var(--glass-checkbox-size) * 0.13) calc(var(--glass-checkbox-size) * 0.13) 0;
+    border-radius: 1px;
+    rotate: 45deg;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  :where([data-glass-checkbox]:has(> input:checked))::after {
+    opacity: 1;
+  }
+
+  :where([data-glass-checkbox]) > :where(input) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    appearance: none;
+    cursor: inherit;
+  }
+
+  :where([data-glass-checkbox]) > :where(canvas) {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  /* Until it has drawn, the canvas stays unseen (but laid out: it is watched for being on screen). */
+  :where([data-glass-checkbox]:not([data-glass-tier='webgl2'])) > :where(canvas) {
+    visibility: hidden;
+  }
+
+  :where([data-glass-checkbox]:has(> input:focus-visible)) {
+    outline: 2px solid #3291ff;
+    outline-offset: 2px;
+  }
+
+  :where([data-glass-checkbox]:has(> input:disabled)) {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* (On the checkbox itself too: its glass takes the nearest data-theme, its own included.) */
+  :where(.dark, [data-theme='dark']) :where([data-glass-checkbox]),
+  :where([data-glass-checkbox]:is(.dark, [data-theme='dark'])) {
+    --glass-checkbox-well: rgb(255 255 255 / 0.06);
+    --glass-checkbox-edge: rgb(255 255 255 / 0.3);
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-checkbox]),
+  :where([data-glass-checkbox]:is(.light, [data-theme='light'])) {
+    --glass-checkbox-well: rgb(0 0 0 / 0.055);
+    --glass-checkbox-edge: rgb(0 0 0 / 0.25);
+  }
+
+  /* Drawn, the glass is the checkbox's whole look. */
+  :where([data-glass-checkbox][data-glass-tier='webgl2']) {
+    background: transparent;
+    box-shadow: none;
+    transition: none;
+  }
+
+  :where([data-glass-checkbox][data-glass-tier='webgl2'])::after {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-checkbox]),
+    :where([data-glass-checkbox])::after {
+      transition: none;
+    }
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {
@@ -720,6 +850,27 @@
     :where([data-glass-slider]:has(> input:focus-visible)) {
       outline: 2px solid Highlight;
       outline-offset: 4px;
+    }
+
+    /* A checkbox in system colours: its edge in the text colour, checked in Highlight. */
+    :where([data-glass-checkbox]) {
+      background: Canvas;
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+      box-shadow: none;
+    }
+
+    :where([data-glass-checkbox]:has(> input:checked)) {
+      background: Highlight;
+    }
+
+    :where([data-glass-checkbox])::after {
+      border-color: HighlightText;
+    }
+
+    :where([data-glass-checkbox]:has(> input:focus-visible)) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
     }
   }
 }
