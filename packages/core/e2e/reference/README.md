@@ -49,3 +49,14 @@ Their RangeSlider, the harness's `/slider.html` (md: a 12 px track 320 px long a
 down on the thumb for 1.2 s (`press`), `slider-dragged-*.png` dragged 60 px and held (`drag`). `slider-traces.json` holds the
 Lens block of every frame of their `release` (a drag let go) and `key` (Page Up) traces. `slider.spec.ts` compares ours with
 both.
+
+Their Checkbox, the harness's `/checkbox.html` (md: a 22 px box, its canvas 40 × 57 px at 40, 40), taken with
+`tools/reference/checkbox.mjs theirs` the same way: `checkbox-off-*.png` and `checkbox-on-*.png` at rest (`rest`, `CHECKED=1
+rest`), `checkbox-pressed-*.png` and `checkbox-pressed-on-*.png` held down on the box for 1.2 s (`press`, `CHECKED=1
+press`), light and dark, at 1 and 2 device px per CSS px; at 2, light: `checkbox-circle-light@2x.png` and
+`checkbox-circle-pressed-light@2x.png` (`SHAPE=circle`), `checkbox-sm-light@2x.png` and `checkbox-lg-light@2x.png`
+(`SIZE=`); at 1, light: `checkbox-red-light.png` (`COLOR=#ff0000`), and `checkbox-toggled-light.png` and
+`checkbox-untoggled-light.png`, the end of `toggle` (checked by a click) and of `CHECKED=1 toggle`. `checkbox-traces.json`
+holds the Lens block of every frame of their `toggle`, `CHECKED=1 toggle` (`untoggle`) and `key` (Space) traces, as the
+switch's. `src/checkbox.json` holds the blocks `checkbox-look.test.ts` compares (rest, checked, pressed; light and dark; 1
+and 2; round, small and large). `checkbox.spec.ts` compares ours with all of them.
