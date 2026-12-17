@@ -584,6 +584,67 @@
     display: none;
   }
 
+  /* GlassSlider's column: their label row (the label, and the value on its drums) over the track. */
+  :where([data-glass-slider-field]) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  :where([data-glass-slider-head]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  :where([data-glass-slider-value]) {
+    color: #737373;
+  }
+
+  /*
+   * Counter (createCounter, the value of GlassSlider): their GlassCounter's drums, one column a
+   * digit, each digit of 0 to 9 laid over the others and turned by script.
+   */
+  :where([data-glass-counter]) {
+    --glass-reel-cell: 1.2em;
+
+    display: inline-flex;
+    align-items: center;
+    height: var(--glass-reel-cell);
+    font-variant-numeric: tabular-nums;
+    white-space: pre;
+  }
+
+  :where([data-glass-counter]) :where([data-reel='col'], [data-reel='sep']) {
+    position: relative;
+    display: inline-block;
+    height: var(--glass-reel-cell);
+    line-height: var(--glass-reel-cell);
+  }
+
+  :where([data-glass-counter]) :where([data-reel='sizer']) {
+    visibility: hidden;
+  }
+
+  :where([data-glass-counter]) :where([data-reel='digit']) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform, filter, opacity;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-counter]) :where([data-reel='digit']) {
+      filter: none !important;
+    }
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {

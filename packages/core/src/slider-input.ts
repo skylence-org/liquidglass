@@ -29,8 +29,6 @@ export function rangeOf(input: HTMLInputElement): { min: number; max: number } {
   return { min: Number.isFinite(min) ? min : 0, max: Number.isFinite(max) ? max : 100 }
 }
 
-const valueOf = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
-
 /**
  * Sets the input's value as a user does: through the input's own setter (a framework's tracker of
  * the value, which wraps it on the input, still sees a change), snapped by the browser to the step
@@ -38,7 +36,9 @@ const valueOf = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'val
  */
 function setValue(input: HTMLInputElement, value: string): void {
   const before = input.value
-  valueOf?.set?.call(input, value)
+  // The prototype's setter, the input's own window's (an input of another frame has its own).
+  const view = input.ownerDocument.defaultView ?? globalThis
+  Object.getOwnPropertyDescriptor(view.HTMLInputElement.prototype, 'value')?.set?.call(input, value)
   if (input.value !== before) input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
