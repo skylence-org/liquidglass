@@ -36,6 +36,10 @@
       "@liquidglass/source": "./src/index.ts",
       "default": "./dist/index.mjs"
     },
+    "./page-picture": {
+      "@liquidglass/source": "./src/page-picture/index.ts",
+      "default": "./dist/page-picture/index.mjs"
+    },
     "./glass.css": "./glass.css",
     "./package.json": "./package.json"
   },
@@ -44,7 +48,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "vp pack"
+    "build": "vp pack src/index.ts src/page-picture/index.ts"
   },
   "engines": {
     "node": ">=20"

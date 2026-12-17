@@ -34,6 +34,9 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   the renderer of its controls (controls/glass/runtime.ts, physics.ts, draw.ts and tokens.ts):
   its track, knob and lens, its springs, drag and flick, its cursor light and the light under a
   press, the uniforms it gives the shader, and its sizes and colours.
+- packages/core/src/page-picture/dom-snapshot.ts: its dom-snapshot.ts, which paints a page into a
+  2D canvas, copied and formatted, with two liquidglass patches marked in the file: outer
+  box-shadows drawn from blurred sprites, and the root of the walk always visited.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

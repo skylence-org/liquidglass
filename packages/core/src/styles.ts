@@ -1,6 +1,6 @@
 import { parseRadius } from './displacement.ts'
 import type { Rgb } from './look.ts'
-import { contentRect, type Box, type Size } from './mapping.ts'
+import { contentRect, onPage, type Box, type Size } from './mapping.ts'
 import type { BackdropSource } from './webgl.ts'
 
 /** Tinted glass's own colours as its CSS has them: its fill and its border line (0 to 1, with alpha). */
@@ -112,10 +112,15 @@ export class StyleCache {
 
   /**
    * Where the backdrop is on the page: its content box (its border box less borders and padding),
-   * and the rectangle its content is drawn in, given its natural size (which the box crops).
+   * and the rectangle its content is drawn in, given its natural size (which the box crops). An
+   * ImageData is a picture of the viewport: its box is the viewport, filled.
    */
   content(natural: Size): { box: Box; content: Box } | null {
     if (this.#source === null) return null
+    if (!onPage(this.#source)) {
+      const box = { x: 0, y: 0, width: this.#view.innerWidth, height: this.#view.innerHeight }
+      return { box, content: box }
+    }
     if (this.#fit === null) {
       const s = this.#view.getComputedStyle(this.#source)
       const insets: [number, number, number, number] = [
@@ -175,7 +180,7 @@ export function observe(
   resize.observe(element)
   // (A state that may bring colours of its own, as Liquid Glass UI hears it, is a change of style too.)
   restyle.observe(element, { attributes: true, attributeFilter: GLASS_ATTRIBUTES, childList: true })
-  if (source !== null) {
+  if (source !== null && onPage(source)) {
     resize.observe(source)
     restyle.observe(source, { attributes: true, attributeFilter: ['class', 'style'] })
     replaced.observe(source, { attributes: true, attributeFilter: ['src', 'srcset', 'width', 'height'] })

@@ -3,8 +3,15 @@
  * a glass. Everything here works in page coordinates (CSS pixels, as getBoundingClientRect gives).
  */
 
+import type { BackdropSource } from './webgl.ts'
+
 export type Box = { x: number; y: number; width: number; height: number }
 export type Size = { width: number; height: number }
+
+/** Whether a backdrop is an element on the page (else an ImageData, a picture of the viewport). */
+export function onPage(source: BackdropSource): source is HTMLImageElement | HTMLCanvasElement {
+  return 'nodeType' in source
+}
 
 /**
  * The rectangle a backdrop's content is drawn in, given its content box, its natural size and its

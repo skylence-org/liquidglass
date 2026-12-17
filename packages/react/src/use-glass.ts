@@ -4,16 +4,15 @@ import { useCallback, useEffect, type Ref, type RefCallback, type RefObject } fr
 /** What `useGlass` takes: `createGlass`'s options, with the backdrop also as a ref. */
 export type UseGlassOptions = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?: GlassOptions[K] | undefined } & {
   /**
-   * The image or canvas under the glass, or a ref to it. Where WebGL2 is available the glass then
-   * draws itself from it (the webgl2 tier). A ref is read when the glass mounts.
+   * The image, canvas or ImageData under the glass, or a ref to it. Where WebGL2 is available the
+   * glass then draws itself from it (the webgl2 tier). A ref is read when the glass mounts.
    */
   backdrop?: RefObject<BackdropSource | null> | BackdropSource | null | undefined
 }
 
 function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined
-  if (backdrop instanceof HTMLImageElement || backdrop instanceof HTMLCanvasElement) return backdrop
-  return backdrop.current ?? undefined
+  return 'current' in backdrop ? (backdrop.current ?? undefined) : backdrop
 }
 
 /** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */

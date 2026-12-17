@@ -3,6 +3,7 @@ import {
   Around,
   canvasBox,
   glassCanvas,
+  hearBackdrop,
   listen,
   naturalSize,
   place,
@@ -118,12 +119,7 @@ class BackdropGlass {
       }),
     ]
     // Tinted glass shows nothing of what lies behind it: a scroll changes nothing it draws.
-    if (this.#source !== null) {
-      offs.push(
-        listen(this.#win, 'scroll', this.#wake, { capture: true, passive: true }),
-        listen(this.#source, 'load', this.#changed),
-      )
-    }
+    if (this.#source !== null) offs.push(hearBackdrop(this.#win, this.#source, this.#wake, this.#changed))
     if (this.#pressable !== null) {
       offs.push(interact(this.#pressable, this.#loop))
       if (this.#options.card === null) this.#loop.lean(this.#tick)
@@ -193,9 +189,10 @@ class BackdropGlass {
       this.#stale = true
     }
     const { result, relit, recoloured } = this.#frame(moving && !live)
-    if (result !== 'same') this.#show(result === 'drawn')
+    if (result !== 'same' && result !== 'pending') this.#show(result === 'drawn')
     this.#refused = result === 'tainted' || result === 'failed'
     // Glass that is not drawn (no backdrop yet, or one it cannot show) neither swells nor follows.
+    if (result === 'pending') return true
     if (result !== 'drawn' && result !== 'same') {
       this.#rest()
       return false
@@ -249,7 +246,7 @@ class BackdropGlass {
       const regions = regionsOf(at, look, this.#styles, natural)
       if (regions === null) return { result: 'empty', relit, recoloured }
       const around = look.card === undefined ? this.#around.of(regions.around, look, moving) : undefined
-      job = { back: regions.back, around, look }
+      job = { back: regions.back, around, look, whole: this.#options.live }
     }
     place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
     const key = JSON.stringify(job)
