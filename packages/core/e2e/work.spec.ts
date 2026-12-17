@@ -235,7 +235,17 @@ const MIXED: Layout = Object.fromEntries(
 async function measure(
   page: Page,
   layout: Layout,
-  { skipDraws: skip, switches = 0, sliders = 0 }: { skipDraws: boolean; switches?: number; sliders?: number },
+  {
+    skipDraws: skip,
+    switches = 0,
+    sliders = 0,
+    checkboxes = 0,
+  }: {
+    skipDraws: boolean
+    switches?: number
+    sliders?: number
+    checkboxes?: number
+  },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
   if (skip) await skipDraws(page)
   await page.addInitScript(count)
@@ -243,6 +253,7 @@ async function measure(
   await glass(page, Object.keys(layout))
   if (switches > 0) await addSwitches(page, switches)
   if (sliders > 0) await addSliders(page, sliders)
+  if (checkboxes > 0) await addCheckboxes(page, checkboxes)
   await run(page, 500)
   await take(page)
   await run(page, 1000)
@@ -292,6 +303,23 @@ async function addSliders(page: Page, n: number): Promise<void> {
   }, n)
   await run(page, 100)
   expect(await page.locator('[data-glass-slider][data-glass-tier="webgl2"]').count()).toBe(n)
+}
+
+/** Puts `n` checkboxes (createCheckbox) in a row below the switches, c0 first, and waits until each has drawn. */
+async function addCheckboxes(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('span')
+      element.id = `c${i}`
+      element.style.cssText = `position:absolute;left:${40 + i * 100}px;top:500px`
+      element.append(Object.assign(document.createElement('input'), { type: 'checkbox' }))
+      document.body.append(element)
+      w.lg.createCheckbox(element)
+    }
+  }, n)
+  await run(page, 100)
+  expect(await page.locator('[data-glass-checkbox][data-glass-tier="webgl2"]').count()).toBe(n)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
@@ -486,7 +514,7 @@ test.describe('at 2 device px per CSS px', () => {
   })
 })
 
-test('twelve glasses and four switches: the glass does the same work as alone, and a switch one pass a frame at most', async ({
+test('twelve glasses, four switches and four checkboxes: the glass does the same work as alone, and a control one pass a frame at most', async ({
   browser,
 }, info) => {
   // The same page without switches, then with them, each in a context of its own.
@@ -495,7 +523,7 @@ test('twelve glasses and four switches: the glass does the same work as alone, a
   await alone.close()
   const mixed = await browser.newContext()
   const page = await mixed.newPage()
-  const { rest, moving } = await measure(page, SAME, { skipDraws: true, switches: 4 })
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, switches: 4, checkboxes: 4 })
   // A switch toggled: pressed and let go, then the knob crosses and settles.
   await page.mouse.move(48, 454)
   await page.mouse.down()
@@ -504,13 +532,22 @@ test('twelve glasses and four switches: the glass does the same work as alone, a
   await run(page, 1200)
   const toggled = await take(page)
   expect(await page.locator('#s0 input').isChecked()).toBe(true)
+  // A checkbox checked: pressed and let go, then the box fills and the cap settles.
+  await page.mouse.move(51, 511)
+  await page.mouse.down()
+  await run(page, 32)
+  await page.mouse.up()
+  await run(page, 1200)
+  const checked = await take(page)
+  expect(await page.locator('#c0 input').isChecked()).toBe(true)
   const body = [
     table('at rest', rest),
     table('hover and press of one glass', moving),
     table('toggle of one switch', toggled),
+    table('check of one checkbox', checked),
   ].join('\n\n')
-  console.log(`\n[${info.project.name}] twelve glasses and four switches\n${body}\n`)
-  await info.attach('twelve glasses and four switches', { body, contentType: 'text/markdown' })
+  console.log(`\n[${info.project.name}] twelve glasses, four switches and four checkboxes\n${body}\n`)
+  await info.attach('twelve glasses, four switches and four checkboxes', { body, contentType: 'text/markdown' })
   await mixed.close()
   // At rest: nothing at all.
   for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
@@ -521,8 +558,11 @@ test('twelve glasses and four switches: the glass does the same work as alone, a
   expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes') + sum(moving, 'control passes'))
   // A toggle draws each switch once a frame at most: the one toggled, and the others while the
   // cursor light turns to the mouse (theirs does the same); the track is uploaded only when it changes.
-  expect(Math.max(...toggled.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(4)
+  expect(Math.max(...toggled.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(8)
   expect(sum(toggled, 'texImage2D')).toBeLessThanOrEqual(sum(toggled, 'control passes'))
+  // A check the same: each control once a frame at most, its box uploaded only while it fills.
+  expect(Math.max(...checked.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(8)
+  expect(sum(checked, 'texImage2D')).toBeLessThanOrEqual(sum(checked, 'control passes'))
 })
 
 test('twelve glasses and two sliders: the glass does the same work as alone, and a slider one pass a frame at most', async ({
