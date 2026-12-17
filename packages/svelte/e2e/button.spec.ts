@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { skipDraws } from '../../core/e2e/skip-draws.ts'
 import { bundle } from './bundle.ts'
 
 // The Svelte GlassButton from the built package, over a canvas, in the three engines. Clock-driven
@@ -7,10 +8,15 @@ import { bundle } from './bundle.ts'
 // each test moves it on.
 const ORIGIN = 'https://liquidglass.test'
 
+// The binding's button logic does not differ by engine, and core/e2e/button.spec.ts runs in all three:
+// these run in Chromium only, which saves the CI minutes of two more engines.
+test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only: core/e2e/button.spec.ts covers the engines')
+
 /** The page: the scene canvas, glass.css, and the script from `bundle`. */
 async function mount(page: Page): Promise<void> {
   const script = await bundle()
   await page.clock.install()
+  await skipDraws(page)
   await page.route(`${ORIGIN}/glass.css`, (route) =>
     route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
   )
@@ -41,7 +47,6 @@ const scaleOf = (page: Page): Promise<number> =>
   page.evaluate(() => Number(document.querySelector<HTMLElement>('#b')?.style.scale ?? '') || 1)
 
 test('the button draws on the webgl2 tier over its canvas, with its attributes and label', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(page)
   await drawn(page)
   const button = page.locator('#b')
@@ -54,7 +59,6 @@ test('the button draws on the webgl2 tier over its canvas, with its attributes a
 })
 
 test('the button swells under a hover, and comes back to rest', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(page)
   await drawn(page)
   const box = await page.locator('#b').boundingBox()

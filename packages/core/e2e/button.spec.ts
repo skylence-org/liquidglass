@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { skipDraws } from './skip-draws.ts'
+
 // The button: a <button data-glass-button> that is the glass itself, as GlassButton renders it.
 // Its look comes from glass.css alone (no Tailwind on this page), its press from createGlass on the
 // button. Clock-driven like interactive.spec.ts: once the glass has drawn, the page's clock stands
@@ -43,6 +45,7 @@ function instrument(): void {
  */
 async function mount(page: Page, { background = '#fff', disables = false, head = '' } = {}): Promise<void> {
   await page.clock.install()
+  await skipDraws(page)
   await page.addInitScript(instrument)
   await page.route(`${ORIGIN}/glass.css`, (route) =>
     route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
@@ -110,7 +113,6 @@ async function middle(page: Page): Promise<{ x: number; y: number }> {
 }
 
 test('the button swells under a hover and a press, and comes back to rest', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(page)
   await glass(page)
   const { x, y } = await middle(page)
@@ -153,7 +155,6 @@ for (const [key, name] of [
 }
 
 test('a button its own click disables lets go of the hover and the press', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(page, { disables: true })
   await glass(page)
   const { x, y } = await middle(page)

@@ -1,10 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { skipDraws } from '../../core/e2e/skip-draws.ts'
+
 // The Solid binding's button in real browsers, from the built package (dist, as a user's bundler
 // would take it): a <GlassButton> over a canvas backdrop draws on the webgl2 tier and swells under
 // a hover. Clock-driven like packages/core/e2e/button.spec.ts: once the glass has drawn, the page's
 // clock stands still and each test moves it on (`run`).
 const ORIGIN = 'https://liquidglass.test'
+
+// The binding's button logic does not differ by engine, and core/e2e/button.spec.ts runs in all three:
+// these run in Chromium only, which saves the CI minutes of two more engines.
+test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only: core/e2e/button.spec.ts covers the engines')
 
 /** Keeps what the glass shader is given, by uniform name. */
 function instrument(): void {
@@ -37,6 +43,7 @@ function instrument(): void {
  */
 async function mount(page: Page, props = "size: 'xl'"): Promise<void> {
   await page.clock.install()
+  await skipDraws(page)
   await page.addInitScript(instrument)
   const files: Record<string, string> = {
     '/glass.css': 'packages/core/glass.css',
@@ -107,7 +114,6 @@ async function middle(page: Page): Promise<{ x: number; y: number }> {
 }
 
 test('a GlassButton draws on the webgl2 tier over its backdrop, as a real button of glass', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(page)
   await drawn(page)
   const button = await page.evaluate(() => {
@@ -125,7 +131,6 @@ test('a GlassButton draws on the webgl2 tier over its backdrop, as a real button
 })
 
 test('the button swells under a hover and a press, and comes back to rest', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(page)
   await drawn(page)
   const { x, y } = await middle(page)

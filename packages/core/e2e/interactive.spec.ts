@@ -19,9 +19,7 @@ import {
 // on a slow machine as on a fast one.
 
 test('interactive glass swells under a hover and a press, lights up, and comes back to rest', async ({ page }) => {
-  // It steps hover, press and rest frame by frame; CI's software GL draws each one slowly.
-  test.setTimeout(60_000)
-  await mount(page, { glass: [80, 160, 240, 80] })
+  await mount(page, { glass: [80, 160, 240, 80] }, '#fff', { skipDraws: true })
   await glass(page, ['glass'])
   const rest = await canvasStyle(page, 'glass')
   expect(await scaleOf(page, 'glass')).toBe(1)
@@ -44,10 +42,14 @@ test('interactive glass swells under a hover and a press, lights up, and comes b
   expect(await uniform(page, 'uLight')).toEqual([0, 0, 1, 0])
   expect(await uniform(page, 'uHalf')).toEqual([180, 60])
   expect(await canvasStyle(page, 'glass')).toBe(rest)
+  // It asks for no frame once it rests.
+  const settled = await counts(page)
+  await run(page, 500)
+  expect((await counts(page)).frames).toBe(settled.frames)
 })
 
 test('glass without the option never moves, and asks for no frame under the pointer', async ({ page }) => {
-  await mount(page, { glass: [80, 160, 240, 80] })
+  await mount(page, { glass: [80, 160, 240, 80] }, '#fff', { skipDraws: true })
   await glass(page, ['glass'], { interactive: false })
   await run(page, 200)
   const before = await counts(page)
@@ -62,23 +64,8 @@ test('glass without the option never moves, and asks for no frame under the poin
   expect(await uniform(page, 'uLightMix')).toEqual([0])
 })
 
-test('the frame loop stops once the glass rests', async ({ page }) => {
-  await mount(page, { glass: [80, 160, 240, 80] })
-  await glass(page, ['glass'])
-  await page.mouse.move(230, 190)
-  await page.mouse.down()
-  await run(page, 200)
-  await page.mouse.up()
-  await page.mouse.move(600, 500)
-  await run(page, 3000)
-  expect(await scaleOf(page, 'glass')).toBe(1)
-  const settled = await counts(page)
-  await run(page, 500)
-  expect((await counts(page)).frames).toBe(settled.frames)
-})
-
 test('the frame loop also rests while the glass is hovered, and while it is held down', async ({ page }) => {
-  await mount(page, { glass: [80, 160, 240, 80] })
+  await mount(page, { glass: [80, 160, 240, 80] }, '#fff', { skipDraws: true })
   await glass(page, ['glass'])
   await page.mouse.move(230, 190)
   await run(page, 3000)
@@ -95,9 +82,7 @@ test('the frame loop also rests while the glass is hovered, and while it is held
 })
 
 test('glasses of two sizes swell without reading styles or making pictures again', async ({ page }) => {
-  // Two glasses step frame by frame; CI's software GL draws them slowly (it ran past 30 s once).
-  test.setTimeout(60_000)
-  await mount(page, { a: [40, 40, 240, 80], b: [40, 300, 120, 48] })
+  await mount(page, { a: [40, 40, 240, 80], b: [40, 300, 120, 48] }, '#fff', { skipDraws: true })
   await glass(page, ['a', 'b'])
   const press = async (x: number, y: number): Promise<void> => {
     await page.mouse.move(x, y)
@@ -129,7 +114,7 @@ test('under reduced motion the glass neither swells nor flashes, and the light u
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await mount(page, { glass: [80, 160, 240, 80] })
+  await mount(page, { glass: [80, 160, 240, 80] }, '#fff', { skipDraws: true })
   await glass(page, ['glass'])
   await page.mouse.move(230, 190)
   await run(page, 300)
@@ -170,7 +155,7 @@ test('pressed glass shows what lies behind it from where it is, scaled about its
 })
 
 test('the glass says whether it is light or dark, for the text on it', async ({ page }) => {
-  await mount(page, { glass: [80, 160, 240, 80] }, '#1c1c1e')
+  await mount(page, { glass: [80, 160, 240, 80] }, '#1c1c1e', { skipDraws: true })
   await glass(page, ['glass'], { interactive: false })
   const tone = (): Promise<string | undefined> =>
     page.evaluate(() => document.querySelector<HTMLElement>('#glass')?.dataset['glassTone'])
@@ -188,7 +173,7 @@ test('the glass says whether it is light or dark, for the text on it', async ({ 
 })
 
 test('Space on the focused glass lights its centre without scaling it, until the key is up', async ({ page }) => {
-  await mount(page, { glass: [80, 160, 240, 80] })
+  await mount(page, { glass: [80, 160, 240, 80] }, '#fff', { skipDraws: true })
   await glass(page, ['glass'])
   await page.focus('#glass')
   await page.keyboard.down(' ')
@@ -208,7 +193,7 @@ test('Space on the focused glass lights its centre without scaling it, until the
 })
 
 test('interactive glass over a backdrop it cannot show stays still', async ({ page }) => {
-  await mount(page, { glass: [80, 160, 240, 80] })
+  await mount(page, { glass: [80, 160, 240, 80] }, '#fff', { skipDraws: true })
   await page.waitForFunction(() => document.querySelector<HTMLImageElement>('#foreign')?.complete === true)
   await page.evaluate(() => {
     const w = window as unknown as TestWindow

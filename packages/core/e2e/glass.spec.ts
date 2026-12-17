@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { frames } from './backdrop-page.ts'
+
 /** createGlass from the built package, and the kit's stylesheet, served to a test page. */
 const ORIGIN = 'https://liquidglass.test'
 
@@ -129,7 +131,7 @@ test.describe('the svg tier', () => {
     const sample = async (refraction: number): Promise<[number[], number[]]> => {
       await destroyLast(page)
       await create(page, '#glass', refraction)
-      await page.waitForTimeout(100)
+      await frames(page)
       return [await row(page, box.x + 1, y, 14), await row(page, box.x + 80, y, 80)]
     }
     const [rimFlat, middleFlat] = await sample(0)
@@ -144,7 +146,7 @@ test.describe('the svg tier', () => {
     if (box === null) throw new Error('the glass has no box')
     const y = box.y + box.height / 2
     await create(page, '#glass', 0)
-    await page.waitForTimeout(100)
+    await frames(page)
     const flat = await row(page, box.x + 80, y, 80)
     await destroyLast(page)
     await create(page, '#glass')
@@ -163,7 +165,7 @@ test.describe('the svg tier', () => {
     await page.locator('#glass').evaluate((el) => {
       el.style.scale = '1.5'
     })
-    await page.waitForTimeout(100)
+    await frames(page)
     await expect(map).toHaveAttribute('width', '240')
   })
 

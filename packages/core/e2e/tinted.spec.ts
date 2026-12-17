@@ -51,8 +51,7 @@ test("tinted glass draws on the webgl2 tier with no backdrop, in the element's o
 })
 
 test('a new colour cross-fades in, and a hover with a colour of its own is taken', async ({ page }) => {
-  test.setTimeout(60_000)
-  await mount(page, { t: [80, 160, 240, 80, BLUE] })
+  await mount(page, { t: [80, 160, 240, 80, BLUE] }, '#fff', { skipDraws: true })
   // (Important: the colour set on the element's style below would win over a hover rule otherwise.)
   await page.addStyleTag({ content: '#t:hover { background: #ef4444 !important }' })
   await glass(page, ['t'], { material: 'tinted' })
@@ -75,8 +74,7 @@ test('a new colour cross-fades in, and a hover with a colour of its own is taken
 })
 
 test('interactive tinted glass swells and lights up under a press, as clear glass does', async ({ page }) => {
-  test.setTimeout(60_000)
-  await mount(page, { t: [80, 160, 240, 80, BLUE] })
+  await mount(page, { t: [80, 160, 240, 80, BLUE] }, '#fff', { skipDraws: true })
   await glass(page, ['t'], { material: 'tinted' })
   await page.mouse.move(230, 190)
   await page.mouse.down()
@@ -92,10 +90,15 @@ test('interactive tinted glass swells and lights up under a press, as clear glas
 
 test('tinted glass it cannot paint (a background image) stays on the tier below', async ({ page }) => {
   // Beside one it can paint: once that one has drawn, both have had their frames.
-  await mount(page, {
-    t: [80, 160, 240, 80, 'background:linear-gradient(#3b82f6, #ef4444)'],
-    ok: [80, 300, 240, 80, BLUE],
-  })
+  await mount(
+    page,
+    {
+      t: [80, 160, 240, 80, 'background:linear-gradient(#3b82f6, #ef4444)'],
+      ok: [80, 300, 240, 80, BLUE],
+    },
+    '#fff',
+    { skipDraws: true },
+  )
   await page.evaluate(() => {
     const w = window as unknown as { lg: typeof import('../src/index.ts') }
     for (const id of ['t', 'ok']) {

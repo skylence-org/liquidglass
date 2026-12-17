@@ -74,7 +74,6 @@ async function difference(
 
 /** Serves the scene with the glass, built from packages/core/dist, and opens it. */
 async function open(p: Page, html: string): Promise<void> {
-  await p.setViewportSize({ width: 800, height: 600 })
   await p.route(`${ORIGIN}/glass.css`, (route) =>
     route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
   )

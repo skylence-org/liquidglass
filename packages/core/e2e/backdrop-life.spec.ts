@@ -94,7 +94,9 @@ test('glass coming and going never costs the app its own WebGL context', async (
             const glass = w.lg.createGlass(element, { backdrop: scene })
             requestAnimationFrame(() => {
               glass.destroy()
-              setTimeout(resolve, 50)
+              requestAnimationFrame(() => {
+                resolve()
+              })
             })
           }).then(() => cycle(left - 1))
     await cycle(20)

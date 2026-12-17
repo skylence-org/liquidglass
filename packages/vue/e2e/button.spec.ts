@@ -1,9 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { skipDraws } from '../../core/e2e/skip-draws.ts'
+
 // The Vue GlassButton from the built package (dist), over a canvas, in a real browser: it draws on
 // the webgl2 tier and swells under a hover, as core's button does (packages/core/e2e/button.spec.ts).
 // Clock-driven: once the glass has drawn, the page's clock stands still and each test moves it on.
 const ORIGIN = 'https://liquidglass.test'
+
+// The binding's button logic does not differ by engine, and core/e2e/button.spec.ts runs in all three:
+// these run in Chromium only, which saves the CI minutes of two more engines.
+test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only: core/e2e/button.spec.ts covers the engines')
 
 /**
  * Serves the page: the four-colour scene, and a Vue app that mounts a GlassButton over it. The
@@ -11,6 +17,7 @@ const ORIGIN = 'https://liquidglass.test'
  */
 async function mount(page: Page, props = '{ backdrop: scene, size: "xl" }'): Promise<void> {
   await page.clock.install()
+  await skipDraws(page)
   await page.route(`${ORIGIN}/glass.css`, (route) =>
     route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
   )
@@ -64,7 +71,6 @@ const scaleOf = (page: Page): Promise<number> =>
   page.evaluate(() => Number(document.querySelector<HTMLElement>('#b')?.style.scale ?? '') || 1)
 
 test('the Vue button draws over a canvas on the webgl2 tier and swells under a hover', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(page)
   await drawn(page)
   expect(await page.locator('#b').evaluate((b) => b.tagName)).toBe('BUTTON')
@@ -80,7 +86,6 @@ test('the Vue button draws over a canvas on the webgl2 tier and swells under a h
 })
 
 test('the Vue button, tinted, draws with no backdrop', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(
     page,
     '{ material: "tinted", style: { position: "absolute", left: "80px", top: "160px", backgroundColor: "#3b82f6", color: "#fff" } }',
@@ -91,7 +96,6 @@ test('the Vue button, tinted, draws with no backdrop', async ({ page }) => {
 })
 
 test('unmounting the app takes the glass off the button', async ({ page }) => {
-  test.setTimeout(60_000)
   await mount(page)
   await drawn(page)
   await page.evaluate(() => {
