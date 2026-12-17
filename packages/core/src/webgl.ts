@@ -13,7 +13,7 @@ import { backSkipOf } from './card-look.ts'
 import { FrostPass } from './frost.ts'
 import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } from './look.ts'
 import type { Box } from './mapping.ts'
-import { differs, Kept, made, makeTexture, upload, type Picture, type Pictures, type Uploaded } from './pictures.ts'
+import { differs, Kept, made, makeTexture, Sources, type Picture, type Pictures, type Uploaded } from './pictures.ts'
 import { BLIT } from './shaders.ts'
 import { fit, handOff, Queue, surfaceOf, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
@@ -25,10 +25,10 @@ export type BackdropSource = HTMLImageElement | HTMLCanvasElement | ImageData
 export type Region = { window: Box; visible: Box; width: number; height: number }
 
 /** A glass's frame: what lies under its canvas, what surrounds it, its look (tinted: neither; a card: no surroundings). */
-export type RenderJob = { back?: Region | undefined; around?: Region | undefined; look: LookInput }
+export type RenderJob = { back?: Region | undefined; around?: Region | undefined; look: LookInput; whole?: boolean }
 
-/** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). */
-export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost'
+/** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). 'pending': half of a large backdrop is in. */
+export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost' | 'pending'
 
 export class Renderer {
   readonly #surface: Surface
@@ -49,7 +49,7 @@ export class Renderer {
   }
   readonly #kept: Kept
   #current: WebGLProgram | null = null
-  #sources = new WeakMap<BackdropSource, Uploaded>()
+  readonly #sources: Sources
   #lost = false
   readonly #listeners = new Set<(lost: boolean) => void>()
 
@@ -62,6 +62,7 @@ export class Renderer {
   private constructor(surface: Surface, gl: WebGL2RenderingContext, doc: Document, win: Window) {
     this.#surface = surface
     this.#gl = gl
+    this.#sources = new Sources(gl)
     this.#frost = new FrostPass(gl)
     this.#kept = new Kept(gl, win, this.#rest, this.#idle)
     surface.addEventListener('webglcontextlost', (event) => {
@@ -92,8 +93,7 @@ export class Renderer {
 
   /** The backdrop has changed: it is uploaded again before it is next drawn. */
   invalidate(source: BackdropSource): void {
-    const uploaded = this.#sources.get(source)
-    if (uploaded !== undefined) uploaded.fresh = false
+    this.#sources.invalidate(source)
   }
 
   /** Draws one glass into its canvas: from the backdrop, or (tinted glass) from its look alone. */
@@ -103,9 +103,10 @@ export class Renderer {
     const height = deviceHeight(job.look)
     this.#gl.bindVertexArray(this.#quad)
     // A glass this refuses is not kept: the sweep would draw it again, with blank pictures.
-    const uploaded = source !== null && job.back !== undefined ? upload(this.#gl, this.#sources, source) : null
+    const uploaded =
+      source !== null && job.back !== undefined ? this.#sources.upload(target, source, job.whole === true) : null
     if (typeof uploaded === 'string') {
-      this.#kept.free(target)
+      if (uploaded !== 'pending') this.#kept.free(target)
       return uploaded
     }
     const kept = this.#kept.of(target, job.look)
@@ -210,6 +211,7 @@ export class Renderer {
   forget(target: HTMLCanvasElement): void {
     this.#queue.drop(target)
     this.#kept.free(target)
+    this.#sources.forget(target)
     if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
   }
 
@@ -227,7 +229,7 @@ export class Renderer {
     // (The context's objects went with it: nothing to delete.)
     this.#kept.reset()
     this.#current = null
-    this.#sources = new WeakMap()
+    this.#sources.reset()
     this.#frost.reset()
     this.#blank = makeTexture(gl, false)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
