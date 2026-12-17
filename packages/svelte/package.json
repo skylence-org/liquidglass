@@ -1,6 +1,6 @@
 {
   "name": "@skylence-ai/liquidglass-svelte",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Svelte binding for liquidglass: a Glass element over an optional backdrop.",
   "keywords": [
     "glass",
@@ -49,7 +49,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
-    "@skylence-ai/liquidglass": "0.4.0"
+    "@skylence-ai/liquidglass": "0.5.0"
   },
   "devDependencies": {
     "@sveltejs/package": "3.0.3",

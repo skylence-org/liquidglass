@@ -1,6 +1,6 @@
 {
   "name": "@skylence-ai/liquidglass-react",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "React binding for liquidglass: a Glass element over an optional backdrop.",
   "keywords": [
     "glass",
@@ -45,7 +45,7 @@
     "build": "vp pack"
   },
   "dependencies": {
-    "@skylence-ai/liquidglass": "0.4.0"
+    "@skylence-ai/liquidglass": "0.5.0"
   },
   "peerDependencies": {
     "react": ">=19"
