@@ -1,0 +1,41 @@
+import { defineConfig, devices } from '@playwright/test'
+
+/**
+ * The smoke tests of the two example apps, run against their production builds (`next build`,
+ * `nuxt build`): `npm run test:examples` from the repository root, after `npm run build` and the
+ * build of both apps (examples/README.md). Playwright starts each app, one project per app; the
+ * environment variable EXAMPLE (`next` or `nuxt`) runs one of them alone, as CI does.
+ * Kept apart from the root config on purpose: those tests run in three engines against pages the
+ * tests serve themselves, and these run in Chromium against a server.
+ *
+ * One worker, as in the root config: on a software GPU each page's WebGL takes a core.
+ */
+const ci = process.env['CI'] !== undefined && process.env['CI'] !== ''
+
+const apps = {
+  next: { port: 3101, command: 'npx next start --port 3101' },
+  nuxt: { port: 3102, command: 'node .output/server/index.mjs' },
+}
+const only = process.env['EXAMPLE']
+const chosen = Object.entries(apps).filter(([name]) => only === undefined || only === '' || only === name)
+
+export default defineConfig({
+  testDir: './smoke',
+  forbidOnly: ci,
+  retries: ci ? 1 : 0,
+  workers: 1,
+  reporter: ci ? [['list'], ['github']] : 'list',
+  use: { trace: 'on-first-retry' },
+  projects: chosen.map(([name, app]) => ({
+    name,
+    use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${app.port}` },
+  })),
+  webServer: chosen.map(([name, app]) => ({
+    command: app.command,
+    cwd: name,
+    url: `http://localhost:${app.port}`,
+    env: { PORT: String(app.port), NEXT_TELEMETRY_DISABLED: '1' },
+    reuseExistingServer: !ci,
+    timeout: 60_000,
+  })),
+})

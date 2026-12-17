@@ -1,7 +1,16 @@
 import { defineConfig } from 'vite-plus'
 import { playwright } from 'vite-plus/test/browser-playwright'
 
-const ignored = ['**/node_modules/**', '**/dist/**', '**/.svelte-kit/**', '**/coverage/**', '**/package-lock.json']
+const ignored = [
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/.svelte-kit/**',
+  '**/.next/**',
+  '**/.nuxt/**',
+  '**/.output/**',
+  '**/coverage/**',
+  '**/package-lock.json',
+]
 
 export default defineConfig({
   fmt: {
@@ -44,6 +53,16 @@ export default defineConfig({
           // Recorded fixtures make a test file long without making it complex.
           'eslint/max-lines': 'off',
         },
+      },
+      {
+        // The example apps' smoke tests run their steps in order: each awaits the page the one before left.
+        files: ['examples/smoke/**/*.ts'],
+        rules: { 'eslint/no-await-in-loop': 'off' },
+      },
+      {
+        // A stylesheet is imported for its effect: the app has no other way to load it.
+        files: ['examples/next/src/app/layout.tsx'],
+        rules: { 'import/no-unassigned-import': 'off' },
       },
       {
         // Copied unchanged from Liquid Glass UI so the glass looks the same: its length is theirs.
