@@ -43,3 +43,9 @@ CSS px, clipped to the canvas: `switch-off-*.png` and `switch-on-*.png` at rest 
 `switch-pressed-*.png` held down on the knob for 1.2 s (`press`), `switch-dragged-*.png` dragged half its travel
 (`drag`). `switch-traces.json` holds the Lens block of every frame of their `toggle` and `release` traces (light, 1 device
 px per CSS px): the members that change, and the first block whole. `switch.spec.ts` compares ours with both.
+
+Their RangeSlider, the harness's `/slider.html` (md: a 12 px track 320 px long at 50 of 0 to 100, its canvas 380 × 113 px at
+40, 40), taken with `tools/reference/slider.mjs theirs` the same way: `slider-rest-*.png` at rest, `slider-pressed-*.png` held
+down on the thumb for 1.2 s (`press`), `slider-dragged-*.png` dragged 60 px and held (`drag`). `slider-traces.json` holds the
+Lens block of every frame of their `release` (a drag let go) and `key` (Page Up) traces. `slider.spec.ts` compares ours with
+both.
