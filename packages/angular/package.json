@@ -1,6 +1,6 @@
 {
   "name": "@skylence-ai/liquidglass-angular",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Angular binding for liquidglass: a Glass element over an optional backdrop.",
   "keywords": [
     "angular",
@@ -46,7 +46,7 @@
     "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json && node -e \"for (const f of ['package.json', 'README.md', 'LICENSE']) require('node:fs').rmSync('dist/' + f)\""
   },
   "dependencies": {
-    "@skylence-ai/liquidglass": "0.2.1"
+    "@skylence-ai/liquidglass": "0.3.0"
   },
   "devDependencies": {
     "@analogjs/vite-plugin-angular": "3.2.0",
