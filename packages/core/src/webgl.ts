@@ -1,13 +1,13 @@
 /**
- * The WebGL2 renderer behind the webgl2 tier: one context for every glass of a page (browsers keep
- * about 16 per page, and the app may want its own), drawing each glass into the glass's own 2D
- * canvas. Each backdrop is uploaded once, and again only when it changes. Per glass, the parts of
- * it under the glass and around it are drawn into pictures, which the glass shader reads. Each
- * glass keeps its own, drawn again only when what they show changes: glass that is drawn again for
- * its light alone draws no picture. Every glass is drawn into one surface (surface.ts) and copied
- * from there to its canvas.
+ * The WebGL2 renderer behind the webgl2 tier: one context for every glass and control (control.ts)
+ * of a page (browsers keep about 16 per page, and the app may want its own), drawing each into its
+ * own 2D canvas. Each backdrop is uploaded once, and again only when it changes. Per glass, the
+ * parts of it under the glass and around it are drawn into pictures for the glass shader, each
+ * drawn again only when what it shows changes (not for the glass's light alone). Everything is
+ * drawn into one surface (surface.ts) and copied from there to its canvas.
  */
 
+import { Controls } from './control.ts'
 import { FRAGMENT } from './glass-shader.ts'
 import { backSkipOf } from './card-look.ts'
 import { FrostPass } from './frost.ts'
@@ -24,11 +24,7 @@ export type BackdropSource = HTMLImageElement | HTMLCanvasElement
 /** A part of the page to picture: where it lies in the backdrop (texture coordinates) and its size in CSS px. */
 export type Region = { window: Box; visible: Box; width: number; height: number }
 
-/**
- * One glass's frame: what lies under its canvas, what surrounds it, and its look. Tinted glass
- * shows neither (its look says so), and has neither; card glass mirrors nothing, and has no
- * picture of its surroundings.
- */
+/** A glass's frame: what lies under its canvas, what surrounds it, its look (tinted: neither; a card: no surroundings). */
 export type RenderJob = { back?: Region | undefined; around?: Region | undefined; look: LookInput }
 
 /** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). */
@@ -45,6 +41,7 @@ export class Renderer {
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
   readonly #frost: FrostPass
+  readonly controls: Controls
   /** The glass whose frost was last drawn in a pass of its own (FrostPass): its picture stays while there is one. */
   readonly #frosted = new Set<HTMLCanvasElement>()
   readonly #draw = (framebuffer: WebGLFramebuffer | null, width: number, height: number): void => {
@@ -59,10 +56,10 @@ export class Renderer {
   /** Null where the browser gives no WebGL2 context. On the clock of `win`, the glass's window. */
   static create(doc: Document, win: Window): Renderer | null {
     const found = surfaceOf(doc)
-    return found === null ? null : new Renderer(found.surface, found.gl, win)
+    return found === null ? null : new Renderer(found.surface, found.gl, doc, win)
   }
 
-  private constructor(surface: Surface, gl: WebGL2RenderingContext, win: Window) {
+  private constructor(surface: Surface, gl: WebGL2RenderingContext, doc: Document, win: Window) {
     this.#surface = surface
     this.#gl = gl
     this.#frost = new FrostPass(gl)
@@ -78,6 +75,7 @@ export class Renderer {
       for (const listener of this.#listeners) listener(false)
     })
     this.#setup()
+    this.controls = new Controls(gl, doc, surface, this.#kept)
   }
 
   get lost(): boolean {

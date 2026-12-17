@@ -47,7 +47,7 @@ export default defineConfig({
       },
       {
         // Copied unchanged from Liquid Glass UI so the glass looks the same: its length is theirs.
-        files: ['packages/core/src/glass-shader.ts'],
+        files: ['packages/core/src/glass-shader.ts', 'packages/core/src/switch-shader.ts'],
         rules: { 'eslint/max-lines': 'off' },
       },
     ],

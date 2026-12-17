@@ -122,7 +122,10 @@ const PER_TASK = 8
 /** Draws a glass again as it was last drawn: into `target`, with this look and these pictures. */
 type Redraw = (target: HTMLCanvasElement, look: LookInput, pictures: Pictures) => void
 
-type Entry = Pictures & { at: number; look: LookInput; compacted: boolean; rest: number }
+/** A control's own (control.ts): what draws it again as it was, and what gives back what it holds. */
+export type Own = { redraw(): void; free(): void }
+
+type Entry = Pictures & { at: number; look: LookInput | null; own: Own | null; compacted: boolean; rest: number }
 
 /**
  * Each glass's pictures, by its canvas, and the look it was last drawn with. A glass not drawn for
@@ -152,16 +155,29 @@ export class Kept {
 
   /** The pictures of the glass drawn into `target` on this frame, with this look. */
   of(target: HTMLCanvasElement, look: LookInput): Pictures {
+    const kept = this.#entry(target)
+    kept.look = look
+    return kept
+  }
+
+  /** A control drawn into `target` on this frame (control.ts): it rests as glass does, by `own`. */
+  hold(target: HTMLCanvasElement, own: Own): void {
+    this.#entry(target).own = own
+  }
+
+  #entry(target: HTMLCanvasElement): Entry {
     const now = this.#win.performance.now()
     let kept = this.#glass.get(target)
     if (kept === undefined) {
       const rested = this.#rested.get(target)
       const rest =
         rested !== undefined && now - rested.at < rested.rest ? Math.min(2 * rested.rest, REST_MAX_MS) : REST_MS
-      this.#glass.set(target, (kept = { back: null, around: null, at: now, look, compacted: false, rest }))
+      this.#glass.set(
+        target,
+        (kept = { back: null, around: null, at: now, look: null, own: null, compacted: false, rest }),
+      )
     }
     kept.at = now
-    kept.look = look
     kept.compacted = false
     if (this.#timer === 0) this.#timer = this.#win.setTimeout(this.#sweep, COMPACT_MS)
     return kept
@@ -172,6 +188,7 @@ export class Kept {
     const kept = this.#glass.get(target)
     if (kept === undefined) return
     this.#glass.delete(target)
+    kept.own?.free()
     for (const picture of [kept.back, kept.around]) {
       if (picture === null) continue
       this.#gl.deleteTexture(picture.texture)
@@ -201,7 +218,8 @@ export class Kept {
       if (!kept.compacted && now - kept.at >= COMPACT_MS && budget > 0) {
         budget--
         kept.compacted = true
-        this.#redraw(target, kept.look, kept)
+        if (kept.own !== null) kept.own.redraw()
+        else if (kept.look !== null) this.#redraw(target, kept.look, kept)
       }
       if (kept.compacted && now - kept.at >= kept.rest) {
         this.free(target)
