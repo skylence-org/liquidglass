@@ -59,7 +59,7 @@ class BackdropGlass {
   readonly #tinted: TintedColour | null
   readonly #watched: { stop: () => void; quiet: () => void }
   readonly #offs: (() => void)[]
-  /** Something behind or around the glass changed: the next frame is drawn even if it reads the same. */
+  /** Something behind the glass changed, not its size or style: the next frame is drawn even if it reads the same. */
   #stale = true
   #refused = false
   #shown: boolean | null = null
@@ -97,7 +97,7 @@ class BackdropGlass {
           ...(source === null ? { hovered: this.#repainted } : {}),
         }
       : null
-    this.#watched = observe(element, source, this.#styles, this.#schedule, this.#changed)
+    this.#watched = observe(element, source, this.#styles, this.#wake, this.#changed)
     this.#offs = this.#listen()
     this.#schedule()
   }

@@ -312,8 +312,10 @@ test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas a
 test('twelve glasses come to rest: each canvas is emptied once, the pictures go, and nothing is drawn after', async ({
   page,
 }) => {
-  // Draws are real here: with them skipped, the first eight glasses were emptied twice (6 of 6 runs),
-  // so the counts depend on how long the first frames take.
+  // Draws are skipped, so the first frames are quick: the sweep's compaction comes before the
+  // frames that follow a glass's first draw, and none of them may draw a glass again (its look
+  // has not changed) and so undo its rest.
+  await skipDraws(page)
   await page.addInitScript(count)
   await mount(page, MIXED)
   const ids = Object.keys(MIXED)
