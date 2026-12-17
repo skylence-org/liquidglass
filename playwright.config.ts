@@ -27,13 +27,23 @@ if (firefoxHome !== undefined) mkdirSync(firefoxHome, { recursive: true })
  * SwiftShader changed the pressed glass by up to 11 of 255 against the reference picture.
  */
 const viewport = { width: 800, height: 600 }
+const ci = process.env['CI'] !== undefined && process.env['CI'] !== ''
 
 export default defineConfig({
   testMatch: '**/e2e/**/*.spec.ts',
-  reporter: 'list',
+  // CI: a .only left in a spec fails the run instead of silently skipping the rest. One retry, and
+  // a retried test leaves a trace; a test that failed and then passed shows in the job summary
+  // (tools/flaky-summary.ts reads the JSON report), because a retry alone would hide the flake.
+  forbidOnly: ci,
+  retries: ci ? 1 : 0,
+  reporter: ci ? [['list'], ['github'], ['json', { outputFile: 'playwright-report/report.json' }]] : 'list',
+  use: { trace: 'on-first-retry' },
   projects: [
     {
       name: 'chromium',
+      // One worker runs the tests, so this only changes how `--shard` cuts them: by test, not by file. By file,
+      // interactive.spec.ts (a third of the run) left one shard at 220 s and another at 60 s.
+      fullyParallel: true,
       use: {
         ...devices['Desktop Chrome'],
         viewport,

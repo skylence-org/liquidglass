@@ -5,16 +5,45 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # The merge queue builds the merge result and runs the whole matrix on it.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 concurrency:
-  group: ci-liquidglass-${{ github.ref }}
-  cancel-in-progress: true
+  # Pull requests share a group per ref, so a newer push cancels the older run. Everything else gets
+  # its own group per commit: GitHub also cancels a pending run when a newer one queues in the same
+  # group, which would leave a commit on main with no result.
+  group: ci-liquidglass-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Select jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      browser_projects: ${{ steps.select.outputs.browser_projects }}
+      e2e: ${{ steps.select.outputs.e2e }}
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      # The whole history: the diff against the base branch needs the merge base.
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      # A pull request runs the jobs its files reach (tools/affected.ts); every other event runs all of them.
+      - id: select
+        run: node tools/affected.ts
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+
   check:
     name: Check, test and build
     # GitHub-hosted on purpose: this repository is public, and a self-hosted runner would run
@@ -35,14 +64,12 @@ jobs:
       - run: npx --no vp test --project 'unit*'
       - run: npm run build
 
-  browser:
-    # One job per engine, side by side: on a runner without a GPU each engine's software WebGL
-    # takes the CPU, and three engines on one runner slowed each other into timeouts.
-    name: Browser tests (${{ matrix.engine }})
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [chromium, firefox, webkit]
+  # The React, Vue, Svelte, Solid and Angular tests run in Vitest's browser mode, in Chromium: one
+  # project each, named browser:<framework>. A pull request that touches one binding runs its project only.
+  browser-vitest:
+    name: Browser tests (Vitest)
+    needs: changes
+    if: needs.changes.outputs.browser_projects != ''
     runs-on: ubuntu-latest
     # Playwright's own image carries the three browsers, their system libraries and xvfb, at the
     # version package.json pins: nothing is installed per run (the apt step used to hang at times).
@@ -61,17 +88,87 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run build
+      - shell: bash
+        run: |
+          set -f
+          args=()
+          for project in $PROJECTS; do args+=(--project "$project"); done
+          npx --no vp test "${args[@]}"
+        env:
+          PROJECTS: ${{ needs.changes.outputs.browser_projects }}
+
+  # One job per engine, side by side: on a runner without a GPU each engine's software WebGL
+  # takes the CPU, and three engines on one runner slowed each other into timeouts. Chromium is
+  # split in three shards of one worker each. The matrix comes from tools/affected.ts.
+  browser:
+    name: Browser tests (${{ matrix.engine }} ${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    timeout-minutes: 20
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --ignore-scripts
       # The browser tests load the built package (dist), as a user's page would.
       - run: npm run build
-      # The React, Vue, Svelte, Solid and Angular tests run in Vitest's browser mode, in Chromium: one
-      # project each, named browser:<framework>.
-      - if: matrix.engine == 'chromium'
-        run: npx --no vp test --project 'browser*'
       # Firefox runs with a window inside a virtual display: headless it has no WebGL here.
       # Chromium's software WebGL takes a whole core per page: two workers starved each other's
       # frame-stepping tests past their timeouts, so Chromium runs one test at a time.
-      - run: >-
-          xvfb-run --auto-servernum npx --no playwright test --project ${{ matrix.engine }}
-          --workers ${{ matrix.engine == 'chromium' && 1 || 2 }}
+      - id: playwright
+        run: >-
+          xvfb-run --auto-servernum npx --no playwright test --project $ENGINE
+          --shard $SHARD --workers $WORKERS $TEST_PATHS
         env:
           PW_FIREFOX_HEADED: '1'
+          ENGINE: ${{ matrix.engine }}
+          SHARD: ${{ matrix.shard }}
+          WORKERS: ${{ matrix.engine == 'chromium' && 1 || 2 }}
+          TEST_PATHS: ${{ matrix.paths }}
+      # A test that failed and then passed on the retry is listed in the job summary.
+      - id: flaky
+        if: ${{ !cancelled() }}
+        run: node tools/flaky-summary.ts playwright-report/report.json "$ENGINE $SHARD"
+        env:
+          ENGINE: ${{ matrix.engine }}
+          SHARD: ${{ matrix.shard }}
+      # Traces of the failed and of the flaky tests, and the JSON report.
+      - if: ${{ !cancelled() && (steps.playwright.outcome == 'failure' || steps.flaky.outputs.flaky == 'true') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-${{ matrix.engine }}-${{ strategy.job-index }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The one check meant to be required: a skipped job (nothing it covers changed) passes, a failed
+  # or cancelled one fails. Runs for a merge group too, where every job above runs.
+  ci-ok:
+    name: CI ok
+    if: ${{ always() }}
+    needs: [changes, check, browser-vitest, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          echo "A job failed or was cancelled: $RESULTS"
+          exit 1
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+      - run: echo "Every job passed or was skipped."

@@ -60,10 +60,16 @@ export default defineConfig({
   test: {
     // Polls wait up to 5 s, not Vitest's 1 s: the first glass of a page sets WebGL up, and on a software GL a frame is slow.
     expect: { poll: { timeout: 5000 } },
+    // `vp test --changed` reruns everything when one of these changes: the stylesheet and the configs reach
+    // every test without an import the module graph sees. This replaces Vitest's own list, so it repeats it.
+    forceRerunTriggers: ['**/glass.css', '**/package.json', '**/vite.config.*', '**/vitest.*config.*'],
     projects: [
       // Named `unit` or `unit:<framework>` (Node) and `browser:<framework>` (Chromium): `--project 'unit*'` and
       // `--project 'browser*'` each run a whole kind, for every framework.
-      { extends: true, test: { name: 'unit', include: ['packages/*/src/**/*.test.ts'] } },
+      {
+        extends: true,
+        test: { name: 'unit', include: ['packages/*/src/**/*.test.ts', 'tools/*.test.ts'] },
+      },
       {
         extends: true,
         test: {
