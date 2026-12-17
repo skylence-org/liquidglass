@@ -206,14 +206,14 @@ describe('GlassCard', () => {
       const at = { clientX: 170, clientY: 180, bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }
       c.dispatchEvent(new PointerEvent('pointerenter', at))
       c.dispatchEvent(new PointerEvent('pointerdown', at))
-      expect(by.step()).toBeLessThan(120)
+      expect(by.step()).toBeLessThan(60)
       expect(given['uLight']?.[3]).toBeCloseTo(0.3, 5)
       // No flash, no swell.
       expect(given['uGlow']).toEqual([0, 0, 0, 0])
       expect(c.style.scale).toBe('')
       c.dispatchEvent(new PointerEvent('pointerup', at))
       // The light fades out in a second of frames at most, and the glass rests with it drawn at nothing.
-      expect(by.step()).toBeLessThan(60)
+      expect(by.step()).toBeLessThan(30)
       expect(given['uLight']?.[3]).toBe(0)
     } finally {
       by.stop()

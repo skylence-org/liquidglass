@@ -32,10 +32,12 @@ export async function mount(view: () => JSX.Element, { settle = true } = {}): Pr
 }
 
 /**
- * The page's frames, run by hand: each `step` runs the frames the glass has asked for, 1/60 s of a
+ * The page's frames, run by hand: each `step` runs the frames the glass has asked for, 1/30 s of a
  * clock of its own apart, until it asks for none (the glass at rest). Glass steps by the time between
- * two frames, 1/30 s at most, so on a slow machine (a software GL under load) it runs slower than the
- * wall clock, and a wait of so many seconds for its light to fade is a wait on the machine.
+ * two frames, 1/30 s at most, so a frame of 1/30 s is its longest step and the fewest draws: on a slow machine
+ * (a software GL under load) every draw costs, and a wait of so many seconds for its light to fade is a wait
+ * on the machine. The clock never runs behind the page's own, so a frame the page ran itself is not stepped back.
+ * A step runs 90 frames at most: a glass that does not rest fails the test on its count, not on its timeout.
  */
 export function byHand(): { step(): number; stop(): void } {
   // Kept to be called with the window as `this` below.
@@ -47,10 +49,10 @@ export function byHand(): { step(): number; stop(): void } {
   return {
     step() {
       let ran = 0
-      while (queue.length > 0 && ran < 600) {
+      while (queue.length > 0 && ran < 90) {
         const due = queue
         queue = []
-        now += 1000 / 60
+        now = Math.max(now + 1000 / 30, performance.now())
         for (const callback of due) callback(now)
         ran++
       }
