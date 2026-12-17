@@ -31,6 +31,8 @@ async function drawn(): Promise<void> {
 }
 
 const style = 'position: absolute; left: 100px; top: 100px; width: 200px; height: 200px'
+// The press test draws about thirty frames, so it takes a small card: a draw costs by its pixels.
+const small = 'position: absolute; left: 100px; top: 100px; width: 100px; height: 100px'
 
 describe('GlassCard', () => {
   it("has the card's look of glass.css until it draws: 28 px corners, a clear border, its tint and shadow", () => {
@@ -145,7 +147,7 @@ describe('GlassCard', () => {
   it('takes the light under a press, and does not swell', async () => {
     const by = byHand()
     try {
-      render(WrapCard, { id: 'c', backdrop: scene('#ff0000'), style, text: 'Hi' })
+      render(WrapCard, { id: 'c', backdrop: scene('#ff0000'), style: small, text: 'Hi' })
       await expect.poll(() => (by.step(), card().dataset['glassTier'])).toBe('webgl2')
       const c = card()
       const at = { clientX: 170, clientY: 180, bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }

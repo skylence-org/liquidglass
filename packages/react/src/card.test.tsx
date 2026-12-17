@@ -146,6 +146,8 @@ afterEach(() => {
 })
 
 const style = { position: 'absolute', left: 100, top: 100, width: 200, height: 200 } as const
+// The press test draws about thirty frames, so it takes a small card: a draw costs by its pixels.
+const small = { ...style, width: 100, height: 100 } as const
 
 describe('GlassCard', () => {
   it('renders a div that is the glass, on the server and never with a tier', () => {
@@ -239,7 +241,7 @@ describe('GlassCard', () => {
       host = document.createElement('div')
       document.body.append(host)
       root = createRoot(host)
-      commit(createElement(GlassCard, { id: 'c', backdrop: backdrop(), style }, 'Hi'))
+      commit(createElement(GlassCard, { id: 'c', backdrop: backdrop(), style: small }, 'Hi'))
       await expect.poll(() => (by.step(), card().dataset['glassTier'])).toBe('webgl2')
       const c = card()
       const at = { clientX: 170, clientY: 180, bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }

@@ -29,6 +29,8 @@ async function drawn(): Promise<void> {
 }
 
 const place = { position: 'absolute', left: '100px', top: '100px', width: '200px', height: '200px' } as const
+// The press test draws about thirty frames, so it takes a small card: a draw costs by its pixels.
+const small = { ...place, width: '100px', height: '100px' } as const
 
 describe('GlassCard', () => {
   it('renders a div that is the glass on the server, and never a tier', async () => {
@@ -195,7 +197,7 @@ describe('GlassCard', () => {
       const backdrop = scene('#ff0000', 400, 400)
       await mount(
         () => (
-          <GlassCard id="c" backdrop={backdrop} style={place}>
+          <GlassCard id="c" backdrop={backdrop} style={small}>
             Hi
           </GlassCard>
         ),

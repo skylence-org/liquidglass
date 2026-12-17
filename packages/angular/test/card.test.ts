@@ -25,10 +25,12 @@ afterEach(() => {
 })
 
 const place = 'position:absolute;left:100px;top:100px;width:200px;height:200px'
+// The press test draws about thirty frames, so it takes a small card: a draw costs by its pixels.
+const small = 'position:absolute;left:100px;top:100px;width:100px;height:100px'
 
 /** A card over a red canvas, which it is given as its backdrop, with these inputs too. */
-const overRed = (inputs = '', fields: Record<string, unknown> = {}): ReturnType<typeof render> =>
-  render(`<div lgGlassCard id="b" [backdrop]="scene" ${inputs} style="${place}">Hi</div>`, [GlassCard], {
+const overRed = (inputs = '', fields: Record<string, unknown> = {}, look = place): ReturnType<typeof render> =>
+  render(`<div lgGlassCard id="b" [backdrop]="scene" ${inputs} style="${look}">Hi</div>`, [GlassCard], {
     scene: backdrop('#ff0000'),
     ...fields,
   })
@@ -138,7 +140,7 @@ describe('GlassCard', () => {
   it('takes the light under a press, and does not swell', async () => {
     const by = byHand()
     try {
-      await overRed()
+      await overRed('', {}, small)
       await expect.poll(() => (by.step(), card().dataset['glassTier'])).toBe('webgl2')
       const c = card()
       const at = { clientX: 170, clientY: 180, bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }
