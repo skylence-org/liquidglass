@@ -71,8 +71,10 @@ export function GlassSwitch({
     onChange?.(event)
     onCheckedChange?.(event.currentTarget.checked)
   }
+  // The css tier draws the track in the colour the glass does, from the first paint.
+  const look = color === undefined ? style : { ...style, '--glass-switch-color': color }
   return (
-    <span data-glass-switch="" data-glass-size={size} className={className} style={style} ref={track}>
+    <span data-glass-switch="" data-glass-size={size} className={className} style={look} ref={track}>
       <input type="checkbox" role="switch" {...props} onChange={changed} ref={useRefs(input, ref)} />
     </span>
   )

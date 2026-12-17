@@ -41,6 +41,7 @@ export class Gesture {
     element.addEventListener('pointermove', this.#move)
     element.addEventListener('pointerup', this.#up)
     element.addEventListener('pointercancel', this.#up)
+    element.addEventListener('lostpointercapture', this.#up)
     element.addEventListener('click', this.#click)
   }
 
@@ -49,13 +50,15 @@ export class Gesture {
     this.#element.removeEventListener('pointermove', this.#move)
     this.#element.removeEventListener('pointerup', this.#up)
     this.#element.removeEventListener('pointercancel', this.#up)
+    this.#element.removeEventListener('lostpointercapture', this.#up)
     this.#element.removeEventListener('click', this.#click)
   }
 
   readonly #x = (event: PointerEvent): number => event.clientX - this.#element.getBoundingClientRect().left
 
   readonly #down = (event: PointerEvent): void => {
-    if (this.#input.disabled || event.button !== 0 || this.#drag !== null) return
+    // (:disabled, not .disabled: an input in a disabled fieldset is disabled too.)
+    if (this.#input.matches(':disabled') || event.button !== 0 || this.#drag !== null) return
     event.preventDefault()
     // Focused by a pointer: no focus ring, as a native press gives none (a key pressed next brings it).
     this.#input.focus({ preventScroll: true, focusVisible: false })
@@ -94,7 +97,9 @@ export class Gesture {
     if (d === null) return
     const at = s.dragPos
     s.dragPos = null
-    if (event.type === 'pointercancel') return
+    // Capture lost before the pointer was let go (the switch moved in the page, its pointer taken):
+    // the drag ends where it was, as when the browser takes the pointer.
+    if (event.type === 'pointercancel' || event.type === 'lostpointercapture') return
     const first = d.trail[0] ?? { x: d.startX, t: event.timeStamp }
     const span = event.timeStamp - first.t
     const speed = span > 0 && span <= FLICK.window * 2 ? (this.#x(event) - first.x) / span : 0
@@ -117,7 +122,15 @@ export function themeOf(el: Element): 'light' | 'dark' {
 }
 
 /** Marks the element and the input as a switch, and returns what puts them back as they were. */
-export function remember(element: HTMLElement, input: HTMLInputElement, size: SwitchSize): () => void {
+export function remember(
+  element: HTMLElement,
+  input: HTMLInputElement,
+  size: SwitchSize,
+  color: string | undefined,
+): () => void {
+  // The css tier draws the track in the colour the glass does.
+  const hadColor = element.style.getPropertyValue('--glass-switch-color')
+  if (color !== undefined) element.style.setProperty('--glass-switch-color', color)
   const hadSwitch = Object.hasOwn(element.dataset, 'glassSwitch')
   const hadSize = Object.hasOwn(element.dataset, 'glassSize')
   const hadRole = input.hasAttribute('role')
@@ -125,6 +138,10 @@ export function remember(element: HTMLElement, input: HTMLInputElement, size: Sw
   if (!hadSize) element.dataset['glassSize'] = size
   if (!hadRole) input.setAttribute('role', 'switch')
   return () => {
+    if (color !== undefined) {
+      if (hadColor === '') element.style.removeProperty('--glass-switch-color')
+      else element.style.setProperty('--glass-switch-color', hadColor)
+    }
     delete element.dataset['glassTier']
     if (!hadSwitch) delete element.dataset['glassSwitch']
     if (!hadSize) delete element.dataset['glassSize']

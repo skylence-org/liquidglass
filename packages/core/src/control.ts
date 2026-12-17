@@ -37,7 +37,8 @@ export class Controls {
   readonly #doc: Document
   readonly #surface: Surface
   readonly #kept: Kept
-  #pass: ControlPass | null = null
+  /** The program: undefined until the first control draws, null where it does not link (not tried again). */
+  #pass: ControlPass | null | undefined = undefined
   /** An empty texture: the foreground, which no switch paints. */
   #blank: WebGLTexture | null = null
   #layers = new WeakMap<HTMLCanvasElement, Layer>()
@@ -54,7 +55,7 @@ export class Controls {
     })
     surface.addEventListener('webglcontextrestored', () => {
       this.#lost = false
-      this.#pass = null
+      this.#pass = undefined
       this.#blank = null
       this.#layers = new WeakMap()
     })
@@ -107,7 +108,7 @@ export class Controls {
 
   #drawn(target: HTMLCanvasElement, layer: Layer, repaint: boolean): RenderResult {
     const gl = this.#gl
-    this.#pass ??= ControlPass.create(gl)
+    if (this.#pass === undefined) this.#pass = ControlPass.create(gl)
     this.#blank ??= blank(gl)
     const pass = this.#pass
     const { job, canvas } = layer

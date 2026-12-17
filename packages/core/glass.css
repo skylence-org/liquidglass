@@ -430,11 +430,14 @@
     cursor: not-allowed;
   }
 
-  :where(.dark, [data-theme='dark']) :where([data-glass-switch]) {
+  /* (On the switch itself too: its glass takes the nearest data-theme, its own included.) */
+  :where(.dark, [data-theme='dark']) :where([data-glass-switch]),
+  :where([data-glass-switch]:is(.dark, [data-theme='dark'])) {
     --glass-switch-track: #34353b;
   }
 
-  :where(.light, [data-theme='light']) :where([data-glass-switch]) {
+  :where(.light, [data-theme='light']) :where([data-glass-switch]),
+  :where([data-glass-switch]:is(.light, [data-theme='light'])) {
     --glass-switch-track: #c6c5c9;
   }
 

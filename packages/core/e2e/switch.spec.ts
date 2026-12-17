@@ -301,3 +301,95 @@ test('a press focuses the switch with no ring, as a native press does, and Space
   await p.keyboard.press(' ')
   await expect(input).not.toBeChecked()
 })
+
+/** Serves `body` (with glass.css, and createSwitch at `/core.mjs`) and opens it on a running clock. */
+async function serve(p: Page, body: string): Promise<void> {
+  await p.route(`${ORIGIN}/glass.css`, (route) =>
+    route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
+  )
+  await p.route(`${ORIGIN}/core.mjs`, (route) =>
+    route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
+  )
+  await p.route(`${ORIGIN}/`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html><head><link rel="stylesheet" href="/glass.css"></head><body style="margin:0">${body}</body></html>`,
+    }),
+  )
+  await p.goto(`${ORIGIN}/`)
+}
+
+const REST_HALF = [40.5, 25.5]
+
+test('capture lost mid-drag and let go off the switch: the knob rests and the next press toggles (review F1)', async ({
+  page: p,
+}) => {
+  await open(p)
+  await p.mouse.move(KNOB_OFF.x, KNOB_OFF.y)
+  await p.mouse.down()
+  await p.mouse.move(KNOB_OFF.x + 12, KNOB_OFF.y)
+  await run(p, 32)
+  // A re-render moves the switch in the page: the pointer it captured is let go.
+  await p.evaluate(() => {
+    const element = document.querySelector('#switch')?.parentElement
+    element?.parentElement?.append(element)
+  })
+  await run(p, 32)
+  await p.mouse.move(700, 500)
+  await p.mouse.up()
+  await run(p, 1500)
+  const input = p.locator('#switch input')
+  await expect(input).not.toBeChecked()
+  // At rest where it began (the last frame drawn is the last its press spring moved on: within a hair of it).
+  const last = await p.evaluate(() => (window as unknown as LensWindow).lens.last)
+  const half = (last?.['uHalf'] ?? []) as number[]
+  expect(half.map((v, i) => Math.abs(v - (REST_HALF[i] ?? 0)) < 0.01)).toEqual([true, true])
+  expect(last?.['uCenter']).toEqual([105, 80])
+  await p.mouse.click(KNOB_OFF.x, KNOB_OFF.y)
+  await run(p, 32)
+  await expect(input).toBeChecked()
+})
+
+test('inside a disabled fieldset a press neither swells the knob nor moves it (review F3)', async ({ page: p }) => {
+  await p.clock.install()
+  await p.addInitScript(record)
+  await serve(
+    p,
+    `<fieldset disabled style="position:absolute;left:${CANVAS.x + 60 * UNIT}px;top:${CANVAS.y + 50 * UNIT}px;margin:0;padding:0;border:0">
+<span id="switch" data-glass-switch><input type="checkbox"></span></fieldset>
+<script type="module">
+  import { createSwitch } from '/core.mjs'
+  createSwitch(document.getElementById('switch'))
+</script>`,
+  )
+  await p.waitForFunction(() => document.querySelector<HTMLElement>('#switch')?.dataset['glassTier'] === 'webgl2')
+  await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
+  await p.mouse.move(KNOB_OFF.x, KNOB_OFF.y)
+  await p.mouse.down()
+  await p.mouse.move(KNOB_OFF.x + 20, KNOB_OFF.y)
+  await run(p, 400)
+  const last = await p.evaluate(() => (window as unknown as LensWindow).lens.last)
+  expect([last?.['uHalf'], last?.['uCenter']]).toEqual([REST_HALF, [105, 80]])
+  await p.mouse.up()
+  await expect(p.locator('#switch input')).not.toBeChecked()
+})
+
+test('the css tier takes the color option, and a data-theme on the switch itself (review F2, F5)', async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await serve(
+    p,
+    `<span id="red" data-glass-switch><input type="checkbox" checked></span>
+<span id="dark" data-glass-switch data-theme="dark"><input type="checkbox"></span>
+<script type="module">
+  import { createSwitch } from '/core.mjs'
+  createSwitch(document.getElementById('red'), { color: '#ff0000', tier: 'css' })
+  createSwitch(document.getElementById('dark'), { tier: 'css' })
+</script>`,
+  )
+  await expect(p.locator('#dark')).toHaveAttribute('data-glass-tier', 'css')
+  const background = (id: string): Promise<string> => p.locator(id).evaluate((e) => getComputedStyle(e).backgroundColor)
+  expect(await background('#red')).toBe('rgb(255, 0, 0)')
+  expect(await background('#dark')).toBe('rgb(52, 53, 59)')
+})

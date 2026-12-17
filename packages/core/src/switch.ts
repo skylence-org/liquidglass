@@ -105,7 +105,7 @@ class SwitchView implements GlassSwitch, Lit {
     this.#plain = element.ownerDocument.defaultView?.matchMedia(PLAIN_QUERY)
     this.#plain?.addEventListener('change', this.#update)
     this.#offs = [
-      remember(element, input, this.#options.size),
+      remember(element, input, this.#options.size, this.#options.color),
       ((gesture) => () => {
         gesture.stop()
       })(new Gesture(element, input, this.#state, knob.TRAVEL * this.#frame.unit, this.poke)),

@@ -25,21 +25,30 @@ export class ControlPass {
   /** Null where the program does not link (or the context is lost). Leaves the program in use. */
   static create(gl: WebGL2RenderingContext): ControlPass | null {
     const program = gl.createProgram()
+    const shaders: WebGLShader[] = []
     for (const [type, source] of [
       [gl.VERTEX_SHADER, VERTEX],
       [gl.FRAGMENT_SHADER, FRAGMENT],
     ] as const) {
       const shader = gl.createShader(type)
-      if (shader === null) return null
+      if (shader === null) break
       gl.shaderSource(shader, source)
       gl.compileShader(shader)
       gl.attachShader(program, shader)
+      shaders.push(shader)
     }
     gl.bindAttribLocation(program, 0, 'aPos')
     gl.bindAttribLocation(program, 1, 'aUv')
     gl.linkProgram(program)
-    if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) return null
-    return new ControlPass(gl, program)
+    const linked = shaders.length === 2 && gl.getProgramParameter(program, gl.LINK_STATUS) === true
+    // Linked or not, the shaders are not needed any more; a program that did not link goes too.
+    for (const shader of shaders) {
+      gl.detachShader(program, shader)
+      gl.deleteShader(shader)
+    }
+    if (linked) return new ControlPass(gl, program)
+    gl.deleteProgram(program)
+    return null
   }
 
   private constructor(gl: WebGL2RenderingContext, program: WebGLProgram) {

@@ -208,6 +208,12 @@ describe('GlassSwitch', () => {
     expect(input().checked).toBe(false)
   })
 
+  it('gives its colour to the track before the glass draws and where it cannot (review F2)', async () => {
+    expect(renderToString(<GlassSwitch color="#ff0000" />)).toContain('--glass-switch-color:#ff0000')
+    await render(<GlassSwitch color="#ff0000" tier="css" defaultChecked />)
+    await expect.poll(() => getComputedStyle(track()).backgroundColor).toBe('rgb(255, 0, 0)')
+  })
+
   it('passes className and style to the track, and id, aria and a ref to the input', async () => {
     let ref: HTMLInputElement | null = null
     await render(
