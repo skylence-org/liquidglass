@@ -40,6 +40,12 @@ export class HtmlInCanvas implements Producer {
   readonly #skip: Skip
   readonly #canvas: Paintable
   readonly #ctx: Drawing
+  /** Where the page is cloned: a document with no window, so that no custom element runs there. */
+  readonly #inert: Document
+  /** Draws run one after another: they share the canvas's one paint event. */
+  #queue: Promise<unknown> = Promise.resolve()
+  /** The draw waiting for its paint event, so that dispose can end it. */
+  #waiting: { timer: number; reject: (error: Error) => void } | null = null
   #scale = 1
   #disposed = false
 
@@ -47,6 +53,7 @@ export class HtmlInCanvas implements Producer {
     this.#doc = doc
     this.#win = win
     this.#skip = skip
+    this.#inert = doc.implementation.createHTMLDocument('')
     const canvas = pictureCanvas(doc)
     canvas.setAttribute('layoutsubtree', '')
     canvas.setAttribute('content', 'drawable')
@@ -58,8 +65,6 @@ export class HtmlInCanvas implements Producer {
 
   async take(): Promise<PagePicture> {
     if (this.#disposed) throw new Error('page-picture: disposed')
-    this.#scale = Math.min(2, Math.max(1, this.#win.devicePixelRatio))
-    fit(this.#canvas, this.#win, this.#scale)
     await this.#draw(null)
     return { source: this.#canvas, scale: this.#scale, engine: 'html-in-canvas' }
   }
@@ -72,6 +77,12 @@ export class HtmlInCanvas implements Producer {
   dispose(): void {
     if (this.#disposed) return
     this.#disposed = true
+    const waiting = this.#waiting
+    this.#waiting = null
+    if (waiting !== null) {
+      this.#win.clearTimeout(waiting.timer)
+      waiting.reject(new Error('page-picture: disposed'))
+    }
     this.#canvas.onpaint = null
     this.#canvas.replaceChildren()
     this.#canvas.width = 0
@@ -79,18 +90,32 @@ export class HtmlInCanvas implements Producer {
     this.#canvas.remove()
   }
 
-  /** Clones the page into the canvas and draws it there on the next paint event: all of it, or `region`. */
-  async #draw(region: Region | null): Promise<void> {
+  /** A draw, after the ones before it: all of the viewport (a take), or `region`. */
+  #draw(region: Region | null): Promise<void> {
+    const drawn = this.#queue.then(() => this.#drawNow(region))
+    this.#queue = drawn.catch(() => null)
+    return drawn
+  }
+
+  /** Clones the page into the canvas and draws it there on the next paint event. */
+  async #drawNow(region: Region | null): Promise<void> {
     if (this.#disposed) throw new Error('page-picture: disposed')
+    if (region === null) {
+      this.#scale = Math.min(2, Math.max(1, this.#win.devicePixelRatio))
+      fit(this.#canvas, this.#win, this.#scale)
+    }
     const host = this.#clone()
     this.#canvas.replaceChildren(host)
     try {
       await new Promise<void>((resolve, reject) => {
         const timer = this.#win.setTimeout(() => {
+          this.#waiting = null
           reject(new Error('page-picture: no paint event'))
         }, PAINT_WAIT_MS)
+        this.#waiting = { timer, reject }
         this.#canvas.onpaint = () => {
           this.#win.clearTimeout(timer)
+          this.#waiting = null
           this.#canvas.onpaint = null
           try {
             this.#paint(host, region)
@@ -140,27 +165,52 @@ export class HtmlInCanvas implements Producer {
     const content = doc.createElement('div')
     content.style.cssText = `position:absolute;left:${-this.#win.scrollX}px;top:${-this.#win.scrollY}px;width:${this.#win.innerWidth}px;min-height:${doc.documentElement.scrollHeight}px;box-sizing:border-box;display:flow-root;padding:${margins.marginTop} ${margins.marginRight} ${margins.marginBottom} ${margins.marginLeft}`
     host.append(content)
+    const canvases: [HTMLCanvasElement, HTMLCanvasElement][] = []
     for (const child of body.childNodes) {
       if (child instanceof HTMLScriptElement || (child instanceof Element && child.hasAttribute(OWN))) continue
-      const copy = child.cloneNode(true)
-      if (child instanceof Element && copy instanceof Element) this.#prepare(child, copy)
-      content.append(copy)
+      // Cloned where no custom element is defined, so that none is constructed for the picture.
+      const copy = this.#inert.importNode(child, true)
+      // In a fragment, so that a copy replaced whole (a custom element) is replaced in place.
+      const holder = this.#inert.createDocumentFragment()
+      holder.append(copy)
+      if (child instanceof Element && copy instanceof Element) canvases.push(...this.#prepare(child, copy))
+      content.append(holder)
     }
+    for (const [from, to] of canvases) copyCanvas(from, to)
     return host
   }
 
-  /** Copies each canvas of `original` into its clone in `copy`, then takes out what is skipped. */
-  #prepare(original: Element, copy: Element): void {
+  /**
+   * Makes `copy` safe to put in the page and takes out what is skipped: a radio keeps out of the
+   * page's radio groups (no name, no form), and a custom element becomes a plain element of the
+   * same display, so that the page's own does not run again (its shadow content is not pictured).
+   * Returns each canvas with its clone, to copy once the clone is in the page.
+   */
+  #prepare(original: Element, copy: Element): [HTMLCanvasElement, HTMLCanvasElement][] {
     const originals = [original, ...original.querySelectorAll('*')]
     const copies = [copy, ...copy.querySelectorAll('*')]
     const skipped: Element[] = []
+    const custom: [Element, Element][] = []
+    const canvases: [HTMLCanvasElement, HTMLCanvasElement][] = []
     for (const [i, from] of originals.entries()) {
       const to = copies[i]
       if (to === undefined) continue
       if (this.#skip(from)) skipped.push(to)
-      else if (from instanceof HTMLCanvasElement && to instanceof HTMLCanvasElement) copyCanvas(from, to)
+      else if (from instanceof HTMLCanvasElement && to instanceof HTMLCanvasElement) canvases.push([from, to])
+      else if (from.localName === 'input' && to.getAttribute('type') === 'radio') {
+        to.removeAttribute('name')
+        to.removeAttribute('form')
+      } else if (this.#win.customElements.get(from.localName) !== undefined) custom.push([from, to])
     }
     for (const element of skipped) element.remove()
+    for (const [from, to] of custom) {
+      const plain = this.#inert.createElement('div')
+      for (const { name, value } of to.attributes) plain.setAttribute(name, value)
+      plain.append(...to.childNodes)
+      if (plain instanceof HTMLElement) plain.style.display = this.#win.getComputedStyle(from).display
+      to.replaceWith(plain)
+    }
+    return canvases
   }
 }
 

@@ -54,3 +54,86 @@ test('redrawBackdrop uploads a changed ImageData again', async ({ page }) => {
   await frames(page)
   expect(dominant(await pixel(page, 150, 150))).toBe('green')
 })
+
+/** Records, in the page, the textures an ImageData was uploaded into (and on which frame), and the textures deleted. */
+async function spyTextures(page: Parameters<typeof mount>[0]): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow & {
+      spy?: { loaded: WebGLTexture[]; frames: number[]; whole: number; deleted: WebGLTexture[] }
+    }
+    const spy = { loaded: [] as WebGLTexture[], frames: [] as number[], whole: 0, deleted: [] as WebGLTexture[] }
+    w.spy = spy
+    const proto = WebGL2RenderingContext.prototype
+    // They are applied with the context as `this` below.
+    // oxlint-disable-next-line typescript/unbound-method
+    const sub = proto.texSubImage2D
+    // oxlint-disable-next-line typescript/unbound-method
+    const full = proto.texImage2D
+    // oxlint-disable-next-line typescript/unbound-method
+    const drop = proto.deleteTexture
+    // It runs in the page (page.evaluate), where nothing from this module's scope exists.
+    // oxlint-disable-next-line unicorn/consistent-function-scoping
+    const bound = (gl: WebGL2RenderingContext): WebGLTexture => gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture
+    proto.texSubImage2D = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      if (args.at(-1) instanceof ImageData) {
+        spy.loaded.push(bound(this))
+        spy.frames.push(Number(document.timeline.currentTime))
+      }
+      Reflect.apply(sub, this, args)
+    }
+    proto.texImage2D = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      if (args.at(-1) instanceof ImageData) {
+        spy.loaded.push(bound(this))
+        spy.whole++
+      }
+      Reflect.apply(full, this, args)
+    }
+    proto.deleteTexture = function (this: WebGL2RenderingContext, texture: WebGLTexture | null) {
+      if (texture !== null) spy.deleted.push(texture)
+      drop.call(this, texture)
+    }
+  })
+}
+
+type Spied = TestWindow & { spy?: { loaded: WebGLTexture[]; frames: number[]; whole: number; deleted: WebGLTexture[] } }
+
+test('a large backdrop is uploaded in two halves, on two frames', async ({ page }) => {
+  await mount(page)
+  await spyTextures(page)
+  // 2400 x 1800: over the size that is split.
+  expect(await overPicture(page, 3)).toBe('webgl2')
+  const spy = await page.evaluate(() => {
+    const s = (window as unknown as Spied).spy
+    return { whole: s?.whole, halves: s?.frames.length, frames: new Set(s?.frames).size }
+  })
+  expect(spy).toEqual({ whole: 0, halves: 2, frames: 2 })
+  expect(dominant(await pixel(page, 150, 150))).toBe('red')
+  expect(dominant(await pixel(page, 250, 250))).toBe('yellow')
+})
+
+test("a backdrop's texture goes with its last glass", async ({ page }) => {
+  await mount(page)
+  await spyTextures(page)
+  await overPicture(page, 1)
+  const freed = await page.evaluate(async () => {
+    const w = window as unknown as Spied
+    // Another glass keeps the renderer alive.
+    const other = document.createElement('div')
+    other.style.cssText = 'position:absolute;left:500px;top:100px;width:100px;height:100px'
+    document.body.append(other)
+    const scene = document.querySelector<HTMLCanvasElement>('#scene')
+    if (scene === null || w.spy === undefined) throw new Error('missing')
+    w.lg.createGlass(other, { backdrop: scene })
+    const texture = w.spy.loaded[0]
+    w.glass?.destroy()
+    // oxlint-disable-next-line unicorn/consistent-function-scoping
+    const frame = (): Promise<number> =>
+      new Promise((resolve) => {
+        requestAnimationFrame(resolve)
+      })
+    await frame()
+    await frame()
+    return texture !== undefined && w.spy.deleted.includes(texture)
+  })
+  expect(freed).toBe(true)
+})

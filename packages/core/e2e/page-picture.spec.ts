@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { pixel } from './backdrop-page.ts'
+
 // The page-picture export: pictures of the viewport, in every engine, at device scale 1 and 2.
 
 const ORIGIN = 'https://liquidglass.test'
@@ -117,23 +119,78 @@ for (const scale of [1, 2]) {
     test('a glass draws from the picture', async ({ page }) => {
       await load(page)
       await take(page)
-      const tier = await page.evaluate(async () => {
+      await page.evaluate(() => {
         const w = window as unknown as PictureWindow
         const glass = document.querySelector<HTMLElement>('#glass')
         if (glass === null || w.picture === undefined) throw new Error('missing')
+        // Over the red box (50 to 200 both ways).
+        glass.style.left = '75px'
+        glass.style.top = '75px'
+        glass.style.width = '100px'
         w.lg.createGlass(glass, { backdrop: w.picture.source })
-        // It runs in the page (page.evaluate), where nothing from this module's scope exists.
-        // oxlint-disable-next-line unicorn/consistent-function-scoping
-        const frame = (): Promise<number> =>
-          new Promise((resolve) => {
-            requestAnimationFrame(resolve)
-          })
-        await frame()
-        await frame()
-        await frame()
-        return glass.dataset['glassTier']
       })
-      expect(tier).toBe('webgl2')
+      await page.waitForSelector('#glass[data-glass-tier="webgl2"]')
+      // The red box goes from the page: what the glass shows of it comes from the picture.
+      await page.evaluate(() => {
+        const red = document.querySelector<HTMLElement>('#red')
+        if (red !== null) red.style.visibility = 'hidden'
+      })
+      const [r = 0, g = 0] = await pixel(page, 125, 125)
+      expect(r - g).toBeGreaterThan(25)
+    })
+
+    test("a take leaves the page's radios and custom elements alone", async ({ page }) => {
+      await load(page)
+      const state = await page.evaluate(async () => {
+        const w = window as unknown as PictureWindow
+        document.body.insertAdjacentHTML(
+          'beforeend',
+          '<input type="radio" name="pick" id="one" checked><x-counted></x-counted>',
+        )
+        let connected = 0
+        customElements.define(
+          'x-counted',
+          class extends HTMLElement {
+            connectedCallback(): void {
+              connected++
+            }
+          },
+        )
+        const pictures = w.pp.createPagePicture()
+        await pictures.take()
+        pictures.dispose()
+        return { checked: document.querySelector<HTMLInputElement>('#one')?.checked, connected }
+      })
+      expect(state).toEqual({ checked: true, connected: 1 })
+    })
+
+    test('a take and a retake at once both finish', async ({ page }) => {
+      await load(page)
+      await take(page)
+      const ms = await page.evaluate(async () => {
+        const w = window as unknown as PictureWindow
+        const red = document.querySelector<HTMLElement>('#red')
+        if (red === null || w.pictures === undefined) throw new Error('missing')
+        const started = performance.now()
+        await Promise.all([w.pictures.take(), w.pictures.retake(red.getBoundingClientRect())])
+        return performance.now() - started
+      })
+      expect(ms).toBeLessThan(1000)
+    })
+
+    test('dispose during a take ends it at once', async ({ page }) => {
+      await load(page)
+      const result = await page.evaluate(async () => {
+        const w = window as unknown as PictureWindow
+        const pictures = w.pp.createPagePicture()
+        const started = performance.now()
+        const taking = pictures.take().then(() => 'resolved', String)
+        pictures.dispose()
+        return { outcome: await taking, ms: performance.now() - started }
+      })
+      // A dom-snapshot take may have finished before dispose; one still waiting is refused as disposed.
+      expect(result.outcome).toMatch(/resolved|disposed/u)
+      expect(result.ms).toBeLessThan(500)
     })
 
     test('retake draws a changed part of the picture again, in place', async ({ page }) => {
