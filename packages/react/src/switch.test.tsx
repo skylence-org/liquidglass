@@ -81,6 +81,28 @@ function drag(from: number, to: number, pointerType = 'mouse'): void {
     t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + to, clientY: y }))
 }
 
+/**
+ * A drag that stops before it is let go, so no flick decides it (events a script sends come within
+ * microseconds: a drag of a few px reads as a fast flick): the knob goes to the nearer side.
+ */
+async function place(from: number, to: number): Promise<void> {
+  const t = track()
+  const r = t.getBoundingClientRect()
+  const at = (x: number): PointerEventInit => ({
+    clientX: r.left + x,
+    clientY: r.top + 14,
+    pointerId: 8,
+    bubbles: true,
+  })
+  t.dispatchEvent(new PointerEvent('pointerdown', { ...at(from), button: 0, pointerType: 'mouse' }))
+  t.dispatchEvent(new PointerEvent('pointermove', { ...at(to), pointerType: 'mouse' }))
+  await new Promise((resolve) => {
+    setTimeout(resolve, 120)
+  })
+  t.dispatchEvent(new PointerEvent('pointermove', { ...at(to), pointerType: 'mouse' }))
+  t.dispatchEvent(new PointerEvent('pointerup', { ...at(to), pointerType: 'mouse' }))
+}
+
 /** A switch its owner keeps in its state. */
 function Owner(): ReactNode {
   const [on, setOn] = useState(false)
@@ -154,7 +176,7 @@ describe('GlassSwitch', () => {
     await render(<GlassSwitch />)
     drag(20, 60)
     expect(input().checked).toBe(true)
-    drag(50, 40)
+    await place(50, 40)
     expect(input().checked).toBe(true)
     // Under 3 px a drag is a press: it toggles.
     drag(50, 52)
