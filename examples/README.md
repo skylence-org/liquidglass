@@ -23,6 +23,10 @@ npm run build && npm start      # Next: production build, then serve it
 npm run build && npm run preview   # Nuxt
 ```
 
+## Security updates
+
+Dependabot security updates cover both apps through their lockfiles. When a transitive dependency has no fixed version reachable through the app's own dependencies (Dependabot reports `security_update_not_possible`, as it did for minimatch and tar in #72), pin it with `overrides` in that app's `package.json`, run `npm install` there and rebuild. `exclude-paths` and `open-pull-requests-limit` in `dependabot.yml` only affect version updates, so they cannot switch the example apps off for security updates.
+
 ## Smoke tests
 
 `examples/smoke/smoke.spec.ts` is one spec, run against each app's production build in Chromium (`examples/playwright.config.ts`, one project per app). For every page it checks that the server markup has the glass element without a tier, that every glass reaches the `webgl2` tier with a canvas of its own, and that the console has no errors. It then clicks through the links and checks that the window was never reloaded and that the canvases on the page are exactly those of the page you are on, none left from one you left.
