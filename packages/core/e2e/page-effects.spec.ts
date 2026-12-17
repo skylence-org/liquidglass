@@ -339,8 +339,15 @@ test('the entries show the API and nothing else', async ({ page }) => {
     const w = window as unknown as EffectsWindow
     return [Object.keys(w.lg).toSorted(), Object.keys(w.fx).toSorted()]
   })
-  // What the page effects draw with is not an export of core: no mangled name (a, i, n...) on it.
-  expect(core?.filter((name) => name.length < 3)).toEqual([])
+  // What the page effects draw with is not an export of core: the six names of the API and no other.
+  expect(core).toEqual([
+    'createGlass',
+    'createSwitch',
+    'detectGlassTier',
+    'displacementAt',
+    'insideDistance',
+    'redrawBackdrop',
+  ])
   expect(effects).toEqual(['GATHER', 'canGather', 'gatherPage', 'leanPage'])
 })
 
@@ -555,11 +562,12 @@ test('a lean taken over in its release goes on from where the page is when its f
   await page.waitForTimeout(700)
   const series = await gathers(page)
   // The old lean kept drawing while the picture was taken, and the new one begins where the page was at the
-  // swap: from the call on, no frame is further from the one before than a frame or two of the release is
-  // (0.15 each; a flat start from the call would be 0.5 or more).
+  // swap. The swap is the first frame from the call on that is no lower than the one before (the release
+  // goes down, the new lean goes up). The step there is looked at, not the largest step of the series (a
+  // frame of the release is as big): a start from a position read at the call, or from 0, jumps by 0.1 or more.
   expect(series.length).toBeGreaterThan(at + 3)
-  const steps = series.slice(at - 1).map((value, index, rest) => Math.abs(value - (rest[index - 1] ?? value)))
-  expect(Math.max(...steps)).toBeLessThan(0.4)
+  const swap = series.findIndex((value, index) => index >= at && value >= (series[index - 1] ?? 0))
+  expect((series[swap] ?? 1) - (series[swap - 1] ?? 0)).toBeLessThan(0.03)
 })
 
 test('a lean taken over after the lean before has ended begins flat', async ({ page }) => {
@@ -619,4 +627,68 @@ test('three leans in a row: the middle one is ended at once, one field is on the
   })
   expect(await fields(page)).toBe(0)
   expect(await page.locator('canvas[data-page-picture]').count()).toBe(0)
+})
+
+for (const snapshot of [false, true]) {
+  test(`a lean whose picture fails leaves the lean before running and endable (${snapshot ? 'dom-snapshot' : 'default'})`, async ({
+    page,
+  }) => {
+    await mountEffects(page, snapshot)
+    const result = await page.evaluate(
+      async ([point, options]) => {
+        const w = window as unknown as EffectsWindow
+        const old = w.fx.leanPage(point, options)
+        if (old === null) throw new Error('no lean')
+        w.lean = old
+        await old.ready
+        old.lean(2)
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 100)
+        })
+        // The picture of the new one throws: its skip test is asked of every element it takes.
+        const next = w.fx.leanPage(point, {
+          ...options,
+          skip: () => {
+            throw new Error('boom')
+          },
+        })
+        if (next === null) throw new Error('no lean')
+        const ready = await next.ready.catch(() => 'rejected')
+        return [ready, old.canvas.isConnected, next.canvas.isConnected] as const
+      },
+      [POINT, OPTIONS] as const,
+    )
+    // It is not on the page, and the one before is: still drawn, still its own to end.
+    expect(result[0]).not.toBe(true)
+    expect(result.slice(1)).toEqual([true, false])
+    await frames(page, 3)
+    expect(await darkness(page, 495, 300)).toBeGreaterThan(200)
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).lean?.end()
+    })
+    expect(await fields(page)).toBe(0)
+    expect(await page.locator('canvas[data-page-picture]').count()).toBe(0)
+  })
+}
+
+test('a lean ended before its picture is in leaves the lean before as it was', async ({ page }) => {
+  await mountEffects(page)
+  const result = await page.evaluate(
+    async ([point, options]) => {
+      const w = window as unknown as EffectsWindow
+      const old = w.fx.leanPage(point, options)
+      if (old === null) throw new Error('no lean')
+      w.lean = old
+      await old.ready
+      old.lean(2)
+      const next = w.fx.leanPage(point, options)
+      if (next === null) throw new Error('no lean')
+      next.end()
+      return [await next.ready, old.canvas.isConnected] as const
+    },
+    [POINT, OPTIONS] as const,
+  )
+  expect(result).toEqual([false, true])
+  await frames(page, 3)
+  expect(await darkness(page, 495, 300)).toBeGreaterThan(200)
 })

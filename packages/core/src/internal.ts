@@ -4,6 +4,9 @@
  * it on the global object under a symbol of the registry when it loads (index.ts), and an effect
  * reads it from there (page-effects/hook.ts), so that an `import *` of a bundle shows no names
  * that are not the API.
+ *
+ * The key carries a version: raise it (here and in page-effects/hook.ts) whenever `Internal`
+ * changes, so that a copy of core with another shape is never read as this one.
  */
 
 import type { acquire, release } from './canvas.ts'
@@ -21,9 +24,9 @@ export type Internal = {
   surfaces: typeof surfaces
 }
 
-const KEY = Symbol.for('@skylence-ai/liquidglass/internal')
+const KEY = Symbol.for('@skylence-ai/liquidglass/internal@1')
 
-/** The first core to load keeps it, as every copy of core is one renderer a page. */
+/** The first core of this version to load keeps it (each copy of core has a renderer of its own). */
 export function provide(hook: Internal): void {
   if (Reflect.get(globalThis, KEY) === undefined) Reflect.set(globalThis, KEY, hook)
 }

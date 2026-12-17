@@ -17,11 +17,17 @@ export type Core = Internal & {
   ) => T | null
 }
 
-// The same key as internal.ts: a symbol of the registry, so that two copies of this file and core meet.
-const KEY = Symbol.for('@skylence-ai/liquidglass/internal')
+// The same key as internal.ts, version included (raise both together): a symbol of the registry, so that
+// two copies of this file and core meet, and a copy of core with another shape of the hook is not read.
+const KEY = Symbol.for('@skylence-ai/liquidglass/internal@1')
 
 const isInternal = (value: unknown): value is Internal =>
-  typeof value === 'object' && value !== null && 'surfaces' in value && 'acquire' in value
+  typeof value === 'object' &&
+  value !== null &&
+  ['acquire', 'release', 'fit', 'loopOf', 'parseRadius'].every(
+    (name) => typeof Reflect.get(value, name) === 'function',
+  ) &&
+  Reflect.get(value, 'surfaces') instanceof WeakMap
 
 const made = new WeakMap<Internal, Core>()
 
