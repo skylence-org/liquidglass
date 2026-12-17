@@ -4,10 +4,21 @@ name: Release
 # packages are linked to the commit and workflow that built them. Publishing uses npm's trusted
 # publishing (OIDC), so no token is stored here: each package names this workflow as its trusted
 # publisher on npmjs.com.
+#
+# Re-running: a package whose <name>@<version> is already on npm is skipped, so a release that
+# stopped half way can be finished. Actions -> Release -> Run workflow, tag vX.Y.Z. The run checks
+# out that tag, so the workflow file comes from the branch picked in the form and the code from
+# the tag.
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release, e.g. v0.3.0'
+        required: true
+        type: string
 
 concurrency:
   group: release
@@ -17,6 +28,9 @@ permissions:
   contents: read
   id-token: write
 
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
   publish:
     name: Publish to npm
@@ -24,6 +38,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@v6
         with:
           node-version-file: .node-version
@@ -32,7 +48,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: The tag matches every package's version
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${RELEASE_TAG#v}"
           for dir in packages/core packages/react packages/vue packages/svelte packages/solid packages/angular; do
             version=$(node -p "require('./$dir/package.json').version")
             if [ "$version" != "$tag" ]; then echo "$dir is $version, the tag is $tag"; exit 1; fi
@@ -41,10 +57,19 @@ jobs:
       - run: npx --no vp test --project 'unit*'
       - run: npm run build
       # The core first: the React package depends on it. The ports go last, so a port that has no
-      # trusted publisher on npmjs.com yet cannot stop the core or React from publishing.
-      - run: npm publish --workspace packages/core
-      - run: npm publish --workspace packages/react
-      - run: npm publish --workspace packages/vue
-      - run: npm publish --workspace packages/svelte
-      - run: npm publish --workspace packages/solid
-      - run: npm publish --workspace packages/angular
+      # trusted publisher on npmjs.com yet cannot stop the core or React from publishing. A package
+      # already on npm at this version is skipped (the lookup reads the public registry without the
+      # publish credentials); any other failure, a publish error included, fails the job.
+      - name: Publish the packages not yet on npm
+        run: |
+          for dir in core react vue svelte solid angular; do
+            name=$(node -p "require('./packages/$dir/package.json').name")
+            version=$(node -p "require('./packages/$dir/package.json').version")
+            published=$(npm view "$name@$version" version --userconfig /dev/null --registry https://registry.npmjs.org 2>/dev/null || true)
+            if [ "$published" = "$version" ]; then
+              echo "skip $name@$version: already on npm"
+            else
+              echo "publish $name@$version"
+              npm publish --workspace "packages/$dir"
+            fi
+          done
