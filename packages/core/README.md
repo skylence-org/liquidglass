@@ -63,4 +63,20 @@ A picture is the viewport at the device's resolution (2 at most). Where the brow
 
 Known limits: the html-in-canvas clone is made outside the page, so a custom element is pictured as a plain element of the same display (its shadow content and the styles its tag name selects are left out) and a cloned radio joins no group. A take whose top half runs over 8 ms at scale 2 paints the whole page again at scale 1 in that same frame, and the next take measures afresh: nothing is remembered from one take to the next.
 
+Page effects, opt-in, in a module of their own (`@skylence-ai/liquidglass/page-effects`; the core bundle has none of it): the page leans in towards a point and ripples, from Liquid Glass UI's glass-gather. It draws a picture of the page (page-picture's) with the glass's own renderer, so there is no second WebGL context.
+
+```ts
+import { canGather, gatherPage, leanPage } from '@skylence-ai/liquidglass/page-effects'
+
+// Leans in for 360 ms, lets go, and one crest runs out of the point. Returns what ends it at once.
+const stop = gatherPage({ x: event.clientX, y: event.clientY }, { keep: button })
+
+// The lean alone, for as long as you say (a page waiting on something): you keep the time.
+const lean = leanPage({ x, y }, { span: 420 }) // null: no WebGL2, a hidden page, a field too small
+await lean?.ready // the picture is in (false if it ended first)
+lean?.lean(1) // 0 to 1 (2: further in); lean.ripple(along, strength) runs a crest; lean.end()
+```
+
+Options: `span` (the length the field is measured by, 420 px), `keep` (an element left as it is), `soft`, `skip`, `above`, `haze`. Elements with `data-glass-skip` are always left out of the picture of the page (with everything inside them), as in Liquid Glass UI, and so is every lean's own field. `gatherPage` starts its clock once the picture is in. A scroll or a new size ends a lean (`still()` keeps it through a scroll); a second lean takes over from the first. Under reduced motion nothing moves: the ring of haze alone fades in and out. `canGather()` is false without WebGL2 or on a hidden page, and `gatherPage` and `leanPage` return null. Not in it: `warmLean`, and the sweep (`sweepPage`).
+
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.

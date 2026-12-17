@@ -18,17 +18,28 @@ export type Surface = OffscreenCanvas | HTMLCanvasElement
 
 const OPTIONS: WebGLContextAttributes = { premultipliedAlpha: true, antialias: false, depth: false }
 
+/**
+ * The surface and context each document's renderer was made with (one renderer a document at a
+ * time, canvas.ts): what a page effect draws with (borrow.ts).
+ */
+export const surfaces: WeakMap<Document, { surface: Surface; gl: WebGL2RenderingContext }> = new WeakMap()
+
 /** A surface with a WebGL2 context; null where there is none. */
 export function surfaceOf(doc: Document): { surface: Surface; gl: WebGL2RenderingContext } | null {
   const win = doc.defaultView
+  let found: { surface: Surface; gl: WebGL2RenderingContext } | null = null
   if (win !== null && 'OffscreenCanvas' in win) {
     const offscreen = new win.OffscreenCanvas(1, 1)
     const gl = offscreen.getContext('webgl2', OPTIONS)
-    if (gl !== null) return { surface: offscreen, gl }
+    if (gl !== null) found = { surface: offscreen, gl }
   }
-  const canvas = doc.createElement('canvas')
-  const gl = canvas.getContext('webgl2', OPTIONS)
-  return gl === null ? null : { surface: canvas, gl }
+  if (found === null) {
+    const canvas = doc.createElement('canvas')
+    const gl = canvas.getContext('webgl2', OPTIONS)
+    if (gl !== null) found = { surface: canvas, gl }
+  }
+  if (found !== null) surfaces.set(doc, found)
+  return found
 }
 
 /** How much the surface grows by at least, in device pixels: glass that swells does not grow it on every frame. */

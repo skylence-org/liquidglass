@@ -15,6 +15,7 @@ const pages = [
   { href: '/button', label: 'Button' },
   { href: '/card', label: 'Card' },
   { href: '/switch', label: 'Switch' },
+  { href: '/lean', label: 'Lean' },
 ]
 
 export default function RootLayout({ children }: { children: ReactNode }) {

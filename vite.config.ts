@@ -123,6 +123,10 @@ export default defineConfig({
         if (log.code === 'MODULE_LEVEL_DIRECTIVE' && log.message.includes('"use client" in "src/index.ts"')) return
         handler(level, log)
       },
+      // The page-effects entry imports core through core's own entry (page-effects/index.ts): with
+      // this, the bundler keeps the modules both use in dist/index.mjs, which page-effects imports
+      // from, instead of moving them into a chunk of their own that both import.
+      preserveEntrySignatures: 'allow-extension',
     },
   },
 })
