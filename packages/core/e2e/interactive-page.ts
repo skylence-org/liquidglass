@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
 
+import { skipDraws } from './skip-draws.ts'
+
 // The page of the interactive glass tests (interactive.spec.ts, pull.spec.ts, tinted.spec.ts): the
 // four-colour scene, glass elements over it, and what the tests read of the glass. Once the glass
 // has drawn, the page's clock stands still and each test moves it on (`run`).
@@ -88,11 +90,15 @@ export function instrument(): void {
   }
 }
 
-/** The four-colour scene and glass elements (`left top width height` each), on a page of this colour. */
+/**
+ * The four-colour scene and glass elements (`left top width height` each), on a page of this colour.
+ * `skipDraws`: the page's WebGL draws do nothing, for tests that read no pixels (skip-draws.ts).
+ */
 export async function mount(
   page: Page,
   glasses: Record<string, [number, number, number, number] | [number, number, number, number, string]>,
   background = '#fff',
+  { skipDraws: skip = false } = {},
 ): Promise<void> {
   const elements = Object.entries(glasses)
     .map(
@@ -101,6 +107,7 @@ export async function mount(
     )
     .join('')
   await page.clock.install()
+  if (skip) await skipDraws(page)
   await page.addInitScript(instrument)
   // One red pixel from another origin, without CORS: WebGL may not read it.
   await page.route('https://elsewhere.test/pixel.png', (route) =>

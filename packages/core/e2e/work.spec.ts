@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 import { glass, hold, mount, run, type TestWindow } from './interactive-page.ts'
+import { skipDraws } from './skip-draws.ts'
 
 // The work the webgl2 tier does per frame, counted rather than timed: twelve interactive glasses
 // over one backdrop, at rest and while one of them is hovered and pressed. Every call that costs
@@ -223,7 +224,12 @@ const MIXED: Layout = Object.fromEntries(
  * The frames of the glass at rest, then while g4 is hovered and pressed (and the frame loop as it
  * comes to rest afterwards, not counted).
  */
-async function measure(page: Page, layout: Layout): Promise<{ rest: Tally[]; moving: Tally[] }> {
+async function measure(
+  page: Page,
+  layout: Layout,
+  { skipDraws: skip }: { skipDraws: boolean },
+): Promise<{ rest: Tally[]; moving: Tally[] }> {
+  if (skip) await skipDraws(page)
   await page.addInitScript(count)
   await mount(page, layout)
   await glass(page, Object.keys(layout))
@@ -266,13 +272,10 @@ function expectLittleWork(rest: Tally[], moving: Tally[]): void {
   expect(sum(moving, 'uniform calls') / Math.max(1, sum(moving, 'drawArrays'))).toBeLessThan(30)
 }
 
-// Every fake frame is drawn: on CI's software GL twelve glasses take a while.
-test.describe.configure({ timeout: 60_000 })
-
 test('twelve glasses of one size: the work of a frame at rest and under a hover and a press', async ({
   page,
 }, info) => {
-  const { rest, moving } = await measure(page, SAME)
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true })
   await report(info, 'one size', rest, moving)
   expectLittleWork(rest, moving)
 })
@@ -280,7 +283,7 @@ test('twelve glasses of one size: the work of a frame at rest and under a hover 
 test('twelve glasses of four sizes: the work of a frame at rest and under a hover and a press', async ({
   page,
 }, info) => {
-  const { rest, moving } = await measure(page, MIXED)
+  const { rest, moving } = await measure(page, MIXED, { skipDraws: true })
   await report(info, 'four sizes', rest, moving)
   expectLittleWork(rest, moving)
   // Glass of every size is drawn into one surface that only grows. Once every glass rests it gives
@@ -293,11 +296,13 @@ test('twelve glasses of four sizes: the work of a frame at rest and under a hove
 test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas and still draws', async ({
   page,
 }, info) => {
+  // Real draws, as the test says: twelve glasses on CI's software GL take a while.
+  test.setTimeout(60_000)
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, 'OffscreenCanvas')
   })
   // glass() waits for every glass to report the webgl2 tier: drawn.
-  const { rest, moving } = await measure(page, SAME)
+  const { rest, moving } = await measure(page, SAME, { skipDraws: false })
   await report(info, 'no OffscreenCanvas', rest, moving)
   expect(sum(moving, 'transferToImageBitmap')).toBe(0)
   expect(sum(moving, 'glass passes')).toBeGreaterThan(0)
@@ -307,6 +312,8 @@ test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas a
 test('twelve glasses come to rest: each canvas is emptied once, the pictures go, and nothing is drawn after', async ({
   page,
 }) => {
+  // Draws are real here: with them skipped, the first eight glasses were emptied twice (6 of 6 runs),
+  // so the counts depend on how long the first frames take.
   await page.addInitScript(count)
   await mount(page, MIXED)
   const ids = Object.keys(MIXED)
@@ -333,6 +340,7 @@ test('twelve glasses come to rest: each canvas is emptied once, the pictures go,
 })
 
 test('a glass whose backdrop WebGL refuses is not drawn, compacted or kept by the sweep', async ({ page }) => {
+  await skipDraws(page)
   await page.addInitScript(count)
   await mount(page, { g0: [20, 40, 110, 40] })
   await page.waitForFunction(() => document.querySelector<HTMLImageElement>('#foreign')?.complete === true)
@@ -363,6 +371,7 @@ const CARDS: Record<string, [number, number, number, number, string]> = Object.f
 )
 
 test('six cards: no work at all at rest, and a press lights the card under it alone', async ({ page }, info) => {
+  await skipDraws(page)
   await page.addInitScript(count)
   await mount(page, CARDS)
   await glass(page, Object.keys(CARDS), { kind: 'card' })

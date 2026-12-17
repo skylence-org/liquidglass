@@ -53,9 +53,8 @@ async function letGo(page: Page, x: number, y: number, ms: number): Promise<void
 test("a held glass follows the drag, stretched along it, and swings back to rest, on Liquid Glass UI's numbers", async ({
   page,
 }) => {
-  test.setTimeout(60_000)
   // Small glass (64 × 40) follows the pointer from where it was pressed.
-  await mount(page, { small: [100, 180, 64, 40] })
+  await mount(page, { small: [100, 180, 64, 40] }, '#fff', { skipDraws: true })
   await glass(page, ['small'], { pull: true })
   await drag(page, 132, 200, 40)
   const [x, y] = await translateOf(page, 'small')
@@ -77,8 +76,7 @@ test("a held glass follows the drag, stretched along it, and swings back to rest
 })
 
 test('larger glass moves only once the pointer is past its edge, by how far past', async ({ page }) => {
-  test.setTimeout(60_000)
-  await mount(page, { wide: [80, 160, 240, 80] })
+  await mount(page, { wide: [80, 160, 240, 80] }, '#fff', { skipDraws: true })
   await glass(page, ['wide'], { pull: true })
   // 10 px inside the right edge, then 30 px past it.
   await drag(page, 310, 200, 40)
@@ -92,7 +90,7 @@ test('larger glass moves only once the pointer is past its edge, by how far past
 })
 
 test('a press that does not move clicks and moves nothing; the keys move nothing', async ({ page }) => {
-  await mount(page, { small: [100, 180, 64, 40] })
+  await mount(page, { small: [100, 180, 64, 40] }, '#fff', { skipDraws: true })
   await glass(page, ['small'], { pull: true })
   await page.evaluate(() => {
     const w = window as unknown as { clicks: number }
@@ -116,8 +114,7 @@ test('a press that does not move clicks and moves nothing; the keys move nothing
 })
 
 test("the pull adds to the element's own translate, and gives it back", async ({ page }) => {
-  test.setTimeout(60_000)
-  await mount(page, { small: [100, 180, 64, 40] })
+  await mount(page, { small: [100, 180, 64, 40] }, '#fff', { skipDraws: true })
   await page.addStyleTag({ content: '#small { translate: 10px 0 }' })
   await glass(page, ['small'], { pull: true })
   const box = async (): Promise<number> => (await page.locator('#small').boundingBox())?.x ?? Number.NaN
@@ -135,7 +132,7 @@ test("the pull adds to the element's own translate, and gives it back", async ({
 
 test('under reduced motion nothing is pulled', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await mount(page, { still: [100, 180, 64, 40] })
+  await mount(page, { still: [100, 180, 64, 40] }, '#fff', { skipDraws: true })
   await glass(page, ['still'], { pull: true })
   await drag(page, 132, 200, 40)
   expect(await translateOf(page, 'still')).toEqual([0, 0])
@@ -144,7 +141,7 @@ test('under reduced motion nothing is pulled', async ({ page }) => {
 })
 
 test('without the option nothing is pulled', async ({ page }) => {
-  await mount(page, { plain: [100, 180, 64, 40] })
+  await mount(page, { plain: [100, 180, 64, 40] }, '#fff', { skipDraws: true })
   await glass(page, ['plain'])
   await drag(page, 132, 200, 40)
   expect(await translateOf(page, 'plain')).toEqual([0, 0])

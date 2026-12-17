@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 
 import { expect, test, type Page } from '@playwright/test'
 
+import { skipDraws } from '../../core/e2e/skip-draws.ts'
+
 // GlassButton from the built package (dist), in an Angular app on a plain page: the page loads
 // Angular and liquidglass as ES modules through an import map, as built, and the glass draws over
 // a canvas. The package is partially compiled (as every Angular library is); an app's build links
@@ -11,6 +13,10 @@ import { expect, test, type Page } from '@playwright/test'
 // Clock-driven like core's button.spec.ts: once the glass has drawn, the page's clock stands still
 // and the test moves it on.
 const ORIGIN = 'https://liquidglass.test'
+
+// The binding's button logic does not differ by engine, and core/e2e/button.spec.ts runs in all three:
+// these run in Chromium only, which saves the CI minutes of two more engines.
+test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only: core/e2e/button.spec.ts covers the engines')
 
 /** Where a module is, as a path on the test origin. */
 const served = (path: string): string => `/m/${relative(process.cwd(), path)}`
@@ -52,6 +58,7 @@ async function mount(page: Page): Promise<string[]> {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.clock.install()
+  await skipDraws(page)
   await page.route(`${ORIGIN}/m/**`, (route) =>
     route.fulfill({ path: file(route.request().url()), contentType: 'text/javascript' }),
   )
@@ -97,7 +104,6 @@ const scaleOf = (page: Page): Promise<number> =>
   page.evaluate(() => Number(document.querySelector<HTMLElement>('#b')?.style.scale ?? '') || 1)
 
 test('the built GlassButton draws on the webgl2 tier over its backdrop and swells under a hover', async ({ page }) => {
-  test.setTimeout(60_000)
   const errors = await mount(page)
   const b = page.locator('#b')
   expect(
