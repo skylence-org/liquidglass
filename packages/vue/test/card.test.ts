@@ -3,7 +3,7 @@ import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { GlassCard } from '../src/index.ts'
-import { backdrop, cleanup, forget, frames, given, mount, unmount } from './support.ts'
+import { backdrop, byHand, cleanup, forget, frames, given, mount, unmount } from './support.ts'
 
 // The material and the card's look, as a page that imports glass.css has them.
 beforeAll(async () => {
@@ -130,18 +130,26 @@ describe('GlassCard', () => {
   })
 
   it('takes the light under a press, and does not swell', async () => {
-    await mount(() => h(GlassCard, { id: 'c', backdrop: backdrop(), style }, label('Hi')))
-    await drawn()
-    const c = card()
-    const at = { clientX: 170, clientY: 180, bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }
-    c.dispatchEvent(new PointerEvent('pointerenter', at))
-    c.dispatchEvent(new PointerEvent('pointerdown', at))
-    await expect.poll(() => given['uLight']?.[3]).toBeCloseTo(0.3, 2)
-    // No flash, no swell.
-    expect(given['uGlow']).toEqual([0, 0, 0, 0])
-    expect(c.style.scale).toBe('')
-    c.dispatchEvent(new PointerEvent('pointerup', at))
-    await expect.poll(() => given['uLight']?.[3], { timeout: 6000 }).toBe(0)
+    const by = byHand()
+    try {
+      await mount(() => h(GlassCard, { id: 'c', backdrop: backdrop(), style }, label('Hi')), { settle: false })
+      await expect.poll(() => (by.step(), card().dataset['glassTier'])).toBe('webgl2')
+      const c = card()
+      const at = { clientX: 170, clientY: 180, bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }
+      c.dispatchEvent(new PointerEvent('pointerenter', at))
+      c.dispatchEvent(new PointerEvent('pointerdown', at))
+      expect(by.step()).toBeLessThan(120)
+      expect(given['uLight']?.[3]).toBeCloseTo(0.3, 5)
+      // No flash, no swell.
+      expect(given['uGlow']).toEqual([0, 0, 0, 0])
+      expect(c.style.scale).toBe('')
+      c.dispatchEvent(new PointerEvent('pointerup', at))
+      // The light fades out in a second of frames at most, and the glass rests with it drawn at nothing.
+      expect(by.step()).toBeLessThan(60)
+      expect(given['uLight']?.[3]).toBe(0)
+    } finally {
+      by.stop()
+    }
   })
 
   it('passes class, style, attributes and a ref to the div', async () => {

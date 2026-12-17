@@ -23,12 +23,46 @@ let dispose: (() => void) | null = null
 const scenes: HTMLCanvasElement[] = []
 
 /** Renders into a fresh container and waits for effects to run. */
-export async function mount(view: () => JSX.Element): Promise<HTMLElement> {
+export async function mount(view: () => JSX.Element, { settle = true } = {}): Promise<HTMLElement> {
   host = document.createElement('div')
   document.body.append(host)
   dispose = render(view, host)
-  await frames()
+  if (settle) await frames()
   return host
+}
+
+/**
+ * The page's frames, run by hand: each `step` runs the frames the glass has asked for, 1/60 s of a
+ * clock of its own apart, until it asks for none (the glass at rest). Glass steps by the time between
+ * two frames, 1/30 s at most, so on a slow machine (a software GL under load) it runs slower than the
+ * wall clock, and a wait of so many seconds for its light to fade is a wait on the machine.
+ */
+export function byHand(): { step(): number; stop(): void } {
+  // Kept to be called with the window as `this` below.
+  // oxlint-disable-next-line typescript/unbound-method
+  const real = window.requestAnimationFrame
+  let queue: FrameRequestCallback[] = []
+  let now = performance.now()
+  window.requestAnimationFrame = (callback) => queue.push(callback)
+  return {
+    step() {
+      let ran = 0
+      while (queue.length > 0 && ran < 600) {
+        const due = queue
+        queue = []
+        now += 1000 / 60
+        for (const callback of due) callback(now)
+        ran++
+      }
+      return ran
+    },
+    // What was still asked for goes to the real frames, so the loop is not left waiting for one that never comes.
+    stop() {
+      window.requestAnimationFrame = real
+      for (const callback of queue) real.call(window, callback)
+      queue = []
+    },
+  }
 }
 
 /** Unmounts what `mount` rendered, as the app would. */
