@@ -211,7 +211,14 @@ async function compare(p: Page, trace: Trace): Promise<void> {
   let last: (number | number[])[] | null = trace.changing.map((k) => trace.first[k] ?? Number.NaN)
   for (const [i, theirs] of trace.frames.entries()) {
     const block = ours[i] ?? null
-    const values = block === null ? null : trace.changing.map((k) => block[k] ?? Number.NaN)
+    // (-0 as 0: the trace is JSON, which keeps no sign of a zero.)
+    const values =
+      block === null
+        ? null
+        : trace.changing.map((k) => {
+            const v = block[k] ?? Number.NaN
+            return Array.isArray(v) ? v.map((x) => x + 0) : v + 0
+          })
     // A slider at rest is drawn once more into a new drawing buffer (pictures.ts, Kept): the same frame again.
     const expected = theirs ?? (values === null ? null : last)
     expect([i, values]).toEqual([i, expected])
