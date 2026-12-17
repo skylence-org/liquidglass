@@ -77,7 +77,8 @@ function count(): void {
     })
   }
   const P = WebGL2RenderingContext.prototype
-  // Each program is told apart by its shader: the pictures of the backdrop (shaders.ts BLIT) or the glass.
+  // Each program is told apart by its shader: the pictures of the backdrop (shaders.ts BLIT), the
+  // controls' lens (switch-shader.ts, a uniform block) or the glass.
   const kinds = new WeakMap<WebGLProgram, string>()
   const names = new WeakMap<WebGLUniformLocation, string>()
   let current: WebGLProgram | null = null
@@ -102,11 +103,16 @@ function count(): void {
     let kind = kinds.get(current)
     if (kind === undefined) {
       const sources = (gl.getAttachedShaders(current) ?? []).map((s) => gl.getShaderSource(s) ?? '')
-      kind = sources.some((s) => s.includes('regionSize')) ? 'picture' : 'glass'
+      kind = sources.some((s) => s.includes('regionSize'))
+        ? 'picture'
+        : sources.some((s) => s.includes('uniform Lens'))
+          ? 'control'
+          : 'glass'
       kinds.set(current, kind)
     }
     // The picture of the surroundings is drawn at half a pixel per CSS px (look.ts AROUND_SCALE).
-    add(kind === 'glass' ? 'glass passes' : scale === 0.5 ? 'around pictures' : 'back pictures')
+    if (kind === 'control') add('control passes')
+    else add(kind === 'glass' ? 'glass passes' : scale === 0.5 ? 'around pictures' : 'back pictures')
   })
   const counted = (what: string) => (): void => {
     add(what)
@@ -156,6 +162,7 @@ const COUNTED = [
   'glass passes',
   'back pictures',
   'around pictures',
+  'control passes',
   'uniform calls',
   'texImage2D',
   'generateMipmap',
@@ -227,12 +234,13 @@ const MIXED: Layout = Object.fromEntries(
 async function measure(
   page: Page,
   layout: Layout,
-  { skipDraws: skip }: { skipDraws: boolean },
+  { skipDraws: skip, switches = 0 }: { skipDraws: boolean; switches?: number },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
   if (skip) await skipDraws(page)
   await page.addInitScript(count)
   await mount(page, layout)
   await glass(page, Object.keys(layout))
+  if (switches > 0) await addSwitches(page, switches)
   await run(page, 500)
   await take(page)
   await run(page, 1000)
@@ -247,6 +255,24 @@ async function measure(
   await page.mouse.move(700, 560)
   await run(page, 3000)
   return { rest, moving }
+}
+
+/** Puts `n` switches (createSwitch) in a row below the glass, s0 first, and waits until each has drawn. */
+async function addSwitches(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('span')
+      element.id = `s${i}`
+      element.style.cssText = `position:absolute;left:${40 + i * 100}px;top:440px`
+      element.append(Object.assign(document.createElement('input'), { type: 'checkbox' }))
+      document.body.append(element)
+      w.lg.createSwitch(element)
+    }
+  }, n)
+  // (The page's clock stands still: it is moved on for the switches' first frames.)
+  await run(page, 100)
+  expect(await page.locator('[data-glass-switch][data-glass-tier="webgl2"]').count()).toBe(n)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
@@ -439,4 +465,43 @@ test.describe('at 2 device px per CSS px', () => {
     // At rest every card gave back the picture of what lies under it, and the frost its picture.
     expect(rested['deleteTexture'] ?? 0).toBe(Object.keys(CARDS).length + 1)
   })
+})
+
+test('twelve glasses and four switches: the glass does the same work as alone, and a switch one pass a frame at most', async ({
+  browser,
+}, info) => {
+  // The same page without switches, then with them, each in a context of its own.
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, switches: 4 })
+  // A switch toggled: pressed and let go, then the knob crosses and settles.
+  await page.mouse.move(48, 454)
+  await page.mouse.down()
+  await run(page, 32)
+  await page.mouse.up()
+  await run(page, 1200)
+  const toggled = await take(page)
+  expect(await page.locator('#s0 input').isChecked()).toBe(true)
+  const body = [
+    table('at rest', rest),
+    table('hover and press of one glass', moving),
+    table('toggle of one switch', toggled),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and four switches\n${body}\n`)
+  await info.attach('twelve glasses and four switches', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  // At rest: nothing at all.
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  // The glass's own work while one is hovered and pressed is the work it does alone.
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'uniform calls', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  // Each pass is copied to its canvas once; the switches draw again only for the cursor light.
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes') + sum(moving, 'control passes'))
+  // A toggle draws each switch once a frame at most: the one toggled, and the others while the
+  // cursor light turns to the mouse (theirs does the same); the track is uploaded only when it changes.
+  expect(Math.max(...toggled.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(4)
+  expect(sum(toggled, 'texImage2D')).toBeLessThanOrEqual(sum(toggled, 'control passes'))
 })
