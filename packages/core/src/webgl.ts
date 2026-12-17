@@ -56,17 +56,17 @@ export class Renderer {
   #lost = false
   readonly #listeners = new Set<(lost: boolean) => void>()
 
-  /** Null where the browser gives no WebGL2 context. */
-  static create(doc: Document): Renderer | null {
+  /** Null where the browser gives no WebGL2 context. On the clock of `win`, the glass's window. */
+  static create(doc: Document, win: Window): Renderer | null {
     const found = surfaceOf(doc)
-    return found === null ? null : new Renderer(found.surface, found.gl)
+    return found === null ? null : new Renderer(found.surface, found.gl, win)
   }
 
-  private constructor(surface: Surface, gl: WebGL2RenderingContext) {
+  private constructor(surface: Surface, gl: WebGL2RenderingContext, win: Window) {
     this.#surface = surface
     this.#gl = gl
     this.#frost = new FrostPass(gl)
-    this.#kept = new Kept(gl, this.#rest, this.#idle)
+    this.#kept = new Kept(gl, win, this.#rest, this.#idle)
     surface.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.#lost = true
@@ -167,10 +167,12 @@ export class Renderer {
     if (!this.#lost) this.#glassPass(target, look, back, around)
   }
 
-  /** Every glass rests: the surface lets go of its drawing buffer, and grows again on the next draw. */
+  /** Every glass rests: the surface lets go of its drawing buffer, and grows again on the next draw; the frost's picture goes. */
   readonly #idle = (): void => {
     this.#surface.width = 1
     this.#surface.height = 1
+    this.#frosted.clear()
+    this.#frost.release()
   }
 
   /** A glass at rest (Kept) is drawn once more into a new drawing buffer: its canvas lets go of the ones it kept. */
@@ -201,7 +203,7 @@ export class Renderer {
     if (frost !== null) {
       this.#bind(3, frost)
       this.#frosted.add(target)
-    }
+    } else if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
     this.#pass(null, width, height)
     return handOff(this.#surface, target, width, height)
   }
@@ -210,13 +212,13 @@ export class Renderer {
   forget(target: HTMLCanvasElement): void {
     this.#queue.drop(target)
     this.#kept.free(target)
-    // The last glass whose frost had a pass of its own is gone: so is the frost's picture.
     if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
   }
 
   /** Gives the context back. The renderer is unusable afterwards. */
   dispose(): void {
     this.#listeners.clear()
+    this.#kept.stop()
     this.#gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 

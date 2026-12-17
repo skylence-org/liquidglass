@@ -312,8 +312,10 @@ test('where no OffscreenCanvas draws WebGL2, the glass is copied to its canvas a
 test('twelve glasses come to rest: each canvas is emptied once, the pictures go, and nothing is drawn after', async ({
   page,
 }) => {
-  // Draws are real here: with them skipped, the first eight glasses were emptied twice (6 of 6 runs),
-  // so the counts depend on how long the first frames take.
+  // Draws are skipped, so the first frames are quick: the sweep's compaction comes before the
+  // frames that follow a glass's first draw, and none of them may draw a glass again (its look
+  // has not changed) and so undo its rest.
+  await skipDraws(page)
   await page.addInitScript(count)
   await mount(page, MIXED)
   const ids = Object.keys(MIXED)
@@ -336,6 +338,20 @@ test('twelve glasses come to rest: each canvas is emptied once, the pictures go,
   // At rest for good: no frame is asked for, and the sweep draws, empties and deletes nothing more.
   await run(page, 6000)
   expect((await take(page)).length).toBe(0)
+  expect(await outside(page)).toEqual(rested)
+  // What may change a glass's frame but here changes nothing (a resize, a scroll, the page's theme
+  // and the glass's own style, written again as they were) draws no glass and undoes no rest: a
+  // late notice of one of them once drew every glass again in a frame at rest (WebKit on CI).
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('scroll'))
+    document.documentElement.classList.add('unrelated')
+    for (const element of document.querySelectorAll('[data-glass]')) {
+      element.setAttribute('style', element.getAttribute('style') ?? '')
+    }
+  })
+  await run(page, 2000)
+  expect(sum(await take(page), 'drawArrays')).toBe(0)
   expect(await outside(page)).toEqual(rested)
 })
 
@@ -403,4 +419,24 @@ test('six cards: no work at all at rest, and a press lights the card under it al
   expect(sum(moving, 'back pictures')).toBeLessThanOrEqual(1)
   expect(sum(moving, 'around pictures')).toBe(0)
   expect(sum(moving, 'texImage2D')).toBeLessThanOrEqual(1)
+})
+
+test.describe('at 2 device px per CSS px', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  test('six cards come to rest: each gives back its picture, and the frost its own once every card rests', async ({
+    page,
+  }) => {
+    await skipDraws(page)
+    await page.addInitScript(count)
+    await mount(page, CARDS)
+    await glass(page, Object.keys(CARDS), { kind: 'card' })
+    await run(page, 3000)
+    const frames = await take(page)
+    const { outside: rested } = await outside(page)
+    // A card this large frosts in a pass of its own (card-look.ts, frostPassOf): two passes each.
+    expect(sum(frames, 'glass passes')).toBe(2 * sum(frames, 'drawImage'))
+    // At rest every card gave back the picture of what lies under it, and the frost its picture.
+    expect(rested['deleteTexture'] ?? 0).toBe(Object.keys(CARDS).length + 1)
+  })
 })
