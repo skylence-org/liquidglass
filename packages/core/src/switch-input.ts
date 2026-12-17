@@ -154,18 +154,29 @@ export function remember(
  * reports, and the input's own clicks and changes. The property is wrapped on this input alone,
  * around whatever it was (React keeps a wrapper of its own there), and put back by what this returns.
  */
-export function watchChecked(input: HTMLInputElement, changed: () => void): () => void {
-  const own = Object.getOwnPropertyDescriptor(input, 'checked')
-  const base = own ?? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'checked')
+export const watchChecked = (input: HTMLInputElement, changed: () => void): (() => void) =>
+  watchProperty(input, 'checked', ['click', 'change'], changed)
+
+/**
+ * Hears `property` of the input set by a script, which no event reports, and the input's own
+ * `events`; a form reset too. As watchChecked, for any property of the input.
+ */
+export function watchProperty(
+  input: HTMLInputElement,
+  property: 'checked' | 'value',
+  events: string[],
+  changed: () => void,
+): () => void {
+  const own = Object.getOwnPropertyDescriptor(input, property)
+  const base = own ?? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, property)
   // Called with the input as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const read = base?.get
   // oxlint-disable-next-line typescript/unbound-method
   const write = base?.set
-  input.addEventListener('click', changed)
-  input.addEventListener('change', changed)
+  for (const type of events) input.addEventListener(type, changed)
   if (read !== undefined && write !== undefined) {
-    Object.defineProperty(input, 'checked', {
+    Object.defineProperty(input, property, {
       configurable: true,
       enumerable: base?.enumerable ?? false,
       get(this: HTMLInputElement): unknown {
@@ -183,10 +194,9 @@ export function watchChecked(input: HTMLInputElement, changed: () => void): () =
   }
   input.form?.addEventListener('reset', later)
   return () => {
-    input.removeEventListener('click', changed)
-    input.removeEventListener('change', changed)
+    for (const type of events) input.removeEventListener(type, changed)
     input.form?.removeEventListener('reset', later)
-    if (own !== undefined) Object.defineProperty(input, 'checked', own)
-    else if (read !== undefined) Reflect.deleteProperty(input, 'checked')
+    if (own !== undefined) Object.defineProperty(input, property, own)
+    else if (read !== undefined) Reflect.deleteProperty(input, property)
   }
 }

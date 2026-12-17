@@ -69,7 +69,7 @@ export function paintTrack(
   ctx.restore()
 }
 
-function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+export function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const rr = Math.max(0, Math.min(r, w / 2, h / 2))
   ctx.beginPath()
   ctx.roundRect(x, y, Math.max(w, 0), Math.max(h, 0), rr)
@@ -163,12 +163,12 @@ function setRgb(to: [number, number, number], hex: string): void {
 /**
  * Writes the lens of a frame into its block, as their renderer does (render): the canvas
  * `width` x `height` device px, `unit` CSS px per design unit at `dpr`, on a page whose
- * glass sits on `surface` (a hex colour; anything else takes the theme's). The resting knob stays
- * a white pill in both themes.
+ * glass sits on `surface` (a hex colour; anything else takes the theme's). The resting knob (or
+ * thumb) stays a white pill in both themes. A lens with no stretch (a switch's) is not stretched.
  */
 export function writeLens(
   u: LensBlock,
-  lens: Lens,
+  lens: Lens & { stretchX?: number; stretchY?: number; shiftX?: number },
   frame: { width: number; height: number; unit: number; dpr: number },
   surface: string,
   tokens: SwitchTokens,
@@ -198,9 +198,9 @@ export function writeLens(
   u.uShOp = lens.shadowOpacity
   u.uShSoft = lens.shadowSoftness
   u.uShOff = lens.shadowOffset
-  u.uStretch[0] = 1
-  u.uStretch[1] = 1
-  u.uShift[0] = 0
+  u.uStretch[0] = lens.stretchX ?? 1
+  u.uStretch[1] = lens.stretchY ?? 1
+  u.uShift[0] = lens.shiftX ?? 0
   u.uShift[1] = 0
   setRgb(u.uFrostCenter, '#ffffff')
   setRgb(u.uFrostEdge, '#e9ebef')
