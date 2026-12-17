@@ -8,6 +8,9 @@ import { pathToFileURL } from 'node:url'
  * lockfile, workflows), reaches everything; a change in one binding reaches that binding only.
  * The reference tools, findings and Markdown files are not part of any build.
  *
+ * An example app (examples/<app>) is built and smoke-tested when its own files change, when the
+ * binding it uses does, and when the files they share do (examples/smoke, examples/playwright.config.ts).
+ *
  * The check job (lint, type check, unit tests, build) always runs and is not part of the result.
  * Only the pull_request event selects: a push to main, a merge group and a manual run run everything.
  */
@@ -26,6 +29,8 @@ export interface Selection {
   browserProjects: string
   e2e: boolean
   matrix: Job[]
+  /** The example apps to build and smoke-test, sorted: one CI job each. */
+  examples: string[]
 }
 
 /** The binding packages, and whether each has a Playwright e2e folder. */
@@ -35,6 +40,12 @@ const bindings: Readonly<Record<string, boolean>> = {
   svelte: true,
   solid: true,
   angular: true,
+}
+
+/** The example apps, and the binding each one uses. */
+const apps: Readonly<Record<string, string>> = {
+  next: 'react',
+  nuxt: 'vue',
 }
 
 const chromiumShards = 3
@@ -69,6 +80,7 @@ const everything = (): Selection => ({
     { engine: 'firefox', shard: '1/1', paths: '' },
     { engine: 'webkit', shard: '1/1', paths: '' },
   ],
+  examples: Object.keys(apps),
 })
 
 /**
@@ -78,14 +90,25 @@ const everything = (): Selection => ({
 export const select = (files: readonly string[], eventName: string): Selection => {
   if (eventName !== 'pull_request' || files.length === 0) return everything()
   const touched = new Set<string>()
+  const touchedApps = new Set<string>()
   for (const file of files) {
     if (isDocs(file)) continue
+    const [dir, name] = file.split('/')
+    if (dir === 'examples') {
+      // A file of one app is that app's; the smoke tests and their config are every app's.
+      for (const app of name !== undefined && Object.hasOwn(apps, name) ? [name] : Object.keys(apps))
+        touchedApps.add(app)
+      continue
+    }
     const which = owner(file)
     if (which === 'all') return everything()
     touched.add(which)
   }
   const frameworks = [...touched].toSorted()
   const withE2e = frameworks.filter((name) => bindings[name] === true)
+  const examples = Object.keys(apps)
+    .filter((app) => touchedApps.has(app) || touched.has(apps[app] ?? ''))
+    .toSorted()
   return {
     full: false,
     browserProjects: frameworks.map((name) => `browser:${name}`).join(' '),
@@ -95,6 +118,7 @@ export const select = (files: readonly string[], eventName: string): Selection =
       withE2e.length === 0
         ? []
         : [{ engine: 'chromium', shard: '1/1', paths: withE2e.map((name) => `packages/${name}/e2e`).join(' ') }],
+    examples,
   }
 }
 
@@ -104,6 +128,7 @@ export const outputsOf = (selection: Selection): Record<string, string> => ({
   browser_projects: selection.browserProjects,
   e2e: String(selection.e2e),
   matrix: JSON.stringify(selection.matrix),
+  examples: JSON.stringify(selection.examples),
 })
 
 const main = (): void => {

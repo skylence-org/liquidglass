@@ -29,6 +29,7 @@ jobs:
       browser_projects: ${{ steps.select.outputs.browser_projects }}
       e2e: ${{ steps.select.outputs.e2e }}
       matrix: ${{ steps.select.outputs.matrix }}
+      examples: ${{ steps.select.outputs.examples }}
     steps:
       # The whole history: the diff against the base branch needs the merge base.
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -156,12 +157,52 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The example apps (examples/): each is built against the built packages, as an app of a user would
+  # install them (its own lockfile, install-links), and smoke-tested in Chromium. One job per app, so a
+  # change to the React binding runs the Next.js app only. The list comes from tools/affected.ts.
+  examples:
+    name: Example app (${{ matrix.app }})
+    needs: changes
+    if: needs.changes.outputs.examples != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.examples) }}
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    timeout-minutes: 20
+    env:
+      HOME: /root
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/*/package-lock.json
+      - run: npm ci --ignore-scripts
+      # The apps install what the build wrote (dist, glass.css): build the packages first.
+      - run: npm run build
+      - run: npm ci --ignore-scripts
+        working-directory: examples/${{ matrix.app }}
+      - run: npm run build
+        working-directory: examples/${{ matrix.app }}
+      # The apps' config starts the one app EXAMPLE names, from its production build.
+      - run: xvfb-run --auto-servernum npx --no playwright test --config examples/playwright.config.ts --workers 1
+        env:
+          EXAMPLE: ${{ matrix.app }}
+
   # The one check meant to be required: a skipped job (nothing it covers changed) passes, a failed
   # or cancelled one fails. Runs for a merge group too, where every job above runs.
   ci-ok:
     name: CI ok
     if: ${{ always() }}
-    needs: [changes, check, browser-vitest, browser]
+    needs: [changes, check, browser-vitest, browser, examples]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
