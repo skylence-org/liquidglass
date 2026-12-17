@@ -145,7 +145,7 @@ for (const scale of [1, 2]) {
         const w = window as unknown as PictureWindow
         document.body.insertAdjacentHTML(
           'beforeend',
-          '<input type="radio" name="pick" id="one" checked><x-counted></x-counted>',
+          '<input type="Radio" name="pick" id="one" checked><x-counted></x-counted>',
         )
         let connected = 0
         customElements.define(
@@ -185,6 +185,10 @@ for (const scale of [1, 2]) {
         const pictures = w.pp.createPagePicture()
         const started = performance.now()
         const taking = pictures.take().then(() => 'resolved', String)
+        // A macrotask: the take is waiting for its paint event (html-in-canvas) when dispose comes.
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0)
+        })
         pictures.dispose()
         return { outcome: await taking, ms: performance.now() - started }
       })
@@ -280,5 +284,31 @@ test.describe('dom-snapshot at device scale 2', () => {
     expect(near(await at(page, 100, 50), RED)).toBe(true)
     expect(near(await at(page, 100, 120), WHITE)).toBe(true)
     expect(near(await at(page, 100, 320), BLUE)).toBe(true)
+  })
+})
+
+test.describe('dom-snapshot, takes at once', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  test('a second take runs after the first and pictures the page as it then is', async ({ page }) => {
+    await load(page, true)
+    // 5 ms: each take's bottom half waits for the next frame.
+    await slowBands(page, 5)
+    await page.evaluate(async () => {
+      const w = window as unknown as PictureWindow
+      const red = document.querySelector<HTMLElement>('#red')
+      if (red === null) throw new Error('missing')
+      // The box turns green on the first frame and blue on the second, between the second take's halves.
+      requestAnimationFrame(() => {
+        red.style.background = '#0f0'
+        requestAnimationFrame(() => {
+          red.style.background = '#00f'
+        })
+      })
+      w.pictures = w.pp.createPagePicture()
+      const [, second] = await Promise.all([w.pictures.take(), w.pictures.take()])
+      w.picture = second
+    })
+    expect(near(await at(page, 100, 100), BLUE)).toBe(true)
   })
 })

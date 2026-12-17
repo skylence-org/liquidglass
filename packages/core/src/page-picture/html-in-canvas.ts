@@ -197,7 +197,7 @@ export class HtmlInCanvas implements Producer {
       if (to === undefined) continue
       if (this.#skip(from)) skipped.push(to)
       else if (from instanceof HTMLCanvasElement && to instanceof HTMLCanvasElement) canvases.push([from, to])
-      else if (from.localName === 'input' && to.getAttribute('type') === 'radio') {
+      else if (to instanceof HTMLInputElement && to.type === 'radio') {
         to.removeAttribute('name')
         to.removeAttribute('form')
       } else if (this.#win.customElements.get(from.localName) !== undefined) custom.push([from, to])

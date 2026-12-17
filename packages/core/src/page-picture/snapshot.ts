@@ -57,6 +57,7 @@ export class Snapshot implements Producer {
   #picture: ImageData | null = null
   #mutated = false
   #disposed = false
+  #queue: Promise<unknown> = Promise.resolve()
 
   constructor(doc: Document, win: Window, options: SnapshotOptions) {
     this.#doc = doc
@@ -74,7 +75,14 @@ export class Snapshot implements Producer {
     })
   }
 
-  async take(): Promise<PagePicture> {
+  /** A picture of the viewport, after the takes before it: they share the canvas and the observer. */
+  take(): Promise<PagePicture> {
+    const taken = this.#queue.then(() => this.#observed())
+    this.#queue = taken.catch(() => null)
+    return taken
+  }
+
+  async #observed(): Promise<PagePicture> {
     if (this.#disposed) throw new Error('page-picture: disposed')
     // What changes the page is heard during a take only, between its halves.
     this.#mutated = false

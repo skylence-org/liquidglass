@@ -137,3 +137,82 @@ test("a backdrop's texture goes with its last glass", async ({ page }) => {
   })
   expect(freed).toBe(true)
 })
+
+test('two glasses on one large backdrop still take it in two frames', async ({ page }) => {
+  await mount(page)
+  await spyTextures(page)
+  await page.evaluate(async () => {
+    const w = window as unknown as Spied
+    const scene = document.querySelector<HTMLCanvasElement>('#scene')
+    const element = document.querySelector<HTMLElement>('#glass')
+    if (scene === null || element === null) throw new Error('missing element')
+    // 2400 x 1800: over the size that is split.
+    const picture = new OffscreenCanvas(innerWidth * 3, innerHeight * 3)
+    const ctx = picture.getContext('2d')
+    if (ctx === null) throw new Error('no 2d')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, picture.width, picture.height)
+    ctx.drawImage(scene, 0, 0, 1200, 1200)
+    const data = ctx.getImageData(0, 0, picture.width, picture.height)
+    const other = document.createElement('div')
+    other.style.cssText = 'position:absolute;left:500px;top:100px;width:100px;height:100px'
+    document.body.append(other)
+    // Both glasses, drawn on the same frames.
+    w.lg.createGlass(element, { backdrop: data })
+    w.lg.createGlass(other, { backdrop: data })
+    // oxlint-disable-next-line unicorn/consistent-function-scoping
+    const frame = (): Promise<number> =>
+      new Promise((resolve) => {
+        requestAnimationFrame(resolve)
+      })
+    await frame()
+    await frame()
+    await frame()
+  })
+  const spy = await page.evaluate(() => {
+    const s = (window as unknown as Spied).spy
+    return { halves: s?.frames.length, frames: new Set(s?.frames).size }
+  })
+  expect(spy).toEqual({ halves: 2, frames: 2 })
+  expect(await page.locator('[data-glass-tier="webgl2"]').count()).toBe(2)
+})
+
+test('a large canvas backdrop is uploaded in two halves too', async ({ page }) => {
+  await mount(page)
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow
+    const scene = document.querySelector<HTMLCanvasElement>('#scene')
+    const element = document.querySelector<HTMLElement>('#glass')
+    if (scene === null || element === null) throw new Error('missing element')
+    // 2400 x 1800 device px over the 800 x 600 viewport: over the size that is split.
+    const big = document.createElement('canvas')
+    big.width = 2400
+    big.height = 1800
+    big.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:600px;visibility:hidden'
+    document.body.append(big)
+    const ctx = big.getContext('2d')
+    if (ctx === null) throw new Error('no 2d')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, 2400, 1800)
+    ctx.drawImage(scene, 0, 0, 1200, 1200)
+    scene.style.visibility = 'hidden'
+    w.glass = w.lg.createGlass(element, { backdrop: big })
+  })
+  await page.waitForSelector('#glass[data-glass-tier="webgl2"]', { timeout: 3000 })
+  expect(dominant(await pixel(page, 150, 150))).toBe('red')
+  expect(dominant(await pixel(page, 250, 250))).toBe('yellow')
+})
+
+test('an error left by other GL work does not refuse the backdrop', async ({ page }) => {
+  await mount(page)
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow
+    const scene = document.querySelector<HTMLCanvasElement>('#scene')
+    const element = document.querySelector<HTMLElement>('#glass')
+    if (scene === null || element === null) throw new Error('missing element')
+    w.glass = w.lg.createGlass(element, { backdrop: scene })
+    // Before the glass's first frame, the shared context is left with an error of someone else's.
+    w.gl?.enable(0x1234)
+  })
+  await page.waitForSelector('#glass[data-glass-tier="webgl2"]', { timeout: 3000 })
+})

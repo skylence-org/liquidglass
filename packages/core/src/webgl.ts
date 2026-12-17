@@ -62,7 +62,7 @@ export class Renderer {
   private constructor(surface: Surface, gl: WebGL2RenderingContext, doc: Document, win: Window) {
     this.#surface = surface
     this.#gl = gl
-    this.#sources = new Sources(gl)
+    this.#sources = new Sources(gl, doc)
     this.#frost = new FrostPass(gl)
     this.#kept = new Kept(gl, win, this.#rest, this.#idle)
     surface.addEventListener('webglcontextlost', (event) => {

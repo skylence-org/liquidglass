@@ -10,16 +10,27 @@ import type { BackdropSource } from './webgl.ts'
 const SPLIT_PX = 2_000_000
 
 /** A backdrop on the GPU; `version` counts its uploads; `half`: its top half is in, the rest comes next frame. */
-export type Uploaded = { texture: WebGLTexture; fresh: boolean; version: number; half: boolean; size: string }
+export type Uploaded = {
+  texture: WebGLTexture
+  fresh: boolean
+  version: number
+  half: boolean
+  size: string
+  /** The frame the top half came on. */
+  at: number
+}
 
 /** The backdrops' textures, and the source each glass is drawn from: a texture goes with the last glass that used it. */
 export class Sources {
   readonly #gl: WebGL2RenderingContext
+  readonly #frame: () => number
   #uploaded = new WeakMap<BackdropSource, Uploaded>()
   readonly #of = new Map<HTMLCanvasElement, BackdropSource>()
 
-  constructor(gl: WebGL2RenderingContext) {
+  constructor(gl: WebGL2RenderingContext, doc: Document) {
     this.#gl = gl
+    // The frame's time, the same for every glass drawn on that frame.
+    this.#frame = () => Number(doc.timeline.currentTime)
   }
 
   /** The backdrop has changed: it is uploaded again (from the top) before it is next drawn. */
@@ -40,21 +51,21 @@ export class Sources {
     source: BackdropSource,
     whole: boolean,
   ): Uploaded | 'tainted' | 'failed' | 'pending' {
-    const before = this.#of.get(target)
-    if (before !== source) {
-      this.#of.set(target, source)
-      if (before !== undefined) this.#release(before)
-    }
+    this.#use(target, source)
     const gl = this.#gl
     let uploaded = this.#uploaded.get(source)
     if (uploaded?.fresh === true) return uploaded
     if (uploaded === undefined) {
       const created = makeTexture(gl, true)
       if (created === null) return 'failed'
-      uploaded = { texture: created, fresh: false, version: 0, half: false, size: '' }
+      uploaded = { texture: created, fresh: false, version: 0, half: false, size: '', at: Number.NaN }
       this.#uploaded.set(source, uploaded)
     }
+    // An error left by other work this frame is not this upload's: clear them first (getError gives one at a time).
+    for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++);
     gl.bindTexture(gl.TEXTURE_2D, uploaded.texture)
+    // The other half of a large backdrop comes on a later frame, whichever glass asks for it.
+    if (uploaded.half && uploaded.at === this.#frame()) return 'pending'
     const [width, height] =
       'naturalWidth' in source ? [source.naturalWidth, source.naturalHeight] : [source.width, source.height]
     const top = Math.ceil(height / 2)
@@ -70,6 +81,7 @@ export class Sources {
         this.#store(uploaded, width, height)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, top, gl.RGBA, gl.UNSIGNED_BYTE, source)
         uploaded.half = true
+        uploaded.at = this.#frame()
       }
     } catch {
       return 'tainted'
@@ -99,6 +111,14 @@ export class Sources {
       null,
     )
     uploaded.size = `${width}x${height}`
+  }
+
+  /** `target` is drawn from `source` now: the source it was drawn from may lose its last glass. */
+  #use(target: HTMLCanvasElement, source: BackdropSource): void {
+    const before = this.#of.get(target)
+    if (before === source) return
+    this.#of.set(target, source)
+    if (before !== undefined) this.#release(before)
   }
 
   /** The glass drawn into `target` is gone. */
