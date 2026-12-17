@@ -1,3 +1,9 @@
+import { acquire, release } from './canvas.ts'
+import { parseRadius } from './displacement.ts'
+import { loopOf } from './frames.ts'
+import { provide } from './internal.ts'
+import { fit, surfaces } from './surface.ts'
+
 export type { GlassOptics } from './card.ts'
 export { createGlass, type Glass, type GlassKind, type GlassMaterial, type GlassOptions } from './glass.ts'
 export type { BackdropSource } from './webgl.ts'
@@ -5,3 +11,6 @@ export { redrawBackdrop } from './canvas.ts'
 export { displacementAt, insideDistance, type GlassShape } from './displacement.ts'
 export { detectGlassTier, type GlassEnvironment, type GlassTier } from './tier.ts'
 export { createSwitch, type GlassSwitch, type GlassSwitchOptions, type SwitchSize } from './switch.ts'
+
+// What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
+provide({ acquire, release, fit, loopOf, parseRadius, surfaces })

@@ -11,15 +11,16 @@
  * The picture shows only where it moves the page by a fifth of a pixel or more: everywhere else,
  * and before and after, the page itself shows.
  *
- * Drawn by the webgl2 tier's one renderer (borrow.ts) on the glass's frame loop, and copied into
- * one canvas over the field. One lean at a time: a second takes over from the first where the
- * first had the page. A scroll or a new size ends it, as the picture is of the page where it was.
+ * Drawn by the webgl2 tier's one renderer (borrow.ts, reached through internal.ts) on the glass's
+ * frame loop, and copied into one canvas over the field. One lean at a time: a second takes over
+ * from the first where the first had the page, the first staying on the page until the second's
+ * picture is in and its field goes on in its place. A scroll or a new size ends it, as the picture
+ * is of the page where it was.
  * Under reduced motion nothing moves: the ring of haze alone comes and goes.
  */
 
-import { borrow } from '../borrow.ts'
-import { acquire, release } from '../canvas.ts'
 import type { Renderer } from '../webgl.ts'
+import { core as coreOf, type Core } from './hook.ts'
 import { clamp, DEEPEST, fieldAt, gathering, type Drive } from './lean-math.ts'
 import { LeanPass } from './lean-pass.ts'
 import { Run, type GatherOptions } from './lean-run.ts'
@@ -44,9 +45,9 @@ export type PageLean = {
 /** The lean's program of each renderer (null: it does not link there). */
 const passes = new WeakMap<Renderer, LeanPass | null>()
 
-function passOf(renderer: Renderer): LeanPass | null {
+function passOf(core: Core, renderer: Renderer): LeanPass | null {
   if (passes.has(renderer)) return passes.get(renderer) ?? null
-  const pass = borrow(document, renderer, (gl) => LeanPass.create(gl))
+  const pass = core.borrow(document, renderer, (gl) => LeanPass.create(gl, core.fit))
   passes.set(renderer, pass)
   // A context lost takes the program with it: made again on the next lean.
   renderer.onContext(() => {
@@ -55,34 +56,39 @@ function passOf(renderer: Renderer): LeanPass | null {
   return pass
 }
 
-/** The lean on the page now. */
-let running: Run | null = null
+/** The lean whose field is on the page. */
+let onPage: Run | null = null
+/** The lean asked for last that is not on the page yet (its picture is not in): one at a time, a newer one ends it. */
+let pending: Run | null = null
 
 /** Whether the page can lean here and now: on a page that shows, with WebGL2 (the glass's renderer) and the lean's program. */
 export function canGather(): boolean {
-  if (typeof window === 'undefined' || document.hidden) return false
-  const renderer = acquire(document, window)
+  const core = coreOf()
+  if (core === null || typeof window === 'undefined' || document.hidden) return false
+  const renderer = core.acquire(document, window)
   if (renderer === null) return false
-  const can = passOf(renderer) !== null
-  release(document, window)
+  const can = passOf(core, renderer) !== null
+  core.release(document, window)
   return can
 }
 
 /** A lean of the page around `point`, on these frames; null where nothing was started. */
 function play(point: { x: number; y: number }, options: GatherOptions, drive: Drive, fixed: () => boolean): Run | null {
-  if (typeof window === 'undefined' || document.hidden) return null
+  const core = coreOf()
+  if (core === null || typeof window === 'undefined' || document.hidden) return null
   const field = fieldAt(point, { width: window.innerWidth, height: window.innerHeight }, options.span, options.above)
   if (field === null) return null
-  const renderer = acquire(document, window)
+  const renderer = core.acquire(document, window)
   if (renderer === null) return null
-  const pass = passOf(renderer)
+  const pass = passOf(core, renderer)
   if (pass === null) {
-    release(document, window)
+    core.release(document, window)
     return null
   }
-  const from = running?.gather ?? 0
-  running?.end()
+  // A lean with nothing on the page yet has nothing to take over: a newer one ends it at once. The lean on the page stays until the new field takes its place.
+  pending?.end()
   const run: Run = new Run({
+    core,
     win: window,
     renderer,
     pass,
@@ -91,13 +97,21 @@ function play(point: { x: number; y: number }, options: GatherOptions, drive: Dr
     options,
     drive,
     fixed,
-    from,
+    // The field goes on the page: how far in the page is now is read, the lean that had it is taken away, all in one task.
+    begin: () => {
+      const from = onPage?.gather ?? 0
+      onPage?.end()
+      onPage = run
+      pending = null
+      return from
+    },
     ended: () => {
-      release(document, window)
-      if (running === run) running = null
+      core.release(document, window)
+      if (onPage === run) onPage = null
+      if (pending === run) pending = null
     },
   })
-  running = run
+  pending = run
   return run
 }
 

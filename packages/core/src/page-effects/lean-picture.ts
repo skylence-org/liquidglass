@@ -4,7 +4,7 @@
  * late) and drawn again over the field, RETAKE ms apart, while something in it moves by itself.
  */
 
-import { borrow } from '../borrow.ts'
+import type { Core } from './hook.ts'
 import { createPagePicture, type PagePicture, type PagePictures } from '../page-picture/index.ts'
 import type { Renderer } from '../webgl.ts'
 import type { Field } from './lean-math.ts'
@@ -16,6 +16,7 @@ const RETAKE = 120
 export class FieldPicture {
   picture: PagePicture | null = null
   texture: WebGLTexture | null = null
+  readonly #core: Core
   readonly #doc: Document
   readonly #renderer: Renderer
   readonly #pass: LeanPass
@@ -30,6 +31,7 @@ export class FieldPicture {
 
   /** `skip`: what is left out of the picture; `failed`: no picture came. */
   constructor(
+    core: Core,
     doc: Document,
     renderer: Renderer,
     pass: LeanPass,
@@ -37,6 +39,7 @@ export class FieldPicture {
     skip: (element: Element) => boolean,
     failed: () => void,
   ) {
+    this.#core = core
     this.#doc = doc
     this.#renderer = renderer
     this.#pass = pass
@@ -88,7 +91,7 @@ export class FieldPicture {
     this.#pictures.dispose()
     const { texture } = this
     if (texture !== null)
-      borrow(this.#doc, this.#renderer, (gl) => {
+      this.#core.borrow(this.#doc, this.#renderer, (gl) => {
         gl.deleteTexture(texture)
       })
     this.texture = null
@@ -114,7 +117,7 @@ export class FieldPicture {
     const { picture } = this
     if (picture === null) return false
     const pass = this.#pass
-    this.texture = borrow(this.#doc, this.#renderer, () => pass.upload(this.texture, picture.source)) ?? null
+    this.texture = this.#core.borrow(this.#doc, this.#renderer, () => pass.upload(this.texture, picture.source)) ?? null
     return this.texture !== null
   }
 

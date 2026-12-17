@@ -6,7 +6,7 @@
  */
 
 import type { Surface } from '../surface.ts'
-import { fit } from '../surface.ts'
+import type { Internal } from '../internal.ts'
 import type { Part } from './lean-math.ts'
 import { FRAGMENT, VERTEX } from './lean-shader.ts'
 
@@ -39,12 +39,13 @@ export type Uniforms = Record<Uniform, readonly number[]>
 
 export class LeanPass {
   readonly #gl: WebGL2RenderingContext
+  readonly #fit: (surface: Surface, width: number, height: number) => void
   readonly #program: WebGLProgram
   readonly #triangle: WebGLVertexArrayObject
   readonly #at: Map<Uniform, WebGLUniformLocation>
 
   /** Null where the program does not link (or the context is lost). */
-  static create(gl: WebGL2RenderingContext): LeanPass | null {
+  static create(gl: WebGL2RenderingContext, fit: Internal['fit']): LeanPass | null {
     const program = gl.createProgram()
     const shaders: WebGLShader[] = []
     for (const [type, source] of [
@@ -65,13 +66,14 @@ export class LeanPass {
       gl.detachShader(program, shader)
       gl.deleteShader(shader)
     }
-    if (linked) return new LeanPass(gl, program)
+    if (linked) return new LeanPass(gl, program, fit)
     gl.deleteProgram(program)
     return null
   }
 
-  private constructor(gl: WebGL2RenderingContext, program: WebGLProgram) {
+  private constructor(gl: WebGL2RenderingContext, program: WebGLProgram, fit: Internal['fit']) {
     this.#gl = gl
+    this.#fit = fit
     this.#program = program
     this.#triangle = gl.createVertexArray()
     gl.bindVertexArray(this.#triangle)
@@ -113,7 +115,7 @@ export class LeanPass {
     const gl = this.#gl
     const w = part.x1 - part.x0
     const h = part.y1 - part.y0
-    fit(surface, w, h)
+    this.#fit(surface, w, h)
     gl.useProgram(this.#program)
     for (const [name, at] of this.#at) {
       const v = uniforms[name]

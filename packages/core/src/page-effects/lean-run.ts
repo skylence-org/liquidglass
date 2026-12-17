@@ -10,9 +10,7 @@
  * Only the part of the field that shows is drawn (theirs: the scissor).
  */
 
-import { borrow } from '../borrow.ts'
-import { parseRadius } from '../displacement.ts'
-import { loopOf } from '../frames.ts'
+import type { Core } from './hook.ts'
 import type { Renderer } from '../webgl.ts'
 import { clamp, GATHER, partWithin, shownWithin, type Drive, type Field, type Frame } from './lean-math.ts'
 import type { LeanPass, Uniforms } from './lean-pass.ts'
@@ -36,8 +34,16 @@ export type GatherOptions = {
 /** The attribute on the field's canvas. */
 export const FIELD = 'data-page-lean'
 
-/** What one lean is given: `from`, how far in the lean before had the page; `fixed`, whether the picture is not to be taken again; `ended`, told once it ends. */
+/** What the glass leaves out of its own pictures of the page. */
+const SKIPPED = 'data-glass-skip'
+
+/**
+ * What one lean is given: `fixed`, whether the picture is not to be taken again; `begin`, asked when
+ * its field is about to go on the page (it takes the field of the lean before away, and says how far
+ * in that lean had the page, as of now); `ended`, told once it ends.
+ */
 export type Setup = {
+  core: Core
   win: Window
   renderer: Renderer
   pass: LeanPass
@@ -46,7 +52,7 @@ export type Setup = {
   options: GatherOptions
   drive: Drive
   fixed: () => boolean
-  from: number
+  begin: () => number
   ended: () => void
 }
 
@@ -55,6 +61,8 @@ export class Run {
   readonly ready: Promise<boolean>
   /** How far in the page is now (a lean that takes over starts from here). */
   gather = 0
+  /** How far in the lean before had the page when this one's field went on. */
+  #from = 0
   readonly #s: Setup
   readonly #doc: Document
   readonly #ctx: CanvasRenderingContext2D | null
@@ -73,20 +81,23 @@ export class Run {
 
   constructor(setup: Setup) {
     this.#s = setup
-    const { win, field, renderer, options } = setup
+    const { core, win, field, renderer, options } = setup
     this.#doc = win.document
     this.#dpr = Math.min(2, win.devicePixelRatio || 1)
-    this.#still = loopOf(win).still
+    this.#still = core.loopOf(win).still
     const canvas = this.#doc.createElement('canvas')
     canvas.setAttribute(FIELD, '')
+    canvas.setAttribute(SKIPPED, '')
     canvas.setAttribute('aria-hidden', 'true')
     canvas.width = Math.round((field.right - field.left) * this.#dpr)
     canvas.height = Math.round((field.bottom - field.top) * this.#dpr)
     canvas.style.cssText = `position:fixed;z-index:2147482999;pointer-events:none;margin:0;left:${field.left}px;top:${field.top}px;width:${field.right - field.left}px;height:${field.bottom - field.top}px`
     this.canvas = canvas
     this.#ctx = canvas.getContext('2d')
-    const skip = (element: Element): boolean => element === canvas || options.skip?.(element) === true
-    this.#picture = new FieldPicture(this.#doc, renderer, setup.pass, field, skip, this.end)
+    // Every field of a lean, this one and the one it takes over from, and what the page leaves out of pictures of itself.
+    const skip = (element: Element): boolean =>
+      element.hasAttribute(FIELD) || element.hasAttribute(SKIPPED) || options.skip?.(element) === true
+    this.#picture = new FieldPicture(core, this.#doc, renderer, setup.pass, field, skip, this.end)
     this.#offs.push(
       listen(win, 'scroll', this.#scrolled, { capture: true, passive: true }),
       listen(win, 'resize', this.end),
@@ -100,14 +111,14 @@ export class Run {
   readonly end = (): void => {
     if (this.#ended) return
     this.#ended = true
-    const { win, renderer } = this.#s
-    loopOf(win).remove(this.#tick)
+    const { core, win, renderer } = this.#s
+    core.loopOf(win).remove(this.#tick)
     for (const off of this.#offs) off()
     this.canvas.remove()
     this.#picture.dispose()
     const was = this.#surface
     if (was !== null)
-      borrow(this.#doc, renderer, (_gl, surface) => {
+      core.borrow(this.#doc, renderer, (_gl, surface) => {
         if (surface.width > was[0]) surface.width = was[0]
         if (surface.height > was[1]) surface.height = was[1]
       })
@@ -116,11 +127,14 @@ export class Run {
 
   #begin(): boolean {
     if (this.#ended) return false
-    const { win } = this.#s
+    // The lean that had the page is taken away as this one goes on, and this one is drawn at once: no frame of the page between.
+    this.#from = this.#s.begin()
+    this.gather = this.#from
+    const { core, win } = this.#s
     this.#doc.body.append(this.canvas)
     this.#began = win.performance.now()
     this.#follow()
-    loopOf(win).request(this.#tick)
+    if (this.#tick()) core.loopOf(win).request(this.#tick)
     return true
   }
 
@@ -130,13 +144,13 @@ export class Run {
 
   readonly #tick = (): boolean => {
     if (this.#ended) return false
-    const { win, fixed, drive, from, field } = this.#s
+    const { win, fixed, drive, field } = this.#s
     const now = win.performance.now()
     if (!fixed()) {
       this.#picture.refresh(now)
       this.#follow()
     }
-    const frame = drive(now - this.#began, from, field.reach)
+    const frame = drive(now - this.#began, this.#from, field.reach)
     if (frame === null) {
       this.end()
       return false
@@ -155,7 +169,7 @@ export class Run {
     const where = `${kept.left},${kept.top},${kept.width},${kept.height}`
     if (where === this.#keptAt) return
     this.#keptAt = where
-    const radius = parseRadius(win.getComputedStyle(keep).borderTopLeftRadius, kept.width, kept.height)
+    const radius = this.#s.core.parseRadius(win.getComputedStyle(keep).borderTopLeftRadius, kept.width, kept.height)
     // Its room is as much smaller as it is drawn smaller (a slide that goes in with the page).
     const drawn = keep instanceof HTMLElement && keep.offsetWidth > 0 ? kept.width / keep.offsetWidth : 1
     this.#keep = [
@@ -169,7 +183,7 @@ export class Run {
   }
 
   #draw(frame: Frame): void {
-    const { field, pass, renderer, point, options } = this.#s
+    const { core, field, pass, renderer, point, options } = this.#s
     const ctx = this.#ctx
     const { texture } = this.#picture
     const { canvas } = this
@@ -199,7 +213,7 @@ export class Run {
     }
     this.#blank = false
     const uniforms = this.#uniforms(frame, ring, o, scale)
-    borrow(this.#doc, renderer, (_gl, surface) => {
+    core.borrow(this.#doc, renderer, (_gl, surface) => {
       this.#surface ??= [surface.width, surface.height]
       pass.draw(surface, texture, uniforms, part, canvas.width, canvas.height)
       ctx.clearRect(0, 0, canvas.width, canvas.height)

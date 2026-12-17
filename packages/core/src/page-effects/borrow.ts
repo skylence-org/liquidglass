@@ -1,12 +1,13 @@
 /**
- * @internal For page effects (page-effects/), not part of the public API: a pass of their own on
- * the webgl2 tier's one renderer (webgl.ts), as the controls' pass is (control.ts), in the same
- * context and on the same surface. Every bit of state such a pass touches is put back after it, so
+ * A pass of a page effect's own on the webgl2 tier's one renderer (webgl.ts), as the controls'
+ * pass is (control.ts), in the same context and on the same surface (core's `surfaces`, reached
+ * through hook.ts). Every bit of state such a pass touches is put back after it, so
  * the glass draws on as if it had not run.
  */
 
-import { surfaces, type Surface } from './surface.ts'
-import type { Renderer } from './webgl.ts'
+import type { Internal } from '../internal.ts'
+import type { Surface } from '../surface.ts'
+import type { Renderer } from '../webgl.ts'
 
 const four = (value: unknown): number[] =>
   value instanceof Int32Array || value instanceof Float32Array ? [...value] : [0, 0, 0, 0]
@@ -17,6 +18,7 @@ const four = (value: unknown): number[] =>
  * 0's texture, framebuffer, viewport, scissor, clear colour and blend. Null while the context is lost.
  */
 export function borrow<T>(
+  surfaces: Internal['surfaces'],
   doc: Document,
   renderer: Renderer,
   draw: (gl: WebGL2RenderingContext, surface: Surface) => T,
