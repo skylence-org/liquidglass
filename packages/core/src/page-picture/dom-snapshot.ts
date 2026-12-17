@@ -1,7 +1,7 @@
 // dom-snapshot : paints a DOM subtree into a Canvas2D context at its on-screen position.
-// Copied from Liquid Glass UI (see NOTICE) and formatted, with three liquidglass patches marked
-// below: outer box-shadows drawn from blurred sprites (paintShadows), large background images
-// drawn from a copy at their device size (drawLarge), and the root always visited (walk).
+// Copied from Liquid Glass UI (see NOTICE) and formatted, with two liquidglass patches marked
+// below: outer box-shadows drawn from blurred sprites (paintShadows), and the root of the walk
+// always visited (walk).
 //
 // A WebGL lens cannot read the page's pixels, so glass that bends the page needs the
 // page as a texture. This paints a good-enough picture of it: backgrounds (colours,
@@ -537,7 +537,7 @@ function paintBackgrounds(
         for (let i = i0; i <= i1; i++) {
           ctx.save()
           ctx.translate(x0 + i * tw, y0 + j * th)
-          if (source) drawLarge(ctx, source, tw, th)
+          if (source) ctx.drawImage(source, 0, 0, tw, th)
           else fillGradient(ctx, image as Gradient, tw, th)
           ctx.restore()
         }
@@ -1155,7 +1155,7 @@ export function drawAround(
   })
 }
 
-// ── Spike 2 patch: outer box-shadows (the element's own, and a [data-glass] element's ::before) ──
+// ── liquidglass patch: outer box-shadows (the element's own, and a [data-glass] element's ::before) ──
 function splitShadows(v: string) {
   const out: string[] = []
   let d = 0,
@@ -1241,36 +1241,7 @@ export function paintShadows(
 }
 const shadowCache = new Map<string, HTMLCanvasElement>()
 
-// ── liquidglass patch: a large background image (a page-sized one) is drawn from a copy at the
-// size it lands on the canvas, made once (createImageBitmap with resize): drawn scaled from the
-// image, a 1280 x 3200 page background cost Firefox ~4 ms per picture at scale 2. ──
-const LARGE_PX = 1_000_000
-const resized = new Map<string, ImageBitmap | null>()
-function drawLarge(ctx: CanvasRenderingContext2D, image: HTMLImageElement, w: number, h: number) {
-  const m = ctx.getTransform()
-  const sc = Math.hypot(m.a, m.b)
-  const dw = Math.round(w * sc)
-  const dh = Math.round(h * sc)
-  if (dw * dh < LARGE_PX || m.b !== 0 || m.c !== 0) return ctx.drawImage(image, 0, 0, w, h)
-  const key = image.src + '|' + dw + 'x' + dh
-  const copy = resized.get(key)
-  if (copy) return ctx.drawImage(copy, 0, 0, w, h)
-  if (copy === undefined) {
-    resized.set(key, null)
-    createImageBitmap(image, { resizeWidth: dw, resizeHeight: dh, resizeQuality: 'high' }).then(
-      (bitmap) => {
-        if (resized.has(key)) resized.set(key, bitmap)
-        else bitmap.close()
-      },
-      () => resized.delete(key),
-    )
-  }
-  ctx.drawImage(image, 0, 0, w, h)
-}
-
-/** Gives back the resized copies and the shadow sprites. */
+/** Gives back the shadow sprites. */
 export function clearCaches() {
-  for (const bitmap of resized.values()) bitmap?.close()
-  resized.clear()
   shadowCache.clear()
 }

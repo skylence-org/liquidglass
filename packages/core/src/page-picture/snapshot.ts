@@ -13,7 +13,6 @@ import {
   fit,
   frame,
   inView,
-  OWN,
   pageColour,
   pictureCanvas,
   type PagePicture,
@@ -71,18 +70,28 @@ export class Snapshot implements Producer {
     if (ctx === null) throw new Error('page-picture: no 2D canvas')
     this.#ctx = ctx
     this.#observer = new MutationObserver((records) => {
-      if (records.some((record) => !isOwn(record.target))) this.#mutated = true
-    })
-    this.#observer.observe(doc.documentElement, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      characterData: true,
+      if (records.some((record) => this.#pictured(record.target))) this.#mutated = true
     })
   }
 
   async take(): Promise<PagePicture> {
     if (this.#disposed) throw new Error('page-picture: disposed')
+    // What changes the page is heard during a take only, between its halves.
+    this.#mutated = false
+    this.#observer.observe(this.#doc.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    })
+    try {
+      return await this.#take()
+    } finally {
+      this.#observer.disconnect()
+    }
+  }
+
+  async #take(): Promise<PagePicture> {
     const win = this.#win
     const scale = Math.min(2, Math.max(1, win.devicePixelRatio))
     const width = win.innerWidth
@@ -92,8 +101,6 @@ export class Snapshot implements Producer {
     this.#scale = scale
     fit(this.#canvas, win, scale)
     const scroll = [win.scrollX, win.scrollY]
-    this.#observer.takeRecords()
-    this.#mutated = false
     const start = this.#now()
     this.#paint(top)
     const spent = this.#now() - start
@@ -107,7 +114,7 @@ export class Snapshot implements Producer {
     if (spent > ONE_FRAME_MS) await frame(win)
     if (this.#disposed) throw new Error('page-picture: disposed')
     this.#paint(bottom)
-    if (this.#observer.takeRecords().some((record) => !isOwn(record.target))) this.#mutated = true
+    if (this.#observer.takeRecords().some((record) => this.#pictured(record.target))) this.#mutated = true
     // The page scrolled or changed between the halves: the top half again, so they match.
     if (this.#mutated || win.scrollX !== scroll[0] || win.scrollY !== scroll[1]) this.#paint(top)
     return this.#handOver()
@@ -171,9 +178,12 @@ export class Snapshot implements Producer {
     this.#picture = this.#ctx.getImageData(0, 0, canvas.width, canvas.height)
     return { source: this.#picture, scale, engine: 'dom-snapshot' }
   }
-}
 
-function isOwn(node: Node): boolean {
-  const element = node instanceof Element ? node : node.parentElement
-  return (element?.closest(`[${OWN}]`) ?? null) !== null
+  /** Whether a change to `node` shows in the picture: not in the producer's own nodes, nor in what is skipped. */
+  #pictured(node: Node): boolean {
+    for (let at = node instanceof Element ? node : node.parentElement; at !== null; at = at.parentElement) {
+      if (this.#options.skip(at)) return false
+    }
+    return true
+  }
 }
