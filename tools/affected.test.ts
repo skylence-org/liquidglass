@@ -76,7 +76,7 @@ describe('select', () => {
       'README.md',
       'packages/core/README.md',
       'findings/notes.txt',
-      'tools/affected.mjs',
+      'tools/affected.test.ts',
       'tools/reference/px.mjs',
       'LICENSE',
     ]
@@ -85,6 +85,15 @@ describe('select', () => {
 
   it('lets one core file override documents and bindings', () => {
     expect(pr('README.md', 'packages/vue/src/a.ts', 'packages/core/glass.css').full).toBe(true)
+  })
+
+  it('runs everything when a file moves from the core into a binding (both paths listed)', () => {
+    expect(pr('packages/core/src/util.ts', 'packages/vue/src/util.ts').full).toBe(true)
+  })
+
+  it('runs everything for the scripts that select and report the jobs', () => {
+    expect(pr('tools/affected.ts').full).toBe(true)
+    expect(pr('tools/flaky-summary.ts').full).toBe(true)
   })
 })
 

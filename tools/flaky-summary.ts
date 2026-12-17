@@ -40,7 +40,7 @@ export interface Flaky {
 export const flakyTests = (report: Report): Flaky[] => {
   const found: Flaky[] = []
   const walk = (suite: Suite, titles: readonly string[]): void => {
-    // The top suites are the project and the file: only the describe blocks below them are titles.
+    // The top suite is the file (the project is on each test): only the describe blocks below it are titles.
     const path = suite.title === '' || suite.title === suite.file ? titles : [...titles, suite.title]
     for (const spec of suite.specs ?? []) {
       for (const test of spec.tests ?? []) {

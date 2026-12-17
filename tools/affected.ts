@@ -39,12 +39,15 @@ const bindings: Readonly<Record<string, boolean>> = {
 
 const chromiumShards = 3
 
+/** The scripts that pick and report the browser jobs: a change to them is first exercised by those jobs. */
+const ciScripts: ReadonlySet<string> = new Set(['tools/affected.ts', 'tools/flaky-summary.ts'])
+
 const isDocs = (file: string): boolean =>
   file.endsWith('.md') ||
   file === 'LICENSE' ||
   file === 'NOTICE' ||
   file.startsWith('findings/') ||
-  file.startsWith('tools/')
+  (file.startsWith('tools/') && !ciScripts.has(file))
 
 /** The binding a file belongs to, or 'all' for a file that touches everything (the core included). */
 const owner = (file: string): string => {
@@ -106,9 +109,11 @@ export const outputsOf = (selection: Selection): Record<string, string> => ({
 const main = (): void => {
   const eventName = process.env['EVENT_NAME'] ?? ''
   const base = process.env['BASE_REF'] ?? 'main'
+  // --no-renames: by default a move prints only its destination, so a file moved out of the core
+  // into one binding would hide the core path and select that binding alone.
   const files =
     eventName === 'pull_request'
-      ? execFileSync('git', ['diff', '--name-only', `origin/${base}...HEAD`], { encoding: 'utf8' })
+      ? execFileSync('git', ['diff', '--name-only', '--no-renames', `origin/${base}...HEAD`], { encoding: 'utf8' })
           .split('\n')
           .filter((line) => line !== '')
       : []

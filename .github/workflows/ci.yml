@@ -11,9 +11,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-liquidglass-${{ github.ref }}
-  # A newer push makes the older pull request run pointless. A run on main or in the merge queue
-  # always finishes: cancelling it would leave a commit with no result.
+  # Pull requests share a group per ref, so a newer push cancels the older run. Everything else gets
+  # its own group per commit: GitHub also cancels a pending run when a newer one queues in the same
+  # group, which would leave a commit on main with no result.
+  group: ci-liquidglass-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
