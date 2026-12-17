@@ -43,4 +43,22 @@ wifi.tier // 'css' | 'webgl2'
 
 The input is the switch (it gets `role="switch"` if it has no role): focus, Space, labels, forms and `change` events are the browser's, and setting `checked` from a script moves the knob. A press anywhere on the track focuses it and toggles it once let go; a drag carries the knob, and a flick sends it the way it went. Options: `size` (`sm` 22, `md` 28, `lg` 36 px high), `color` (the track while on: hex, rgb() or a named colour), `lensScale` (default 1.55), `refraction` (default 26), `knobBounce` (0 to 0.9, default 0.3), `tier`. Restyle the css tier with `--glass-switch-height`, `--glass-switch-track`, `--glass-switch-color` and `--glass-switch-knob`.
 
+Page pictures, for effects that move the whole page under glass. Opt-in, in a module of its own (`@skylence-ai/liquidglass/page-picture`), so the core bundle has none of it:
+
+```ts
+import { createGlass, redrawBackdrop } from '@skylence-ai/liquidglass'
+import { createPagePicture } from '@skylence-ai/liquidglass/page-picture'
+
+const pictures = createPagePicture({ skip: (el) => el === pane })
+const picture = await pictures.take() // { source: canvas or ImageData, scale, engine }
+const glass = createGlass(pane, { backdrop: picture.source, kind: 'card' })
+// A part of the page changed under the effect: draw it again there, then tell the glass.
+await pictures.retake(button.getBoundingClientRect())
+redrawBackdrop(picture.source)
+glass.destroy()
+pictures.dispose()
+```
+
+A picture is the viewport at the device's resolution (2 at most). Where the browser draws elements into a canvas (HTML-in-canvas, Chromium today) it is drawn from a clone of the page, one frame later; elsewhere Liquid Glass UI's dom-snapshot paints it (patched: see NOTICE), timed as it goes, so that a slow page finishes at scale 1 or over two frames, never by asking for the browser's name. dom-snapshot does not paint pseudo-elements other than a glass's shadow, inset shadows, rotation, conic gradients, iframes, cross-origin images without CORS or WebGL canvases. A backdrop that is an ImageData is taken as a picture of the viewport.
+
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.
