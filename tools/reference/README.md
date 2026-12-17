@@ -10,7 +10,7 @@ the tests use. It needs the kit's files, which are not in this repository: copy 
 ```sh
 cd tools/reference/harness
 mkdir -p src/kit
-for f in engine.ts dom-snapshot.ts glass-layer.tsx glass-card.tsx; do
+for f in engine.ts dom-snapshot.ts glass-gather.ts glass-layer.tsx glass-card.tsx; do
   curl -fsSL "https://raw.githubusercontent.com/bilalgursen/liquid-glass/ce60ac1563d41a28db965233eeb793e6608b7774/src/components/liquid-glass/$f" -o "src/kit/$f"
 done
 npm init -y && npm i vite@8 @vitejs/plugin-react react@19 react-dom@19 tailwindcss @tailwindcss/vite
@@ -38,6 +38,8 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   `packages/core/e2e/reference` come from it.
 - `node px.mjs <a.png> [b.png]` prints sample pixels, and with two pictures the difference (max,
   mean, pixels more than 2 apart).
+- `node lean.mjs pictures [outdir]` compares the page lean with theirs (`glass-gather.ts`, bundled from `harness/src/kit` with esbuild, no dev server: `engine.ts`, `dom-snapshot.ts` and `glass-gather.ts` are all it needs; `KIT=` names another folder). Both pages are the same 800 × 600 markup; each case leads the lean with the same `lean` and `ripple` values (`leanPage`, no clock), waits 900 ms, takes a screenshot of each and prints, per case, the uniforms that differ between the two draws and the difference of the two pictures (max and mean over the channels, and how many channels are more than 2 and more than 16 apart). `SNAPSHOT=1` takes html-in-canvas away from ours, so that both pictures of the page are painted by dom-snapshot: then the pictures are identical (max 0; the 240 px case max 1). Without it, Chromium's own picture of the page sets text a pixel or so apart from dom-snapshot's, and that is all that differs.
+- `node lean.mjs trace [outdir]` runs `gatherPage` in both pages in real time, records every uniform each draws with (`uGather`, `uHaze`, `uFront`, `uRing`) and compares the curves: frame counts, duration, and the largest difference after ours is shifted by the offset (at most 17 ms, as the first frames are not on one instant) that makes them closest. `trace.json` in the output folder has every frame.
 - `node dump.mjs <url> <out.json> [dpr] [light|dark]` records every uniform the page sends to its shaders, by
   name. That is where `src/look.ts` and the fixtures in `look.test.ts` come from; `src/tinted.json`
   holds its recordings of tinted glass at rest (`?material=tinted&fill=%233b82f6&pull=0`, with
