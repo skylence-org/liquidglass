@@ -106,7 +106,7 @@ async function place(from: number, to: number): Promise<void> {
 /** A switch its owner keeps in its state. */
 function Owner(): ReactNode {
   const [on, setOn] = useState(false)
-  return <GlassSwitch checked={on} onCheckedChange={setOn} />
+  return <GlassSwitch tier="css" checked={on} onCheckedChange={setOn} />
 }
 
 /** The form in the page. */
@@ -121,6 +121,8 @@ const tap = (): void => {
   drag(10, 10)
 }
 
+// What a switch does is the same on either tier: the tests that do not look at its glass draw none
+// (tier="css"), so the WebGL of the browser project's other files is not slowed by them.
 describe('GlassSwitch', () => {
   it('renders a checkbox with role switch inside its track, on the server and never with a tier', () => {
     const html = renderToString(<GlassSwitch name="wifi" defaultChecked />)
@@ -147,7 +149,7 @@ describe('GlassSwitch', () => {
 
   it('uncontrolled: a press on the track toggles it, once', async () => {
     const changes = vi.fn<(checked: boolean) => void>()
-    await render(<GlassSwitch defaultChecked={false} onCheckedChange={changes} />)
+    await render(<GlassSwitch tier="css" defaultChecked={false} onCheckedChange={changes} />)
     tap()
     expect(input().checked).toBe(true)
     expect(changes.mock.calls).toEqual([[true]])
@@ -157,7 +159,7 @@ describe('GlassSwitch', () => {
 
   it('controlled: the press asks, and the switch stays as its owner says', async () => {
     const asked = vi.fn<(checked: boolean) => void>()
-    await render(<GlassSwitch checked={false} onCheckedChange={asked} />)
+    await render(<GlassSwitch tier="css" checked={false} onCheckedChange={asked} />)
     tap()
     expect(asked.mock.calls).toEqual([[true]])
     await frames()
@@ -173,7 +175,7 @@ describe('GlassSwitch', () => {
   })
 
   it('drags to the other side, and a drag that does not pass half way changes nothing', async () => {
-    await render(<GlassSwitch />)
+    await render(<GlassSwitch tier="css" />)
     drag(20, 60)
     expect(input().checked).toBe(true)
     await place(50, 40)
@@ -186,7 +188,7 @@ describe('GlassSwitch', () => {
   it('submits its name and value with the form while on', async () => {
     await render(
       <form>
-        <GlassSwitch name="wifi" value="yes" defaultChecked />
+        <GlassSwitch tier="css" name="wifi" value="yes" defaultChecked />
       </form>,
     )
     const form = formOf()
@@ -198,7 +200,7 @@ describe('GlassSwitch', () => {
   it('a label around it toggles it once, and so does a press on the track inside that label', async () => {
     await render(
       <label>
-        <GlassSwitch />
+        <GlassSwitch tier="css" />
         <span id="text">Wi-Fi</span>
       </label>,
     )
@@ -235,7 +237,7 @@ describe('GlassSwitch', () => {
   })
 
   it('never toggles while disabled, and is dimmed', async () => {
-    await render(<GlassSwitch disabled />)
+    await render(<GlassSwitch tier="css" disabled />)
     tap()
     expect(input().checked).toBe(false)
     expect(getComputedStyle(track()).opacity).toBe('0.4')
@@ -299,7 +301,7 @@ describe('GlassSwitch, where theirs fails', () => {
   it('after a touch drag, a label tap and Space still toggle it (their review 11)', async () => {
     await render(
       <>
-        <GlassSwitch id="s" />
+        <GlassSwitch tier="css" id="s" />
         <label htmlFor="s" id="label">
           Wi-Fi
         </label>
@@ -315,7 +317,7 @@ describe('GlassSwitch, where theirs fails', () => {
   })
 
   it('a press on the track focuses the switch, so the keys work next (their review 12)', async () => {
-    await render(<GlassSwitch />)
+    await render(<GlassSwitch tier="css" />)
     const t = track()
     const r = t.getBoundingClientRect()
     t.dispatchEvent(
