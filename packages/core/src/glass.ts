@@ -48,7 +48,8 @@ export type GlassOptions = {
    */
   material?: GlassMaterial
   /**
-   * An image or canvas on the page under the glass. Where WebGL2 is available the glass then draws
+   * An image or canvas on the page under the glass, or an ImageData: a picture of the viewport
+   * (the page-picture export makes one). Where WebGL2 is available the glass then draws
    * itself as Liquid Glass UI's button glass does (the webgl2 tier), in every engine: bend, tint,
    * rim light and drop shadow, from this backdrop. The glass shows only this backdrop: page content
    * between it and the glass does not show through. The material's custom properties (--glass-blur,

@@ -6,7 +6,7 @@
 import type { CardGlass } from './card.ts'
 import { loopOf } from './frames.ts'
 import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room } from './look.ts'
-import { textureWindow, type Box, type Size } from './mapping.ts'
+import { onPage, textureWindow, type Box, type Size } from './mapping.ts'
 import type { StyleCache } from './styles.ts'
 import { Renderer, type BackdropSource, type Region } from './webgl.ts'
 
@@ -126,6 +126,33 @@ export function listen(
   target.addEventListener(type, handler, options)
   return () => {
     target.removeEventListener(type, handler, options)
+  }
+}
+/** The glass drawn from each backdrop: what each does when that backdrop's pixels change (redrawBackdrop). */
+const drawnFrom = new WeakMap<BackdropSource, Set<() => void>>()
+
+/**
+ * The backdrop's pixels changed (a canvas or an ImageData drawn again in part): every glass drawn
+ * from it uploads it again and draws again on its next frame. A canvas that changes on every frame
+ * takes `live` instead.
+ */
+export function redrawBackdrop(source: BackdropSource): void {
+  for (const changed of drawnFrom.get(source) ?? []) changed()
+}
+
+/**
+ * Hears what changes a glass drawn from `source`: a scroll (`moved`), and the backdrop's pixels
+ * (`changed`): an image or canvas's `load`, and redrawBackdrop. Returns what stops all three.
+ */
+export function hearBackdrop(win: Window, source: BackdropSource, moved: () => void, changed: () => void): () => void {
+  let glass = drawnFrom.get(source)
+  if (glass === undefined) drawnFrom.set(source, (glass = new Set()))
+  glass.add(changed)
+  const offs = [listen(win, 'scroll', moved, { capture: true, passive: true })]
+  if (onPage(source)) offs.push(listen(source, 'load', changed))
+  return () => {
+    glass.delete(changed)
+    for (const off of offs) off()
   }
 }
 

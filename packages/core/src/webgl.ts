@@ -18,8 +18,8 @@ import { BLIT } from './shaders.ts'
 import { fit, handOff, Queue, surfaceOf, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
 
-/** What a glass can refract: an image or a canvas on the page. */
-export type BackdropSource = HTMLImageElement | HTMLCanvasElement
+/** What a glass can refract: an image or a canvas on the page, or an ImageData (taken as a picture of the viewport). */
+export type BackdropSource = HTMLImageElement | HTMLCanvasElement | ImageData
 
 /** A part of the page to picture: where it lies in the backdrop (texture coordinates) and its size in CSS px. */
 export type Region = { window: Box; visible: Box; width: number; height: number }

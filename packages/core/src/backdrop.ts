@@ -3,6 +3,7 @@ import {
   Around,
   canvasBox,
   glassCanvas,
+  hearBackdrop,
   listen,
   naturalSize,
   place,
@@ -118,12 +119,7 @@ class BackdropGlass {
       }),
     ]
     // Tinted glass shows nothing of what lies behind it: a scroll changes nothing it draws.
-    if (this.#source !== null) {
-      offs.push(
-        listen(this.#win, 'scroll', this.#wake, { capture: true, passive: true }),
-        listen(this.#source, 'load', this.#changed),
-      )
-    }
+    if (this.#source !== null) offs.push(hearBackdrop(this.#win, this.#source, this.#wake, this.#changed))
     if (this.#pressable !== null) {
       offs.push(interact(this.#pressable, this.#loop))
       if (this.#options.card === null) this.#loop.lean(this.#tick)
