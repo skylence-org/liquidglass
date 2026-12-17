@@ -7,7 +7,7 @@ import { createComponent, renderToString } from 'solid-js/web'
 /** The part of a Vitest browser command's context this one uses. */
 type Context = { project: { config: { root: string } } }
 type Rendered = Component<Record<string, unknown>>
-type ServerBuild = { Glass: Rendered; GlassButton: Rendered }
+type ServerBuild = { Glass: Rendered; GlassButton: Rendered; GlassCard: Rendered }
 
 function isServerBuild(value: unknown): value is ServerBuild {
   return (
@@ -16,7 +16,9 @@ function isServerBuild(value: unknown): value is ServerBuild {
     'Glass' in value &&
     typeof value.Glass === 'function' &&
     'GlassButton' in value &&
-    typeof value.GlassButton === 'function'
+    typeof value.GlassButton === 'function' &&
+    'GlassCard' in value &&
+    typeof value.GlassCard === 'function'
   )
 }
 
@@ -27,12 +29,13 @@ function isServerBuild(value: unknown): value is ServerBuild {
  */
 export async function renderServer(
   context: Context,
-  component: 'Glass' | 'GlassButton',
+  component: 'Glass' | 'GlassButton' | 'GlassCard',
   props: Record<string, unknown>,
   text: string,
 ): Promise<string> {
   const built: unknown = await import(pathToFileURL(join(context.project.config.root, 'dist/server.mjs')).href)
-  if (!isServerBuild(built)) throw new Error('dist/server.mjs does not export Glass and GlassButton: build the package')
+  if (!isServerBuild(built))
+    throw new Error('dist/server.mjs does not export Glass, GlassButton and GlassCard: build the package')
   const target = built[component]
   return renderToString((): JSX.Element => createComponent(target, { ...props, children: text }))
 }

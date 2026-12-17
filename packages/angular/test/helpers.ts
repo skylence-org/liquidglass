@@ -60,6 +60,42 @@ export async function render(
   return fixture
 }
 
+/**
+ * The page's frames, run by hand: each `step` runs the frames the glass has asked for, 1/30 s of a
+ * clock of its own apart, until it asks for none (the glass at rest). Glass steps by the time between
+ * two frames, 1/30 s at most, so a frame of 1/30 s is its longest step and the fewest draws: on a slow machine
+ * (a software GL under load) every draw costs, and a wait of so many seconds for its light to fade is a wait
+ * on the machine. The clock never runs behind the page's own, so a frame the page ran itself is not stepped back.
+ * A step runs 90 frames at most: a glass that does not rest fails the test on its count, not on its timeout.
+ */
+export function byHand(): { step(): number; stop(): void } {
+  // Kept to be called with the window as `this` below.
+  // oxlint-disable-next-line typescript/unbound-method
+  const real = window.requestAnimationFrame
+  let queue: FrameRequestCallback[] = []
+  let now = performance.now()
+  window.requestAnimationFrame = (callback) => queue.push(callback)
+  return {
+    step() {
+      let ran = 0
+      while (queue.length > 0 && ran < 90) {
+        const due = queue
+        queue = []
+        now = Math.max(now + 1000 / 30, performance.now())
+        for (const callback of due) callback(now)
+        ran++
+      }
+      return ran
+    },
+    // What was still asked for goes to the real frames, so the loop is not left waiting for one that never comes.
+    stop() {
+      window.requestAnimationFrame = real
+      for (const callback of queue) real.call(window, callback)
+      queue = []
+    },
+  }
+}
+
 /** What an element holds, by node name, in order. Angular leaves comments where its blocks are; they draw nothing. */
 export function children(element: Element | null): string[] {
   if (element === null) return []
@@ -114,6 +150,8 @@ export const given: Record<string, number[]> = {}
   const locate = P.getUniformLocation
   // oxlint-disable-next-line typescript/unbound-method
   const set = P.uniform4fv
+  // oxlint-disable-next-line typescript/unbound-method
+  const set1 = P.uniform1f
   const names = new WeakMap<WebGLUniformLocation, string>()
   P.getUniformLocation = function (this: WebGL2RenderingContext, program, name) {
     const at = locate.call(this, program, name)
@@ -124,6 +162,11 @@ export const given: Record<string, number[]> = {}
     const name = at === null ? undefined : names.get(at)
     if (name !== undefined) given[name] = [...value]
     set.call(this, at, value)
+  }
+  P.uniform1f = function (this: WebGL2RenderingContext, at: WebGLUniformLocation | null, value: number) {
+    const name = at === null ? undefined : names.get(at)
+    if (name !== undefined) given[name] = [value]
+    set1.call(this, at, value)
   }
 }
 

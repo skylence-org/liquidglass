@@ -100,10 +100,12 @@ async function drawn(): Promise<void> {
   await expect.poll(() => card().dataset['glassTier']).toBe('webgl2')
 }
 /**
- * The page's frames, run by hand: each `step` runs the frames the glass has asked for, 1/60 s of a
+ * The page's frames, run by hand: each `step` runs the frames the glass has asked for, 1/30 s of a
  * clock of its own apart, until it asks for none (the glass at rest). Glass steps by the time between
- * two frames, 1/30 s at most, so on a slow machine (a software GL under load) it runs slower than the
- * wall clock, and a wait of so many seconds for its light to fade is a wait on the machine.
+ * two frames, 1/30 s at most, so a frame of 1/30 s is its longest step and the fewest draws: on a slow machine
+ * (a software GL under load) every draw costs, and a wait of so many seconds for its light to fade is a wait
+ * on the machine. The clock never runs behind the page's own, so a frame the page ran itself is not stepped back.
+ * A step runs 90 frames at most: a glass that does not rest fails the test on its count, not on its timeout.
  */
 function byHand(): { step(): number; stop(): void } {
   // Kept to be called with the window as `this` below.
@@ -115,10 +117,10 @@ function byHand(): { step(): number; stop(): void } {
   return {
     step() {
       let ran = 0
-      while (queue.length > 0 && ran < 600) {
+      while (queue.length > 0 && ran < 90) {
         const due = queue
         queue = []
-        now += 1000 / 60
+        now = Math.max(now + 1000 / 30, performance.now())
         for (const callback of due) callback(now)
         ran++
       }
@@ -144,6 +146,8 @@ afterEach(() => {
 })
 
 const style = { position: 'absolute', left: 100, top: 100, width: 200, height: 200 } as const
+// The press test draws about thirty frames, so it takes a small card: a draw costs by its pixels.
+const small = { ...style, width: 100, height: 100 } as const
 
 describe('GlassCard', () => {
   it('renders a div that is the glass, on the server and never with a tier', () => {
@@ -237,20 +241,20 @@ describe('GlassCard', () => {
       host = document.createElement('div')
       document.body.append(host)
       root = createRoot(host)
-      commit(createElement(GlassCard, { id: 'c', backdrop: backdrop(), style }, 'Hi'))
+      commit(createElement(GlassCard, { id: 'c', backdrop: backdrop(), style: small }, 'Hi'))
       await expect.poll(() => (by.step(), card().dataset['glassTier'])).toBe('webgl2')
       const c = card()
       const at = { clientX: 170, clientY: 180, bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }
       c.dispatchEvent(new PointerEvent('pointerenter', at))
       c.dispatchEvent(new PointerEvent('pointerdown', at))
-      expect(by.step()).toBeLessThan(120)
+      expect(by.step()).toBeLessThan(60)
       expect(given['uLight']?.[3]).toBeCloseTo(0.3, 5)
       // No flash, no swell.
       expect(given['uGlow']).toEqual([0, 0, 0, 0])
       expect(c.style.scale).toBe('')
       c.dispatchEvent(new PointerEvent('pointerup', at))
       // The light fades out in a second of frames at most, and the glass rests with it drawn at nothing.
-      expect(by.step()).toBeLessThan(60)
+      expect(by.step()).toBeLessThan(30)
       expect(given['uLight']?.[3]).toBe(0)
     } finally {
       by.stop()

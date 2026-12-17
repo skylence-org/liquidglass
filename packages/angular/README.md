@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-angular
 
-Angular binding for [liquidglass](https://github.com/skylence-org/liquidglass): an `<lg-glass>` block and a `<button lgGlassButton>` that draw themselves over an optional backdrop. Standalone components and signal inputs, for Angular 22 and later.
+Angular binding for [liquidglass](https://github.com/skylence-org/liquidglass): an `<lg-glass>` block, a `<button lgGlassButton>` and a `<div lgGlassCard>` that draw themselves over an optional backdrop. Standalone components and signal inputs, for Angular 22 and later.
 
 ```sh
 npm install @skylence-ai/liquidglass-angular
@@ -47,5 +47,11 @@ Inputs: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `iconPo
 Attributes you write plainly stay on the element as they are: `size="xl"` sets the size and also leaves a `size="xl"` attribute (so do `iconPosition` and `material`), which the React button never has. Bind them for React's exact markup: `[size]="'xl'"`, `[iconPosition]="'start'"`, `[material]="'tinted'"`. The `lgGlassButton` attribute stays either way.
 
 To reach the element, give it a template reference and read it with `viewChild` and `ElementRef`: `<button lgGlassButton #play>` and `readonly play = viewChild('play', { read: ElementRef })`, then `this.play()?.nativeElement` is the button (for `<lg-glass #card>`, the glass).
+
+`GlassCard` goes on a real `<div>`, which becomes the card glass, after Liquid Glass UI's GlassCard: it frosts and tints what lies behind it (`backdrop`) and its rim pulls it in; `material="tinted"` is the card's own background colour. It stays still under the pointer; a press only lights it. Inputs: `material`, `tint` (default 0.85, 0.62 on a dark page), `blur` (the frost, default 3 px), `live`, `optics` (lines along the rim, frost mix, bend, saturation), `backdrop`, `tier`; its attributes, classes, style and events stay on the `<div>`. Size and padding are yours. As with the button, bind the inputs (`[tint]="0.3"`): a plain attribute stays on the element as you wrote it.
+
+```html
+<div lgGlassCard [backdrop]="image" class="w-64 p-5">Istanbul, 16°</div>
+```
 
 The server renders the same markup the browser does: the glass is added after rendering, in the browser only, so hydration finds the button as the server left it. MIT.

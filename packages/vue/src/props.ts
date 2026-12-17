@@ -1,7 +1,7 @@
 // Vue types a runtime prop with `String as PropType<...>`: it is the documented way to give a prop a union of
 // strings, and the cast is the only thing it does.
 /* oxlint-disable typescript/no-unsafe-type-assertion */
-import type { GlassOptions } from '@skylence-ai/liquidglass'
+import type { GlassOptics, GlassOptions } from '@skylence-ai/liquidglass'
 import type { PropType } from 'vue'
 
 import type { UseGlassOptions } from './use-glass.ts'
@@ -22,6 +22,24 @@ export const glassProps = {
   interactive: { type: Boolean, default: undefined },
   pull: { type: Boolean, default: undefined },
   tier: { type: String as PropType<GlassOptions['tier']>, default: undefined },
+}
+
+/** What GlassCard takes of the glass options, and its own `blur` and `optics`. */
+export const cardProps = {
+  /** Glass look. Default `clear`: frosts and bends the backdrop. `tinted` takes the card's own background colour. */
+  material: glassProps.material,
+  /** Clear glass: how much tint covers the backdrop (0 to 1). Default 0.85 of white on a light page, 0.62 of a dark grey on a dark one; yours applies to both. */
+  tint: glassProps.tint,
+  /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3). `0` shows it sharp. */
+  blur: { type: Number, default: undefined },
+  /** Upload and redraw the backdrop on every frame, for a canvas that changes behind the card. Default false. */
+  live: glassProps.live,
+  /** Fine-tuning of the glass: tint colour, lines along the rim, frost mix, bend and saturation. Merged over the card's own. */
+  optics: { type: Object as PropType<GlassOptics>, default: undefined },
+  /** The image or canvas under the card, or a ref to it: the glass draws itself from it (the webgl2 tier). */
+  backdrop: glassProps.backdrop,
+  /** The highest tier to use. */
+  tier: glassProps.tier,
 }
 
 /** What GlassButton adds to the glass options, and its defaults for `interactive` and `pull`. */

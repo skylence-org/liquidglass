@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-vue
 
-Vue binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div and a `<GlassButton>` that draw themselves over an optional backdrop. It needs Vue 3.5 or later.
+Vue binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop. It needs Vue 3.5 or later.
 
 ```sh
 npm install @skylence-ai/liquidglass-vue
@@ -41,6 +41,12 @@ Tinted, it needs no backdrop: the glass is the button's own background colour.
 ```
 
 Props: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `iconPosition` (`start` or `end`, default `end`), `material` (`clear` or `tinted`, default `clear`), `backdrop`, `interactive` (default true), `pull` (hold and drag: it follows the pointer a little way, stretches along the pull and swings back when let go; default true, as theirs), `tint`, `refraction`, `tier`, `live`; everything else (`class`, `style`, `disabled`, `type`, listeners) goes to the `<button>`.
+
+`<GlassCard>` is a `<div data-glass-card>` your content sits on, after Liquid Glass UI's GlassCard: it frosts and tints what lies behind it (`backdrop`) and its rim pulls it in; `material="tinted"` is the card's own background colour. It stays still under the pointer; a press only lights it. Props: `material`, `tint` (default 0.85, 0.62 on a dark page), `blur` (the frost, default 3 px), `live`, `optics` (lines along the rim, frost mix, bend, saturation), `backdrop`, `tier`; everything else goes to the `<div>`. Size and padding are yours. The content is the default slot.
+
+```vue
+<GlassCard :backdrop="image" class="w-64 p-5">Istanbul, 16°</GlassCard>
+```
 
 `backdrop` is an image or canvas element, or a ref to one. In a template, `:backdrop="image"` passes the element once it is mounted, and the glass is made again when it arrives. A ref passed whole (from `h()` or a render function) is read after mounting.
 

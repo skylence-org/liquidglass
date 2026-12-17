@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-solid
 
-Solid binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div and a `<GlassButton>` that draw themselves over an optional backdrop. It renders the same markup as the React package and takes the same props.
+Solid binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop. It renders the same markup as the React package and takes the same props.
 
 ```sh
 npm install @skylence-ai/liquidglass-solid
@@ -54,4 +54,12 @@ useGlass(link, () => ({ backdrop: image, interactive: true }))
 
 `useGlass` takes the element as a function (a signal, or `() => element`) and the options as a function or an object. The glass is made after the element mounts and taken off when the component unmounts. When a signal an option reads changes, it is made again.
 
-Both components render the same markup on the server and the client; the glass is added after hydration, because Solid runs effects on the client only. The package ships a browser build, a server build and, under the `solid` export condition, its source with the JSX kept, as Solid libraries do. MIT.
+`<GlassCard>` is a `<div data-glass-card>` your content sits on, after Liquid Glass UI's GlassCard: it frosts and tints what lies behind it (`backdrop`) and its rim pulls it in; `material="tinted"` is the card's own background colour. It stays still under the pointer; a press only lights it. Props: `material`, `tint` (default 0.85, 0.62 on a dark page), `blur` (the frost, default 3 px), `live`, `optics` (lines along the rim, frost mix, bend, saturation), `backdrop`, `tier`; everything else goes to the `<div>`. Size and padding are yours.
+
+```tsx
+<GlassCard backdrop={image} class="w-64 p-5">
+  Istanbul, 16°
+</GlassCard>
+```
+
+The components render the same markup on the server and the client; the glass is added after hydration, because Solid runs effects on the client only. The package ships a browser build, a server build and, under the `solid` export condition, its source with the JSX kept, as Solid libraries do. MIT.

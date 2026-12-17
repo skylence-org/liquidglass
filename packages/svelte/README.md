@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-svelte
 
-Svelte 5 binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div and a `<GlassButton>` that draw themselves over an optional backdrop.
+Svelte 5 binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop.
 
 ```sh
 npm install @skylence-ai/liquidglass-svelte
@@ -47,4 +47,10 @@ For glass on an element of your own, such as a router link, use the `glass` atta
 
 `glass(options)` is made again when an option changes and taken off when the element goes. `glassAction` is the same as an action (`use:glassAction={{ backdrop: image }}`), for code that has no attachments. Attachments need Svelte 5.29 or later.
 
-Both components render the same markup on the server and the client; the glass is added after mount, so there is no tier in server-rendered HTML. MIT.
+`<GlassCard>` is a `<div data-glass-card>` your content sits on, after Liquid Glass UI's GlassCard: it frosts and tints what lies behind it (`backdrop`) and its rim pulls it in; `material="tinted"` is the card's own background colour. It stays still under the pointer; a press only lights it. Props: `material`, `tint` (default 0.85, 0.62 on a dark page), `blur` (the frost, default 3 px), `live`, `optics` (lines along the rim, frost mix, bend, saturation), `backdrop`, `tier`; everything else goes to the `<div>`. Size and padding are yours.
+
+```svelte
+<GlassCard backdrop={image} class="w-64 p-5">Istanbul, 16°</GlassCard>
+```
+
+The components render the same markup on the server and the client; the glass is added after mount, so there is no tier in server-rendered HTML. MIT.

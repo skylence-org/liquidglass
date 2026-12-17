@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import Wrap from './fixtures/Wrap.svelte'
 import WrapButton from './fixtures/WrapButton.svelte'
+import WrapCard from './fixtures/WrapCard.svelte'
 
 /** The markup without Svelte's hydration comments. */
 const markup = (body: string): string => body.replaceAll(/<!--.*?-->/gu, '')
@@ -23,6 +24,15 @@ describe('server rendering', () => {
     expect(body).toContain('<div data-glass=""')
     expect(body).toContain('class="card"')
     expect(body).not.toContain('data-glass-tier')
+  })
+
+  it('renders a GlassCard as a div that is the glass, with its tint and frost in CSS, and never with a tier', () => {
+    const plain = markup(render(WrapCard, { props: { text: 'Istanbul' } }).body)
+    expect(plain).toMatch(/<div data-glass="" data-glass-card="">\s*Istanbul\s*<\/div>/u)
+    const tinted = markup(render(WrapCard, { props: { material: 'tinted', tint: 0.3, blur: 0, text: 'Hi' } }).body)
+    expect(tinted).toContain('data-glass-material="tinted"')
+    expect(tinted).toContain('style="--glass-card-tint:30%;--glass-card-tint-dark:30%;--glass-card-blur:0px"')
+    expect(tinted).not.toContain('data-glass-tier')
   })
 
   it('renders the style attribute, and a later style is the one in the element', () => {
