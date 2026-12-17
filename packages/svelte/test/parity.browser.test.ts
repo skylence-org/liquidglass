@@ -3,10 +3,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { GlassButton as ReactButton } from '../../react/src/button.tsx'
-import { Glass as ReactGlass } from '../../react/src/glass.tsx'
+import { GlassButton as ReactButton, GlassCard as ReactCard, Glass as ReactGlass } from '../../react/src/index.ts'
 import Wrap from './fixtures/Wrap.svelte'
 import WrapButton from './fixtures/WrapButton.svelte'
+import WrapCard from './fixtures/WrapCard.svelte'
 import { cleanup, render } from './helpers.ts'
 
 type Shape = { tag: string; attributes: [string, string][]; children: (Shape | string)[] }
@@ -46,7 +46,7 @@ function firstOf(host: Element): Element {
 
 /** What React renders for these props, once its effects have run. */
 function reactShape(
-  type: typeof ReactButton | typeof ReactGlass,
+  type: typeof ReactButton | typeof ReactCard | typeof ReactGlass,
   props: Record<string, unknown>,
   label: string,
 ): Shape {
@@ -137,4 +137,43 @@ describe('the same DOM as the React binding', () => {
       expect(svelte).toEqual(react)
     })
   }
+
+  const looks = [
+    {},
+    { material: 'tinted' },
+    { tint: 0.3 },
+    { blur: 0 },
+    { tint: 1.4, blur: -2 },
+    { material: 'tinted', tint: 0.3, blur: 8 },
+  ] as const
+  for (const look of looks) {
+    it(`GlassCard ${JSON.stringify(look)}`, () => {
+      const options = { ...look, tier: 'css', id: 'c' } as const
+      const react = reactShape(ReactCard, { ...options, className: 'x' }, 'Istanbul')
+      const svelte = shape(firstOf(render(WrapCard, { ...options, class: 'x', text: 'Istanbul' })))
+      expect(svelte).toEqual(react)
+      expect(svelte.attributes).toContainEqual(['data-glass-card', ''])
+    })
+  }
+
+  it('GlassCard passes everything else to the div', () => {
+    const react = reactShape(
+      ReactCard,
+      { tier: 'css', id: 'c', 'aria-label': 'Weather', role: 'group', tint: 0.5 },
+      'Hi',
+    )
+    const svelte = shape(
+      firstOf(
+        render(WrapCard, {
+          tier: 'css' as const,
+          id: 'c',
+          'aria-label': 'Weather',
+          role: 'group',
+          tint: 0.5,
+          text: 'Hi',
+        }),
+      ),
+    )
+    expect(svelte).toEqual(react)
+  })
 })

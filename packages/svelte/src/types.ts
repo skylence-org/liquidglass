@@ -9,6 +9,12 @@ export type GlassProps = HTMLAttributes<HTMLDivElement> &
     ref?: HTMLDivElement | null | undefined
   }
 
+export type GlassCardProps = HTMLAttributes<HTMLDivElement> &
+  Pick<GlassAttachmentOptions, 'material' | 'tint' | 'blur' | 'live' | 'optics' | 'backdrop' | 'tier'> & {
+    /** The element, for `bind:ref`. */
+    ref?: HTMLDivElement | null | undefined
+  }
+
 export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
 
 export type GlassButtonProps = HTMLButtonAttributes &

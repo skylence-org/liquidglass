@@ -1,4 +1,4 @@
-import { createGlass, type GlassOptions } from '@skylence-ai/liquidglass'
+import { createGlass, type GlassOptics, type GlassOptions } from '@skylence-ai/liquidglass'
 import { tick } from 'svelte'
 import type { Action } from 'svelte/action'
 import type { Attachment } from 'svelte/attachments'
@@ -19,7 +19,7 @@ export type GlassAttachmentOptions = {
 
 /** `createGlass`'s options from these, leaving out what is not given. */
 function optionsOf(options: GlassAttachmentOptions): GlassOptions {
-  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier } = options
+  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, optics } = options
   return {
     ...(refraction === undefined ? {} : { refraction }),
     ...(bevel === undefined ? {} : { bevel }),
@@ -30,7 +30,31 @@ function optionsOf(options: GlassAttachmentOptions): GlassOptions {
     ...(interactive === undefined ? {} : { interactive }),
     ...(pull === undefined ? {} : { pull }),
     ...(tier === undefined ? {} : { tier }),
+    ...(kind === undefined ? {} : { kind }),
+    ...(blur === undefined ? {} : { blur }),
+    ...(optics === undefined ? {} : { optics }),
   }
+}
+
+/** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */
+function sortKeys(_key: string, value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+}
+
+/**
+ * Optics as a string that is the same for the same optics written in another key order: what a
+ * component's glass hangs on, so optics written in place (a new object on every render) do not make
+ * it again. `opticsOfKey` reads them back.
+ */
+export function opticsKey(optics: GlassOptics | undefined): string | undefined {
+  return optics === undefined ? undefined : JSON.stringify(optics, sortKeys)
+}
+
+/** The optics `opticsKey` wrote. */
+export function opticsOfKey(key: string | undefined): GlassOptics | undefined {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return key === undefined ? undefined : (JSON.parse(key) as GlassOptics)
 }
 
 /**

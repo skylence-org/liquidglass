@@ -88,6 +88,8 @@ export const given: Record<string, number[]> = {}
   const locate = P.getUniformLocation
   // oxlint-disable-next-line typescript/unbound-method
   const set = P.uniform4fv
+  // oxlint-disable-next-line typescript/unbound-method
+  const set1 = P.uniform1f
   const names = new WeakMap<WebGLUniformLocation, string>()
   P.getUniformLocation = function (this: WebGL2RenderingContext, program, name) {
     const at = locate.call(this, program, name)
@@ -98,6 +100,11 @@ export const given: Record<string, number[]> = {}
     const name = at === null ? undefined : names.get(at)
     if (name !== undefined) given[name] = [...value]
     set.call(this, at, value)
+  }
+  P.uniform1f = function (this: WebGL2RenderingContext, at: WebGLUniformLocation | null, value: number) {
+    const name = at === null ? undefined : names.get(at)
+    if (name !== undefined) given[name] = [value]
+    set1.call(this, at, value)
   }
 }
 

@@ -1,16 +1,17 @@
 import { Component, provideZonelessChangeDetection } from '@angular/core'
 import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser'
 import { provideServerRendering, renderApplication } from '@angular/platform-server'
-import { Glass, GlassButton } from '@skylence-ai/liquidglass-angular'
+import { Glass, GlassButton, GlassCard } from '@skylence-ai/liquidglass-angular'
 import { expect, it } from 'vite-plus/test'
 
 import { button, children } from './helpers.ts'
 
 @Component({
   selector: 'app-root',
-  imports: [Glass, GlassButton],
+  imports: [Glass, GlassButton, GlassCard],
   template: `<button lgGlassButton id="b" [size]="'xl'" [iconPosition]="'start'"><svg lgIcon></svg>Play</button>
-    <lg-glass id="g">Hello</lg-glass>`,
+    <lg-glass id="g">Hello</lg-glass>
+    <div lgGlassCard id="c" [tint]="0.3" [blur]="0" [material]="'tinted'">Istanbul</div>`,
 })
 class App {
   readonly label = 'Play'
@@ -43,6 +44,19 @@ it('renders a button of type button that is the glass on the server, and never w
   expect(doc.querySelectorAll('[data-glass-tier], [data-glass-canvas]')).toHaveLength(0)
 })
 
+it('renders a div that is the card glass on the server, with its tint and frost in CSS', async () => {
+  const doc = await serverRender()
+  const c = doc.querySelector<HTMLElement>('#c')
+  expect(c?.tagName).toBe('DIV')
+  expect(c?.dataset['glass']).toBe('')
+  expect(c?.dataset['glassCard']).toBe('')
+  expect(c?.dataset['glassMaterial']).toBe('tinted')
+  expect(c?.style.getPropertyValue('--glass-card-tint')).toBe('30%')
+  expect(c?.style.getPropertyValue('--glass-card-tint-dark')).toBe('30%')
+  expect(c?.style.getPropertyValue('--glass-card-blur')).toBe('0px')
+  expect(c?.textContent).toBe('Istanbul')
+})
+
 it('hydrates the server markup without a mismatch, then adds the tier', async () => {
   const doc = await serverRender()
   expect(doc.querySelector('script#ng-state')).not.toBeNull()
@@ -67,5 +81,7 @@ it('hydrates the server markup without a mismatch, then adds the tier', async ()
   expect(served.dataset['glassTier']).toBe('svg')
   expect(children(served)).toEqual(['svg', '#text'])
   expect(document.querySelector<HTMLElement>('#g')?.dataset['glassTier']).toBe('svg')
+  // The card has no backdrop: css, not svg.
+  await expect.poll(() => document.querySelector<HTMLElement>('#c')?.dataset['glassTier']).toBe('css')
   app.destroy()
 })

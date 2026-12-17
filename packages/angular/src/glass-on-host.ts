@@ -1,5 +1,5 @@
-import { afterRenderEffect, ElementRef, inject } from '@angular/core'
-import { createGlass, type BackdropSource, type GlassOptions } from '@skylence-ai/liquidglass'
+import { afterRenderEffect, computed, ElementRef, inject } from '@angular/core'
+import { createGlass, type BackdropSource, type GlassOptics, type GlassOptions } from '@skylence-ai/liquidglass'
 
 /** A backdrop as an Angular template holds one: the element itself (a template reference variable) or an `ElementRef` to it. */
 export type GlassBackdrop = BackdropSource | ElementRef<BackdropSource> | null | undefined
@@ -30,6 +30,12 @@ function sourceOf(backdrop: GlassBackdrop): BackdropSource | undefined {
   return backdrop instanceof ElementRef ? backdrop.nativeElement : backdrop
 }
 
+/** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */
+function sortKeys(_key: string, value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+}
+
 /**
  * Puts glass on the host element once it has rendered in the browser (`createGlass`), and takes it
  * off when the host is destroyed or an option changes. It runs after rendering and never on the
@@ -38,8 +44,15 @@ function sourceOf(backdrop: GlassBackdrop): BackdropSource | undefined {
  */
 export function glassOnHost(options: () => GlassInputs): void {
   const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
+  // Optics written in place are a new object whenever their input is set again: the glass is made again only when they change.
+  // `options` gives them as a getter, so only this reads them.
+  const optics = computed(() => {
+    const given = options().optics
+    return given === undefined ? undefined : JSON.stringify(given, sortKeys)
+  })
   afterRenderEffect((onCleanup) => {
-    const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier } = options()
+    const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur } = options()
+    const shown = optics()
     // Read here, not while rendering: a template reference to a sibling is only there once it has rendered.
     const source = sourceOf(backdrop)
     const glass = createGlass(element, {
@@ -52,6 +65,11 @@ export function glassOnHost(options: () => GlassInputs): void {
       ...(interactive === undefined ? {} : { interactive }),
       ...(pull === undefined ? {} : { pull }),
       ...(tier === undefined ? {} : { tier }),
+      ...(kind === undefined ? {} : { kind }),
+      ...(blur === undefined ? {} : { blur }),
+      // The optics given, read back from what the effect hangs on.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),
     })
     onCleanup(() => {
       glass.destroy()

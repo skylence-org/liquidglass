@@ -1,10 +1,11 @@
 import { createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { GlassButton as ReactButton, Glass as ReactGlass } from '@skylence-ai/liquidglass-react'
+import { GlassButton as ReactButton, GlassCard as ReactCard, Glass as ReactGlass } from '@skylence-ai/liquidglass-react'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { GlassButton, type GlassButtonProps } from '../src/button.tsx'
+import { GlassCard, type GlassCardProps } from '../src/card.tsx'
 import { Glass } from '../src/glass.tsx'
 import { frames } from './helpers.ts'
 
@@ -41,7 +42,7 @@ afterEach(() => {
 /** Renders a React node and a Solid view, and gives what each made. */
 async function both(
   react: ReactNode,
-  solid: () => ReturnType<typeof GlassButton>,
+  solid: () => ReturnType<typeof GlassButton | typeof GlassCard>,
 ): Promise<[Described[], Described[]]> {
   const [reactHost, solidHost] = [document.createElement('div'), document.createElement('div')]
   document.body.append(reactHost, solidHost)
@@ -116,6 +117,46 @@ describe('the same DOM as the React binding', () => {
       expect(JSON.stringify(solid)).toContain('"data-glass":""')
     })
   }
+
+  const looks: GlassCardProps[] = [
+    {},
+    { material: 'tinted' },
+    { tint: 0.3 },
+    { blur: 0 },
+    { tint: 1.4, blur: -2 },
+    { material: 'tinted', tint: 0.3, blur: 8 },
+  ]
+  for (const look of looks) {
+    it(`GlassCard ${JSON.stringify(look)}`, async () => {
+      const shared = { ...look, id: 'c', tier: 'css' } as const
+      const [react, solid] = await both(
+        createElement(ReactCard, { ...shared, className: 'x' } as never, 'Istanbul'),
+        () => (
+          <GlassCard {...shared} class="x">
+            Istanbul
+          </GlassCard>
+        ),
+      )
+      expect(solid).toEqual(react)
+      expect(JSON.stringify(solid)).toContain('"data-glass-card":""')
+    })
+  }
+
+  it('GlassCard passes the same attributes and style through', async () => {
+    const [react, solid] = await both(
+      createElement(
+        ReactCard,
+        { 'aria-label': 'Weather', role: 'group', tint: 0.5, style: { width: 200 }, tier: 'css' },
+        'Hi',
+      ),
+      () => (
+        <GlassCard aria-label="Weather" role="group" tint={0.5} style={{ width: '200px' }} tier="css">
+          Hi
+        </GlassCard>
+      ),
+    )
+    expect(solid).toEqual(react)
+  })
 
   it('GlassButton has the same textContent as React, whitespace and all', async () => {
     const label = '  Play  \n now '

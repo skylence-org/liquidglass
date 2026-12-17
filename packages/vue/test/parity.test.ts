@@ -1,4 +1,4 @@
-import { GlassButton as ReactGlassButton } from '@skylence-ai/liquidglass-react'
+import { GlassButton as ReactGlassButton, GlassCard as ReactGlassCard } from '@skylence-ai/liquidglass-react'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToString as renderReact } from 'react-dom/server'
@@ -6,7 +6,7 @@ import { h } from 'vue'
 import { renderToString as renderVue } from 'vue/server-renderer'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { GlassButton } from '../src/index.ts'
+import { GlassButton, GlassCard } from '../src/index.ts'
 import { cleanup, mount } from './support.ts'
 
 /** React renders after `render` returns: waits until its button has the css tier on it. */
@@ -29,7 +29,8 @@ type Shape = string | { name: string; attributes: [string, string][]; children: 
 function shapeOf(node: Node): Shape {
   if (!(node instanceof Element)) return node.textContent ?? ''
   const attributes = [...node.attributes]
-    .map((a): [string, string] => [a.name, a.value])
+    // Vue writes a closing semicolon after the last declaration of a style on the server, React does not: the same style.
+    .map((a): [string, string] => [a.name, a.name === 'style' ? a.value.replace(/;$/u, '') : a.value])
     .toSorted(([a], [b]) => a.localeCompare(b))
   const children = shapes(node)
   return { name: node.localName, attributes, children }
@@ -130,5 +131,51 @@ describe('GlassButton attributes next to the React one', () => {
     root.unmount()
     reactHost.remove()
     cleanup()
+  })
+})
+
+describe('GlassCard next to the React one', () => {
+  const looks = [
+    {},
+    { material: 'tinted' },
+    { tint: 0.3 },
+    { blur: 0 },
+    { tint: 1.4, blur: -2 },
+    { material: 'tinted', tint: 0.3, blur: 8 },
+  ] as const
+
+  for (const look of looks) {
+    const name = JSON.stringify(look)
+
+    it(`renders the same markup on the server: ${name}`, async () => {
+      const react = renderReact(createElement(ReactGlassCard, { ...look, className: 'x', id: 'c' }, 'Istanbul'))
+      const vue = await renderVue(h(GlassCard, { ...look, class: 'x', id: 'c' }, { default: () => 'Istanbul' }))
+      expect(parse(vue)).toEqual(parse(react))
+    })
+
+    it(`makes the same DOM once mounted: ${name}`, async () => {
+      const reactHost = document.createElement('div')
+      document.body.append(reactHost)
+      const root = createRoot(reactHost)
+      root.render(createElement(ReactGlassCard, { ...look, className: 'x', id: 'c', tier: 'css' }, 'Istanbul'))
+      const vueHost = await mount(() =>
+        h(GlassCard, { ...look, class: 'x', id: 'c', tier: 'css' }, { default: () => 'Istanbul' }),
+      )
+      await reactRendered(reactHost)
+      expect(shapes(vueHost)).toEqual(shapes(reactHost))
+      expect(vueHost.querySelector('div')?.dataset['glassTier']).toBe('css')
+      root.unmount()
+      reactHost.remove()
+      cleanup()
+    })
+  }
+
+  it('passes the same attributes and style through', async () => {
+    const attributes = { 'aria-label': 'Weather', role: 'group', id: 'c' } as const
+    const react = renderReact(createElement(ReactGlassCard, { ...attributes, style: { width: 200 }, tint: 0.5 }, 'Hi'))
+    const vue = await renderVue(
+      h(GlassCard, { ...attributes, style: { width: '200px' }, tint: 0.5 }, { default: () => 'Hi' }),
+    )
+    expect(parse(vue)).toEqual(parse(react))
   })
 })
