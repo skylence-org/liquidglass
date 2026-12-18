@@ -39,7 +39,9 @@ function useCommit(pathname: string) {
  *
  * Returns `go(href, control, options)`: a promise of whether the sweep played. The page effects load when it is
  * first called, not with this binding. Where none can play (no view transitions, a sweep on the screen already,
- * a module that does not load) the navigation is made at once, as without a sweep, and it resolves false.
+ * a module that does not load) the navigation is made at once, as without a sweep, and it resolves false. A navigation
+ * that is deferred (the sweep was ended before its `ready` settled) and finds the route changed since `go` was called
+ * is dropped: the promise has resolved by then, with whether the sweep played.
  */
 export function useSweepNavigate(
   navigate: (href: string) => unknown,
@@ -53,10 +55,13 @@ export function useSweepNavigate(
   return useCallback(async (href, control, options = {}) => {
     const { ready, ...own } = options
     const target = new URL(href, location.href).pathname
+    const from = here.current
     const arrive = (): Promise<void> =>
       new Promise<void>((resolve) => {
-        // The component has gone (the user took another link): its navigation does not override theirs.
-        if (!mounted.current) {
+        // The component has gone (the user took another link), or the route is not the one the page was on when this
+        // was asked for (a navigation of the user's own, while a sweep that ended early waited for its work): the
+        // user's own navigation is not overridden.
+        if (!mounted.current || here.current !== from) {
           resolve()
           return
         }

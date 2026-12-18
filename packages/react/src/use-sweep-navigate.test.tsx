@@ -165,6 +165,17 @@ describe('useSweepNavigate', () => {
     await expect.poll(() => document.documentElement.dataset['sweep'], { timeout: 30_000 }).toBeUndefined()
   })
 
+  it('does not navigate when the route has changed since it was asked for', async () => {
+    const { promise: ready, release } = held()
+    expect(await go('/next', { ready })).toBe(true)
+    endSweep()
+    // The user went somewhere else meanwhile (a plain navigation): the deferred one is stale.
+    route('/other')
+    release()
+    await wait(300)
+    expect(navigated).toEqual([])
+  })
+
   it('navigates at once where no sweep can play', async () => {
     // (Without view transitions nothing plays.)
     Reflect.deleteProperty(document, 'startViewTransition')

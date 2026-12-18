@@ -26,7 +26,7 @@
 
 import { core as coreOf } from './hook.ts'
 import { BandTurn, openBand } from './sweep-band.ts'
-import { state } from './sweep-dom.ts'
+import { newSweep, state } from './sweep-dom.ts'
 import { SWEEP, type SweepFrom, type SweepNumbers } from './sweep-numbers.ts'
 import type { TurnArgs } from './sweep-turn.ts'
 import { openWave, WaveTurn } from './sweep-wave.ts'
@@ -64,7 +64,7 @@ export type SweepOptions = {
   /**
    * Turns the page. It runs once, inside the view transition, so what it returns is waited for (200 ms at most). A sweep
    * that is ended before it has turned the page (`endSweep`, a hidden page) calls it once `work` has settled, outside a
-   * transition; never when `work` rejects, nor while it is pending.
+   * transition; never when `work` rejects, nor while it is pending, nor when a later sweep has started by then.
    */
   change: () => unknown
 }
@@ -91,6 +91,7 @@ const done = (): void => {
 }
 
 function fade(work: Promise<unknown>, change: () => unknown): void {
+  newSweep()
   state.playing = true
   work.then(() => {
     const vt = document.startViewTransition(change)

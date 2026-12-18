@@ -2,7 +2,11 @@ import type { SweepOptions } from '@skylence-ai/liquidglass/page-effects'
 import { nextTick } from 'vue'
 
 /** A router that navigates by a location: vue-router's, and so Nuxt's. */
-export type SweepRouter<To> = { push: (to: To) => unknown }
+export type SweepRouter<To> = {
+  push: (to: To) => unknown
+  /** vue-router's (and Nuxt's) `currentRoute`: when given, a navigation that is deferred checks that the route is still the one it was asked for on. */
+  currentRoute?: { readonly value: unknown }
+}
 
 /** What a sweeping navigation takes over `sweepPage`'s options: `at`, `keep`, `under`, `span` and `above` come from the control that was pressed (`sweepFrom`), unless given. */
 export type SweepNavigateOptions = Partial<Omit<SweepOptions, 'work' | 'change'>> & {
@@ -22,7 +26,9 @@ export type SweepNavigateOptions = Partial<Omit<SweepOptions, 'work' | 'change'>
  * route is confirmed) and for Vue's render of it (`nextTick`), and for `committed` where there is one.
  * The wave is drawn over the page it has made. Resolves to whether the sweep played; the page effects load when
  * it is first called, not with this binding. Where none can play (no view transitions, a sweep on the screen
- * already, a module that does not load) the navigation is made at once, as without a sweep.
+ * already, a module that does not load) the navigation is made at once, as without a sweep. A push that is deferred
+ * (the sweep was ended before its `ready` settled) and finds `router.currentRoute` changed since the call is dropped:
+ * the promise has resolved by then, with whether the sweep played.
  *
  * In Nuxt, leave `experimental.viewTransition` off for the routes that sweep: it starts a view transition of its
  * own on every navigation, and only one can run.
@@ -34,7 +40,11 @@ export async function sweepNavigate<To>(
   options: SweepNavigateOptions = {},
 ): Promise<boolean> {
   const { ready, committed, ...own } = options
+  /** Where the page was when this was asked for: a route the user has gone to since is not overridden by a deferred push. */
+  const from = router.currentRoute?.value
   const arrive = async (): Promise<void> => {
+    // (A sweep ended before its `ready` settled makes this late: the route the user has taken meanwhile stands.)
+    if (router.currentRoute !== undefined && router.currentRoute.value !== from) return
     const armed = committed?.()
     await router.push(to)
     await nextTick()

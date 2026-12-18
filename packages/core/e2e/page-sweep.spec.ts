@@ -419,6 +419,54 @@ test.describe('a wave', () => {
     expect(await page.evaluate(() => (window as unknown as EffectsWindow).fx.canSweep())).toBe(true)
   })
 
+  test('an ended wave whose work settles after a later sweep has played turns nothing over the later page', async ({
+    page,
+  }) => {
+    await mount(page)
+    expect(await sweep(page, { work: 'held' })).toBe(true)
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await frames(page, 2)
+    expect(await page.evaluate(() => (window as unknown as EffectsWindow).fx.canSweep())).toBe(true)
+    // A later sweep plays and turns the page inside its transition.
+    expect(await sweep(page)).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([true])
+    // The first one's work settles only now: its turn is the older page's, and does not land over this one.
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await frames(page, 8)
+    expect(await changes(page)).toEqual([true])
+  })
+
+  test('a wave ended after its transition started but before its update ran turns the page once, outside it', async ({
+    page,
+  }) => {
+    await mount(page)
+    await page.evaluate(() => {
+      const w = window as unknown as SweepWindow & { probe: string[] }
+      w.probe = []
+      const root = document.documentElement
+      // The root is marked as the transition is started: the sweep is ended there, before the update callback has run.
+      const watch = new MutationObserver(() => {
+        if (root.dataset['sweep'] !== undefined) {
+          watch.disconnect()
+          w.probe.push(`started ${w.vt.calls}`)
+          w.fx.endSweep()
+        }
+      })
+      watch.observe(root, { attributes: true, attributeFilter: ['data-sweep'] })
+    })
+    expect(await sweep(page)).toBe(true)
+    await frames(page, 12)
+    expect(await page.evaluate(() => (window as unknown as { probe: string[] }).probe)).toEqual(['started 1'])
+    expect(await changes(page)).toEqual([false])
+    expect(await waves(page)).toBe(0)
+    expect(await page.evaluate(() => (window as unknown as EffectsWindow).fx.canSweep())).toBe(true)
+  })
+
   test('a wave ended while the old picture is made into a bitmap leaves no canvas and no turn behind (WebKit)', async ({
     page,
     browserName,
@@ -706,6 +754,27 @@ test.describe('where the wave cannot play', () => {
     expect(await changes(page)).toEqual([])
     expect(await page.locator('canvas[data-page-lean], canvas[data-sweep-band]').count()).toBe(0)
     expect(await red(page)).toBe(false)
+  })
+
+  test('an ended band whose work settles after a later sweep has played turns nothing over the later page', async ({
+    page,
+  }) => {
+    await mount(page)
+    const tune = { look: 'band', gather: 300, run: 600, release: 300 }
+    expect(await sweep(page, { work: 'held', tune })).toBe(true)
+    await page.waitForSelector('canvas[data-page-lean]', { state: 'attached', timeout: 15_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await frames(page, 4)
+    expect(await sweep(page, { tune })).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([true])
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await frames(page, 8)
+    expect(await changes(page)).toEqual([true])
   })
 
   test('nothing plays without view transitions, and `change` is not called', async ({ page }) => {

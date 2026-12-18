@@ -24,8 +24,11 @@ export const SKIPPED = 'data-glass-skip'
 /** For a promise that is not waited on: nothing to do with its failure. */
 export const ignore = (): null => null
 
-/** Whether a sweep is on the screen: one at a time. */
-export const state: { playing: boolean } = { playing: false }
+/** Whether a sweep is on the screen: one at a time. `generation` counts the sweeps that have played. */
+export const state: { playing: boolean; generation: number } = { playing: false, generation: 0 }
+
+/** A sweep begins: its number, which is the latest until another begins. */
+export const newSweep = (): number => ++state.generation
 
 /**
  * The view transition's pictures, placed by hand: the browser's cross-fade is off, the old page

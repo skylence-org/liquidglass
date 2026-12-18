@@ -24,6 +24,7 @@ import {
   Pressed,
   rename,
   state,
+  newSweep,
   unname,
   SKIPPED,
   BAND,
@@ -211,8 +212,10 @@ export class BandTurn {
   #clips: Animation[] = []
   #stop: (() => void) | null = null
   #ended = false
-  /** `change` has been called (inside the transition, or by `end`), and must not be again. */
+  /** `change` has been called (inside the transition, or, for a turn that ended first, by `end` once its work settled), and must not be again. */
   #called = false
+  /** Which sweep this is: a newer one, on the screen or played since, supersedes what an ended turn still has to do. */
+  readonly #generation = newSweep()
   /** The work failed: the page is let go as it is, and nothing turns it. */
   #failed = false
 
@@ -347,7 +350,8 @@ export class BandTurn {
   /** The page turns once the work is done, not before it, and not at all when the work fails (or never ends). */
   #afterWork(): void {
     Promise.resolve(this.#a.work).then(() => {
-      if (!this.#called) this.#apply().catch(ignore)
+      // (A later sweep has turned the page since: this one's turn is an older page's, and does not land over it.)
+      if (!this.#called && this.#generation === state.generation) this.#apply().catch(ignore)
     }, ignore)
   }
 

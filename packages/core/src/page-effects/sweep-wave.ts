@@ -37,6 +37,7 @@ import {
   Pressed,
   rename,
   state,
+  newSweep,
   unname,
   SKIPPED,
   BAND,
@@ -152,8 +153,10 @@ export class WaveTurn {
   /** Both pages are in the wave: the old one ahead of the front, the new one behind it. Not so: the wave bends the page that is there. */
   #two = false
   #ended = false
-  /** `change` has been called (inside the transition, or by `end`), and must not be again. */
+  /** `change` has been called (inside the transition, or, for a turn that ended first, by `end` once its work settled), and must not be again. */
   #called = false
+  /** Which sweep this is: a newer one, on the screen or played since, supersedes what an ended turn still has to do. */
+  readonly #generation = newSweep()
   /** The work failed: the page is let go as it is, and nothing turns it. */
   #failed = false
   #stop: (() => void) | null = null
@@ -277,7 +280,8 @@ export class WaveTurn {
   /** The page turns once the work is done, not before it, and not at all when the work fails (or never ends). */
   #afterWork(): void {
     Promise.resolve(this.#a.work).then(() => {
-      if (!this.#called) this.#apply().catch(ignore)
+      // (A later sweep has turned the page since: this one's turn is an older page's, and does not land over it.)
+      if (!this.#called && this.#generation === state.generation) this.#apply().catch(ignore)
     }, ignore)
   }
 

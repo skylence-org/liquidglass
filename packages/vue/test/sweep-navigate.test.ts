@@ -110,6 +110,18 @@ describe('sweepNavigate', () => {
     expect(events.filter((event) => event.startsWith('push'))).toEqual(['push /next'])
   })
 
+  it('does not push when the route has changed since it was asked for', async () => {
+    const { promise: ready, release } = held()
+    const current: { value: unknown } = { value: { path: '/' } }
+    expect(await sweepNavigate({ ...router, currentRoute: current }, '/next', control(), { ready })).toBe(true)
+    endSweep()
+    // The user went somewhere else meanwhile (a plain navigation): the deferred push is stale.
+    current.value = { path: '/other' }
+    release()
+    await wait(300)
+    expect(events).toEqual([])
+  })
+
   it('pushes at once where no sweep can play', async () => {
     Reflect.set(Document.prototype, 'startViewTransition', undefined)
     Reflect.deleteProperty(document, 'startViewTransition')
