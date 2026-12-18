@@ -21,8 +21,39 @@ permissions:
   contents: read
 
 jobs:
+  # A merge queue squashes onto main with the very commit it just tested, so the push to main that
+  # follows repeats the merge_group run on the same sha. This job spots that, and the jobs below skip.
+  # A push with no green merge_group run behind it (a direct push, a failed lookup) is not covered
+  # and runs everything.
+  covered:
+    name: Ran in the merge queue
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      covered: ${{ steps.lookup.outputs.covered }}
+    steps:
+      - id: lookup
+        run: |
+          count=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=merge_group&status=success" --jq .total_count) || count=0
+          if [ "${count:-0}" -gt 0 ]; then
+            echo "covered=true" >> "$GITHUB_OUTPUT"
+            echo "A merge_group run of $SHA already passed: the jobs are skipped." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "covered=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+
   changes:
     name: Select jobs
+    needs: covered
+    # The covered job runs for a push only: where it is skipped its output is empty, and this job runs.
+    if: ${{ !cancelled() && needs.covered.outputs.covered != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -47,6 +78,8 @@ jobs:
 
   check:
     name: Check, test and build
+    needs: covered
+    if: ${{ !cancelled() && needs.covered.outputs.covered != 'true' }}
     # GitHub-hosted on purpose: this repository is public, and a self-hosted runner would run
     # code from pull requests of anyone.
     runs-on: ubuntu-latest
@@ -202,7 +235,7 @@ jobs:
   ci-ok:
     name: CI ok
     if: ${{ always() }}
-    needs: [changes, check, browser-vitest, browser, examples]
+    needs: [covered, changes, check, browser-vitest, browser, examples]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
