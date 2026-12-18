@@ -148,7 +148,14 @@ test('the lean draws with the one renderer: no second context, and the glass is 
   // A lean's pass leaves every bit of the renderer's state as it found it. The glass at rest is not drawn
   // while the lean runs, so its pixels cannot say: the state is read back, between frames, before and during.
   await frames(page, 4)
-  expect(await stateOf(page)).toEqual(stateBefore)
+  // The glass rests when it has not been drawn for a second (pictures.ts, Kept), and gives its pictures back: a unit
+  // that held one is then unbound, which the glass's next draw binds again. So a unit holds what it did, or nothing.
+  const during = await stateOf(page)
+  const { units: unitsBefore, ...restBefore } = stateBefore
+  const { units: unitsDuring, ...restDuring } = during
+  expect(restDuring).toEqual(restBefore)
+  const held = (unitsBefore as unknown[]).map((unit, at) => ((unitsDuring as unknown[])[at] === null ? null : unit))
+  expect(unitsDuring).toEqual(held)
   await page.evaluate(() => {
     ;(window as unknown as EffectsWindow).lean?.end()
   })
