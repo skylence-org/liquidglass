@@ -489,3 +489,53 @@ test('a checkbox lives through a lost context: css while it is gone, drawn again
   await c.click()
   await expect(p.locator('#checkbox input')).toBeChecked()
 })
+
+/** The red channel inside the painted box, off its middle: the white well is bright, the accent fill is not. */
+const redInBox = async (p: Page): Promise<number> =>
+  (await pixel(p, Math.round(BOX.x) - 5, Math.round(BOX.y) - 5))[0] ?? -1
+
+test('the glass follows checked set by a script and a form reset, not only the input', async ({ page: p }) => {
+  await p.clock.install()
+  await p.addInitScript(record)
+  await serve(
+    p,
+    `<form><span data-theme="light" style="display:flex;position:absolute;left:${40 + 40 * UNIT}px;top:${40 + 40 * UNIT}px">
+<span id="checkbox" data-glass-checkbox><input type="checkbox"></span></span></form>
+<script type="module">
+  import { createCheckbox } from '/core.mjs'
+  createCheckbox(document.getElementById('checkbox'))
+</script>`,
+  )
+  await p.waitForFunction(() => document.querySelector<HTMLElement>('#checkbox')?.dataset['glassTier'] === 'webgl2')
+  await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
+  await p.clock.runFor(500)
+  const empty = await redInBox(p)
+  // Set from a script: the box fills (the painted box, not only input.checked).
+  await p.evaluate(() => {
+    const input = document.querySelector<HTMLInputElement>('#checkbox input')
+    if (input !== null) input.checked = true
+  })
+  await run(p, 800)
+  const filled = await redInBox(p)
+  expect(empty).toBeGreaterThan(filled + 100)
+  // A reset puts it back to what the markup says (unchecked): the box empties.
+  await p.evaluate(() => document.querySelector('form')?.reset())
+  await run(p, 800)
+  expect(await redInBox(p)).toBeGreaterThan(filled + 100)
+})
+
+test('a press cancelled by the browser lets the cap go back to rest', async ({ page: p }) => {
+  await open(p)
+  await p.mouse.move(BOX.x, BOX.y)
+  await p.mouse.down()
+  await run(p, 400)
+  expect((await lastBlock(p))?.['uHalf']).not.toEqual(REST_HALF)
+  await p.evaluate(() =>
+    document
+      .querySelector('#checkbox')
+      ?.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })),
+  )
+  await run(p, 1500)
+  const half = ((await lastBlock(p))?.['uHalf'] ?? []) as number[]
+  expect(half.map((v, i) => Math.abs(v - (REST_HALF[i] ?? 0)) < 0.01)).toEqual([true, true])
+})

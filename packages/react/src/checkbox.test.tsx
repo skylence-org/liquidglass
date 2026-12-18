@@ -95,6 +95,15 @@ const formOf = (): HTMLFormElement => {
 
 // What a checkbox does is the same on either tier: the tests that do not look at its glass draw
 // none (tier="css"), so the WebGL of the browser project's other files is not slowed by them.
+/** The red the painted box shows, off its middle, over its alpha (the canvas is the glass's own, drawn into by its hand-off). */
+function painted(): number {
+  const canvas = box().querySelector('canvas')
+  if (canvas === null) throw new Error('no canvas')
+  const x = Math.round(canvas.width * (67 / 180))
+  const y = Math.round(canvas.height * (67 / 260))
+  const [r = 0, , , a = 0] = canvas.getContext('2d')?.getImageData(x, y, 1, 1).data ?? []
+  return (r * a) / 255
+}
 describe('GlassCheckbox', () => {
   it('renders a checkbox inside its box, on the server and never with a tier', () => {
     const html = renderToString(<GlassCheckbox name="remember" defaultChecked />)
@@ -145,6 +154,23 @@ describe('GlassCheckbox', () => {
     await expect.poll(() => input().checked).toBe(true)
     await press()
     await expect.poll(() => input().checked).toBe(false)
+  })
+
+  it('the glass follows the checked its owner passes, as well as the input (webgl2 tier)', async () => {
+    await render(<GlassCheckbox checked={false} onCheckedChange={() => {}} />)
+    await expect.poll(() => box().dataset['glassTier']).toBe('webgl2')
+    await expect.poll(painted).toBeGreaterThan(0)
+    const empty = painted()
+    // Let the glass come to rest first: while it is still settling, every frame looks at the input again.
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 2500)
+    })
+    root?.render(<GlassCheckbox checked onCheckedChange={() => {}} />)
+    await expect.poll(() => input().checked).toBe(true)
+    await expect.poll(() => empty - painted(), { timeout: 3000 }).toBeGreaterThan(40)
+    root?.render(<GlassCheckbox checked={false} onCheckedChange={() => {}} />)
+    await expect.poll(() => input().checked).toBe(false)
+    await expect.poll(() => Math.abs(painted() - empty), { timeout: 3000 }).toBeLessThan(20)
   })
 
   it('submits its name and value with the form while checked, and a reset puts it back', async () => {

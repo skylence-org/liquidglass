@@ -517,6 +517,45 @@ test.describe('at 2 device px per CSS px', () => {
   })
 })
 
+test('twelve glasses and four switches: the glass does the same work as alone, and a switch one pass a frame at most', async ({
+  browser,
+}, info) => {
+  // The same page without switches, then with them, each in a context of its own.
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, switches: 4 })
+  // A switch toggled: pressed and let go, then the knob crosses and settles.
+  await page.mouse.move(48, 454)
+  await page.mouse.down()
+  await run(page, 32)
+  await page.mouse.up()
+  await run(page, 1200)
+  const toggled = await take(page)
+  expect(await page.locator('#s0 input').isChecked()).toBe(true)
+  const body = [
+    table('at rest', rest),
+    table('hover and press of one glass', moving),
+    table('toggle of one switch', toggled),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and four switches\n${body}\n`)
+  await info.attach('twelve glasses and four switches', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  // At rest: nothing at all.
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  // The glass's own work while one is hovered and pressed is the work it does alone.
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'uniform calls', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  // Each pass is copied to its canvas once; the switches draw again only for the cursor light.
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes') + sum(moving, 'control passes'))
+  // A toggle draws each switch once a frame at most: the one toggled, and the others while the
+  // cursor light turns to the mouse (theirs does the same); the track is uploaded only when it changes.
+  expect(Math.max(...toggled.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(4)
+  expect(sum(toggled, 'texImage2D')).toBeLessThanOrEqual(sum(toggled, 'control passes'))
+})
+
 test('twelve glasses, four switches and four checkboxes: the glass does the same work as alone, and a control one pass a frame at most', async ({
   browser,
 }, info) => {
