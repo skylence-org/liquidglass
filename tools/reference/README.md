@@ -74,5 +74,15 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   then 1.5 s); `CHECKED=1` starts it on. The switch pictures in `packages/core/e2e/reference` and
   `switch-traces.json` (the `toggle` and `release` traces, light, dpr 1) come from it; `switch.spec.ts` compares.
 
+- `node slider.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for a slider: `theirs` is `/slider.html`
+  (their RangeSlider alone, no label or value, its canvas's top left corner at 40, 40, a `?w=` px track, default 320;
+  `?value=`, `?min=`, `?max=`, `?step=`, `?theme=dark`, `?size=sm|md|lg|xl`, `?color=`, `?frost=`, `?scale=`, `?label=1`
+  for their label row), `ours` is `createSlider` from `packages/core/dist`. The page needs their `glass-counter.tsx` in
+  `src/kit/` beside the controls. Sequences: `rest`, `press` (held on the thumb), `drag` (60 px right over 19 frames, held
+  13), `release` (the drag, let go, then 1.5 s), `jump` (a press 80 px right of the thumb, held 1 s), `key` (focused, Page Up,
+  1.5 s) and `arrow` (focused, three ArrowRight, 1.5 s); `W=`, `VALUE=`, `SIZE=`, `COLOR=`, `FROST=`, `SCALE=` set it up. The
+  slider pictures in `packages/core/e2e/reference`, `slider-traces.json` (`release` and `key`, light, dpr 1) and
+  `src/slider.json` (`slider-lens.test.ts`: `rest` and the last frame of `press`) come from it; `slider.spec.ts` compares.
+
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.

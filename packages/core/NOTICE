@@ -45,6 +45,15 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   retaken every 120 ms while something in it moves, and what is left as it is (`keep`). Drawn
   here by the one renderer of the glass, from page-picture's picture, instead of by a context of
   its own.
+- packages/core/src/slider.ts, slider-lens.ts, slider-input.ts, the slider section of
+  packages/core/glass.css and packages/react/src/slider.tsx: its RangeSlider
+  (src/components/liquid-glass/controls/RangeSlider.tsx, with controls/glass/physics.ts and
+  draw.ts): its track and fill, its thumb and lens, its springs and squash and stretch, its drag
+  and the jump of a press beside the thumb, and its sizes.
+- packages/core/src/counter.ts and counter-drum.ts, and the counter section of
+  packages/core/glass.css: its GlassCounter (src/components/liquid-glass/glass-counter.tsx), the
+  drum in its follow mode; by its own account the look and timing of "Spinning counter" of Jakub
+  Antalik's Transitions.dev.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

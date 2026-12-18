@@ -11,6 +11,8 @@ export { redrawBackdrop } from './canvas.ts'
 export { displacementAt, insideDistance, type GlassShape } from './displacement.ts'
 export { detectGlassTier, type GlassEnvironment, type GlassTier } from './tier.ts'
 export { createSwitch, type GlassSwitch, type GlassSwitchOptions, type SwitchSize } from './switch.ts'
+export { createSlider, type GlassSlider, type GlassSliderOptions, type SliderSize } from './slider.ts'
+export { createCounter, type GlassCounter } from './counter.ts'
 
 // What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
 provide({ acquire, release, fit, loopOf, parseRadius, surfaces })

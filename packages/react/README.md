@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and a `<GlassSwitch>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>` and a `<GlassSlider>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -60,4 +60,12 @@ Props: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `icon`, 
 
 Props: `size` (`sm`, `md`, `lg`: 22 to 36 px high, default `md`), `color`, `lensScale`, `refraction`, `knobBounce`, `tier`, `onCheckedChange`; `className` and `style` go to the track, everything else to the `<input>`, `ref` included.
 
-All four render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+`<GlassSlider>` is Liquid Glass UI's RangeSlider, a real `<input type="range">` inside a glass track. Use it controlled (`value` with `onChange` or `onValueChange`) or not (`defaultValue`); `min`, `max`, `step` and `name` are the input's. `label` and `showValue` add their row above the track: the label, and the value on rolling drums.
+
+```tsx
+<GlassSlider label="Volume" showValue value={volume} onValueChange={setVolume} name="volume" />
+```
+
+Props: `size` (`sm`, `md`, `lg`, `xl`: an 8 to 26 px track, default `md`), `color`, `restFrost`, `lensScale`, `refraction`, `tier`, `label`, `showValue`, `onValueChange`; `className` and `style` go to the slider's column, everything else to the `<input>`, `ref` included.
+
+All five render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

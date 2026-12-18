@@ -49,6 +49,15 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   model for the declaration build, and three type-only edits in the renderer for our strict compiler
   (bracket access to the image source's size, a string cast, a tuple cast). Both files are excluded from
   the repository's lint (vite.config.ts), as copied files are.
+- packages/core/src/slider.ts, slider-lens.ts, slider-input.ts, the slider section of
+  packages/core/glass.css and packages/react/src/slider.tsx: its RangeSlider
+  (src/components/liquid-glass/controls/RangeSlider.tsx, with controls/glass/physics.ts and
+  draw.ts): its track and fill, its thumb and lens, its springs and squash and stretch, its drag
+  and the jump of a press beside the thumb, and its sizes.
+- packages/core/src/counter.ts and counter-drum.ts, and the counter section of
+  packages/core/glass.css: its GlassCounter (src/components/liquid-glass/glass-counter.tsx), the
+  drum in its follow mode; by its own account the look and timing of "Spinning counter" of Jakub
+  Antalik's Transitions.dev.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

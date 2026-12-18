@@ -235,13 +235,14 @@ const MIXED: Layout = Object.fromEntries(
 async function measure(
   page: Page,
   layout: Layout,
-  { skipDraws: skip, switches = 0 }: { skipDraws: boolean; switches?: number },
+  { skipDraws: skip, switches = 0, sliders = 0 }: { skipDraws: boolean; switches?: number; sliders?: number },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
   if (skip) await skipDraws(page)
   await page.addInitScript(count)
   await mount(page, layout)
   await glass(page, Object.keys(layout))
   if (switches > 0) await addSwitches(page, switches)
+  if (sliders > 0) await addSliders(page, sliders)
   await run(page, 500)
   await take(page)
   await run(page, 1000)
@@ -274,6 +275,23 @@ async function addSwitches(page: Page, n: number): Promise<void> {
   // (The page's clock stands still: it is moved on for the switches' first frames.)
   await run(page, 100)
   expect(await page.locator('[data-glass-switch][data-glass-tier="webgl2"]').count()).toBe(n)
+}
+
+/** Puts `n` sliders (createSlider, 180 px, at 50) in a row below the glass, r0 first, and waits until each has drawn. */
+async function addSliders(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('span')
+      element.id = `r${i}`
+      element.style.cssText = `position:absolute;left:${40 + i * 220}px;top:500px;width:180px`
+      element.append(Object.assign(document.createElement('input'), { type: 'range' }))
+      document.body.append(element)
+      w.lg.createSlider(element)
+    }
+  }, n)
+  await run(page, 100)
+  expect(await page.locator('[data-glass-slider][data-glass-tier="webgl2"]').count()).toBe(n)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
@@ -505,4 +523,44 @@ test('twelve glasses and four switches: the glass does the same work as alone, a
   // cursor light turns to the mouse (theirs does the same); the track is uploaded only when it changes.
   expect(Math.max(...toggled.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(4)
   expect(sum(toggled, 'texImage2D')).toBeLessThanOrEqual(sum(toggled, 'control passes'))
+})
+
+test('twelve glasses and two sliders: the glass does the same work as alone, and a slider one pass a frame at most', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, sliders: 2 })
+  // r0's thumb (at 50 of a 180 px track, the strip 33.5 px tall) dragged 40 px right and let go.
+  await page.mouse.move(130, 517)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) {
+    // oxlint-disable-next-line no-await-in-loop
+    await page.mouse.move(130 + 4 * i, 517)
+    // oxlint-disable-next-line no-await-in-loop
+    await run(page, 16)
+  }
+  await page.mouse.up()
+  await run(page, 1200)
+  const dragged = await take(page)
+  expect(Number(await page.locator('#r0 input').inputValue())).toBeGreaterThan(65)
+  const body = [
+    table('at rest', rest),
+    table('hover and press of one glass', moving),
+    table('drag of one slider', dragged),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and two sliders\n${body}\n`)
+  await info.attach('twelve glasses and two sliders', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'uniform calls', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes') + sum(moving, 'control passes'))
+  // A drag draws each slider once a frame at most (the other one for the cursor light), and its
+  // track is uploaded only when its fill moved.
+  expect(Math.max(...dragged.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(2)
+  expect(sum(dragged, 'texImage2D')).toBeLessThanOrEqual(sum(dragged, 'control passes'))
 })
