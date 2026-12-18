@@ -20,23 +20,28 @@ const n = Number(params.get('n') ?? 1)
 
 createRoot(document.getElementById('root')!).render(
   Array.from({ length: n }, (_, i) => (
-  <div
-    key={i}
-    style={{ position: 'absolute', left: 40 + 80 * unit + (i % 3) * 400, top: 40 + 80 * unit - areaH / 2 + Math.floor(i / 3) * 140, width: w }}
-    data-slider-host=""
-  >
-    <RangeSlider
-      {...(labelled ? {} : { label: '', showValue: false })}
-      theme={theme}
-      size={size}
-      {...num('value')}
-      {...num('min')}
-      {...num('max')}
-      {...num('step')}
-      {...(params.get('frost') === null ? {} : { restFrost: Number(params.get('frost')) })}
-      {...(params.get('scale') === null ? {} : { lensScale: Number(params.get('scale')) })}
-      {...(params.get('color') ? { color: params.get('color')! } : {})}
-    />
-  </div>
+    <div
+      key={i}
+      style={{
+        position: 'absolute',
+        left: 40 + 80 * unit + (i % 3) * 400,
+        top: 40 + 80 * unit - areaH / 2 + Math.floor(i / 3) * 140,
+        width: w,
+      }}
+      data-slider-host=""
+    >
+      <RangeSlider
+        {...(labelled ? {} : { label: '', showValue: false })}
+        theme={theme}
+        size={size}
+        {...num('value')}
+        {...num('min')}
+        {...num('max')}
+        {...num('step')}
+        {...(params.get('frost') === null ? {} : { restFrost: Number(params.get('frost')) })}
+        {...(params.get('scale') === null ? {} : { lensScale: Number(params.get('scale')) })}
+        {...(params.get('color') ? { color: params.get('color')! } : {})}
+      />
+    </div>
   )),
 )
