@@ -29,7 +29,7 @@ type Picture = Awaited<ReturnType<ReturnType<Pp['createPagePicture']>['take']>>
 type PictureWindow = Window & { lg: Lg; pp: Pp; pictures?: ReturnType<Pp['createPagePicture']>; picture?: Picture }
 
 /** Loads the test page; `snapshot` takes html-in-canvas away, so that every engine paints with dom-snapshot. */
-async function load(page: Page, snapshot = false): Promise<void> {
+async function load(page: Page, snapshot = false, body = BODY): Promise<void> {
   if (snapshot) {
     await page.addInitScript(() => {
       Reflect.deleteProperty(CanvasRenderingContext2D.prototype, 'drawElementImage')
@@ -44,7 +44,7 @@ async function load(page: Page, snapshot = false): Promise<void> {
   await page.route(`${ORIGIN}/`, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><html><head><link rel="stylesheet" href="/glass.css"></head>${BODY}</html>`,
+      body: `<!doctype html><html><head><link rel="stylesheet" href="/glass.css"></head>${body}</html>`,
     }),
   )
   await page.goto(`${ORIGIN}/`)
@@ -311,4 +311,99 @@ test.describe('dom-snapshot, takes at once', () => {
     })
     expect(near(await at(page, 100, 100), BLUE)).toBe(true)
   })
+})
+
+// An inline box that wraps over several lines is painted line by line (upstream eb6f25e): one long box cut
+// where the lines break, or a whole box per line with box-decoration-break: clone. Text is transparent, so
+// only the fill and the border are in the picture.
+const WRAP = {
+  ltr: { before: 'aaa bbb ccc ', inside: 'one two three four five six seven eight nine ten', after: ' x' },
+  rtl: {
+    before: 'שלום עולם ',
+    inside: 'שלום עולם שלום עולם שלום עולם שלום עולם שלום עולם שלום עולם שלום',
+    after: ' ש',
+  },
+}
+
+function wrapBody(dir: 'ltr' | 'rtl', clone: boolean): string {
+  const { before, inside, after } = WRAP[dir]
+  const decoration = clone ? 'clone' : 'slice'
+  return `<body style="margin:0;background:#fff">
+  <p id="column" dir="${dir}" style="position:absolute;left:50px;top:50px;width:220px;margin:0;font:16px/40px monospace;color:transparent">
+    ${before}<span id="mark" style="background:#0f0;border:3px solid #00f;border-radius:8px;padding:0 4px;box-decoration-break:${decoration};-webkit-box-decoration-break:${decoration}">${inside}</span>${after}
+  </p>
+  <script type="module">
+    import * as pp from '/page-picture.mjs'
+    Object.assign(window, { pp })
+    document.body.dataset.ready = ''
+  </script>
+</body>`
+}
+
+type Line = { left: number; top: number; right: number; bottom: number }
+type Probe = { what: string; x: number; y: number; color: number[] }
+
+const midY = (line: Line): number => Math.round((line.top + line.bottom) / 2)
+// A point just inside each side of a line's box.
+const edgeLeft = (line: Line): number => Math.round(line.left) + 1
+const edgeRight = (line: Line): number => Math.round(line.right) - 2
+
+test.describe('dom-snapshot, an inline box that wraps', () => {
+  for (const { name, dir, clone } of [
+    { name: 'one long box cut where the lines break', dir: 'ltr', clone: false },
+    { name: 'a whole box on each line with box-decoration-break: clone', dir: 'ltr', clone: true },
+    { name: 'one long box, right to left', dir: 'rtl', clone: false },
+    { name: 'a whole box on each line, right to left', dir: 'rtl', clone: true },
+  ] as const) {
+    test(name, async ({ page }) => {
+      await load(page, true, wrapBody(dir, clone))
+      await take(page)
+      const { lines, column } = await page.evaluate(() => {
+        const mark = document.querySelector('#mark')
+        const host = document.querySelector('#column')
+        if (mark === null || host === null) throw new Error('missing')
+        const { left, top, right, bottom } = host.getBoundingClientRect()
+        return {
+          lines: [...mark.getClientRects()].map((line) => ({
+            left: line.left,
+            top: line.top,
+            right: line.right,
+            bottom: line.bottom,
+          })),
+          column: { left, top, right, bottom },
+        }
+      })
+      expect(lines.length).toBeGreaterThanOrEqual(3)
+      const rtl = dir === 'rtl'
+      const first = lines.at(0)
+      const last = lines.at(-1)
+      if (first === undefined || last === undefined) throw new Error('no lines')
+      // What stands before the box on its first line and after it on its last is not in the box.
+      const probes: Probe[] = [
+        { what: 'before the box', x: rtl ? column.right - 5 : column.left + 5, y: midY(first), color: WHITE },
+        { what: 'after the box', x: rtl ? last.left - 6 : last.right + 6, y: midY(last), color: WHITE },
+      ]
+      for (const [i, line] of lines.entries()) {
+        const mid = Math.round((line.left + line.right) / 2)
+        // Every line has its own fill, top border and bottom border.
+        probes.push(
+          { what: 'fill of line ' + i, x: mid, y: midY(line), color: GREEN },
+          { what: 'top border of line ' + i, x: mid, y: Math.round(line.top) + 1, color: BLUE },
+          { what: 'bottom border of line ' + i, x: mid, y: Math.round(line.bottom) - 2, color: BLUE },
+        )
+        // The ends of the box are closed; where a line breaks it is open, unless each line is a whole box.
+        const start = rtl ? edgeRight(line) : edgeLeft(line)
+        const end = rtl ? edgeLeft(line) : edgeRight(line)
+        probes.push(
+          { what: 'start of line ' + i, x: start, y: midY(line), color: i === 0 || clone ? BLUE : GREEN },
+          { what: 'end of line ' + i, x: end, y: midY(line), color: i === lines.length - 1 || clone ? BLUE : GREEN },
+        )
+      }
+      const seen = await Promise.all(probes.map(({ x, y }) => at(page, x, y)))
+      for (const [i, probe] of probes.entries()) {
+        const message = `${probe.what} (${probe.x}, ${probe.y}): ${String(seen[i])}`
+        expect(near(seen[i] ?? [], probe.color), message).toBe(true)
+      }
+    })
+  }
 })
