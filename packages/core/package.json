@@ -30,7 +30,9 @@
   "sideEffects": [
     "*.css",
     "./src/index.ts",
-    "./dist/index.mjs"
+    "./dist/index.mjs",
+    "./src/page-effects/index.ts",
+    "./dist/page-effects/index.mjs"
   ],
   "types": "./dist/index.d.mts",
   "exports": {
