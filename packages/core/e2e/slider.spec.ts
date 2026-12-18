@@ -478,9 +478,11 @@ test('a min, max or step set after the slider was made moves its fill and its th
   const slider = p.locator('#slider')
   const input = p.locator('#slider input')
   await expect(slider).toHaveCSS('--glass-slider-fill', '0.5')
-  // The browser clamps the value to the new max; the slider hears the attribute, not an event.
+  // The browser clamps the value to the new max (and WebKit takes it back from the value attribute
+  // unless the value was set: so it is set); the slider hears the attribute, not an event.
   await input.evaluate((e: HTMLInputElement) => {
     e.max = '25'
+    e.value = '25'
   })
   await expect(input).toHaveValue('25')
   await expect(slider).toHaveCSS('--glass-slider-fill', '1')
