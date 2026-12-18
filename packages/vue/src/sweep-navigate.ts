@@ -4,7 +4,8 @@ import { nextTick } from 'vue'
 /** A router that navigates by a location: vue-router's, and so Nuxt's. */
 export type SweepRouter<To> = {
   push: (to: To) => unknown
-  /** vue-router's (and Nuxt's) `currentRoute`: when given, a navigation that is deferred checks that the route is still the one it was asked for on. */
+  /** vue-router's (and Nuxt's) `currentRoute`: when given, a navigation that is deferred checks that the route is still the one it was asked for on.
+   * Without it, as with a bare `{ push }` wrapper (such as one around Nuxt's `navigateTo`), a deferred navigation is made even when the route has changed since. */
   currentRoute?: { readonly value: unknown }
 }
 

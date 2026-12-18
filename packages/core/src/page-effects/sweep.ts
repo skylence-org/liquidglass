@@ -64,7 +64,8 @@ export type SweepOptions = {
   /**
    * Turns the page. It runs once, inside the view transition, so what it returns is waited for (200 ms at most). A sweep
    * that is ended before it has turned the page (`endSweep`, a hidden page) calls it once `work` has settled, outside a
-   * transition; never when `work` rejects, nor while it is pending, nor when a later sweep has started by then.
+   * transition; never when `work` rejects, nor while it is pending. A deferred `change` is dropped when a newer sweep has
+   * started before it ran, even if `work` had already settled (as when `endSweep()` and `sweepPage()` run in one task).
    */
   change: () => unknown
 }
