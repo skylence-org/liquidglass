@@ -22,6 +22,9 @@ export function press(
   const down = (event: PointerEvent): void => {
     // (:disabled, not .disabled: an input in a disabled fieldset is disabled too.)
     if (input.matches(':disabled') || event.button !== 0) return
+    // As the switch does: the pointer's own mousedown would take the focus away again where a press
+    // gives a checkbox none (Safari on macOS). The click that follows is still the input's own.
+    event.preventDefault()
     input.focus({ preventScroll: true, focusVisible: false })
     state.pressed = true
     wake()

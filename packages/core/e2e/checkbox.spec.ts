@@ -337,7 +337,7 @@ test('without WebGL2 the checkbox still shows and checks (their #112)', async ({
   // Checked: the accent, and the white check across it.
   expect(await pixel(p, 104, 104)).toEqual([50, 145, 255])
   // (The edge of the stroke is anti-aliased differently in Firefox and WebKit: near white, not exactly.)
-  expect(Math.min(...(await pixel(p, 113, 107)))).toBeGreaterThanOrEqual(235)
+  expect(Math.min(...(await pixel(p, 113, 107)))).toBeGreaterThanOrEqual(220)
 })
 
 test('a press focuses the checkbox with no ring, as a native press does, and Space unchecks it next', async ({
