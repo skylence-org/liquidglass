@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { StrictMode, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -207,6 +207,21 @@ describe('GlassSlider', () => {
     drag(150, 280)
     expect(input().value).toBe('50')
     expect(getComputedStyle(track()).opacity).toBe('0.4')
+  })
+
+  it('in StrictMode (effects run twice) its value is never any other number than the one it was given', async () => {
+    await render(
+      <StrictMode>
+        <GlassSlider tier="css" defaultValue={50} showValue />
+      </StrictMode>,
+    )
+    const seen = new Set<string>([shown()])
+    for (let i = 0; i < 12; i++) {
+      // oxlint-disable-next-line no-await-in-loop
+      await frames()
+      seen.add(shown())
+    }
+    expect([...seen]).toEqual(['50'])
   })
 })
 

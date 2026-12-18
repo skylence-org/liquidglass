@@ -25,8 +25,18 @@ import { buildColumns, REEL, rest, sideBlur, start, step, type Column, type Toke
 export type GlassCounter = {
   /** Shows `text`, the number `value` written out: its digits roll there, the way the value went. */
   set(text: string, value: number): void
-  /** Stops the drums and leaves the text as it stands. */
+  /** Stops the drums and puts the element back as it was found: its first text, and no `data-glass-counter`. */
   destroy(): void
+}
+
+/** Marks the element a counter, and returns what puts it back as it was found (its text too: a second counter on it reads that as its first number). */
+function mark(element: HTMLElement, text: string | null): () => void {
+  const was = Object.hasOwn(element.dataset, 'glassCounter')
+  element.dataset['glassCounter'] = ''
+  return () => {
+    element.textContent = text
+    if (!was) delete element.dataset['glassCounter']
+  }
 }
 
 /**
@@ -35,8 +45,8 @@ export type GlassCounter = {
  */
 export function createCounter(element: HTMLElement): GlassCounter {
   const win = element.ownerDocument.defaultView
-  element.dataset['glassCounter'] = ''
   const text = element.textContent
+  const restore = mark(element, text)
   const s = { text, value: Number(text), cols: null as Column[] | null, raf: 0 }
   const set = (next: string, value: number): void => {
     // The same text again (a value that rounds to it): the drums are left as they are.
@@ -78,6 +88,7 @@ export function createCounter(element: HTMLElement): GlassCounter {
     set,
     destroy: () => {
       win?.cancelAnimationFrame(s.raf)
+      restore()
     },
   }
 }
