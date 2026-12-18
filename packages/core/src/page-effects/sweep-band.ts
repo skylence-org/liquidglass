@@ -211,6 +211,10 @@ export class BandTurn {
   #clips: Animation[] = []
   #stop: (() => void) | null = null
   #ended = false
+  /** `change` has been called (inside the transition, or by `end`), and must not be again. */
+  #called = false
+  /** The work failed: the page is let go as it is, and nothing turns it. */
+  #failed = false
 
   constructor(args: TurnArgs, band: Band) {
     this.#a = args
@@ -307,6 +311,7 @@ export class BandTurn {
         },
         // The work failed: the page is let go and nothing turns.
         () => {
+          this.#failed = true
           this.end()
         },
       )
@@ -316,6 +321,8 @@ export class BandTurn {
   readonly end = (): void => {
     if (this.#ended) return
     this.#ended = true
+    // A turn that ends before it has turned the page turns it all the same (the caller was told it would), outside a transition.
+    if (!this.#called && !this.#failed) this.#apply().catch(ignore)
     this.#stop?.()
     for (const off of this.#offs) off()
     this.#lean?.end()
@@ -329,6 +336,12 @@ export class BandTurn {
 
   readonly #hidden = (): void => {
     if (document.hidden) this.end()
+  }
+
+  /** Turns the page, once. */
+  #apply(): Promise<unknown> {
+    this.#called = true
+    return Promise.resolve().then(this.#a.change)
   }
 
   #listen(target: EventTarget, type: string, handler: (event: Event) => void): () => void {
@@ -465,9 +478,9 @@ export class BandTurn {
     if (this.#over !== null) this.#a.keep?.setAttribute(KEPT, '')
     let changed: Promise<unknown> = Promise.resolve()
     let late = false
-    const { change } = this.#a
     const vt = document.startViewTransition(async () => {
-      changed = Promise.resolve().then(change)
+      // (A turn that was ended before this ran has turned the page already.)
+      if (!this.#called) changed = this.#apply()
       late = !(await Promise.race([
         changed.then(
           () => true,

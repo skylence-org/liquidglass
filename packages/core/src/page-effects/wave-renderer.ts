@@ -4,7 +4,7 @@
 // github.com/Jakubantalik/Libraries.dev, packages/distortion-waves/src/renderer.ts, as of 10 December 2026 (2ac798e: the look for a light surface). Changed: the formatting, one option of ours, `release` (uRelease in the shader, marked there), and three squares that go through abs() first (pow() of a negative base is undefined in GLSL; the value is the same).
 // It is driven by sweep.ts (a page that turns behind the wave).
 // COPY THIS FILE VERBATIM, this notice included.
-// Taken whole into liquidglass (packages/core/src/page-effects), with this notice; see NOTICE. Formatted by vp fmt; the dashes in its comments are hyphens now. Nothing else changed.
+// Taken whole into liquidglass (packages/core/src/page-effects), with this notice; see NOTICE. Formatted by vp fmt; the dashes in its comments are hyphens now; three type-only edits for our strict compiler (bracket access to the image source's size, a string cast, a tuple cast); the import path.
 //
 // MIT License. Copyright (c) 2026 Jakub Antalik.
 // Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

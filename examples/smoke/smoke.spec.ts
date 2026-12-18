@@ -173,6 +173,8 @@ test('a route changes behind a wave: a client-side navigation with the new page 
     Reflect.set(window, 'stayed', true)
   })
   await page.getByRole('button', { name: 'Sweep to Card' }).click()
+  // The wave is on the page while the route changes behind it (a navigation that only fell back would show none).
+  await expect(page.locator(WAVE)).toHaveCount(1, { timeout: 15_000 })
   await expect(page).toHaveURL('/card', { timeout: 20_000 })
   await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
   await expect(page.locator(ROOT)).not.toHaveAttribute('data-sweep', /.*/u)

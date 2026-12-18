@@ -7,6 +7,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { frames } from './test-helpers.ts'
 import { useSweepNavigate } from './use-sweep-navigate.ts'
 
+/** A promise that stays pending until `release` is called. */
+const held = (): { promise: Promise<void>; release: () => void } => {
+  let settle: (() => void) | undefined
+  const promise = new Promise<void>((resolve) => {
+    settle = resolve
+  })
+  return {
+    promise,
+    release: () => {
+      settle?.()
+    },
+  }
+}
+
 const wait = (ms: number): Promise<void> =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms)
@@ -124,6 +138,29 @@ describe('useSweepNavigate', () => {
     await expect.poll(() => settledAt, { timeout: 2000 }).toBeGreaterThan(0)
     // At once: not after the 200 ms a sweep gives a route to commit.
     expect(settledAt - navigatedAt).toBeLessThan(100)
+  })
+
+  it('navigates when the sweep ends before it has turned the page', async () => {
+    const { promise: ready, release } = held()
+    expect(await go('/next', { ready })).toBe(true)
+    expect(navigated).toEqual([])
+    // A page that hides, or endSweep: the page was asked to turn, and does.
+    endSweep()
+    await expect.poll(() => navigated, { timeout: 5000 }).toEqual(['/next'])
+    release()
+    await wait(300)
+    expect(navigated).toEqual(['/next'])
+  })
+
+  it('does not navigate when the component has gone before the page was to turn, and does not hold the sweep', async () => {
+    const { promise: ready, release } = held()
+    expect(await go('/next', { ready, tune: { run: 400, gather: 300, release: 300 } })).toBe(true)
+    // The user took another link: the component is gone before the wave has started.
+    root?.unmount()
+    release()
+    await expect.poll(() => settledAt, { timeout: 15_000 }).toBeGreaterThan(0)
+    expect(navigated).toEqual([])
+    await expect.poll(() => document.documentElement.dataset['sweep'], { timeout: 30_000 }).toBeUndefined()
   })
 
   it('navigates at once where no sweep can play', async () => {

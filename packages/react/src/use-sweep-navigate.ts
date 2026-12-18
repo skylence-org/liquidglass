@@ -7,6 +7,29 @@ export type SweepNavigateOptions = Partial<Omit<SweepOptions, 'work' | 'change'>
   ready?: Promise<unknown>
 }
 
+/** The resolver of the navigation the route's commit waits for, where the page is, and whether the component that asked is still there. */
+function useCommit(pathname: string) {
+  const here = useRef(pathname)
+  const pending = useRef<(() => void) | null>(null)
+  const mounted = useRef(true)
+  // The route may take the component that asked away with it: the new route is committed all the same.
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      pending.current?.()
+      pending.current = null
+    }
+  }, [])
+  useLayoutEffect(() => {
+    here.current = pathname
+    // The new route is committed: the transition may take its picture.
+    pending.current?.()
+    pending.current = null
+  }, [pathname])
+  return { here, pending, mounted }
+}
+
 /**
  * A navigation behind a sweep, for an App Router app: a view transition captures the new page when the
  * callback that changes it has settled, so the callback must not settle before the new route is on the
@@ -22,31 +45,21 @@ export function useSweepNavigate(
   navigate: (href: string) => unknown,
   pathname: string,
 ): (href: string, control: Element, options?: SweepNavigateOptions) => Promise<boolean> {
-  const here = useRef(pathname)
-  const pending = useRef<(() => void) | null>(null)
+  const { here, pending, mounted } = useCommit(pathname)
   const last = useRef(navigate)
   useEffect(() => {
     last.current = navigate
   }, [navigate])
-  // The route may take the component that asked away with it: the new route is committed all the same.
-  useLayoutEffect(
-    () => () => {
-      pending.current?.()
-      pending.current = null
-    },
-    [],
-  )
-  useLayoutEffect(() => {
-    here.current = pathname
-    // The new route is committed: the transition may take its picture.
-    pending.current?.()
-    pending.current = null
-  }, [pathname])
   return useCallback(async (href, control, options = {}) => {
     const { ready, ...own } = options
     const target = new URL(href, location.href).pathname
     const arrive = (): Promise<void> =>
       new Promise<void>((resolve) => {
+        // The component has gone (the user took another link): its navigation does not override theirs.
+        if (!mounted.current) {
+          resolve()
+          return
+        }
         pending.current = resolve
         last.current(href)
         // A navigation to where the page is already gives no commit to wait for.

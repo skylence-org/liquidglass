@@ -152,6 +152,10 @@ export class WaveTurn {
   /** Both pages are in the wave: the old one ahead of the front, the new one behind it. Not so: the wave bends the page that is there. */
   #two = false
   #ended = false
+  /** `change` has been called (inside the transition, or by `end`), and must not be again. */
+  #called = false
+  /** The work failed: the page is let go as it is, and nothing turns it. */
+  #failed = false
   #stop: (() => void) | null = null
 
   constructor(args: TurnArgs, wave: Wave) {
@@ -237,6 +241,7 @@ export class WaveTurn {
         () => this.#turn(),
         // The work failed: nothing turns.
         () => {
+          this.#failed = true
           this.end()
         },
       )
@@ -246,6 +251,8 @@ export class WaveTurn {
   readonly end = (): void => {
     if (this.#ended) return
     this.#ended = true
+    // A turn that ends before it has turned the page turns it all the same (the caller was told it would), outside a transition.
+    if (!this.#called && !this.#failed) this.#apply().catch(ignore)
     this.#stop?.()
     for (const off of this.#offs) off()
     this.#transition?.skipTransition()
@@ -259,6 +266,12 @@ export class WaveTurn {
 
   readonly #hidden = (): void => {
     if (document.hidden) this.end()
+  }
+
+  /** Turns the page, once. */
+  #apply(): Promise<unknown> {
+    this.#called = true
+    return Promise.resolve().then(this.#a.change)
   }
 
   #listen(target: EventTarget, type: string, handler: (event: Event) => void): () => void {
@@ -403,12 +416,15 @@ export class WaveTurn {
   async #turn(): Promise<void> {
     if (this.#ended) return
     this.#phase = 'turn'
-    const { keep, change } = this.#a
+    const { keep } = this.#a
     const old = await this.#take()
     if (this.#ended) return
-    if (old === null || !(await this.#paint(0, old))) {
+    const painted = old !== null && (await this.#paint(0, old))
+    // (Ended while the picture was being made: the page has turned, and nothing is left to start.)
+    if (this.#ended) return
+    if (!painted) {
       // No picture of the page to bend: the page turns as it is, with no wave.
-      await Promise.race([Promise.resolve().then(change).catch(ignore), wait(PATIENCE)])
+      await Promise.race([this.#apply().catch(ignore), wait(PATIENCE)])
       this.end()
       return
     }
@@ -422,7 +438,8 @@ export class WaveTurn {
     let changed: Promise<unknown> = Promise.resolve()
     let late = false
     const vt = document.startViewTransition(async () => {
-      changed = Promise.resolve().then(change)
+      // (A turn that was ended before this ran has turned the page already.)
+      if (!this.#called) changed = this.#apply()
       late = !(await Promise.race([
         changed.then(
           () => true,
@@ -456,6 +473,7 @@ export class WaveTurn {
     const fresh = await this.#take()
     if (this.#ended) return
     this.#two = fresh !== null && (await this.#paint(1, fresh))
+    if (this.#ended) return
     if (this.#two) this.#bind(1, 'revealed')
     // What the ring came out from under goes once the ring has left it behind (the picture of it, that is: a new page that still has it shows it as it is).
     if (this.#over !== null) {

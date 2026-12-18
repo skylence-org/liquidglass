@@ -4,6 +4,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { sweepNavigate } from '../src/index.ts'
 import { frames } from './support.ts'
 
+/** A promise that stays pending until `release` is called. */
+const held = (): { promise: Promise<void>; release: () => void } => {
+  let settle: (() => void) | undefined
+  const promise = new Promise<void>((resolve) => {
+    settle = resolve
+  })
+  return {
+    promise,
+    release: () => {
+      settle?.()
+    },
+  }
+}
+
 const wait = (ms: number): Promise<void> =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms)
@@ -80,6 +94,18 @@ describe('sweepNavigate', () => {
     await expect.poll(() => settledAt, { timeout: 15_000 }).toBeGreaterThan(0)
     expect(events).toEqual(['armed', 'push /next', 'routed', 'committed'])
     await expect.poll(() => document.documentElement.dataset['sweep'], { timeout: 30_000 }).toBeUndefined()
+  })
+
+  it('pushes when the sweep ends before it has turned the page', async () => {
+    const { promise: ready, release } = held()
+    expect(await sweepNavigate(router, '/next', control(), { ready })).toBe(true)
+    expect(events).toEqual([])
+    // A page that hides, or endSweep: the page was asked to turn, and does.
+    endSweep()
+    await expect.poll(() => events, { timeout: 5000 }).toEqual(['push /next', 'routed'])
+    release()
+    await wait(300)
+    expect(events.filter((event) => event.startsWith('push'))).toEqual(['push /next'])
   })
 
   it('pushes at once where no sweep can play', async () => {

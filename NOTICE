@@ -44,8 +44,11 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   view-transition handling, and the theme turn of its site (src/site/theme.ts, after glimm's "Toggle the
   theme" demo, glimm.dev, Noman Ijaz, MIT).
 - packages/core/src/page-effects/wave-model.ts and wave-renderer.ts: its glass-wave-model.ts and
-  glass-wave-renderer.ts, taken whole: Distortion Waves by Jakub Antalik (MIT), which it ports. Two
-  return types added for the declaration build, the dashes of its comments written as hyphens, nothing else.
+  glass-wave-renderer.ts, taken whole: Distortion Waves by Jakub Antalik (MIT), which it ports. Changed:
+  the formatting (vp fmt), the dashes of its comments written as hyphens, two return types added to the
+  model for the declaration build, and three type-only edits in the renderer for our strict compiler
+  (bracket access to the image source's size, a string cast, a tuple cast). Both files are excluded from
+  the repository's lint (vite.config.ts), as copied files are.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

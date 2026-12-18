@@ -15,6 +15,7 @@ type SweepWindow = EffectsWindow & {
   changes: boolean[]
   release?: () => void
   fail?: (reason: unknown) => void
+  bitmaps: number
 }
 
 type Sweep = {
@@ -170,6 +171,18 @@ const redraw = async (page: Page): Promise<void> => {
   await redrawOnce(page)
 }
 const red = async (page: Page): Promise<boolean> => ((await pixel(page, 100, 300))[0] ?? 0) > 200
+/** The tab goes to the background: `document.hidden` is true and the page says so. */
+const hide = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+const show = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden')
+  })
+const waves = (page: Page): Promise<number> =>
+  page.evaluate(() => document.querySelectorAll('canvas[data-sweep-wave]').length)
 
 test.describe('a wave', () => {
   test.setTimeout(90_000)
@@ -317,22 +330,103 @@ test.describe('a wave', () => {
     })
     expect(await alive(page, 0)).toBe(0)
     expect(await layers(page)).toBe(0)
-    // The page can be turned again; and a page that goes away ends the sweep.
+    // The page turned once, whichever of the two (inside the transition or, if it had not started, outside it).
+    expect(await changes(page)).toHaveLength(1)
+    // The page can be turned again; and a page that goes away ends the sweep, and still turns.
     expect(await sweep(page)).toBe(true)
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
+    await hide(page)
     await page.waitForFunction(() => document.querySelectorAll('canvas[data-sweep-band]').length === 0, undefined, {
       timeout: 5000,
     })
     expect(await alive(page, 0)).toBe(0)
-    await page.evaluate(() => {
-      Reflect.deleteProperty(document, 'hidden')
-    })
+    // Hidden before the wave turned: no canvas, no turn left over, and the page changed once, outside a transition.
+    expect(await waves(page)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)).toBe(false)
+    expect((await changes(page)).slice(1)).toEqual([false])
+    expect(await red(page)).toBe(true)
+    await show(page)
     await frames(page, 2)
     expect(await sweep(page)).toBe(true)
     await played(page)
+    expect(await changes(page)).toHaveLength(3)
+  })
+
+  test('a hidden page before the wave turns still turns the page, once, outside the transition', async ({ page }) => {
+    await mount(page)
+    expect(await sweep(page, { work: 'held' })).toBe(true)
+    await hide(page)
+    await expect.poll(() => changes(page)).toEqual([false])
+    expect(await red(page)).toBe(true)
+    expect(await waves(page)).toBe(0)
+    expect(await alive(page, 0)).toBe(0)
+    // The work settling afterwards turns nothing a second time, and the next sweep plays.
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await show(page)
+    await frames(page, 4)
+    expect(await changes(page)).toEqual([false])
+    expect(await sweep(page)).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([false, true])
+  })
+
+  test('endSweep before the wave turns still turns the page, once; a work that failed does not', async ({ page }) => {
+    await mount(page)
+    expect(await sweep(page, { work: 'held' })).toBe(true)
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await expect.poll(() => changes(page)).toEqual([false])
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await frames(page, 4)
+    expect(await changes(page)).toEqual([false])
+    expect(await waves(page)).toBe(0)
+    // The work failed: the page was let go as it is.
+    expect(await sweep(page, { work: 'fails' })).toBe(true)
+    await frames(page, 4)
+    expect(await changes(page)).toEqual([false])
+  })
+
+  test('a wave ended while the old picture is made into a bitmap leaves no canvas and no turn behind (WebKit)', async ({
+    page,
+    browserName,
+  }) => {
+    // Only WebKit's page picture is an ImageData (read back slowly), which `createImageBitmap` turns into a picture.
+    test.skip(browserName !== 'webkit', 'the picture is never made into a bitmap here')
+    await page.addInitScript(() => {
+      const w = window as unknown as SweepWindow
+      w.bitmaps = 0
+      const make = window.createImageBitmap.bind(window)
+      // (Slowed down, so that the sweep can be ended while it waits for it.)
+      window.createImageBitmap = (...args: unknown[]) => {
+        w.bitmaps++
+        return new Promise<ImageBitmap>((resolve) => {
+          setTimeout(() => {
+            resolve(make(...(args as [ImageBitmapSource])))
+          }, 400)
+        })
+      }
+    })
+    await mount(page, true)
+    expect(await sweep(page)).toBe(true)
+    await page.waitForFunction(() => (window as unknown as SweepWindow).bitmaps > 0, undefined, { timeout: 15_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await page.waitForTimeout(2500)
+    expect(await waves(page)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)).toBe(false)
+    expect(await layers(page)).toBe(0)
+    expect(await alive(page, 0)).toBe(0)
+    // The page turned once (outside a transition: the sweep had not begun one), and another sweep plays.
+    expect(await changes(page)).toEqual([false])
+    expect(await page.evaluate(() => (window as unknown as EffectsWindow).fx.canSweep())).toBe(true)
+    expect(await sweep(page)).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([false, true])
   })
 })
 
@@ -440,6 +534,46 @@ test.describe('where the wave cannot play', () => {
     const set = await changes(page)
     expect(set).toHaveLength(3)
     expect(set.filter(Boolean)).toHaveLength(2)
+  })
+
+  test('a theme turn sets the theme when the page hides before the band has turned it', async ({ page }) => {
+    await mount(page)
+    expect(
+      await page.evaluate(() => {
+        const w = window as unknown as SweepWindow
+        const control = document.querySelector<HTMLElement>('#glass')
+        if (control === null) throw new Error('missing control')
+        return w.fx.turnTheme('dark', control, (theme) => {
+          w.changes.push(w.vt.inside)
+          document.documentElement.dataset['theme'] = theme
+        })
+      }),
+    ).toBe(true)
+    await page.waitForTimeout(200)
+    await hide(page)
+    // Set once (outside a transition: none was started), though the band never turned the page.
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset['theme'] ?? null)).toBe('dark')
+    await frames(page, 4)
+    expect(await changes(page)).toEqual([false])
+    expect(await layers(page)).toBe(0)
+  })
+
+  test('a band ended while its work runs lets the lean go, and the page turns once', async ({ page }) => {
+    await mount(page)
+    expect(await sweep(page, { work: 'held', tune: { look: 'band', gather: 300, run: 600, release: 300 } })).toBe(true)
+    await page.waitForSelector('canvas[data-page-lean]', { state: 'attached', timeout: 15_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await frames(page, 4)
+    expect(await page.locator('canvas[data-page-lean], canvas[data-sweep-band]').count()).toBe(0)
+    expect(await changes(page)).toEqual([false])
+    // The work settling afterwards turns nothing a second time.
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await frames(page, 4)
+    expect(await changes(page)).toEqual([false])
   })
 
   test('nothing plays without view transitions, and `change` is not called', async ({ page }) => {

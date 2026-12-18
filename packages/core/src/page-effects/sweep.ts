@@ -55,9 +55,17 @@ export type SweepOptions = {
   colors?: readonly string[] | null | undefined
   /** Numbers of `SWEEP` for this turn alone. `from` and `colors` above win over it. */
   tune?: Partial<SweepNumbers> | undefined
-  /** What the page waits on, as it is: the wave leaves when it settles. If it rejects, nothing turns and `change` is not called. */
+  /**
+   * What the page waits on, as it is: the wave leaves when it settles. If it rejects, nothing turns and `change` is not called.
+   * It is not bounded: a work that never settles keeps the sweep (and a band's leaned page and its canvas) on the screen, and
+   * every later sweep refused, until `endSweep` or a hidden page.
+   */
   work: Promise<unknown>
-  /** Turns the page. It runs inside the view transition, so what it returns is waited for (200 ms at most). */
+  /**
+   * Turns the page. It runs once, inside the view transition, so what it returns is waited for (200 ms at most). A sweep
+   * that is ended before it has turned the page (`endSweep`, a hidden page) calls it once, outside a transition, unless
+   * `work` failed.
+   */
   change: () => unknown
 }
 
