@@ -333,20 +333,43 @@ test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
   })
   await frames(page, 6)
   const clip = { x: 640, y: 440, width: 120, height: 120 }
-  // The mouse lights the glass: it is drawn on the frames of the lean, between its passes.
+  const unlit = await page.screenshot({ clip })
+  // The mouse lights the glass: it is drawn on the frames of the lean, between its passes. The light
+  // eases in and out, and Firefox now and then fires a pointerleave on the page by itself, which
+  // takes the light out until the next move. So the glass is read once two screenshots 250 ms apart
+  // are alike, and the mouse moves again when what it read is dark.
   const lit = async (): Promise<Buffer> => {
-    await page.mouse.move(600, 420)
-    await page.waitForTimeout(700)
-    await page.mouse.move(610, 430)
-    await page.waitForTimeout(700)
-    return page.screenshot({ clip })
+    let shot = unlit
+    for (let attempt = 0; attempt < 4; attempt++) {
+      // oxlint-disable-next-line no-await-in-loop
+      await page.mouse.move(600, 420)
+      // oxlint-disable-next-line no-await-in-loop
+      await page.waitForTimeout(300)
+      // oxlint-disable-next-line no-await-in-loop
+      await page.mouse.move(610, 430)
+      // oxlint-disable-next-line no-await-in-loop
+      let last = await page.screenshot({ clip })
+      for (let i = 0; i < 20; i++) {
+        // oxlint-disable-next-line no-await-in-loop
+        await page.waitForTimeout(250)
+        // oxlint-disable-next-line no-await-in-loop
+        shot = await page.screenshot({ clip })
+        if (shot.equals(last)) break
+        last = shot
+      }
+      // oxlint-disable-next-line no-await-in-loop
+      if ((await channelsOver(page, unlit, shot, 0)) > 1000) break
+    }
+    return shot
   }
   const before = await lit()
+  // The light is on the glass at all: without it the two readings below are alike by default.
+  expect(await channelsOver(page, unlit, before, 0)).toBeGreaterThan(1000)
   await page.mouse.move(300, 100)
   await page.waitForTimeout(300)
   expect(await start(page, 2)).toBe(true)
   const after = await lit()
-  expect(await channelsOver(page, before, after, 8)).toBe(0)
+  expect(await channelsOver(page, before, after, 4)).toBe(0)
 })
 
 test('a lean taken over by another leaves no frame of the page between, and keeps how far in the page is', async ({
