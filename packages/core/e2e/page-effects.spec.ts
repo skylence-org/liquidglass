@@ -667,6 +667,31 @@ test('a lean ended before its picture is in leaves the lean before as it was', a
 for (const lean of [true, false]) {
   for (let attempt = 0; attempt < 10; attempt++) {
     test('diag lit glass lean=' + lean + ' #' + attempt, async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { rafCount: number; boundary: string[] }
+        w.rafCount = 0
+        w.boundary = []
+        const raf = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = (cb) =>
+          raf((t) => {
+            w.rafCount++
+            cb(t)
+          })
+        for (const type of ['pointerleave', 'pointerenter', 'pointerout', 'blur', 'focusout'])
+          window.addEventListener(
+            type,
+            (e) => {
+              if (
+                (type === 'pointerleave' || type === 'pointerenter') &&
+                e.target !== document.documentElement &&
+                e.target !== document
+              )
+                return
+              w.boundary.push(type + '@' + Math.round(performance.now()) + ':' + (e.target as Element).nodeName)
+            },
+            true,
+          )
+      })
       await mountEffects(page)
       await page.evaluate(() => {
         const w = window as unknown as EffectsWindow
@@ -679,15 +704,16 @@ for (const lean of [true, false]) {
       const clip = { x: 640, y: 440, width: 120, height: 120 }
       const none = await page.screenshot({ clip })
       const t0 = Date.now()
+      const raf = (): Promise<number> => page.evaluate(() => (window as unknown as { rafCount: number }).rafCount)
       const lit = async (): Promise<[Buffer, number[]]> => {
         const at: number[] = []
         await page.mouse.move(600, 420)
-        at.push(Date.now() - t0)
+        at.push(await raf())
         await page.waitForTimeout(700)
         await page.mouse.move(610, 430)
-        at.push(Date.now() - t0)
+        at.push(await raf())
         await page.waitForTimeout(700)
-        at.push(Date.now() - t0)
+        at.push(await raf())
         const shot = await page.screenshot({ clip })
         at.push(Date.now() - t0)
         return [shot, at]
@@ -740,6 +766,8 @@ for (const lean of [true, false]) {
           started +
           ' t=' +
           JSON.stringify([atBefore, atAfter]) +
+          ' ev=' +
+          JSON.stringify(await page.evaluate(() => (window as unknown as { boundary: string[] }).boundary)) +
           ' ' +
           where.slice(0, 30).join(' '),
       )
