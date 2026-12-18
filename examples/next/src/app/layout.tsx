@@ -21,9 +21,16 @@ const pages = [
   { href: '/sweep', label: 'Sweep' },
 ]
 
+// Runs in the head, before first paint: puts the kept theme (the toggle stores it) on <html data-theme>.
+const restoreTheme = `try{var t=localStorage.getItem('liquidglass-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: the script above sets data-theme on <html> before React hydrates.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: restoreTheme }} />
+      </head>
       <body>
         <header className="bar">
           <Link href="/" className="brand">

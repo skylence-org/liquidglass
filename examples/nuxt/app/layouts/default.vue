@@ -29,6 +29,11 @@ function toggle(event: MouseEvent): void {
   const to = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
   turnTheme(to, button, (theme) => {
     document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem('liquidglass-theme', theme)
+    } catch {
+      // Private mode or blocked storage: the theme still turns, it just is not kept.
+    }
   })
 }
 </script>
