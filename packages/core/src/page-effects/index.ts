@@ -9,6 +9,7 @@ export { GATHER } from './lean-math.ts'
 export { canGather, gatherPage, leanPage, type GatherOptions, type PageLean } from './lean.ts'
 export {
   canSweep,
+  endSweep,
   SWEEP,
   SWEEP_CSS,
   sweepFrom,

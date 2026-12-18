@@ -1,0 +1,381 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import { frames, pixel } from './backdrop-page.ts'
+import { stateOf } from './gl-state.ts'
+import { mountEffects, type EffectsWindow } from './page-effects.ts'
+
+// The page effects export (sweepPage): the page turns behind a wave (or, without WebGL2, a band), inside a
+// view transition. The test page (page-effects.ts) is black left of x = 500 and white right of it; `change`
+// paints the black part red.
+
+type Context = { kind: string; gl: WebGLRenderingContext | WebGL2RenderingContext; canvas: unknown }
+type SweepWindow = EffectsWindow & {
+  all: Context[]
+  vt: { calls: number; finished: number; inside: boolean }
+  changes: boolean[]
+  release?: () => void
+  fail?: (reason: unknown) => void
+}
+
+type Sweep = {
+  from?: 'top' | 'bottom' | 'left' | 'right' | 'center'
+  /** How far the lean reaches (CSS px). */
+  span?: number
+  tune?: Record<string, unknown>
+  /** The work: settled at once ('now'), held until `release` ('held'), or rejected at once ('fails'). */
+  work?: 'now' | 'held' | 'fails'
+}
+
+/** Every WebGL context the page is given and every view transition it starts, and which of them runs `change`. */
+const instrument = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const w = window as unknown as SweepWindow
+    w.all = []
+    w.changes = []
+    w.vt = { calls: 0, finished: 0, inside: false }
+    for (const type of typeof OffscreenCanvas === 'undefined'
+      ? [HTMLCanvasElement]
+      : [HTMLCanvasElement, OffscreenCanvas]) {
+      const proto = type.prototype as { getContext: (this: unknown, ...args: unknown[]) => unknown }
+      const original = proto.getContext
+      proto.getContext = function (this: unknown, ...args: unknown[]) {
+        const context = original.apply(this, args)
+        // (A context asked for again is the same one.)
+        if ((args[0] === 'webgl2' || args[0] === 'webgl') && context !== null && !w.all.some((c) => c.gl === context))
+          w.all.push({ kind: args[0], gl: context as WebGL2RenderingContext, canvas: this })
+        return context
+      }
+    }
+    if (typeof document.startViewTransition === 'function') {
+      const start = document.startViewTransition.bind(document)
+      document.startViewTransition = ((update?: () => unknown) => {
+        w.vt.calls++
+        const vt = start(async () => {
+          w.vt.inside = true
+          try {
+            await update?.()
+          } finally {
+            w.vt.inside = false
+          }
+        })
+        const done = (): void => {
+          w.vt.finished++
+        }
+        vt.finished.then(done, done)
+        return vt
+      }) as typeof document.startViewTransition
+    }
+  })
+}
+
+const mount = async (page: Page, snapshot = false): Promise<void> => {
+  await instrument(page)
+  await mountEffects(page, snapshot)
+}
+
+/** Starts a sweep from the middle of the page; whether it plays. */
+const sweep = (page: Page, options: Sweep = {}): Promise<boolean> =>
+  page.evaluate((o) => {
+    const w = window as unknown as SweepWindow
+    const work =
+      o.work === 'held'
+        ? new Promise<void>((resolve) => {
+            w.release = resolve
+          })
+        : o.work === 'fails'
+          ? Promise.reject(new Error('the work failed'))
+          : Promise.resolve()
+    return w.fx.sweepPage({
+      at: { x: 400, y: 300 },
+      ...(o.from === undefined ? {} : { from: o.from }),
+      ...(o.span === undefined ? {} : { span: o.span }),
+      ...(o.tune === undefined ? {} : { tune: o.tune }),
+      work,
+      change: () => {
+        w.changes.push(w.vt.inside)
+        const dark = document.querySelector<HTMLElement>('#dark')
+        if (dark !== null) dark.style.background = '#f00'
+      },
+    })
+  }, options)
+
+/** Waits for a sweep to begin (the root is marked while its transition is up) and to be over (its canvas is gone). */
+const begun = (page: Page): Promise<unknown> =>
+  page.waitForFunction(() => document.documentElement.dataset['sweep'] !== undefined, undefined, { timeout: 15_000 })
+const over = async (page: Page): Promise<void> => {
+  // The transition ends once the old page is gone; the wave goes on a little after it.
+  await page.waitForFunction(
+    () =>
+      document.documentElement.dataset['sweep'] === undefined &&
+      document.querySelector('canvas[data-sweep-band]') === null,
+    undefined,
+    { timeout: 30_000 },
+  )
+  await frames(page, 2)
+}
+const played = async (page: Page): Promise<void> => {
+  await begun(page)
+  await over(page)
+}
+
+/** The sweep's own contexts that are still alive: made by the page after `from` contexts, and not lost. */
+const alive = (page: Page, from: number): Promise<number> =>
+  page.evaluate(
+    (n) => (window as unknown as SweepWindow).all.slice(n).filter((c) => !c.gl.isContextLost()).length,
+    from,
+  )
+const made = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as SweepWindow).all.length)
+const changes = (page: Page): Promise<boolean[]> => page.evaluate(() => [...(window as unknown as SweepWindow).changes])
+const layers = (page: Page): Promise<number> =>
+  page.evaluate(() => document.querySelectorAll('canvas[data-sweep-band], style[data-sweep-cut]').length)
+/** A glass over the page's four-colour canvas: the renderer of the page, and its one context. */
+const glass = async (page: Page): Promise<void> => {
+  await page.evaluate(() => {
+    const w = window as unknown as EffectsWindow
+    const element = document.querySelector<HTMLElement>('#glass')
+    const source = document.querySelector<HTMLCanvasElement>('#scene')
+    if (element === null || source === null) throw new Error('missing element')
+    w.glass = w.lg.createGlass(element, { backdrop: source })
+  })
+  await page.waitForSelector('#glass[data-glass-tier="webgl2"]')
+  await frames(page, 6)
+}
+/** The GL state of the glass's context (the first the page was given), whatever contexts came after. */
+const glassState = async (page: Page): Promise<Record<string, unknown>> => {
+  await page.evaluate(() => {
+    const w = window as unknown as SweepWindow
+    w.gl = w.all[0]?.gl as WebGL2RenderingContext
+  })
+  return stateOf(page)
+}
+const red = async (page: Page): Promise<boolean> => ((await pixel(page, 100, 300))[0] ?? 0) > 200
+
+test.describe('a wave', () => {
+  test.setTimeout(90_000)
+
+  test('turns the page inside a view transition, once, and gives its context back', async ({ page }) => {
+    await mount(page)
+    const glassClip = { x: 640, y: 440, width: 120, height: 120 }
+    await glass(page)
+    const before = await made(page)
+    const glassBefore = await page.screenshot({ clip: glassClip })
+    expect(await red(page)).toBe(false)
+    expect(await sweep(page, { from: 'bottom' })).toBe(true)
+    await played(page)
+    // Once, inside the transition's update callback, which the page started once.
+    expect(await changes(page)).toEqual([true])
+    expect(await page.evaluate(() => (window as unknown as SweepWindow).vt.calls)).toBe(1)
+    expect(await red(page)).toBe(true)
+    // One context of its own, lost; no canvas or sheet of the sweep's left; the root is the page's again.
+    expect(await made(page)).toBe(before + 1)
+    expect(await alive(page, before)).toBe(0)
+    expect(await layers(page)).toBe(0)
+    expect(await page.evaluate(() => document.querySelectorAll('[data-sweep-unnamed]').length)).toBe(0)
+    // The glass's own context was not touched: it is alive and draws what it drew.
+    expect(await page.evaluate(() => (window as unknown as SweepWindow).all[0]?.gl.isContextLost())).toBe(false)
+    expect((await page.screenshot({ clip: glassClip })).equals(glassBefore)).toBe(true)
+  })
+
+  test('draws while it crosses: the page is not what it was', async ({ page }) => {
+    await mount(page)
+    // A change that shows nothing: what differs on the screen is the wave.
+    await page.evaluate(() => {
+      const w = window as unknown as SweepWindow
+      w.fx.sweepPage({
+        at: { x: 400, y: 300 },
+        from: 'bottom',
+        work: Promise.resolve(),
+        change: () => {
+          w.changes.push(w.vt.inside)
+        },
+      })
+    })
+    const clip = { x: 0, y: 0, width: 800, height: 600 }
+    await begun(page)
+    const shots: Buffer[] = []
+    // (Frames of the crossing are taken one after the other, in time.)
+    /* oxlint-disable-next-line eslint/no-await-in-loop */
+    for (let i = 0; i < 6; i++) {
+      /* oxlint-disable-next-line eslint/no-await-in-loop */
+      await page.waitForTimeout(250)
+      /* oxlint-disable-next-line eslint/no-await-in-loop */
+      shots.push(await page.screenshot({ clip }))
+    }
+    await over(page)
+    const after = await page.screenshot({ clip })
+    // Some frame of the crossing is not the page as it is after it.
+    expect(shots.some((shot) => !shot.equals(after))).toBe(true)
+  })
+
+  test('waits for the work, and nothing turns when the work fails', async ({ page }) => {
+    await mount(page)
+    expect(await sweep(page, { work: 'held' })).toBe(true)
+    await page.waitForTimeout(600)
+    expect(await changes(page)).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)).toBe(false)
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await played(page)
+    expect(await changes(page)).toEqual([true])
+    // A work that fails: the page is let go as it is, `change` is not called, and the next sweep plays.
+    const before = await made(page)
+    expect(await sweep(page, { work: 'fails' })).toBe(true)
+    await page.waitForFunction(() => (window as unknown as SweepWindow).all.length > 0 && true)
+    await frames(page, 3)
+    expect(await changes(page)).toEqual([true])
+    expect(await alive(page, before)).toBe(0)
+    expect(await layers(page)).toBe(0)
+    expect(await sweep(page)).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([true, true])
+  })
+
+  test('one at a time: a second asked for while one plays does not play and does not turn the page', async ({
+    page,
+  }) => {
+    await mount(page)
+    expect(await sweep(page)).toBe(true)
+    expect(await sweep(page)).toBe(false)
+    const before = await made(page)
+    await played(page)
+    expect(await changes(page)).toEqual([true])
+    // Never two of the wave's contexts at once, and none left.
+    expect(await alive(page, 0)).toBeLessThanOrEqual(before)
+    expect(await sweep(page)).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([true, true])
+    expect(await alive(page, 0)).toBe(0)
+  })
+
+  test('endSweep takes it away at once, and so does a hidden page', async ({ page }) => {
+    await mount(page)
+    expect(await sweep(page)).toBe(true)
+    await begun(page)
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await page.waitForFunction(() => document.documentElement.dataset['sweep'] === undefined, undefined, {
+      timeout: 5000,
+    })
+    expect(await alive(page, 0)).toBe(0)
+    expect(await layers(page)).toBe(0)
+    // The page can be turned again; and a page that goes away ends the sweep.
+    expect(await sweep(page)).toBe(true)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForFunction(() => document.querySelectorAll('canvas[data-sweep-band]').length === 0, undefined, {
+      timeout: 5000,
+    })
+    expect(await alive(page, 0)).toBe(0)
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, 'hidden')
+    })
+    await frames(page, 2)
+    expect(await sweep(page)).toBe(true)
+    await played(page)
+  })
+})
+
+test.describe('where the wave cannot play', () => {
+  test.setTimeout(90_000)
+
+  test('a band plays where there is no WebGL2: its own context, given back', async ({ page }) => {
+    await page.addInitScript(() => {
+      for (const type of [HTMLCanvasElement, OffscreenCanvas]) {
+        const proto = type.prototype as { getContext: (this: unknown, ...args: unknown[]) => unknown }
+        const original = proto.getContext
+        proto.getContext = function (this: unknown, ...args: unknown[]) {
+          return args[0] === 'webgl2' ? null : original.apply(this, args)
+        }
+      }
+    })
+    await mount(page)
+    // (No WebGL2: there is no renderer for the glass, nor a lean.)
+    const before = await made(page)
+    expect(await sweep(page, { from: 'top' })).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([true])
+    expect(await red(page)).toBe(true)
+    expect(await made(page)).toBe(before + 1)
+    expect(await page.evaluate((n) => (window as unknown as SweepWindow).all[n]?.kind, before)).toBe('webgl')
+    expect(await alive(page, before)).toBe(0)
+    expect(await layers(page)).toBe(0)
+  })
+
+  test('a band is the look when it is asked for, and the page leans in while the work runs', async ({ page }) => {
+    await mount(page)
+    expect(await page.evaluate(() => (window as unknown as EffectsWindow).fx.canGather())).toBe(true)
+    const before = await made(page)
+    expect(await sweep(page, { work: 'held', tune: { look: 'band', gather: 300, run: 600, release: 300 } })).toBe(true)
+    await page.waitForSelector('canvas[data-page-lean]', { state: 'attached', timeout: 15_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await played(page)
+    expect(await changes(page)).toEqual([true])
+    expect(await red(page)).toBe(true)
+    expect(await page.locator('canvas[data-page-lean], canvas[data-sweep-band]').count()).toBe(0)
+    // The band's context (WebGL1) is lost; the glass's is not.
+    expect(await alive(page, before)).toBe(0)
+    expect(await page.evaluate((n) => (window as unknown as SweepWindow).all[n]?.kind, before)).toBe('webgl')
+  })
+
+  test('the lean of a band takes the glass renderer for a time and gives its state back', async ({ page }) => {
+    await mount(page)
+    await glass(page)
+    const clip = { x: 640, y: 440, width: 120, height: 120 }
+    const before = await page.screenshot({ clip })
+    const state = await glassState(page)
+    // A lean of 200 px, well away from the glass: its field does not reach it.
+    expect(
+      await sweep(page, { span: 200, work: 'held', tune: { look: 'band', gather: 300, run: 600, release: 300 } }),
+    ).toBe(true)
+    // The lean is on the page while the work runs, and is drawn by the glass's renderer: between its frames the
+    // renderer is in the state it was in, whatever the lean's pass bound.
+    await page.waitForSelector('canvas[data-page-lean]', { state: 'attached', timeout: 15_000 })
+    await frames(page, 8)
+    expect(await glassState(page)).toEqual(state)
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await played(page)
+    expect(await changes(page)).toEqual([true])
+    await frames(page, 4)
+    expect((await page.screenshot({ clip })).equals(before)).toBe(true)
+    expect(await page.evaluate(() => (window as unknown as SweepWindow).all[0]?.gl.isContextLost())).toBe(false)
+  })
+
+  test('nothing plays without view transitions, and `change` is not called', async ({ page }) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(Document.prototype, 'startViewTransition')
+    })
+    await mount(page)
+    expect(await sweep(page)).toBe(false)
+    expect(await changes(page)).toEqual([])
+    expect(await layers(page)).toBe(0)
+  })
+
+  test("reduced motion: opacity only, in the browser's own cross-fade, with no context made", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mount(page)
+    const before = await made(page)
+    expect(await sweep(page)).toBe(true)
+    await page.waitForFunction(
+      () => {
+        const { vt } = window as unknown as SweepWindow
+        return vt.calls === 1 && vt.finished === 1
+      },
+      undefined,
+      { timeout: 15_000 },
+    )
+    await frames(page, 4)
+    expect(await changes(page)).toEqual([true])
+    expect(await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)).toBe(false)
+    expect(await layers(page)).toBe(0)
+    expect(await made(page)).toBe(before)
+    expect(await red(page)).toBe(true)
+  })
+})
