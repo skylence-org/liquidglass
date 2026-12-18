@@ -318,7 +318,10 @@ async function addCheckboxes(page: Page, n: number): Promise<void> {
       w.lg.createCheckbox(element)
     }
   }, n)
-  await run(page, 100)
+  // Longer than the switches': in Firefox the last controls in drew once more a few hundred ms after they
+  // were made, and their canvases are given a new buffer and drawn into 500 ms after their last draw
+  // (COMPACT_MS), which then fell just after the first take, into the rest. Both must be over before it.
+  await run(page, 700)
   expect(await page.locator('[data-glass-checkbox][data-glass-tier="webgl2"]').count()).toBe(n)
 }
 
