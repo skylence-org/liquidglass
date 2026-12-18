@@ -665,7 +665,7 @@ test('a lean ended before its picture is in leaves the lean before as it was', a
 })
 
 for (const lean of [true, false]) {
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
     test('diag lit glass lean=' + lean + ' #' + attempt, async ({ page }) => {
       await mountEffects(page)
       await page.evaluate(() => {
@@ -677,6 +677,7 @@ for (const lean of [true, false]) {
       })
       await frames(page, 6)
       const clip = { x: 640, y: 440, width: 120, height: 120 }
+      const none = await page.screenshot({ clip })
       const t0 = Date.now()
       const lit = async (): Promise<[Buffer, number[]]> => {
         const at: number[] = []
@@ -694,9 +695,12 @@ for (const lean of [true, false]) {
       const [before, atBefore] = await lit()
       await page.mouse.move(300, 100)
       await page.waitForTimeout(300)
+      const t1 = Date.now()
       if (lean) expect(await start(page, 2)).toBe(true)
+      const started = Date.now() - t1
       const [after, atAfter] = await lit()
-      const diffs = await page.evaluate(
+      const count = (a: Buffer, b: Buffer, limit: number): Promise<number> => channelsOver(page, a, b, limit)
+      const where = await page.evaluate(
         async ([x, y]) => {
           // Runs in the page: it cannot be taken out of it.
           // oxlint-disable-next-line unicorn/consistent-function-scoping
@@ -720,19 +724,26 @@ for (const lean of [true, false]) {
         },
         [before.toString('base64'), after.toString('base64')] as const,
       )
+      const lines = [
+        'none-vs-before ' + (await count(none, before, 8)) + '/' + (await count(none, before, 0)),
+        'none-vs-after ' + (await count(none, after, 8)) + '/' + (await count(none, after, 0)),
+        'before-vs-after ' + where.length + '/' + (await count(before, after, 0)),
+      ]
       console.log(
         'DIAG lean=' +
           lean +
           ' #' +
           attempt +
-          ' diffpx=' +
-          diffs.length +
+          ' ' +
+          lines.join(' | ') +
+          ' started=' +
+          started +
           ' t=' +
           JSON.stringify([atBefore, atAfter]) +
           ' ' +
-          diffs.slice(0, 40).join(' '),
+          where.slice(0, 30).join(' '),
       )
-      expect(diffs.length).toBe(0)
+      expect(where.length).toBe(0)
     })
   }
 }
