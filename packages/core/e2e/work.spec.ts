@@ -562,7 +562,9 @@ test('twelve glasses, four switches and four checkboxes: the glass does the same
   expect(sum(toggled, 'texImage2D')).toBeLessThanOrEqual(sum(toggled, 'control passes'))
   // A check the same: each control once a frame at most, its box uploaded only while it fills.
   expect(Math.max(...checked.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(8)
-  expect(sum(checked, 'texImage2D')).toBeLessThanOrEqual(sum(checked, 'control passes'))
+  // The glasses under the cursor on the way to the box upload their back pictures in the same
+  // window (one texImage2D each), so those are taken off the count.
+  expect(sum(checked, 'texImage2D') - sum(checked, 'back pictures')).toBeLessThanOrEqual(sum(checked, 'control passes'))
 })
 
 test('twelve glasses and two sliders: the glass does the same work as alone, and a slider one pass a frame at most', async ({
