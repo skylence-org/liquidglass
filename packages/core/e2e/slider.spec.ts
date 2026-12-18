@@ -264,6 +264,9 @@ test('a press on the track focuses the slider with no ring, and the arrow keys s
   await expect(input).toHaveValue('21')
 })
 
+// The browser snaps what the slider sets to the input's own grid (from min), so this one stays green
+// if the slider's own mapping ignores min (mutation run: value = f * max): "a negative min" below is
+// the test that pins that mapping. This one pins the grid, the clamp at max, and the 0.1 residue.
 test('a drag puts the value on the step grid from min, never past max, with no float residue (their review 23)', async ({
   page: p,
 }) => {
@@ -467,6 +470,71 @@ test('on the webgl2 tier the same sequence of presses lands on the same values',
   await p.mouse.move(THUMB.x + 32, THUMB.y)
   await p.mouse.up()
   await expect(input).toHaveValue('60')
+})
+
+test('a min, max or step set after the slider was made moves its fill and its thumb', async ({ page: p }) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await serve(p, page('value="50"', 'light', "{ tier: 'css' }"))
+  const slider = p.locator('#slider')
+  const input = p.locator('#slider input')
+  await expect(slider).toHaveCSS('--glass-slider-fill', '0.5')
+  // The browser clamps the value to the new max; the slider hears the attribute, not an event.
+  await input.evaluate((e: HTMLInputElement) => {
+    e.max = '25'
+  })
+  await expect(input).toHaveValue('25')
+  await expect(slider).toHaveCSS('--glass-slider-fill', '1')
+  await input.evaluate((e: HTMLInputElement) => {
+    e.min = '10'
+    e.max = '110'
+  })
+  await expect(slider).toHaveCSS('--glass-slider-fill', '0.15')
+})
+
+test('on the webgl2 tier a max set later puts the thumb at the end of the track, where a press on it is a press on it', async ({
+  page: p,
+}) => {
+  await open(p)
+  const input = p.locator('#slider input')
+  await input.evaluate((e: HTMLInputElement) => {
+    e.max = '25'
+  })
+  await run(p, 800)
+  await expect(input).toHaveValue('25')
+  // The thumb is at the end now: a press at the middle is a press beside it, and jumps there.
+  await p.mouse.click(THUMB.x, THUMB.y)
+  await run(p, 800)
+  expect(Number(await input.inputValue())).toBeLessThan(20)
+})
+
+test('destroy leaves the element as it was: no canvas, no marks, and no pointer heard any more', async ({
+  page: p,
+}) => {
+  const html = (): Promise<string> => p.locator('#form').evaluate((e) => e.outerHTML)
+  await serve(
+    p,
+    `<form id="form" style="position: absolute; left: ${STRIP.x}px; top: ${STRIP.y}px; width: ${LENGTH}px; margin: 0;" data-theme="light">
+<span id="slider" data-glass-slider style="width: ${LENGTH}px;"><input type="range" name="volume" value="50"></span></form>`,
+  )
+  const before = await html()
+  const made = await p.evaluate(async () => {
+    const url = '/core.mjs'
+    const core = (await import(url)) as {
+      createSlider(element: Element, options: object): { tier: string }
+    }
+    const w = window as unknown as { made: { tier: string } }
+    w.made = core.createSlider(document.querySelector('#slider') as Element, { color: '#ff0000' })
+    return w.made.tier
+  })
+  expect(made).toBe('css')
+  await expect(p.locator('#slider')).toHaveAttribute('data-glass-tier', 'webgl2')
+  expect(await html()).not.toBe(before)
+  await p.evaluate(() => {
+    ;(window as unknown as { made: { destroy(): void } }).made.destroy()
+  })
+  expect(await html()).toBe(before)
+  await p.mouse.click(STRIP.x + LENGTH * 0.9, THUMB.y)
+  await expect(p.locator('#slider input')).toHaveValue('50')
 })
 
 test('the css tier takes the color option, and a data-theme on the slider itself', async ({ page: p }) => {
