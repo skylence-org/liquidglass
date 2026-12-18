@@ -164,6 +164,58 @@ test('the toggle works from every page, the home page too', async ({ page }) => 
   expect(errors).toEqual([])
 })
 
+// The header toggle stores the theme (localStorage `liquidglass-theme`) and an inline script in the head
+// puts it back on <html data-theme> before first paint, so a reload shows no flash of the other theme.
+/** The theme on <html> right now, read without waiting for anything. */
+const themeNow = (page: Page): Promise<string | null> =>
+  page.evaluate(() => document.documentElement.dataset['theme'] ?? null)
+
+test('the theme stays after a reload, on <html> before the page hydrates', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors = errorsOf(page)
+  await page.goto('/glass')
+  await expectDrawn(page, 3)
+  await page.getByRole('button', { name: TOGGLE }).click()
+  await expect(page.locator(ROOT)).toHaveAttribute('data-theme', 'dark', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  expect(await page.evaluate(() => localStorage.getItem('liquidglass-theme'))).toBe('dark')
+  // The document has only been parsed: no hydration yet, and the theme is already there.
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  expect(await themeNow(page)).toBe('dark')
+  await expectDrawn(page, 3)
+  // The toggle turns the restored theme into the other one, and that one stays too.
+  await page.getByRole('button', { name: TOGGLE }).click()
+  await expect(page.locator(ROOT)).toHaveAttribute('data-theme', 'light', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  expect(await page.evaluate(() => localStorage.getItem('liquidglass-theme'))).toBe('light')
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  expect(await themeNow(page)).toBe('light')
+  expect(errors).toEqual([])
+})
+
+test('a page that was never toggled has no theme, and a blocked storage does not break the toggle', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const errors = errorsOf(page)
+  await page.addInitScript(() => {
+    // Private mode and blocked storage throw on both reads and writes.
+    Storage.prototype.getItem = () => {
+      throw new DOMException('blocked', 'SecurityError')
+    }
+    Storage.prototype.setItem = () => {
+      throw new DOMException('blocked', 'SecurityError')
+    }
+  })
+  await page.goto('/glass')
+  await expectDrawn(page, 3)
+  expect(await themeNow(page)).toBeNull()
+  await page.getByRole('button', { name: TOGGLE }).click()
+  await expect(page.locator(ROOT)).toHaveAttribute('data-theme', 'dark', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  expect(errors).toEqual([])
+})
+
 test('a route changes behind a wave: a client-side navigation with the new page behind it', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = errorsOf(page)
