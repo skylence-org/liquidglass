@@ -527,8 +527,8 @@ const NEAR = 7
 function pixelSize(source: TexImageSource): { w: number; h: number } {
   const s = source as unknown as Record<string, number>
   return {
-    w: s.naturalWidth || s.videoWidth || s.displayWidth || s.width || 1,
-    h: s.naturalHeight || s.videoHeight || s.displayHeight || s.height || 1,
+    w: s['naturalWidth'] || s['videoWidth'] || s['displayWidth'] || s['width'] || 1,
+    h: s['naturalHeight'] || s['videoHeight'] || s['displayHeight'] || s['height'] || 1,
   }
 }
 
@@ -837,7 +837,7 @@ export class WaveRenderer {
       const t = !s ? blank! : i % 3 === 0 ? s.sharp : i % 3 === 1 ? s.near!.tex : s.far!.tex
       gl.activeTexture(gl.TEXTURE0 + i)
       gl.bindTexture(gl.TEXTURE_2D, t)
-      gl.uniform1i(m.loc(SCREEN_UNIFORMS[i]), i)
+      gl.uniform1i(m.loc(SCREEN_UNIFORMS[i] as string), i)
     }
     gl.uniform2f(m.loc('uSize'), this.sizePt.w, this.sizePt.h)
     gl.uniform2f(m.loc('uPx'), pw, ph)
@@ -890,7 +890,7 @@ export class WaveRenderer {
     const colors = Math.min(style.palette.colors.length, 9)
     if (this.palKey !== style.palette) {
       this.palKey = style.palette
-      for (let i = 0; i < colors; i++) this.pal.set(oklab(style.palette.colors[i]), i * 3)
+      for (let i = 0; i < colors; i++) this.pal.set(oklab(style.palette.colors[i] as [number, number, number]), i * 3)
       this.ahead.set(oklab(style.palette.ahead))
       this.behind.set(oklab(style.palette.behind))
     }

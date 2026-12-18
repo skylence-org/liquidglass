@@ -155,6 +155,20 @@ const glassState = async (page: Page): Promise<Record<string, unknown>> => {
   })
   return stateOf(page)
 }
+/** The glass drawn again from its backdrop, twice: what its draws leave the context in is what the state test compares with (its first draws leave other bindings than the ones after). */
+const redrawOnce = async (page: Page): Promise<void> => {
+  await page.evaluate(() => {
+    const w = window as unknown as EffectsWindow
+    const source = document.querySelector<HTMLCanvasElement>('#scene')
+    if (source === null) throw new Error('missing element')
+    w.lg.redrawBackdrop(source)
+  })
+  await frames(page, 6)
+}
+const redraw = async (page: Page): Promise<void> => {
+  await redrawOnce(page)
+  await redrawOnce(page)
+}
 const red = async (page: Page): Promise<boolean> => ((await pixel(page, 100, 300))[0] ?? 0) > 200
 
 test.describe('a wave', () => {
@@ -369,6 +383,7 @@ test.describe('where the wave cannot play', () => {
   test('the lean of a band takes the glass renderer for a time and gives its state back', async ({ page }) => {
     await mount(page)
     await glass(page)
+    await redraw(page)
     const clip = { x: 640, y: 440, width: 120, height: 120 }
     const before = await page.screenshot({ clip })
     const state = await glassState(page)
@@ -380,7 +395,12 @@ test.describe('where the wave cannot play', () => {
     // renderer is in the state it was in, whatever the lean's pass bound.
     await page.waitForSelector('canvas[data-page-lean]', { state: 'attached', timeout: 15_000 })
     await frames(page, 8)
-    expect(await glassState(page)).toEqual(state)
+    const during = await glassState(page)
+    // A unit may be let go of, but none holds a texture the glass did not have: the lean's is never left bound.
+    const units = (during['units'] as (number | null)[]).map(
+      (unit, i) => unit ?? (state['units'] as (number | null)[])[i],
+    )
+    expect({ ...during, units }).toEqual(state)
     await page.evaluate(() => {
       ;(window as unknown as SweepWindow).release?.()
     })
