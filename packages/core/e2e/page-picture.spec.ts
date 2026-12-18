@@ -319,7 +319,7 @@ test.describe('dom-snapshot, takes at once', () => {
 const WRAP = {
   ltr: { before: 'aaa bbb ccc ', inside: 'one two three four five six seven eight nine ten', after: ' x' },
   rtl: {
-    before: 'שלום עולם ',
+    before: 'ש ',
     inside: 'שלום עולם שלום עולם שלום עולם שלום עולם שלום עולם שלום עולם שלום',
     after: ' ש',
   },
@@ -378,9 +378,16 @@ test.describe('dom-snapshot, an inline box that wraps', () => {
       const first = lines.at(0)
       const last = lines.at(-1)
       if (first === undefined || last === undefined) throw new Error('no lines')
+      const gap = rtl ? column.right - first.right : first.left - column.left
+      expect(gap, 'something stands before the box on its first line').toBeGreaterThan(8)
       // What stands before the box on its first line and after it on its last is not in the box.
       const probes: Probe[] = [
-        { what: 'before the box', x: rtl ? column.right - 5 : column.left + 5, y: midY(first), color: WHITE },
+        {
+          what: 'before the box',
+          x: Math.round(rtl ? column.right - gap / 2 : column.left + gap / 2),
+          y: midY(first),
+          color: WHITE,
+        },
         { what: 'after the box', x: rtl ? last.left - 6 : last.right + 6, y: midY(last), color: WHITE },
       ]
       for (const [i, line] of lines.entries()) {
