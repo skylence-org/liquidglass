@@ -807,4 +807,33 @@ test.describe('where the wave cannot play', () => {
     expect(await made(page)).toBe(before)
     expect(await red(page)).toBe(true)
   })
+
+  test('reduced motion: an ended sweep whose work settles after a later cross-fade turns nothing over it', async ({
+    page,
+  }) => {
+    await mount(page)
+    expect(await sweep(page, { work: 'held' })).toBe(true)
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await frames(page, 2)
+    // Motion is reduced from here on: the later sweep plays as the cross-fade.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await sweep(page)).toBe(true)
+    await page.waitForFunction(
+      () => {
+        const { vt } = window as unknown as SweepWindow
+        return vt.calls === 1 && vt.finished === 1
+      },
+      undefined,
+      { timeout: 15_000 },
+    )
+    expect(await changes(page)).toEqual([true])
+    // The first one's work settles only now: its turn is the older page's, and does not land over this one.
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).release?.()
+    })
+    await frames(page, 8)
+    expect(await changes(page)).toEqual([true])
+  })
 })
