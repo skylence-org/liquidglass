@@ -663,3 +663,76 @@ test('a lean ended before its picture is in leaves the lean before as it was', a
   await frames(page, 3)
   expect(await darkness(page, 495, 300)).toBeGreaterThan(200)
 })
+
+for (const lean of [true, false]) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    test('diag lit glass lean=' + lean + ' #' + attempt, async ({ page }) => {
+      await mountEffects(page)
+      await page.evaluate(() => {
+        const w = window as unknown as EffectsWindow
+        const element = document.querySelector<HTMLElement>('#glass')
+        const source = document.querySelector<HTMLCanvasElement>('#scene')
+        if (element === null || source === null) throw new Error('missing element')
+        w.glass = w.lg.createGlass(element, { backdrop: source, interactive: true })
+      })
+      await frames(page, 6)
+      const clip = { x: 640, y: 440, width: 120, height: 120 }
+      const t0 = Date.now()
+      const lit = async (): Promise<[Buffer, number[]]> => {
+        const at: number[] = []
+        await page.mouse.move(600, 420)
+        at.push(Date.now() - t0)
+        await page.waitForTimeout(700)
+        await page.mouse.move(610, 430)
+        at.push(Date.now() - t0)
+        await page.waitForTimeout(700)
+        at.push(Date.now() - t0)
+        const shot = await page.screenshot({ clip })
+        at.push(Date.now() - t0)
+        return [shot, at]
+      }
+      const [before, atBefore] = await lit()
+      await page.mouse.move(300, 100)
+      await page.waitForTimeout(300)
+      if (lean) expect(await start(page, 2)).toBe(true)
+      const [after, atAfter] = await lit()
+      const diffs = await page.evaluate(
+        async ([x, y]) => {
+          // Runs in the page: it cannot be taken out of it.
+          // oxlint-disable-next-line unicorn/consistent-function-scoping
+          const pixels = async (base64: string): Promise<{ d: Uint8ClampedArray; w: number }> => {
+            const bitmap = await createImageBitmap(
+              new Blob([Uint8Array.from(atob(base64), (c) => c.codePointAt(0) ?? 0)]),
+            )
+            const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+            if (context === null) throw new Error('no 2d context')
+            context.drawImage(bitmap, 0, 0)
+            return { d: context.getImageData(0, 0, bitmap.width, bitmap.height).data, w: bitmap.width }
+          }
+          const [p, q] = [await pixels(x ?? ''), await pixels(y ?? '')]
+          const out: string[] = []
+          for (let i = 0; i < p.d.length; i += 4) {
+            const dd = [0, 1, 2, 3].map((k) => (q.d[i + k] ?? 0) - (p.d[i + k] ?? 0))
+            if (dd.some((v) => Math.abs(v) > 8))
+              out.push(((i / 4) % p.w) + ',' + Math.floor(i / 4 / p.w) + ':' + dd.join('/'))
+          }
+          return out
+        },
+        [before.toString('base64'), after.toString('base64')] as const,
+      )
+      console.log(
+        'DIAG lean=' +
+          lean +
+          ' #' +
+          attempt +
+          ' diffpx=' +
+          diffs.length +
+          ' t=' +
+          JSON.stringify([atBefore, atAfter]) +
+          ' ' +
+          diffs.slice(0, 40).join(' '),
+      )
+      expect(diffs.length).toBe(0)
+    })
+  }
+}
