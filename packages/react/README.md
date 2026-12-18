@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>` and a `<GlassSlider>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>` and a `<GlassCheckbox>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -68,4 +68,15 @@ Props: `size` (`sm`, `md`, `lg`: 22 to 36 px high, default `md`), `color`, `lens
 
 Props: `size` (`sm`, `md`, `lg`, `xl`: an 8 to 26 px track, default `md`), `color`, `restFrost`, `lensScale`, `refraction`, `tier`, `label`, `showValue`, `onValueChange`; `className` and `style` go to the slider's column, everything else to the `<input>`, `ref` included.
 
-All five render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+`<GlassCheckbox>` is Liquid Glass UI's Checkbox, a real `<input type="checkbox">` covering a box under a glass cap. Use it controlled (`checked` with `onChange` or `onCheckedChange`) or not (`defaultChecked`); `name` and `value` submit with a form while it is checked.
+
+```tsx
+<label className="flex items-center gap-3">
+  <GlassCheckbox checked={remember} onCheckedChange={setRemember} name="remember" />
+  Remember this device
+</label>
+```
+
+Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` or `circle`), `color`, `swell`, `tier`, `onCheckedChange`; `className` and `style` go to the box, everything else to the `<input>`, `ref` included.
+
+All six render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

@@ -73,6 +73,12 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   `drag` (half its travel over 19 frames, held 13), `toggle` (a click, then 1.5 s) and `release` (the drag, let go,
   then 1.5 s); `CHECKED=1` starts it on. The switch pictures in `packages/core/e2e/reference` and
   `switch-traces.json` (the `toggle` and `release` traces, light, dpr 1) come from it; `switch.spec.ts` compares.
+- `node checkbox.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for a checkbox: `theirs` is
+  `/checkbox.html` (their Checkbox alone, its canvas at 40, 40; `?checked=1`, `?theme=dark`, `?size=`, `?shape=circle`,
+  `?color=`, `?n=`), `ours` is `createCheckbox`. Sequences: `rest`, `press` (held on the box until it rests), `toggle` (a
+  click, then 1.5 s), `key` (Space on the focused box, then 1.5 s) and `set` (`checked` flipped by a script, then 1.5 s);
+  `CHECKED=1`, `SIZE=`, `SHAPE=` and `COLOR=` (a CSS colour, as written: `#ff0000`) set it up. The checkbox pictures in
+  `packages/core/e2e/reference`, `checkbox-traces.json` and `src/checkbox.json` come from it.
 
 - `node slider.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for a slider: `theirs` is `/slider.html`
   (their RangeSlider alone, no label or value, its canvas's top left corner at 40, 40, a `?w=` px track, default 320;

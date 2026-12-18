@@ -163,8 +163,9 @@ function setRgb(to: [number, number, number], hex: string): void {
 /**
  * Writes the lens of a frame into its block, as their renderer does (render): the canvas
  * `width` x `height` device px, `unit` CSS px per design unit at `dpr`, on a page whose
- * glass sits on `surface` (a hex colour; anything else takes the theme's). The resting knob (or
- * thumb) stays a white pill in both themes. A lens with no stretch (a switch's) is not stretched.
+ * glass sits on `surface` (a hex colour; anything else takes the theme's). `frost`: the frost's
+ * centre and edge colours. The resting knob (or thumb) stays a white pill in both themes. A lens
+ * with no stretch (a switch's) is not stretched.
  */
 export function writeLens(
   u: LensBlock,
@@ -172,6 +173,7 @@ export function writeLens(
   frame: { width: number; height: number; unit: number; dpr: number },
   surface: string,
   tokens: SwitchTokens,
+  frost: [center: string, edge: string] = ['#ffffff', '#e9ebef'],
 ): void {
   const { unit, dpr } = frame
   u.uSize[0] = frame.width
@@ -202,8 +204,8 @@ export function writeLens(
   u.uStretch[1] = lens.stretchY ?? 1
   u.uShift[0] = lens.shiftX ?? 0
   u.uShift[1] = 0
-  setRgb(u.uFrostCenter, '#ffffff')
-  setRgb(u.uFrostEdge, '#e9ebef')
+  setRgb(u.uFrostCenter, frost[0])
+  setRgb(u.uFrostEdge, frost[1])
   setRgb(u.uSurface, surface.startsWith('#') ? surface : tokens.surface)
   u.uLensOn = 1
   u.uFgHide = 0

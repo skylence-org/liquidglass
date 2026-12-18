@@ -58,6 +58,11 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   packages/core/glass.css: its GlassCounter (src/components/liquid-glass/glass-counter.tsx), the
   drum in its follow mode; by its own account the look and timing of "Spinning counter" of Jakub
   Antalik's Transitions.dev.
+- packages/core/src/checkbox.ts, checkbox-look.ts and checkbox-input.ts, the checkbox section of
+  packages/core/glass.css and packages/react/src/checkbox.tsx: its Checkbox
+  (src/components/liquid-glass/controls/Checkbox.tsx, its useGlassCap) on the same renderer: its
+  glass cap, box and check, their springs, sizes, shapes and colours, and the uniforms it gives
+  the shader.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
