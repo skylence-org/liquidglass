@@ -64,6 +64,9 @@ const input = (): HTMLInputElement => {
 /** A click on the box, as a user's: the input covering it takes it. */
 const press = async (): Promise<void> => {
   await userEvent.click(input())
+  // The real pointer stays where the click left it: put it back off the page's corner, or a glass
+  // in another file of this browser (glass.test.tsx) starts out hovered.
+  await userEvent.unhover(input())
 }
 
 /** A checked checkbox in this colour (none: the default). */
