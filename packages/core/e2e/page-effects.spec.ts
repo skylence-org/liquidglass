@@ -333,20 +333,43 @@ test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
   })
   await frames(page, 6)
   const clip = { x: 640, y: 440, width: 120, height: 120 }
-  // The mouse lights the glass: it is drawn on the frames of the lean, between its passes.
+  const unlit = await page.screenshot({ clip })
+  // The mouse lights the glass: it is drawn on the frames of the lean, between its passes. The light
+  // eases in and out, and Firefox now and then fires a pointerleave on the page by itself, which
+  // takes the light out until the next move. So the glass is read once two screenshots 250 ms apart
+  // are alike, and the mouse moves again when what it read is dark.
   const lit = async (): Promise<Buffer> => {
-    await page.mouse.move(600, 420)
-    await page.waitForTimeout(700)
-    await page.mouse.move(610, 430)
-    await page.waitForTimeout(700)
-    return page.screenshot({ clip })
+    let shot = unlit
+    for (let attempt = 0; attempt < 4; attempt++) {
+      // oxlint-disable-next-line no-await-in-loop
+      await page.mouse.move(600, 420)
+      // oxlint-disable-next-line no-await-in-loop
+      await page.waitForTimeout(300)
+      // oxlint-disable-next-line no-await-in-loop
+      await page.mouse.move(610, 430)
+      // oxlint-disable-next-line no-await-in-loop
+      let last = await page.screenshot({ clip })
+      for (let i = 0; i < 20; i++) {
+        // oxlint-disable-next-line no-await-in-loop
+        await page.waitForTimeout(250)
+        // oxlint-disable-next-line no-await-in-loop
+        shot = await page.screenshot({ clip })
+        if (shot.equals(last)) break
+        last = shot
+      }
+      // oxlint-disable-next-line no-await-in-loop
+      if ((await channelsOver(page, unlit, shot, 0)) > 1000) break
+    }
+    return shot
   }
   const before = await lit()
+  // The light is on the glass at all: without it the two readings below are alike by default.
+  expect(await channelsOver(page, unlit, before, 0)).toBeGreaterThan(1000)
   await page.mouse.move(300, 100)
   await page.waitForTimeout(300)
   expect(await start(page, 2)).toBe(true)
   const after = await lit()
-  expect(await channelsOver(page, before, after, 8)).toBe(0)
+  expect(await channelsOver(page, before, after, 4)).toBe(0)
 })
 
 test('a lean taken over by another leaves no frame of the page between, and keeps how far in the page is', async ({
@@ -663,115 +686,3 @@ test('a lean ended before its picture is in leaves the lean before as it was', a
   await frames(page, 3)
   expect(await darkness(page, 495, 300)).toBeGreaterThan(200)
 })
-
-for (const lean of [true, false]) {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    test('diag lit glass lean=' + lean + ' #' + attempt, async ({ page }) => {
-      await page.addInitScript(() => {
-        const w = window as unknown as { rafCount: number; boundary: string[] }
-        w.rafCount = 0
-        w.boundary = []
-        const raf = window.requestAnimationFrame.bind(window)
-        window.requestAnimationFrame = (cb) =>
-          raf((t) => {
-            w.rafCount++
-            cb(t)
-          })
-        for (const type of ['pointerleave', 'pointerenter', 'pointerout', 'blur', 'focusout'])
-          window.addEventListener(
-            type,
-            (e) => {
-              if (
-                (type === 'pointerleave' || type === 'pointerenter') &&
-                e.target !== document.documentElement &&
-                e.target !== document
-              )
-                return
-              w.boundary.push(type + '@' + Math.round(performance.now()) + ':' + (e.target as Element).nodeName)
-            },
-            true,
-          )
-      })
-      await mountEffects(page)
-      await page.evaluate(() => {
-        const w = window as unknown as EffectsWindow
-        const element = document.querySelector<HTMLElement>('#glass')
-        const source = document.querySelector<HTMLCanvasElement>('#scene')
-        if (element === null || source === null) throw new Error('missing element')
-        w.glass = w.lg.createGlass(element, { backdrop: source, interactive: true })
-      })
-      await frames(page, 6)
-      const clip = { x: 640, y: 440, width: 120, height: 120 }
-      const none = await page.screenshot({ clip })
-      const t0 = Date.now()
-      const raf = (): Promise<number> => page.evaluate(() => (window as unknown as { rafCount: number }).rafCount)
-      const lit = async (): Promise<[Buffer, number[]]> => {
-        const at: number[] = []
-        await page.mouse.move(600, 420)
-        at.push(await raf())
-        await page.waitForTimeout(700)
-        await page.mouse.move(610, 430)
-        at.push(await raf())
-        await page.waitForTimeout(700)
-        at.push(await raf())
-        const shot = await page.screenshot({ clip })
-        at.push(Date.now() - t0)
-        return [shot, at]
-      }
-      const [before, atBefore] = await lit()
-      await page.mouse.move(300, 100)
-      await page.waitForTimeout(300)
-      const t1 = Date.now()
-      if (lean) expect(await start(page, 2)).toBe(true)
-      const started = Date.now() - t1
-      const [after, atAfter] = await lit()
-      const count = (a: Buffer, b: Buffer, limit: number): Promise<number> => channelsOver(page, a, b, limit)
-      const where = await page.evaluate(
-        async ([x, y]) => {
-          // Runs in the page: it cannot be taken out of it.
-          // oxlint-disable-next-line unicorn/consistent-function-scoping
-          const pixels = async (base64: string): Promise<{ d: Uint8ClampedArray; w: number }> => {
-            const bitmap = await createImageBitmap(
-              new Blob([Uint8Array.from(atob(base64), (c) => c.codePointAt(0) ?? 0)]),
-            )
-            const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
-            if (context === null) throw new Error('no 2d context')
-            context.drawImage(bitmap, 0, 0)
-            return { d: context.getImageData(0, 0, bitmap.width, bitmap.height).data, w: bitmap.width }
-          }
-          const [p, q] = [await pixels(x ?? ''), await pixels(y ?? '')]
-          const out: string[] = []
-          for (let i = 0; i < p.d.length; i += 4) {
-            const dd = [0, 1, 2, 3].map((k) => (q.d[i + k] ?? 0) - (p.d[i + k] ?? 0))
-            if (dd.some((v) => Math.abs(v) > 8))
-              out.push(((i / 4) % p.w) + ',' + Math.floor(i / 4 / p.w) + ':' + dd.join('/'))
-          }
-          return out
-        },
-        [before.toString('base64'), after.toString('base64')] as const,
-      )
-      const lines = [
-        'none-vs-before ' + (await count(none, before, 8)) + '/' + (await count(none, before, 0)),
-        'none-vs-after ' + (await count(none, after, 8)) + '/' + (await count(none, after, 0)),
-        'before-vs-after ' + where.length + '/' + (await count(before, after, 0)),
-      ]
-      console.log(
-        'DIAG lean=' +
-          lean +
-          ' #' +
-          attempt +
-          ' ' +
-          lines.join(' | ') +
-          ' started=' +
-          started +
-          ' t=' +
-          JSON.stringify([atBefore, atAfter]) +
-          ' ev=' +
-          JSON.stringify(await page.evaluate(() => (window as unknown as { boundary: string[] }).boundary)) +
-          ' ' +
-          where.slice(0, 30).join(' '),
-      )
-      expect(where.length).toBe(0)
-    })
-  }
-}
