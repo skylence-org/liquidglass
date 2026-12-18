@@ -24,10 +24,11 @@ jobs:
   # A merge queue squashes onto main with the very commit it just tested, so the push to main that
   # follows repeats the merge_group run on the same sha. This job spots that, and the jobs below skip.
   # A push with no green merge_group run behind it (a direct push, a failed lookup) is not covered
-  # and runs everything.
+  # and runs everything. Every other event is never covered.
   covered:
     name: Ran in the merge queue
-    if: github.event_name == 'push'
+    # Runs on every event, and only a push looks anything up: a skipped job here would skip every job
+    # that needs it, the pull_request and merge_group runs included.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -37,7 +38,10 @@ jobs:
     steps:
       - id: lookup
         run: |
-          count=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=merge_group&status=success" --jq .total_count) || count=0
+          count=0
+          if [ "$EVENT" = push ]; then
+            count=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=merge_group&status=success" --jq .total_count) || count=0
+          fi
           if [ "${count:-0}" -gt 0 ]; then
             echo "covered=true" >> "$GITHUB_OUTPUT"
             echo "A merge_group run of $SHA already passed: the jobs are skipped." >> "$GITHUB_STEP_SUMMARY"
@@ -48,12 +52,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
 
   changes:
     name: Select jobs
     needs: covered
-    # The covered job runs for a push only: where it is skipped its output is empty, and this job runs.
-    if: ${{ !cancelled() && needs.covered.outputs.covered != 'true' }}
+    # covered runs on every event, so no job is skipped for lack of it. A covered job that fails (a
+    # runner problem, not an API error: the step falls back to not covered) fails CI ok, and on a push
+    # that run, not required for merging, turns red.
+    if: needs.covered.outputs.covered != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -79,7 +86,7 @@ jobs:
   check:
     name: Check, test and build
     needs: covered
-    if: ${{ !cancelled() && needs.covered.outputs.covered != 'true' }}
+    if: needs.covered.outputs.covered != 'true'
     # GitHub-hosted on purpose: this repository is public, and a self-hosted runner would run
     # code from pull requests of anyone.
     runs-on: ubuntu-latest
@@ -230,8 +237,9 @@ jobs:
         env:
           EXAMPLE: ${{ matrix.app }}
 
-  # The one check meant to be required: a skipped job (nothing it covers changed) passes, a failed
-  # or cancelled one fails. Runs for a merge group too, where every job above runs.
+  # The one check meant to be required: a skipped job (nothing it covers changed, or the merge queue
+  # already ran this commit, see covered) passes, a failed or cancelled one fails. A pull request runs
+  # the jobs its files reach; a merge group runs all of them.
   ci-ok:
     name: CI ok
     if: ${{ always() }}
