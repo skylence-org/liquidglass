@@ -16,6 +16,10 @@ type SweepWindow = EffectsWindow & {
   release?: () => void
   fail?: (reason: unknown) => void
   bitmaps: number
+  /** How many capture listeners for the events that end a transition (pointerdown, wheel, keydown) are on the window. */
+  inputs: () => number
+  /** Unhandled promise rejections the page saw. */
+  rejections: number
 }
 
 type Sweep = {
@@ -82,8 +86,9 @@ const sweep = (page: Page, options: Sweep = {}): Promise<boolean> =>
     const w = window as unknown as SweepWindow
     const work =
       o.work === 'held'
-        ? new Promise<void>((resolve) => {
+        ? new Promise<void>((resolve, reject) => {
             w.release = resolve
+            w.fail = reject
           })
         : o.work === 'fails'
           ? Promise.reject(new Error('the work failed'))
@@ -351,18 +356,22 @@ test.describe('a wave', () => {
     expect(await changes(page)).toHaveLength(3)
   })
 
-  test('a hidden page before the wave turns still turns the page, once, outside the transition', async ({ page }) => {
+  test('a hidden page before the wave turns turns the page once its work is done, once, outside the transition', async ({
+    page,
+  }) => {
     await mount(page)
     expect(await sweep(page, { work: 'held' })).toBe(true)
     await hide(page)
-    await expect.poll(() => changes(page)).toEqual([false])
-    expect(await red(page)).toBe(true)
+    // The work is still pending: the page is not turned before it.
+    await frames(page, 6)
+    expect(await changes(page)).toEqual([])
     expect(await waves(page)).toBe(0)
     expect(await alive(page, 0)).toBe(0)
-    // The work settling afterwards turns nothing a second time, and the next sweep plays.
     await page.evaluate(() => {
       ;(window as unknown as SweepWindow).release?.()
     })
+    await expect.poll(() => changes(page)).toEqual([false])
+    expect(await red(page)).toBe(true)
     await show(page)
     await frames(page, 4)
     expect(await changes(page)).toEqual([false])
@@ -371,16 +380,20 @@ test.describe('a wave', () => {
     expect(await changes(page)).toEqual([false, true])
   })
 
-  test('endSweep before the wave turns still turns the page, once; a work that failed does not', async ({ page }) => {
+  test('endSweep before the wave turns turns the page once its work is done, once; a work that failed does not', async ({
+    page,
+  }) => {
     await mount(page)
     expect(await sweep(page, { work: 'held' })).toBe(true)
     await page.evaluate(() => {
       ;(window as unknown as EffectsWindow).fx.endSweep()
     })
-    await expect.poll(() => changes(page)).toEqual([false])
+    await frames(page, 6)
+    expect(await changes(page)).toEqual([])
     await page.evaluate(() => {
       ;(window as unknown as SweepWindow).release?.()
     })
+    await expect.poll(() => changes(page)).toEqual([false])
     await frames(page, 4)
     expect(await changes(page)).toEqual([false])
     expect(await waves(page)).toBe(0)
@@ -388,6 +401,22 @@ test.describe('a wave', () => {
     expect(await sweep(page, { work: 'fails' })).toBe(true)
     await frames(page, 4)
     expect(await changes(page)).toEqual([false])
+  })
+
+  test('a wave ended while its work is pending turns nothing when the work then fails', async ({ page }) => {
+    await mount(page)
+    expect(await sweep(page, { work: 'held' })).toBe(true)
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).fail?.(new Error('work rejects'))
+    })
+    await frames(page, 8)
+    expect(await changes(page)).toEqual([])
+    expect(await waves(page)).toBe(0)
+    expect(await red(page)).toBe(false)
+    expect(await page.evaluate(() => (window as unknown as EffectsWindow).fx.canSweep())).toBe(true)
   })
 
   test('a wave ended while the old picture is made into a bitmap leaves no canvas and no turn behind (WebKit)', async ({
@@ -427,6 +456,90 @@ test.describe('a wave', () => {
     expect(await sweep(page)).toBe(true)
     await played(page)
     expect(await changes(page)).toEqual([false, true])
+  })
+
+  test('a wave ended while the new picture is made into a bitmap leaves no input listener behind (WebKit)', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'webkit', 'the picture is never made into a bitmap here')
+    await page.addInitScript(() => {
+      const w = window as unknown as SweepWindow
+      w.bitmaps = 0
+      const make = window.createImageBitmap.bind(window)
+      window.createImageBitmap = (...args: unknown[]) => {
+        w.bitmaps++
+        return new Promise<ImageBitmap>((resolve) => {
+          setTimeout(() => {
+            resolve(make(...(args as [ImageBitmapSource])))
+          }, 400)
+        })
+      }
+      // The capture listeners the window has for what ends a transition.
+      const live: { type: string; listener: unknown }[] = []
+      // (This function is run in the page: it cannot be taken out of here.)
+      /* oxlint-disable-next-line unicorn/consistent-function-scoping */
+      const captured = (options: unknown): boolean =>
+        options === true ||
+        (typeof options === 'object' && options !== null && Reflect.get(options, 'capture') === true)
+      /* oxlint-disable-next-line unicorn/consistent-function-scoping */
+      const watched = (type: string): boolean => type === 'pointerdown' || type === 'wheel' || type === 'keydown'
+      const add = window.addEventListener.bind(window)
+      const remove = window.removeEventListener.bind(window)
+      window.addEventListener = (type: string, listener: EventListenerOrEventListenerObject, options?: unknown) => {
+        if (watched(type) && captured(options) && !live.some((l) => l.type === type && l.listener === listener))
+          live.push({ type, listener })
+        add(type, listener, options as AddEventListenerOptions)
+      }
+      window.removeEventListener = (type: string, listener: EventListenerOrEventListenerObject, options?: unknown) => {
+        if (watched(type) && captured(options)) {
+          const at = live.findIndex((l) => l.type === type && l.listener === listener)
+          if (at >= 0) live.splice(at, 1)
+        }
+        remove(type, listener, options as EventListenerOptions)
+      }
+      w.inputs = () => live.length
+    })
+    await mount(page, true)
+    // (The page has some of its own.)
+    const before = await page.evaluate(() => (window as unknown as SweepWindow).inputs())
+    expect(await sweep(page)).toBe(true)
+    // The second bitmap is the new page's: asked for once the transition's pictures are up.
+    await page.waitForFunction(() => (window as unknown as SweepWindow).bitmaps >= 2, undefined, { timeout: 15_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await page.waitForTimeout(2500)
+    expect(await page.evaluate(() => (window as unknown as SweepWindow).inputs())).toBe(before)
+    expect(await waves(page)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)).toBe(false)
+    expect(await changes(page)).toEqual([true])
+  })
+
+  test('a picture that cannot be made into a bitmap turns the page without a wave, and no rejection is left (WebKit)', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'webkit', 'the picture is never made into a bitmap here')
+    await page.addInitScript(() => {
+      const w = window as unknown as SweepWindow
+      w.rejections = 0
+      window.addEventListener('unhandledrejection', () => {
+        w.rejections++
+      })
+      const make = window.createImageBitmap.bind(window)
+      // (Only the sweep's picture, an ImageData, cannot be made: the test's own pixel reads still can.)
+      window.createImageBitmap = (...args: unknown[]) =>
+        args[0] instanceof ImageData ? Promise.reject(new Error('no bitmap')) : make(...(args as [ImageBitmapSource]))
+    })
+    await mount(page, true)
+    expect(await sweep(page)).toBe(true)
+    await expect.poll(() => changes(page)).toEqual([false])
+    await expect.poll(() => page.evaluate(() => (window as unknown as EffectsWindow).fx.canSweep())).toBe(true)
+    await frames(page, 6)
+    expect(await page.evaluate(() => (window as unknown as SweepWindow).rejections)).toBe(0)
+    expect(await waves(page)).toBe(0)
+    expect(await red(page)).toBe(true)
   })
 })
 
@@ -558,7 +671,9 @@ test.describe('where the wave cannot play', () => {
     expect(await layers(page)).toBe(0)
   })
 
-  test('a band ended while its work runs lets the lean go, and the page turns once', async ({ page }) => {
+  test('a band ended while its work runs lets the lean go, and the page turns once its work is done', async ({
+    page,
+  }) => {
     await mount(page)
     expect(await sweep(page, { work: 'held', tune: { look: 'band', gather: 300, run: 600, release: 300 } })).toBe(true)
     await page.waitForSelector('canvas[data-page-lean]', { state: 'attached', timeout: 15_000 })
@@ -567,13 +682,30 @@ test.describe('where the wave cannot play', () => {
     })
     await frames(page, 4)
     expect(await page.locator('canvas[data-page-lean], canvas[data-sweep-band]').count()).toBe(0)
-    expect(await changes(page)).toEqual([false])
-    // The work settling afterwards turns nothing a second time.
+    // The work is still pending: the page is not turned before it.
+    expect(await changes(page)).toEqual([])
     await page.evaluate(() => {
       ;(window as unknown as SweepWindow).release?.()
     })
+    await expect.poll(() => changes(page)).toEqual([false])
     await frames(page, 4)
     expect(await changes(page)).toEqual([false])
+  })
+
+  test('a band ended while its work is pending turns nothing when the work then fails', async ({ page }) => {
+    await mount(page)
+    expect(await sweep(page, { work: 'held', tune: { look: 'band', gather: 300, run: 600, release: 300 } })).toBe(true)
+    await page.waitForSelector('canvas[data-page-lean]', { state: 'attached', timeout: 15_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).fail?.(new Error('work rejects'))
+    })
+    await frames(page, 8)
+    expect(await changes(page)).toEqual([])
+    expect(await page.locator('canvas[data-page-lean], canvas[data-sweep-band]').count()).toBe(0)
+    expect(await red(page)).toBe(false)
   })
 
   test('nothing plays without view transitions, and `change` is not called', async ({ page }) => {

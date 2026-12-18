@@ -100,10 +100,12 @@ describe('sweepNavigate', () => {
     const { promise: ready, release } = held()
     expect(await sweepNavigate(router, '/next', control(), { ready })).toBe(true)
     expect(events).toEqual([])
-    // A page that hides, or endSweep: the page was asked to turn, and does.
+    // A page that hides, or endSweep: the page was asked to turn, and does, once its work is done.
     endSweep()
-    await expect.poll(() => events, { timeout: 5000 }).toEqual(['push /next', 'routed'])
+    await wait(300)
+    expect(events).toEqual([])
     release()
+    await expect.poll(() => events, { timeout: 5000 }).toEqual(['push /next', 'routed'])
     await wait(300)
     expect(events.filter((event) => event.startsWith('push'))).toEqual(['push /next'])
   })

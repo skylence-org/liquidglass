@@ -251,8 +251,8 @@ export class WaveTurn {
   readonly end = (): void => {
     if (this.#ended) return
     this.#ended = true
-    // A turn that ends before it has turned the page turns it all the same (the caller was told it would), outside a transition.
-    if (!this.#called && !this.#failed) this.#apply().catch(ignore)
+    // A turn that ends before it has turned the page turns it all the same (the caller was told it would): once its work has settled, outside a transition.
+    if (!this.#called && !this.#failed) this.#afterWork()
     this.#stop?.()
     for (const off of this.#offs) off()
     this.#transition?.skipTransition()
@@ -272,6 +272,13 @@ export class WaveTurn {
   #apply(): Promise<unknown> {
     this.#called = true
     return Promise.resolve().then(this.#a.change)
+  }
+
+  /** The page turns once the work is done, not before it, and not at all when the work fails (or never ends). */
+  #afterWork(): void {
+    Promise.resolve(this.#a.work).then(() => {
+      if (!this.#called) this.#apply().catch(ignore)
+    }, ignore)
   }
 
   #listen(target: EventTarget, type: string, handler: (event: Event) => void): () => void {
@@ -303,7 +310,13 @@ export class WaveTurn {
     const ctx = target.getContext('2d')
     if (ctx === null) return false
     const { source } = picture
-    const drawn = source instanceof ImageData ? await createImageBitmap(source) : source
+    let drawn: CanvasImageSource
+    try {
+      drawn = source instanceof ImageData ? await createImageBitmap(source) : source
+    } catch {
+      // (No picture to draw: the caller goes on without a wave.)
+      return false
+    }
     const [bs, W, H] = [this.#bs, innerWidth, innerHeight]
     ctx.setTransform(
       this.#flipX ? -bs : bs,

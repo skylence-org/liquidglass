@@ -144,10 +144,12 @@ describe('useSweepNavigate', () => {
     const { promise: ready, release } = held()
     expect(await go('/next', { ready })).toBe(true)
     expect(navigated).toEqual([])
-    // A page that hides, or endSweep: the page was asked to turn, and does.
+    // A page that hides, or endSweep: the page was asked to turn, and does, once its work is done.
     endSweep()
-    await expect.poll(() => navigated, { timeout: 5000 }).toEqual(['/next'])
+    await wait(300)
+    expect(navigated).toEqual([])
     release()
+    await expect.poll(() => navigated, { timeout: 5000 }).toEqual(['/next'])
     await wait(300)
     expect(navigated).toEqual(['/next'])
   })
