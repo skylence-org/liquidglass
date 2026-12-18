@@ -24,6 +24,8 @@ type Sweep = {
   tune?: Record<string, unknown>
   /** The work: settled at once ('now'), held until `release` ('held'), or rejected at once ('fails'). */
   work?: 'now' | 'held' | 'fails'
+  /** The page takes this long (ms) to change: `change` returns a promise that settles then. */
+  slow?: number | 'never'
 }
 
 /** Every WebGL context the page is given and every view transition it starts, and which of them runs `change`. */
@@ -95,6 +97,11 @@ const sweep = (page: Page, options: Sweep = {}): Promise<boolean> =>
         w.changes.push(w.vt.inside)
         const dark = document.querySelector<HTMLElement>('#dark')
         if (dark !== null) dark.style.background = '#f00'
+        return o.slow === undefined
+          ? undefined
+          : new Promise<void>((resolve) => {
+              if (o.slow !== 'never') setTimeout(resolve, o.slow)
+            })
       },
     })
   }, options)
@@ -230,6 +237,42 @@ test.describe('a wave', () => {
     await played(page)
     expect(await changes(page)).toEqual([true, true])
   })
+
+  test('a page that takes longer to change than the transition waits for still turns, and the wave ends', async ({
+    page,
+  }) => {
+    await mount(page)
+    const before = await made(page)
+    // (The transition waits 200 ms for the page: this one takes 500.)
+    expect(await sweep(page, { slow: 500 })).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([true])
+    expect(await layers(page)).toBe(0)
+    expect(await alive(page, before)).toBe(0)
+    // Nothing is left playing: another can be asked for.
+    expect(await sweep(page)).toBe(true)
+    await played(page)
+    expect(await changes(page)).toEqual([true, true])
+  })
+
+  for (const look of ['wave', 'band']) {
+    test(`a page that never finishes changing does not hold the ${look} for ever: it goes on over what is there`, async ({
+      page,
+    }) => {
+      await mount(page)
+      // (The glass's renderer, which a lean draws with, is there before: it is not the sweep's.)
+      await glass(page)
+      const before = await made(page)
+      expect(await sweep(page, { slow: 'never', tune: { look, gather: 300, run: 600, release: 300 } })).toBe(true)
+      await played(page)
+      expect(await changes(page)).toEqual([true])
+      expect(await layers(page)).toBe(0)
+      expect(await alive(page, before)).toBe(0)
+      // Nothing is left playing: another can be asked for.
+      expect(await sweep(page)).toBe(true)
+      await played(page)
+    })
+  }
 
   test('one at a time: a second asked for while one plays does not play and does not turn the page', async ({
     page,

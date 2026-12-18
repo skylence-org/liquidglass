@@ -1,7 +1,6 @@
 'use client'
 
 import { GlassButton, useSweepNavigate } from '@skylence-ai/liquidglass-react'
-import { turnTheme } from '@skylence-ai/liquidglass/page-effects'
 import { usePathname, useRouter } from 'next/navigation'
 import { useRef } from 'react'
 
@@ -17,19 +16,8 @@ export function SweepDemo() {
     <div className="stage">
       <Backdrop ref={backdrop} />
       <div className="row">
-        <GlassButton backdrop={backdrop} onClick={(event) => go('/card', event.currentTarget)}>
+        <GlassButton backdrop={backdrop} onClick={(event) => void go('/card', event.currentTarget)}>
           Sweep to Card
-        </GlassButton>
-        <GlassButton
-          backdrop={backdrop}
-          onClick={(event) => {
-            const to = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
-            turnTheme(to, event.currentTarget, (theme) => {
-              document.documentElement.dataset.theme = theme
-            })
-          }}
-        >
-          Turn the theme
         </GlassButton>
       </div>
     </div>

@@ -30,6 +30,7 @@ import { clamp } from './lean-math.ts'
 import {
   bringCss,
   FREEZE,
+  PATIENCE,
   handOn,
   ignore,
   INPUT,
@@ -383,7 +384,7 @@ export class WaveTurn {
 
   /** The wave over the page that is there, with no old page to carry: the new one took too long, or the browser gave no transition. */
   async #alone(changed: Promise<unknown>): Promise<void> {
-    await changed.catch(ignore)
+    await Promise.race([changed.catch(ignore), wait(PATIENCE)])
     this.#leave()
     this.#two = false
     const picture = await this.#take()
@@ -407,7 +408,7 @@ export class WaveTurn {
     if (this.#ended) return
     if (old === null || !(await this.#paint(0, old))) {
       // No picture of the page to bend: the page turns as it is, with no wave.
-      await Promise.resolve().then(change).catch(ignore)
+      await Promise.race([Promise.resolve().then(change).catch(ignore), wait(PATIENCE)])
       this.end()
       return
     }

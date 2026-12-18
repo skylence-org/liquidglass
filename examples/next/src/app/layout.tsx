@@ -5,6 +5,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { ThemeToggle } from '@/components/theme-toggle'
+
 export const metadata: Metadata = {
   title: 'liquidglass in Next.js',
   description: 'The liquidglass React components in a Next.js App Router app.',
@@ -34,6 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
+          <ThemeToggle />
         </header>
         <main>{children}</main>
       </body>

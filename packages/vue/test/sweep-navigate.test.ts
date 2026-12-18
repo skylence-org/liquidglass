@@ -57,7 +57,7 @@ const control = (): HTMLButtonElement => {
 
 describe('sweepNavigate', () => {
   it('pushes inside the transition, and lets it take its picture once the router is done', async () => {
-    expect(sweepNavigate(router, '/next', control())).toBe(true)
+    expect(await sweepNavigate(router, '/next', control())).toBe(true)
     // Not before the wave starts: the page is still the page it was.
     expect(events).toEqual([])
     await expect.poll(() => settledAt, { timeout: 15_000 }).toBeGreaterThan(0)
@@ -69,7 +69,7 @@ describe('sweepNavigate', () => {
 
   it('arms the hook of the framework before the push, and waits for it', async () => {
     expect(
-      sweepNavigate(routerTaking(0), '/next', control(), {
+      await sweepNavigate(routerTaking(0), '/next', control(), {
         committed: async () => {
           events.push('armed')
           await wait(120)
@@ -82,12 +82,12 @@ describe('sweepNavigate', () => {
     await expect.poll(() => document.documentElement.dataset['sweep'], { timeout: 30_000 }).toBeUndefined()
   })
 
-  it('pushes at once where no sweep can play', () => {
+  it('pushes at once where no sweep can play', async () => {
     Reflect.set(Document.prototype, 'startViewTransition', undefined)
     Reflect.deleteProperty(document, 'startViewTransition')
     try {
-      expect(sweepNavigate(router, '/plain', control())).toBe(false)
-      expect(events).toEqual(['push /plain'])
+      expect(await sweepNavigate(router, '/plain', control())).toBe(false)
+      expect(events).toEqual(['push /plain', 'routed'])
     } finally {
       Reflect.set(Document.prototype, 'startViewTransition', startViewTransition)
     }

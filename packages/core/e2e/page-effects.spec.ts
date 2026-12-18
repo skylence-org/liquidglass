@@ -528,7 +528,7 @@ test('a lean taken over in its release goes on from where the page is when its f
   // The old lean kept drawing while the picture was taken, and the new one begins where the page was at the
   // swap. The swap is the first frame from the call on that is no lower than the one before (the release
   // goes down, the new lean goes up). The step there is looked at, not the largest step of the series (a
-  // frame of the release is as big): a start from a position read at the call, or from 0, jumps by 0.1 or more.
+  // frame of the release is as big). All that is asserted is that step: under 0.03 at the swap.
   expect(series.length).toBeGreaterThan(at + 3)
   const swap = series.findIndex((value, index) => index >= at && value >= (series[index - 1] ?? 0))
   expect((series[swap] ?? 1) - (series[swap - 1] ?? 0)).toBeLessThan(0.03)

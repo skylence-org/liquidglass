@@ -46,6 +46,6 @@ npm run test:examples             # from the repository root, with both apps bui
 EXAMPLE=next npm run test:examples   # one app
 ```
 
-The Sweep page has two glass buttons: one navigates to Card behind a wave (`useSweepNavigate` in Next, `sweepNavigate` in Nuxt, which waits for `page:finish`), one turns the theme (`turnTheme`). The smoke spec checks that the wave is on the page while the route or theme changes, that the new page is there, that the wave and its WebGL context are gone afterwards with the glass still drawn, and that reduced motion cross-fades with no wave.
+Both apps have a theme toggle in the shared header (`turnTheme`): it turns the page into the other theme behind a wave. The Sweep page has a glass button that navigates to Card behind a wave (`useSweepNavigate` in Next, `sweepNavigate` in Nuxt, which waits for `page:finish`). The smoke spec checks that the wave is on the page while the theme turns and the new theme is set, that the wave and its WebGL context are gone afterwards with the glass still drawn and no canvas left over, that reduced motion cross-fades with no wave, and that the Sweep button changes the route as a client-side navigation.
 
 CI runs one job per app (`examples` in `.github/workflows/ci.yml`). `tools/affected.ts` selects it when the core, the app's binding (React for Next, Vue for Nuxt) or the app's own files change, and both when the smoke spec or its config change.

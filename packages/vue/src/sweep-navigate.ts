@@ -1,4 +1,4 @@
-import { sweepFrom, sweepPage, type SweepOptions } from '@skylence-ai/liquidglass/page-effects'
+import type { SweepOptions } from '@skylence-ai/liquidglass/page-effects'
 import { nextTick } from 'vue'
 
 /** A router that navigates by a location: vue-router's, and so Nuxt's. */
@@ -20,18 +20,19 @@ export type SweepNavigateOptions = Partial<Omit<SweepOptions, 'work' | 'change'>
  * A navigation behind a sweep: a view transition captures the new page when the callback that changes
  * it has settled, so the callback waits for the router to finish (`router.push` resolves once the
  * route is confirmed) and for Vue's render of it (`nextTick`), and for `committed` where there is one.
- * The wave is drawn over the page it has made. Returns whether the sweep played; where none can (no view
- * transitions, a sweep on the screen already) the navigation is made at once, as without a sweep.
+ * The wave is drawn over the page it has made. Resolves to whether the sweep played; the page effects load when
+ * it is first called, not with this binding. Where none can play (no view transitions, a sweep on the screen
+ * already, a module that does not load) the navigation is made at once, as without a sweep.
  *
  * In Nuxt, leave `experimental.viewTransition` off for the routes that sweep: it starts a view transition of its
  * own on every navigation, and only one can run.
  */
-export function sweepNavigate<To>(
+export async function sweepNavigate<To>(
   router: SweepRouter<To>,
   to: To,
   control: Element,
   options: SweepNavigateOptions = {},
-): boolean {
+): Promise<boolean> {
   const { ready, committed, ...own } = options
   const arrive = async (): Promise<void> => {
     const armed = committed?.()
@@ -39,12 +40,18 @@ export function sweepNavigate<To>(
     await nextTick()
     await armed
   }
-  const played = sweepPage({
-    ...sweepFrom(control, own.from),
-    ...own,
-    work: ready ?? Promise.resolve(),
-    change: arrive,
-  })
-  if (!played) void router.push(to)
+  let played = false
+  try {
+    const { sweepFrom, sweepPage } = await import('@skylence-ai/liquidglass/page-effects')
+    played = sweepPage({
+      ...sweepFrom(control, own.from),
+      ...own,
+      work: ready ?? Promise.resolve(),
+      change: arrive,
+    })
+  } catch {
+    played = false
+  }
+  if (!played) await router.push(to)
   return played
 }

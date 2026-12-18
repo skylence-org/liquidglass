@@ -1,4 +1,4 @@
-import { sweepFrom, sweepPage, type SweepOptions } from '@skylence-ai/liquidglass/page-effects'
+import type { SweepOptions } from '@skylence-ai/liquidglass/page-effects'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 /** What a sweeping navigation takes over `sweepPage`'s options: `at`, `keep`, `under`, `span` and `above` come from the control that was pressed (`sweepFrom`), unless given. */
@@ -14,27 +14,35 @@ export type SweepNavigateOptions = Partial<Omit<SweepOptions, 'work' | 'change'>
  * (`usePathname()`): the callback settles when `pathname` has changed, which is after React has committed the
  * new route (a layout effect), and the wave is drawn over the page it has made.
  *
- * Returns `go(href, control, options)`: whether the sweep played. Where none can play (no view
- * transitions, a sweep on the screen already) the navigation is made at once, as without a sweep, and `go`
- * returns false.
+ * Returns `go(href, control, options)`: a promise of whether the sweep played. The page effects load when it is
+ * first called, not with this binding. Where none can play (no view transitions, a sweep on the screen already,
+ * a module that does not load) the navigation is made at once, as without a sweep, and it resolves false.
  */
 export function useSweepNavigate(
   navigate: (href: string) => unknown,
   pathname: string,
-): (href: string, control: Element, options?: SweepNavigateOptions) => boolean {
+): (href: string, control: Element, options?: SweepNavigateOptions) => Promise<boolean> {
   const here = useRef(pathname)
   const pending = useRef<(() => void) | null>(null)
   const last = useRef(navigate)
   useEffect(() => {
     last.current = navigate
   }, [navigate])
+  // The route may take the component that asked away with it: the new route is committed all the same.
+  useLayoutEffect(
+    () => () => {
+      pending.current?.()
+      pending.current = null
+    },
+    [],
+  )
   useLayoutEffect(() => {
     here.current = pathname
     // The new route is committed: the transition may take its picture.
     pending.current?.()
     pending.current = null
   }, [pathname])
-  return useCallback((href, control, options = {}) => {
+  return useCallback(async (href, control, options = {}) => {
     const { ready, ...own } = options
     const target = new URL(href, location.href).pathname
     const arrive = (): Promise<void> =>
@@ -44,12 +52,18 @@ export function useSweepNavigate(
         // A navigation to where the page is already gives no commit to wait for.
         if (target === here.current) resolve()
       })
-    const played = sweepPage({
-      ...sweepFrom(control, own.from),
-      ...own,
-      work: ready ?? Promise.resolve(),
-      change: arrive,
-    })
+    let played = false
+    try {
+      const { sweepFrom, sweepPage } = await import('@skylence-ai/liquidglass/page-effects')
+      played = sweepPage({
+        ...sweepFrom(control, own.from),
+        ...own,
+        work: ready ?? Promise.resolve(),
+        change: arrive,
+      })
+    } catch {
+      played = false
+    }
     if (!played) last.current(href)
     return played
   }, [])

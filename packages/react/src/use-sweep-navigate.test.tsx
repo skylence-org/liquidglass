@@ -52,7 +52,7 @@ const route = (path: string): void => {
   committedAt = performance.now()
 }
 
-const go = (href: string, options?: Parameters<Api['go']>[2]): boolean => {
+const go = (href: string, options?: Parameters<Api['go']>[2]): Promise<boolean> => {
   const button = api?.button
   if (api === undefined || api === null || button === null || button === undefined) throw new Error('not rendered')
   return api.go(href, button, options)
@@ -91,7 +91,7 @@ afterEach(async () => {
 
 describe('useSweepNavigate', () => {
   it('navigates inside the transition and lets it take its picture once the route has committed', async () => {
-    expect(go('/next')).toBe(true)
+    expect(await go('/next')).toBe(true)
     // Not before the wave starts: the page is still the page it was.
     expect(navigated).toEqual([])
     await expect.poll(() => navigated, { timeout: 15_000 }).toEqual(['/next'])
@@ -105,20 +105,33 @@ describe('useSweepNavigate', () => {
     expect(navigated).toEqual(['/next'])
   })
 
+  it('lets the transition go on when the route takes the component that asked away with it', async () => {
+    // (A short wave: the sweep waits for a page that never settles for 4 s at most.)
+    expect(await go('/next', { tune: { run: 400, gather: 300, release: 300 } })).toBe(true)
+    await expect.poll(() => navigated, { timeout: 15_000 }).toEqual(['/next'])
+    // The new route is committed, and the page that asked is not on it.
+    root?.unmount()
+    const gone = performance.now()
+    await expect.poll(() => document.documentElement.dataset['sweep'], { timeout: 30_000 }).toBeUndefined()
+    await expect.poll(() => document.querySelectorAll('canvas[data-sweep-band]').length, { timeout: 30_000 }).toBe(0)
+    // Not held for the 4 s a page that never settles is waited for, on top of the wave's own 3.5 s.
+    expect(performance.now() - gone).toBeLessThan(5500)
+  })
+
   it('does not wait for a commit that will not come when the route is the one the page is on', async () => {
-    expect(go('/', {})).toBe(true)
+    expect(await go('/', {})).toBe(true)
     await expect.poll(() => navigated, { timeout: 15_000 }).toEqual(['/'])
     await expect.poll(() => settledAt, { timeout: 2000 }).toBeGreaterThan(0)
     // At once: not after the 200 ms a sweep gives a route to commit.
     expect(settledAt - navigatedAt).toBeLessThan(100)
   })
 
-  it('navigates at once where no sweep can play', () => {
+  it('navigates at once where no sweep can play', async () => {
     // (Without view transitions nothing plays.)
     Reflect.deleteProperty(document, 'startViewTransition')
     Reflect.set(Document.prototype, 'startViewTransition', undefined)
     try {
-      expect(go('/plain')).toBe(false)
+      expect(await go('/plain')).toBe(false)
       expect(navigated).toEqual(['/plain'])
     } finally {
       Reflect.deleteProperty(Document.prototype, 'startViewTransition')

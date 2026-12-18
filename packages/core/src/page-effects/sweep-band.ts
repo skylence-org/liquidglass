@@ -17,6 +17,7 @@ import type { PageLean } from './lean.ts'
 import {
   bringCss,
   FREEZE,
+  PATIENCE,
   handOn,
   ignore,
   INPUT,
@@ -441,8 +442,7 @@ export class BandTurn {
 
   /** The band runs over the page that is there, with no pictures to cut: the transition was skipped. */
   #after(changed: Promise<unknown>, frame: boolean): void {
-    changed
-      .catch(ignore)
+    Promise.race([changed.catch(ignore), wait(PATIENCE)])
       .then(() => {
         this.#leave()
         if (frame)
