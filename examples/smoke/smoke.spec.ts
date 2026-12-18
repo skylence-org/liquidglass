@@ -17,6 +17,7 @@ const next: Demo[] = [
   { path: '/card', link: 'Card', glass: 2 },
   { path: '/switch', link: 'Switch', glass: 3 },
   { path: '/lean', link: 'Lean', glass: 1 },
+  { path: '/sweep', link: 'Sweep', glass: 1 },
 ]
 // Vue has no GlassSwitch yet.
 const nuxt: Demo[] = next.filter((demo) => demo.path !== '/switch')
@@ -106,5 +107,81 @@ test('the lean page leans on a click and leaves nothing behind', async ({ page }
   // The lean's field is on the page once the picture of the page is in, and goes by itself after about 1.5 s.
   await expect(page.locator('canvas[data-page-lean]')).toHaveCount(1, { timeout: 15_000 })
   await expect(page.locator('canvas[data-page-lean]')).toHaveCount(0, { timeout: 15_000 })
+  expect(errors).toEqual([])
+})
+
+// The theme toggle in the header turns the theme behind a wave (`turnTheme`); the Sweep page changes a route behind one.
+const WAVE = 'canvas[data-sweep-band]'
+const ROOT = 'html'
+const TOGGLE = 'Toggle theme'
+
+test('the header toggle turns the theme behind a wave and leaves no wave, context or layer behind', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const errors = errorsOf(page)
+  await page.goto('/glass')
+  await expectDrawn(page, 3)
+  const root = page.locator(ROOT)
+  await expect(root).not.toHaveAttribute('data-theme', /.+/u)
+  await page.getByRole('button', { name: TOGGLE }).click()
+  // The wave is on the page while the theme turns behind it.
+  await expect(page.locator(WAVE)).toHaveCount(1, { timeout: 15_000 })
+  await expect(root).toHaveAttribute('data-theme', 'dark', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  await expect(root).not.toHaveAttribute('data-sweep', /.*/u)
+  // The glass is still drawn, one canvas each, and the turn left no canvas, layer or context of its own.
+  await expectDrawn(page, 3)
+  await expect(page.locator('canvas[data-page-lean], style[data-sweep-cut]')).toHaveCount(0)
+  expect(await page.locator('canvas:not([data-glass-canvas]):not(.backdrop)').count()).toBe(0)
+  // And back.
+  await page.getByRole('button', { name: TOGGLE }).click()
+  await expect(root).toHaveAttribute('data-theme', 'light', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  await expectDrawn(page, 3)
+  expect(errors).toEqual([])
+})
+
+test('under reduced motion the theme turns in a cross-fade, with no wave', async ({ page }) => {
+  const errors = errorsOf(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/glass')
+  await expectDrawn(page, 3)
+  await page.getByRole('button', { name: TOGGLE }).click()
+  await expect(page.locator(ROOT)).toHaveAttribute('data-theme', 'dark', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('the toggle works from every page, the home page too', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = errorsOf(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: TOGGLE }).click()
+  await expect(page.locator(ROOT)).toHaveAttribute('data-theme', 'dark', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.locator(CANVASES)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a route changes behind a wave: a client-side navigation with the new page behind it', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = errorsOf(page)
+  await page.goto('/sweep')
+  await expectDrawn(page, 1)
+  await page.evaluate(() => {
+    Reflect.set(window, 'stayed', true)
+  })
+  await page.getByRole('button', { name: 'Sweep to Card' }).click()
+  // The wave is on the page while the route changes behind it (a navigation that only fell back would show none).
+  await expect(page.locator(WAVE)).toHaveCount(1, { timeout: 15_000 })
+  await expect(page).toHaveURL('/card', { timeout: 20_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.locator(ROOT)).not.toHaveAttribute('data-sweep', /.*/u)
+  await expectDrawn(page, 2)
+  expect(
+    await page.evaluate(() => Reflect.get(window, 'stayed') === true),
+    'a page load, not a client-side navigation',
+  ).toBe(true)
   expect(errors).toEqual([])
 })

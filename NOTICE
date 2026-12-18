@@ -38,6 +38,17 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
 - packages/core/src/page-picture/dom-snapshot.ts: its dom-snapshot.ts, which paints a page into a
   2D canvas, copied and formatted, with two liquidglass patches marked in the file: outer
   box-shadows drawn from blurred sprites, and the root of the walk always visited.
+- packages/core/src/page-effects/sweep.ts, sweep-band.ts, sweep-dom.ts, sweep-numbers.ts, sweep-shader.ts,
+  sweep-turn.ts, sweep-wave.ts and sweep-theme.ts: its glass-sweep.ts (src/components/liquid-glass/): the
+  turn of a page behind a wave or a band, its numbers (SWEEP), its timeline, its band shader and its
+  view-transition handling, and the theme turn of its site (src/site/theme.ts, after glimm's "Toggle the
+  theme" demo, glimm.dev, Noman Ijaz, MIT).
+- packages/core/src/page-effects/wave-model.ts and wave-renderer.ts: its glass-wave-model.ts and
+  glass-wave-renderer.ts, taken whole: Distortion Waves by Jakub Antalik (MIT), which it ports. Changed:
+  the formatting (vp fmt), the dashes of its comments written as hyphens, two return types added to the
+  model for the declaration build, and three type-only edits in the renderer for our strict compiler
+  (bracket access to the image source's size, a string cast, a tuple cast). Both files are excluded from
+  the repository's lint (vite.config.ts), as copied files are.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
@@ -60,3 +71,11 @@ Its bezel bend, and its card's dark tint, frost and saturation, come from Glisse
 and the motion of the pull of a held button (PULL) and its numbers, are, by Liquid Glass UI's
 account, those of Glass HQ's liquid-glass 0.0.2 (https://github.com/Glass-HQ/liquid-glass), MIT
 License, under the same terms.
+
+Distortion Waves 0.1.0 (https://github.com/Jakubantalik/Libraries.dev, packages/distortion-waves, libraries.dev/waves), MIT License, Copyright (c) 2026 Jakub Antalik, whose model and renderer are in packages/core/src/page-effects/wave-model.ts and wave-renderer.ts (with the same notice at the head of both files), under these terms:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

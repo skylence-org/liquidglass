@@ -1,7 +1,10 @@
 // dom-snapshot : paints a DOM subtree into a Canvas2D context at its on-screen position.
 // Copied from Liquid Glass UI (see NOTICE) and formatted, with two liquidglass patches marked
 // below: outer box-shadows drawn from blurred sprites (paintShadows), and the root of the walk
-// always visited (walk).
+// always visited (walk). And one line below: not type-checked, because it is not written for our
+// strict options (noUncheckedIndexedAccess) and every package that reaches it through the page
+// effects (the Svelte check does, by way of the React helpers) would report 40 errors in it.
+// @ts-nocheck
 //
 // A WebGL lens cannot read the page's pixels, so glass that bends the page needs the
 // page as a texture. This paints a good-enough picture of it: backgrounds (colours,
