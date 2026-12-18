@@ -296,9 +296,11 @@ test('the entries show the API and nothing else', async ({ page }) => {
     const w = window as unknown as EffectsWindow
     return [Object.keys(w.lg).toSorted(), Object.keys(w.fx).toSorted()]
   })
-  // What the page effects draw with is not an export of core: the six names of the API and no other.
+  // What the page effects draw with is not an export of core: the eight names of the API and no other.
   expect(core).toEqual([
+    'createCounter',
     'createGlass',
+    'createSlider',
     'createSwitch',
     'detectGlassTier',
     'displacementAt',
