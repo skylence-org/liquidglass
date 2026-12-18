@@ -155,6 +155,8 @@ class SliderView implements GlassSlider, Lit {
 
   /** The track as the pointer meets it, the thumb where it is drawn now (unstretched). */
   readonly #reach = (): Reach => {
+    // Without the glass nothing steps the thumb (#tick): it is where the input's value is.
+    if (this.#drawing === null) this.#state.value = { x: fractionNow(this.#input), v: 0 }
     const units = Math.max(this.#length / this.#unit, 1)
     const lens = thumb.lensOf(this.#state, units, this.#options)
     return { length: this.#length, unit: this.#unit, thumb: { x: lens.x - thumb.MARGIN.x, hx: lens.hx } }

@@ -433,6 +433,42 @@ test('without WebGL2 the slider still shows, drags and steps (their #112)', asyn
   await expect(slider).toHaveCSS('--glass-slider-fill', '0.69')
 })
 
+test('on the css tier a press on the thumb picks it up where it is now, not where it was made (their #112)', async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await serve(p, page('value="50"', 'light', "{ tier: 'css' }"))
+  const input = p.locator('#slider input')
+  await expect(p.locator('#slider')).toHaveAttribute('data-glass-tier', 'css')
+  await p.mouse.click(STRIP.x + LENGTH * 0.9, THUMB.y)
+  await expect(input).toHaveValue('90')
+  // The thumb is at 90 now: a press at 50 is a press beside it, and jumps there.
+  await p.mouse.click(THUMB.x, THUMB.y)
+  await expect(input).toHaveValue('50')
+  // A press on the thumb where it is (at 50 now) picks it up: nothing jumps, and a drag moves it by the pointer.
+  await p.mouse.move(THUMB.x, THUMB.y)
+  await p.mouse.down()
+  await p.mouse.move(THUMB.x + 32, THUMB.y)
+  await p.mouse.up()
+  await expect(input).toHaveValue('60')
+})
+
+test('on the webgl2 tier the same sequence of presses lands on the same values', async ({ page: p }) => {
+  await open(p)
+  const input = p.locator('#slider input')
+  await p.mouse.click(STRIP.x + LENGTH * 0.9, THUMB.y)
+  await run(p, 800)
+  await expect(input).toHaveValue('90')
+  await p.mouse.click(THUMB.x, THUMB.y)
+  await run(p, 800)
+  await expect(input).toHaveValue('50')
+  await p.mouse.move(THUMB.x, THUMB.y)
+  await p.mouse.down()
+  await p.mouse.move(THUMB.x + 32, THUMB.y)
+  await p.mouse.up()
+  await expect(input).toHaveValue('60')
+})
+
 test('the css tier takes the color option, and a data-theme on the slider itself', async ({ page: p }) => {
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await serve(
