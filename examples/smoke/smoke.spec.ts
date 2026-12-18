@@ -17,6 +17,7 @@ const next: Demo[] = [
   { path: '/card', link: 'Card', glass: 2 },
   { path: '/switch', link: 'Switch', glass: 3 },
   { path: '/lean', link: 'Lean', glass: 1 },
+  { path: '/sweep', link: 'Sweep', glass: 2 },
 ]
 // Vue has no GlassSwitch yet.
 const nuxt: Demo[] = next.filter((demo) => demo.path !== '/switch')
@@ -106,5 +107,59 @@ test('the lean page leans on a click and leaves nothing behind', async ({ page }
   // The lean's field is on the page once the picture of the page is in, and goes by itself after about 1.5 s.
   await expect(page.locator('canvas[data-page-lean]')).toHaveCount(1, { timeout: 15_000 })
   await expect(page.locator('canvas[data-page-lean]')).toHaveCount(0, { timeout: 15_000 })
+  expect(errors).toEqual([])
+})
+
+// The sweep page: a wave crosses the page as the theme turns or the route changes (`sweepPage`).
+const WAVE = 'canvas[data-sweep-band]'
+const ROOT = 'html'
+
+test('the theme turns behind a wave, and the wave and the glass are as they were after it', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = errorsOf(page)
+  await page.goto('/sweep')
+  await expectDrawn(page, 2)
+  const root = page.locator(ROOT)
+  await expect(root).not.toHaveAttribute('data-theme', /.+/u)
+  await page.getByRole('button', { name: 'Turn the theme' }).click()
+  // The wave is on the page while the theme turns behind it.
+  await expect(page.locator(WAVE)).toHaveCount(1, { timeout: 15_000 })
+  await expect(root).toHaveAttribute('data-theme', 'dark', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  await expect(root).not.toHaveAttribute('data-sweep', /.*/u)
+  // The glass is still drawn, one canvas each, and the turn left no context or layer of its own.
+  await expectDrawn(page, 2)
+  await expect(page.locator('canvas[data-page-lean], style[data-sweep-cut]')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a route changes behind a wave: a client-side navigation with the new page behind it', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = errorsOf(page)
+  await page.goto('/sweep')
+  await expectDrawn(page, 2)
+  await page.evaluate(() => {
+    Reflect.set(window, 'stayed', true)
+  })
+  await page.getByRole('button', { name: 'Sweep to Card' }).click()
+  await expect(page).toHaveURL('/card', { timeout: 20_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.locator(ROOT)).not.toHaveAttribute('data-sweep', /.*/u)
+  await expectDrawn(page, 2)
+  expect(
+    await page.evaluate(() => Reflect.get(window, 'stayed') === true),
+    'a page load, not a client-side navigation',
+  ).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('under reduced motion the theme turns in a cross-fade, with no wave', async ({ page }) => {
+  const errors = errorsOf(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/sweep')
+  await expectDrawn(page, 2)
+  await page.getByRole('button', { name: 'Turn the theme' }).click()
+  await expect(page.locator(ROOT)).toHaveAttribute('data-theme', 'dark', { timeout: 15_000 })
+  await expect(page.locator(WAVE)).toHaveCount(0)
   expect(errors).toEqual([])
 })

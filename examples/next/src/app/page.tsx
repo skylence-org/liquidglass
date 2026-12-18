@@ -24,6 +24,9 @@ export default function Home() {
         <li>
           <Link href="/lean">Lean</Link>
         </li>
+        <li>
+          <Link href="/sweep">Sweep</Link>
+        </li>
       </ul>
     </>
   )

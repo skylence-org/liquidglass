@@ -16,5 +16,6 @@ const pages = [
   { to: '/button', label: 'Button' },
   { to: '/card', label: 'Card' },
   { to: '/lean', label: 'Lean' },
+  { to: '/sweep', label: 'Sweep' },
 ]
 </script>

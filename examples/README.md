@@ -2,10 +2,10 @@
 
 Two apps that use the published shape of the packages, the way an app of yours would:
 
-| App          | Framework                        | Package                          | Pages                                   |
-| ------------ | -------------------------------- | -------------------------------- | --------------------------------------- |
-| [next](next) | Next.js 16, App Router, React 19 | `@skylence-ai/liquidglass-react` | Glass, Button, Card, Switch             |
-| [nuxt](nuxt) | Nuxt 4, Vue 3.5                  | `@skylence-ai/liquidglass-vue`   | Glass, Button, Card (no Vue switch yet) |
+| App          | Framework                        | Package                          | Pages                                                |
+| ------------ | -------------------------------- | -------------------------------- | ---------------------------------------------------- |
+| [next](next) | Next.js 16, App Router, React 19 | `@skylence-ai/liquidglass-react` | Glass, Button, Card, Switch, Lean, Sweep             |
+| [nuxt](nuxt) | Nuxt 4, Vue 3.5                  | `@skylence-ai/liquidglass-vue`   | Glass, Button, Card, Lean, Sweep (no Vue switch yet) |
 
 Each page has one component over its own backdrop: a canvas painted in the page (Glass, Button, Card), or a flat colour (Switch, which draws no backdrop). Both apps share the layout idea: a header with the links between pages, which is a client-side navigation (`<Link>` in Next, `<NuxtLink>` in Nuxt). The server renders the CSS material (`glass.css`, `data-glass`); the glass draws in the browser once the page has hydrated.
 
@@ -45,5 +45,7 @@ npx playwright install chromium   # once
 npm run test:examples             # from the repository root, with both apps built
 EXAMPLE=next npm run test:examples   # one app
 ```
+
+The Sweep page has two glass buttons: one navigates to Card behind a wave (`useSweepNavigate` in Next, `sweepNavigate` in Nuxt, which waits for `page:finish`), one turns the theme (`turnTheme`). The smoke spec checks that the wave is on the page while the route or theme changes, that the new page is there, that the wave and its WebGL context are gone afterwards with the glass still drawn, and that reduced motion cross-fades with no wave.
 
 CI runs one job per app (`examples` in `.github/workflows/ci.yml`). `tools/affected.ts` selects it when the core, the app's binding (React for Next, Vue for Nuxt) or the app's own files change, and both when the smoke spec or its config change.

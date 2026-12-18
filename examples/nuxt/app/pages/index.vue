@@ -9,5 +9,6 @@
     <li><NuxtLink to="/button">Button</NuxtLink></li>
     <li><NuxtLink to="/card">Card</NuxtLink></li>
     <li><NuxtLink to="/lean">Lean</NuxtLink></li>
+    <li><NuxtLink to="/sweep">Sweep</NuxtLink></li>
   </ul>
 </template>
