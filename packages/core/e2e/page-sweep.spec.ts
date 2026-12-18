@@ -348,6 +348,37 @@ test.describe('where the wave cannot play', () => {
     expect(await page.evaluate(() => (window as unknown as SweepWindow).all[0]?.gl.isContextLost())).toBe(false)
   })
 
+  test('a theme turn sets the theme once, behind the band, and at once where nothing plays', async ({ page }) => {
+    await mount(page)
+    const turn = (): Promise<boolean> =>
+      page.evaluate(() => {
+        const w = window as unknown as SweepWindow
+        const control = document.querySelector<HTMLElement>('#glass')
+        if (control === null) throw new Error('missing control')
+        return w.fx.turnTheme('dark', control, (theme) => {
+          w.changes.push(w.vt.inside)
+          document.documentElement.dataset['theme'] = theme
+        })
+      })
+    expect(await turn()).toBe(true)
+    await played(page)
+    // Set once, inside the view transition, with the theme asked for.
+    expect(await changes(page)).toEqual([true])
+    expect(await page.evaluate(() => document.documentElement.dataset['theme'])).toBe('dark')
+    expect(await layers(page)).toBe(0)
+    // The band of a theme turn is drawn with a context of its own, given back.
+    expect(await alive(page, 0)).toBe(0)
+    // A turn on the screen: nothing plays, and the theme is set at once (once).
+    expect(await turn()).toBe(true)
+    await begun(page)
+    expect(await turn()).toBe(false)
+    await over(page)
+    // (The turn on the screen set inside its transition, the one refused outside.)
+    const set = await changes(page)
+    expect(set).toHaveLength(3)
+    expect(set.filter(Boolean)).toHaveLength(2)
+  })
+
   test('nothing plays without view transitions, and `change` is not called', async ({ page }) => {
     await page.addInitScript(() => {
       Reflect.deleteProperty(Document.prototype, 'startViewTransition')

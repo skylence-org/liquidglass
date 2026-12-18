@@ -302,6 +302,8 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'GATHER',
     'SWEEP',
     'SWEEP_CSS',
+    'THEME_PALETTE',
+    'THEME_TURN',
     'canGather',
     'canSweep',
     'endSweep',
@@ -309,6 +311,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'leanPage',
     'sweepFrom',
     'sweepPage',
+    'turnTheme',
   ])
 })
 
