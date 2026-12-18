@@ -7,6 +7,18 @@ import { createGlass } from '../index.ts'
 
 export { GATHER } from './lean-math.ts'
 export { canGather, gatherPage, leanPage, type GatherOptions, type PageLean } from './lean.ts'
+export {
+  canSweep,
+  SWEEP,
+  SWEEP_CSS,
+  sweepFrom,
+  sweepPage,
+  type SweepFrom,
+  type SweepLook,
+  type SweepNumbers,
+  type SweepOptions,
+  type SweepWave,
+} from './sweep.ts'
 
 // Core through its own entry, so that the bundler keeps core's modules (the one renderer the lean
 // draws with) in dist/index.mjs and this bundle imports them from there: one renderer, one copy of

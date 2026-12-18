@@ -31,6 +31,8 @@ export default defineConfig({
       'examples/next/**',
       'examples/nuxt/**',
       'packages/core/src/page-picture/dom-snapshot.ts',
+      'packages/core/src/page-effects/wave-model.ts',
+      'packages/core/src/page-effects/wave-renderer.ts',
     ],
     plugins: ['typescript', 'unicorn', 'oxc', 'import'],
     // Everything in these groups fails the check. `style` stays off (Oxfmt owns style) and
@@ -67,6 +69,12 @@ export default defineConfig({
         // The example apps' smoke tests run their steps in order: each awaits the page the one before left.
         files: ['examples/smoke/**/*.ts'],
         rules: { 'eslint/no-await-in-loop': 'off' },
+      },
+      {
+        // The turns of a sweep (a wave, a band) are Liquid Glass UI's, ported: one long timeline each, kept whole so that it
+        // reads against theirs.
+        files: ['packages/core/src/page-effects/sweep-wave.ts', 'packages/core/src/page-effects/sweep-band.ts'],
+        rules: { 'eslint/max-lines': 'off', 'eslint/max-lines-per-function': 'off' },
       },
       {
         // Copied unchanged from Liquid Glass UI so the glass looks the same: its length is theirs.
