@@ -2,6 +2,7 @@ import { attachBackdrop } from './backdrop.ts'
 import { CardGlass, type GlassOptics } from './card.ts'
 import { drawsSvgBackdrop, RimFilter, shapeOf } from './svg.ts'
 import { PLAIN_QUERY, type GlassTier } from './tier.ts'
+import type { Shadow } from './shadow-look.ts'
 import type { BackdropSource } from './webgl.ts'
 
 export type GlassOptions = {
@@ -22,6 +23,12 @@ export type GlassOptions = {
    * card glass 0.85 on a light page and 0.62 on a dark one (yours applies to both).
    */
   tint?: number
+  /**
+   * Button glass: how far its drop shadow reaches (`offset`) and how soft it is (`softness`), as shares of
+   * its own (1 each). A glass several buttons tall (a stacked button group) has the shadow of one button.
+   * It sits below the glass, so the room the canvas keeps there is as it always was.
+   */
+  shadow?: Partial<Shadow>
   /**
    * What the glass is: `button` (the default), Liquid Glass UI's button glass, or `card`, its
    * card glass (GlassCard): the rim pulls the backdrop towards the centre, then a frost of `blur`
@@ -184,6 +191,7 @@ class GlassView implements Glass {
       this.#backdrop = attachBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
         refraction: this.#settings.ownRefraction,
         tint: this.#settings.tint,
+        shadow: shadowOf(this.#settings.shadow),
         live: this.#settings.live === true,
         // (A card is a surface: it takes the light under a press, and nothing else.)
         interactive: card || this.#settings.interactive === true,
@@ -240,6 +248,11 @@ function watchShape(element: HTMLElement, draw: () => void): () => void {
     resize.disconnect()
     restyle.disconnect()
   }
+}
+
+/** The shadow tuning a caller gave, whole; undefined where none. */
+function shadowOf(shadow: Partial<Shadow> | undefined): Shadow | undefined {
+  return shadow === undefined ? undefined : { softness: shadow.softness ?? 1, offset: shadow.offset ?? 1 }
 }
 
 /** Marks the element as glass (and tinted glass as such) and returns what puts it back exactly as it was. */

@@ -23,7 +23,7 @@ The switch page needs their controls too (`src/components/liquid-glass/controls/
 Pages: `/` is their Card, `/button.html` their button glass (`?w=`, `?h=`, `?r=` for size and corner
 radius, `?x=`, `?y=` for its place, `?bg=` for the page colour, `?pull=0` to leave out the pull of a
 held button, `?material=tinted&fill=<css colour>` for tinted glass in that background colour, and
-`?border=<css border>`). `/switch.html` is their Switch alone, its canvas's top left corner at 40, 40 (`?checked=1`,
+`?border=<css border>`). `/button-group.html` is their GlassButtonGroup (`glass-button-group.tsx` and `glass-popup.tsx` into `src/kit/`, and `npm i @ui-sdk/core@0.1.0-beta.13 @ui-sdk/react@0.1.0-beta.13`): three icon items with a separator, `?x=`, `?y=`, `?size=sm|md|lg`, `?orientation=vertical`, `?material=tinted&fill=`, `?words=1` (the first item has a word). `/switch.html` is their Switch alone, its canvas's top left corner at 40, 40 (`?checked=1`,
 `?theme=dark`, `?size=sm|md|lg`, `?color=`, `?n=` for that many in a grid of four across). On `/`, their 200 × 200 GlassCard at 100, 100, `?bg=`, `?material=tinted&fill=`,
 `?tint=` and `?blur=` do the same for the card. Their glass only sees content laid out in the page's
 flow, so the scene is four squares in flow.
@@ -80,6 +80,10 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   `CHECKED=1`, `SIZE=`, `SHAPE=` and `COLOR=` (a CSS colour, as written: `#ff0000`) set it up. The checkbox pictures in
   `packages/core/e2e/reference`, `checkbox-traces.json` and `src/checkbox.json` come from it.
 
+- `node button-group.mjs <theirs|ours> <out.png> [rest|press|focus|reveal|drag] [dpr] [light|dark]` takes the 420 × 420 picture of a
+  button group on Playwright's clock: `theirs` is `/button-group.html`, `ours` is `createButtonGroup` over the same scene and the same
+  three icons (group at 80, 160). `SIZE=`, `ORIENT=vertical`, `MATERIAL=tinted` with `FILL=`, `WORDS=1`, `X=`, `Y=` and `PRESS=x,y` set it up.
+  The `group-*.png` pictures in `packages/core/e2e/reference` come from `theirs`. (`px.mjs` also prints the box the pictures differ in.)
 - `node slider.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for a slider: `theirs` is `/slider.html`
   (their RangeSlider alone, no label or value, its canvas's top left corner at 40, 40, a `?w=` px track, default 320;
   `?value=`, `?min=`, `?max=`, `?step=`, `?theme=dark`, `?size=sm|md|lg|xl`, `?color=`, `?frost=`, `?scale=`, `?label=1`

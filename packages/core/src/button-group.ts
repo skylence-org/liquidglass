@@ -70,6 +70,8 @@ export function createButtonGroup(element: HTMLElement, options: GlassButtonGrou
 }
 
 const GROUP = '[data-glass-button-group]'
+/** The shadow of a stacked body, as a share of one button's (the kit's own tuning for it). */
+const STACKED = { softness: 0.35, offset: 0.35 }
 
 class GroupView implements GlassButtonGroup {
   readonly #element: HTMLElement
@@ -281,8 +283,11 @@ function glassOptions(options: GlassButtonGroupOptions): GlassOptions {
     ...(material === undefined ? {} : { material }),
     ...(backdrop === undefined ? {} : { backdrop }),
     ...(live === undefined ? {} : { live }),
+    // The glass sizes its shadow by its height: a stack is several buttons tall, and has about one button's.
+    ...(options.orientation === 'vertical' ? { shadow: STACKED } : {}),
     interactive: interactive ?? true,
-    ...(pull === undefined ? {} : { pull }),
+    // (Theirs pulls: GlassLayer's default.)
+    pull: pull ?? true,
     ...(tier === undefined ? {} : { tier }),
   }
 }

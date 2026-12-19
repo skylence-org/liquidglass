@@ -288,10 +288,10 @@ class BackdropGlass {
       ;({ pose, relit } = pressedPose(this.#pressable, this.#loop.cursor, box, surface))
     }
     if (this.#tinted?.unpaintable === true) return { look: null, left, top, relit, recoloured }
-    const { refraction, tint } = this.#options
+    const { refraction, tint, shadow } = this.#options
     const radius = this.#styles.radius(width, height)
     const dpr = this.#win.devicePixelRatio
-    const look = { width, height, dpr, radius, surface, refraction, tint, tinted, pose, card: card?.card }
+    const look = { width, height, dpr, radius, surface, refraction, tint, tinted, pose, card: card?.card, shadow }
     return { look, left, top, relit, recoloured }
   }
 }

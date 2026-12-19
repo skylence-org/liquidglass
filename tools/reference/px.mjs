@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
-// node px.mjs a.png [b.png] -- samples points; with b, diff stats.
+// node px.mjs a.png [b.png] -- samples points; with b, diff stats (and the box round the pixels more than 2 apart).
 const [a, b] = process.argv.slice(2)
 const points = [
   [150, 150],
@@ -37,14 +37,25 @@ const out = await page.evaluate(
       let max = 0,
         sum = 0,
         over = 0
+      let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -1,
+        y1 = -1
       for (let i = 0; i < A.data.length; i += 4)
         for (let k = 0; k < 3; k++) {
           const d = Math.abs(A.data[i + k] - B.data[i + k])
           max = Math.max(max, d)
           sum += d
-          if (d > 2) over++
+          if (d > 2) {
+            over++
+            const p = (i / 4) | 0
+            x0 = Math.min(x0, p % A.width)
+            x1 = Math.max(x1, p % A.width)
+            y0 = Math.min(y0, (p / A.width) | 0)
+            y1 = Math.max(y1, (p / A.width) | 0)
+          }
         }
-      res.diff = { max, mean: sum / ((A.data.length / 4) * 3), over2: over }
+      res.diff = { max, mean: sum / ((A.data.length / 4) * 3), over2: over, box: over > 0 ? [x0, y0, x1, y1] : null }
     }
     return res
   },
