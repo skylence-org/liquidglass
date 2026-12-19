@@ -128,12 +128,28 @@ const logged = (p: Page): Promise<unknown[]> => p.evaluate(() => (window as unkn
 const settled = (p: Page): Promise<unknown> =>
   p.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: 20000 })
 
-/** How far our picture is from the reference over the whole picture, per channel: the largest difference and the mean. */
-async function difference(p: Page, reference: string): Promise<{ max: number; mean: number }> {
+/**
+ * How far our picture is from the reference over the whole picture, per channel: the largest difference and the mean.
+ * `words` leaves out the title, the description and the answers: the reference was set in the system font of a Mac, and
+ * other systems set other glyphs there. What the glass shader draws is every other pixel.
+ */
+async function difference(p: Page, reference: string, words = false): Promise<{ max: number; mean: number }> {
+  const rects = words
+    ? await p.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            '[data-glass-dialog-title], [data-glass-dialog-description], [data-glass-dialog-footer]',
+          ),
+        ].map((e) => {
+          const r = e.getBoundingClientRect()
+          return [r.x - 100 - 2, r.y - 140 - 2, r.width + 4, r.height + 4] as const
+        }),
+      )
+    : []
   const shot = await p.screenshot({ clip: { x: 100, y: 140, width: 600, height: 380 } })
   const expected = readFileSync(new URL(`reference/${reference}`, import.meta.url))
   return p.evaluate(
-    async ([a, b]) => {
+    async ([a, b, masked]) => {
       // It runs in the page, so it is written inside what page.evaluate sends there.
       // oxlint-disable-next-line unicorn/consistent-function-scoping
       const load = async (bytes: readonly number[]): Promise<ImageData> => {
@@ -145,9 +161,16 @@ async function difference(p: Page, reference: string): Promise<{ max: number; me
       }
       const [ours, theirs] = await Promise.all([load(a), load(b)])
       if (ours.width !== theirs.width || ours.height !== theirs.height) return { max: 255, mean: 255 }
+      const scale = ours.width / 600
       let max = 0
       let sum = 0
       for (let i = 0; i < ours.data.length; i += 4) {
+        const x = (i / 4) % ours.width
+        const y = Math.floor(i / 4 / ours.width)
+        const hidden = masked.some(
+          ([mx, my, mw, mh]) => x >= mx * scale && x < (mx + mw) * scale && y >= my * scale && y < (my + mh) * scale,
+        )
+        if (hidden) continue
         for (let channel = 0; channel < 3; channel++) {
           const d = Math.abs((ours.data[i + channel] ?? 0) - (theirs.data[i + channel] ?? 0))
           max = Math.max(max, d)
@@ -156,7 +179,7 @@ async function difference(p: Page, reference: string): Promise<{ max: number; me
       }
       return { max, mean: sum / ((ours.data.length / 4) * 3) }
     },
-    [[...shot], [...expected]] as const,
+    [[...shot], [...expected], rects] as const,
   )
 }
 
@@ -164,7 +187,8 @@ test.describe("GlassDialog looks as Liquid Glass UI's does (dpr 1)", () => {
   // Their pane is a GlassCard of the dialog's tint, frost and optics. The words and the buttons are laid out by the
   // CSS in glass.css from the measures of Apple's alert, and set in the same system font as theirs (the page's). Measured:
   // 4 of 255 at most, and only along one row, the seam between the quadrants (the frost samples it half a texel apart);
-  // every other pixel is the same or 1 apart.
+  // every other pixel is the same or 1 apart. The words and the answers are left out of the pictures that have them:
+  // theirs were set in the system font of a Mac, and CI sets other glyphs there.
   for (const [name, page, scheme, most] of [
     ['dialog-empty-light.png', { markup: SPACER }, 'light', 4],
     ['dialog-empty-dark.png', { markup: SPACER, bg: '#1c1c1e' }, 'dark', 4],
@@ -179,7 +203,7 @@ test.describe("GlassDialog looks as Liquid Glass UI's does (dpr 1)", () => {
       await p.click('#trigger')
       await p.waitForFunction(() => document.querySelector<HTMLElement>('#d')?.dataset['glassTier'] === 'webgl2')
       await settled(p)
-      const { max, mean } = await difference(p, name)
+      const { max, mean } = await difference(p, name, !name.includes('empty'))
       console.log(`${name}: mean ${mean.toFixed(4)}, max ${max}`)
       expect(mean).toBeLessThan(0.2)
       expect(max).toBeLessThanOrEqual(most)
@@ -203,7 +227,7 @@ test.describe("GlassDialog looks as Liquid Glass UI's does (dpr 2)", () => {
       await p.click('#trigger')
       await p.waitForFunction(() => document.querySelector<HTMLElement>('#d')?.dataset['glassTier'] === 'webgl2')
       await settled(p)
-      const { max, mean } = await difference(p, name)
+      const { max, mean } = await difference(p, name, !name.includes('empty'))
       console.log(`${name}: mean ${mean.toFixed(4)}, max ${max}`)
       expect(mean).toBeLessThan(0.3)
       expect(max).toBeLessThanOrEqual(most)
