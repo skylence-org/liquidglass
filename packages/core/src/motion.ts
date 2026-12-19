@@ -244,7 +244,6 @@ export class Motion {
       this.scale.v = 0
       return false
     }
-    // A pulse swells the glass as a hover and a press at once, on top of what it is under.
     const hov = this.hovered || greeting ? 1 : 0
     const most = maxScale(width)
     const down = this.pressed || this.held || greeting
@@ -253,7 +252,8 @@ export class Motion {
     const b = stepSpring(this.growX, hov, SPRINGS.hoverX, dt)
     const c = stepSpring(this.growY, hov, SPRINGS.hoverY, dt)
     const d = stepSpring(this.scale, target, SPRINGS.press, dt)
-    return a || b || c || d || this.pulse.follow(dt, greeting, hov)
+    const e = this.pulse.follow(dt, greeting, hov)
+    return a || b || c || d || e
   }
 
   #stepLight(dt: number, still: boolean): boolean {
