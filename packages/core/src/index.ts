@@ -20,6 +20,7 @@ export {
 export { createSwitch, type GlassSwitch, type GlassSwitchOptions, type SwitchSize } from './switch.ts'
 export { createSlider, type GlassSlider, type GlassSliderOptions, type SliderSize } from './slider.ts'
 export { createCounter, type GlassCounter } from './counter.ts'
+export { createTabs, type GlassTabs, type GlassTabsOptions, type TabsOrientation, type TabsSize } from './tabs.ts'
 
 // What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
 provide({ acquire, release, fit, loopOf, parseRadius, surfaces })
