@@ -84,7 +84,6 @@ class SlideView implements GlassSlideToConfirm {
   #alive = true
   #destroyed = false
   #status = ''
-  /** Whether the thumb has been touched since (the idle nudge stops for good). */
   #nudged = false
   #after: ReturnType<typeof setTimeout> | undefined
 
@@ -149,11 +148,12 @@ class SlideView implements GlassSlideToConfirm {
 
   set(next: Partial<GlassSlideToConfirmOptions> & { text?: string }): void {
     const { text, ...rest } = next
-    const before = this.#options
-    this.#options = { ...before, ...rest }
+    const read = (): string => `${this.#label()}|${this.#shimmers()}`
+    const before = read()
+    this.#options = { ...this.#options, ...rest }
     const o = this.#options
     if (text !== undefined) this.#text = text
-    this.#paint()
+    if (read() !== before) this.#paint()
     this.#parts.input.disabled = o.disabled === true
     update(this.#element, o)
     this.#measure()
