@@ -7,6 +7,10 @@ import { expect, test, type Page } from '@playwright/test'
 // their harness with tools/reference/slide.mjs. Then what the glass does that a picture does not show.
 const ORIGIN = 'https://liquidglass.test'
 const WIDTH = 320
+// CI's software GL steps a second of frames in many seconds and draws the label in Linux fonts: its pictures are not
+// compared with the reference's (taken on a Mac GPU), where their traces, frame by frame, still are.
+const CI = (process.env['CI'] ?? '') !== ''
+test.describe.configure({ timeout: CI ? 120_000 : 30_000 })
 
 type Values = Record<string, number | number[]>
 type Draw = { viewport: number[]; values: Values }
@@ -242,6 +246,10 @@ for (const dpr of [1, 2]) {
         for (const state of states) {
           test(`the thumb looks as Liquid Glass UI's does: ${state}`, async ({ page: p, browserName }) => {
             test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+            test.skip(
+              CI,
+              'The reference pictures were taken on a Mac GPU, with its fonts: compared where they were taken.',
+            )
             await open(p, { scheme })
             await play(p, state)
             expectSame(await difference(p, `slide-${state}-${scheme}${dpr === 2 ? '@2x' : ''}.png`))
@@ -264,6 +272,7 @@ test.describe('sizes and a bare track, at 1 device px per CSS px', () => {
       test.use({ colorScheme: options.scheme === 'dark' ? 'dark' : 'light' })
       test(`${label} looks as Liquid Glass UI's does`, async ({ page: p, browserName }) => {
         test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+        test.skip(CI, 'The reference pictures were taken on a Mac GPU, with its fonts: compared where they were taken.')
         await open(p, options)
         await play(p, sequence)
         expectSame(await difference(p, reference))

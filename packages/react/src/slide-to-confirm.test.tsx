@@ -180,9 +180,12 @@ describe('GlassSlideToConfirm', () => {
     await frames(2)
     expect(input()).toBe(before)
     drag(END + 10)
-    await vi.waitFor(() => {
-      expect(seen).toEqual(['confirm 2', 'error 2'])
-    })
+    await vi.waitFor(
+      () => {
+        expect(seen).toEqual(['confirm 2', 'error 2'])
+      },
+      { timeout: 5000 },
+    )
   })
 
   it('follows its instruction, the error label and disabled', async () => {
@@ -260,9 +263,12 @@ describe('GlassSlideToConfirm', () => {
     )
     expect(slide().querySelectorAll('input')).toHaveLength(1)
     drag(END + 10)
-    await vi.waitFor(() => {
-      expect(onConfirm).toHaveBeenCalledTimes(1)
-    })
+    await vi.waitFor(
+      () => {
+        expect(onConfirm).toHaveBeenCalledTimes(1)
+      },
+      { timeout: 5000 },
+    )
   })
 
   it('leaves its element as React made it when unmounted', async () => {
