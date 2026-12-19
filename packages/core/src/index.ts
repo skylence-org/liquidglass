@@ -4,6 +4,13 @@ import { loopOf } from './frames.ts'
 import { provide } from './internal.ts'
 import { fit, surfaces } from './surface.ts'
 
+export {
+  createButtonGroup,
+  type ButtonGroupOrientation,
+  type ButtonGroupSelection,
+  type GlassButtonGroup,
+  type GlassButtonGroupOptions,
+} from './button-group.ts'
 export type { GlassOptics } from './card.ts'
 export { createGlass, type Glass, type GlassKind, type GlassMaterial, type GlassOptions } from './glass.ts'
 export type { BackdropSource } from './webgl.ts'
