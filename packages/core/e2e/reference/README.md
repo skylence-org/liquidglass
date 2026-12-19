@@ -60,3 +60,12 @@ press`), light and dark, at 1 and 2 device px per CSS px; at 2, light: `checkbox
 holds the Lens block of every frame of their `toggle`, `CHECKED=1 toggle` (`untoggle`) and `key` (Space) traces, as the
 switch's. `src/checkbox.json` holds the blocks `checkbox-look.test.ts` compares (rest, checked, pressed; light and dark; 1
 and 2; round, small and large). `checkbox.spec.ts` compares ours with all of them.
+
+Their GlassBadge, the harness's `/badge.html` (a 64 × 22 px badge at 80, 160 over a plain page, the page picture left out: ours
+has no picture of the page behind it), taken with `tools/reference/badge.mjs theirs`: `badge-still-light@2x.png` (reduced
+motion, `still`), `badge-flow-light@2x.png` and `badge-flow-dark.png` (the flow where it begins, `SPEED=0`, light at dpr 2 and a
+`BG=1c1c1e` page at dpr 1) and `badge-still-narrow-light@2x.png` (`WIDTH=40 TEXT=99+`, a count in a narrow badge). Their glass
+draws these as ours does, bar the page behind it; `badge.spec.ts` holds ours to 1 of 255 against each.
+`badge-traces.json` holds where the first "New" of their flowing row is drawn on each of 150 frames of 16 ms: at rest
+(`trace`) and with the mouse moved onto the badge's parent at frame 40 (`hover`). `src/badge.json` holds the uniforms their
+engine gives the shader for four badges (light at dpr 1 and 2, dark, narrow), which `badge-look.test.ts` compares.

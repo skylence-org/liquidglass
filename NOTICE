@@ -69,6 +69,11 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   the pills' tween and the tiles' spring and their numbers, the glass values, the sizes, the label and
   content timings, and the focus rules. It credits Chánh Đại's Apple Accordion (chanhdai.com/components/apple-accordion,
   MIT) for the pills' motion and Skiper UI's Bouncy accordion (skiper-ui.com/v1/skiper103) for the tiles'.
+- packages/core/src/badge.ts, badge-look.ts, badge-options.ts, badge-picture.ts, badge-dom.ts, the badge
+  section of packages/core/glass.css and packages/react/src/badge.tsx: its GlassBadge
+  (src/components/liquid-glass/glass-badge.tsx) on the same renderer: its lens (the uniforms it gives
+  the button's shader, its room around the badge), its picture (the colour over the backdrop and the
+  flowing or still text, its speed and its hover) and its cursor light.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
