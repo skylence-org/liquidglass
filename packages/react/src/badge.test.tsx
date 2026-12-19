@@ -58,6 +58,12 @@ const badge = (): HTMLElement => {
   return found
 }
 const text = (): string | null => badge().querySelector('[data-glass-badge-text]')?.textContent ?? null
+/** The picture the badge paints for its glass. */
+const picture = (): HTMLCanvasElement => {
+  const found = badge().querySelector<HTMLCanvasElement>('[data-glass-badge-picture]')
+  if (found === null) throw new Error('no picture')
+  return found
+}
 
 // The tests that do not look at the glass draw none (tier="css"), so the WebGL of the browser
 // project's other files is not slowed by them.
@@ -154,6 +160,15 @@ describe('GlassBadge', () => {
     expect(badge().dataset['extra']).toBe('yes')
     expect(badge().classList.contains('mine')).toBe(true)
     expect(badge().style.marginLeft).toBe('4px')
+  })
+
+  it('starts to flow when a still badge is given a label', async () => {
+    await render(<GlassBadge count={3} />)
+    await expect.poll(() => badge().dataset['glassTier']).toBe('webgl2')
+    await render(<GlassBadge>New</GlassBadge>)
+    const first = picture().toDataURL()
+    await frames(10)
+    expect(picture().toDataURL()).not.toBe(first)
   })
 
   it('takes its glass and parts off when it unmounts', async () => {

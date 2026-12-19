@@ -100,6 +100,8 @@ class BadgeView implements GlassBadge {
     this.#render()
     this.#sync()
     this.#repaint()
+    // A still badge given a label (or an empty label given text) starts to flow.
+    this.#kick()
   }
 
   destroy(): void {
