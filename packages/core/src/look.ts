@@ -14,6 +14,7 @@ import type { Pose } from './pose.ts'
 import type { Box } from './mapping.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
 import { putLens, type LensGlass } from './lens-look.ts'
+import { lerp } from './motion.ts'
 import { putTinted } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
@@ -72,19 +73,20 @@ export function roomOf(height: number): Room {
 
 /** The room around card glass: it casts no shadow, so it keeps no more below it than above. */
 export const CARD_ROOM: Room = { x: ROOM_X, top: ROOM_TOP, bottom: ROOM_TOP }
+const NO_ROOM: Room = { x: 0, top: 0, bottom: 0 }
 
 /** The canvas's room around this glass: at rest, or as its pose has it. */
 export function roomFor(input: LookInput): Room {
+  if (input.lens !== undefined) return NO_ROOM
   return input.pose?.room ?? (input.card === undefined ? roomOf(input.height) : CARD_ROOM)
 }
 
-// The room's sides one by one, so a frame's uniforms are worked out without making a Room.
-const roomX = (input: LookInput): number => input.pose?.room.x ?? ROOM_X
-const roomTop = (input: LookInput): number => input.pose?.room.top ?? ROOM_TOP
-const roomBottom = (input: LookInput): number =>
-  input.pose?.room.bottom ?? (input.card === undefined ? Math.round(input.height * 0.8 + 4) : ROOM_TOP)
-
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
+const roomX = (input: LookInput): number => (input.lens === undefined ? (input.pose?.room.x ?? ROOM_X) : 0)
+const roomTop = (input: LookInput): number => (input.lens === undefined ? (input.pose?.room.top ?? ROOM_TOP) : 0)
+const roomBottom = (input: LookInput): number => {
+  if (input.lens !== undefined) return 0
+  return input.pose?.room.bottom ?? (input.card === undefined ? Math.round(input.height * 0.8 + 4) : ROOM_TOP)
+}
 
 /** How far the rim looks out, in CSS px (MIRROR.reach × height, 24 to 96). */
 export function reachOf(height: number): number {
