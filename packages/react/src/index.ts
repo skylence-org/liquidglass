@@ -32,6 +32,19 @@ export { GlassCard, type GlassCardProps } from './card.tsx'
 export { GlassCheckbox, type GlassCheckboxProps } from './checkbox.tsx'
 export { GlassCounter, type GlassCounterProps } from './counter.tsx'
 export { GlassDialogContent, type GlassDialogContentProps } from './dialog-content.tsx'
+export { GlassPopoverContent, type GlassPopoverContentProps } from './popover-content.tsx'
+export {
+  GlassPopover,
+  GlassPopoverClose,
+  GlassPopoverDescription,
+  GlassPopoverTitle,
+  GlassPopoverTrigger,
+  type GlassPopoverChange,
+  type GlassPopoverCloseProps,
+  type GlassPopoverProps,
+  type GlassPopoverReason,
+  type GlassPopoverTriggerProps,
+} from './popover.tsx'
 export {
   GlassDialog,
   GlassDialogClose,
