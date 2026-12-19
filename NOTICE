@@ -63,6 +63,11 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   (src/components/liquid-glass/controls/Checkbox.tsx, its useGlassCap) on the same renderer: its
   glass cap, box and check, their springs, sizes, shapes and colours, and the uniforms it gives
   the shader.
+- packages/core/src/input.ts, input-look.ts, input-error.ts, field-look.ts and look-light.ts, the
+  field section of packages/core/glass.css and packages/react/src/input.tsx and input-error.tsx: its
+  GlassInput and GlassInputError (src/components/liquid-glass/glass-input.tsx) on the same renderer:
+  the field's glass look (GlassLayer clear, tint 0.74, blur 3.5, Search's optics), its sizes, shake
+  (INPUT_SHAKE), error pill (INPUT_ERROR, springCurve) and the uniforms it gives the shader.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

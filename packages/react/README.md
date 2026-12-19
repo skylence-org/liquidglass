@@ -88,4 +88,21 @@ Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` 
 
 Props: `value`, `follow` (the drum turns the way the value went; without it always onward, like a counter), `locales`, `format`; the drums are made again when `follow`, `locales` or `format` change (by what they say, not by the object); `className`, `style`, `ref` and the rest go to the outer span.
 
-All seven render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+`<GlassInput>` is Liquid Glass UI's GlassInput, a real `<input>` in a pill of glass. Use it controlled (`value` with `onChange`) or not (`defaultValue`). Props other than those below go to the input.
+
+```tsx
+<GlassInput
+  type="email"
+  name="email"
+  required
+  placeholder="Email"
+  start={<MailIcon />}
+  clearLabel="Effacer"
+  backdrop={photoRef}
+/>
+<GlassInputError match="valueMissing">Enter your email.</GlassInputError>
+```
+
+Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `start`, `end`, `clearable` (default true), `clearLabel` (default `Clear`), `shake`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `className` and `style` (the field: give it the width, 18rem by default), `inputClassName`. The clear button carries `data-glass-drop`, where the droplet of Liquid Glass UI will plug in (not ported yet). `<GlassInputError>` goes right after the field, in the same parent: `match` (a validity flag, `true` for an error of your own with `aria-invalid`, or any), `hideAfter`, `onShownChange`; it takes no room. Both are made after hydration, as the others are.
+
+All of these render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

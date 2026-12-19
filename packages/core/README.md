@@ -153,4 +153,24 @@ remember.tier // 'css' | 'webgl2'
 
 The input is the checkbox and covers the box, so a click, Space, labels, forms, `disabled` (a disabled fieldset too) and `change` events are the browser's, and setting `checked` from a script fills or empties the box. Their Checkbox has no indeterminate state and neither does this one. Options: `size` (`sm` 18, `md` 22, `lg` 28 px), `shape` (`rounded` or `circle`), `color` (the box while checked), `swell` (default 1.18), `tier`. Restyle the css tier with `--glass-checkbox-size`, `--glass-checkbox-well`, `--glass-checkbox-edge`, `--glass-checkbox-color` and `--glass-checkbox-mark`. Memory (computed from the frame, not a GPU-process measurement): at rest a checkbox holds one canvas, 180 design units wide and 260 high, 9 KB at dpr 1 and 36 KB at dpr 2 for `md` (it scales with the square of `sm` 18, `lg` 28 px); held, its box layer and the mipmapped texture made from it are there too, about 30 KB and 120 KB for `md`. The shared surface the glass is drawn on grows to this frame only if no glass is larger (it only grows, and lets go of its drawing buffer when every glass rests, as the switch's does). No context of its own.
 
+A text field, as Liquid Glass UI's GlassInput: a native `<input>` in a pill of clear glass that frosts and bends what lies behind it, leans its light to the pointer, holds still under a press (it only lights where it lands), and shakes when its value fails a check.
+
+```html
+<div data-glass-field>
+  <span data-glass-start>https://</span>
+  <input name="site" placeholder="example.com" />
+  <button type="button" data-glass-clear data-glass-drop aria-label="Clear"><svg>…</svg></button>
+</div>
+<div data-glass-error>Enter a web address.</div>
+```
+
+```ts
+const field = createInput(element, { size: 'md', backdrop: photo })
+field.tier // 'css' | 'webgl2'
+field.clear() // as the clear button does
+createInputError(document.querySelector('[data-glass-error]'), { match: 'valueMissing' })
+```
+
+The input is the field: typing, focus, `name`, `type`, `required`, `disabled` (a disabled fieldset too), `readonly`, autofill, forms and `input` events are the browser's, and a value set from a script shows or hides the clear button. `[data-glass-start]` and `[data-glass-end]` are laid out beside the text (an icon, `https://`); pressing them focuses the field. The clear button is out only while there is text and the field takes input; the page gives it its label (`aria-label`). It carries `data-glass-drop`, which is where the droplet Liquid Glass UI makes of it plugs in once that is ported (not in this release); until then the button is a plain button. The field is 18rem wide unless a class or style of yours says otherwise, and `sm` 32, `md` 40 or `lg` 48 px high. Options: `size`, `backdrop`, `live`, `tier`, `tint` (default 0.74), `blur` (3.5), `optics` (a `FieldOptics`, merged over theirs for this glass) and `shake` (default true: a failed submit, or `aria-invalid` coming on, shakes the field, or the nearest `[data-glass-shake]` around it with its label and message; not under reduced motion). Without WebGL2, or a `backdrop`, it is the css tier: a 1px edge, a frosted white (dark: grey) face, a small shadow, and a focus ring (`#3291ff`, 2px; theirs has none) on the field while the text has the focus. `createInputError(anchor, { match, hideAfter, onShownChange })` is their GlassInputError: the message in `anchor` stays in the page for screen readers (the input is described by it) while the value is wrong, and a pill rises in under the field on their spring, goes up and out of a blur after `hideAfter` (default 2000 ms), and comes in anew on every failed submit; it takes no room, so `onShownChange` is how what lies below it makes room. Memory (computed from the frame, not a GPU-process measurement, and not counting the textures the frost pass and the backdrop upload keep): one canvas per field, 288 px wide, `md` 390 × 125 px, 190 KB at dpr 1 and 762 KB at dpr 2 (`sm` 374 × 104: 152 and 608 KB; `lg` 408 × 148: 236 and 944 KB); the surface all glass shares grows to the largest of these frames only if no glass is larger. No context of its own.
+
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.
