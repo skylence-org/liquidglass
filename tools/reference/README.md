@@ -55,7 +55,11 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   frames, the same in both pages), and the host's CSS `scale` and `translate` and its canvas's
   style. `theirs` is `/button.html`, `ours` is `createGlass(element, { backdrop, interactive: true })`
   from `packages/core/dist`. Sequences: `hover-press`, `double`, `reduced`, and `hover` and `press`,
-  which run until the springs rest, all with `?pull=0` for theirs; and `drag`, which presses, drags
+  which run until the springs rest, all with `?pull=0` for theirs; `pulse` and `pulse-hover` (at rest, and
+  under the mouse), which change the glass's `pulse` (`window.__pulse()` on `/button.html`, `glass.pulse(HOLD)`
+  for ours; `HOLD=` seconds, default 1.2) and record the host's `--glass-bend` too, the two sequences
+  `src/traces.json` takes its `pulse` and `pulse-hover` from (`fixture.mjs` keeps `hold` and the bends);
+  and `drag`, which presses, drags
   40 px right over 304 ms (`DRAG=dx,dy` for another way), holds for 208 ms and lets go for 800 ms,
   with the pull on in both (`pull: true` for ours). `R=` (corner radius) and `BG=` (page colour,
   hex) set the glass and the page; `FILL=` (a CSS colour) makes it tinted glass in that colour,
