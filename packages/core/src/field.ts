@@ -62,6 +62,8 @@ export class FieldDriver {
     const raw = host.style.getPropertyValue('--glass-search-height').trim()
     const goal = raw === '' ? Number.NaN : Number(raw)
     if (Number.isNaN(goal)) return false
+    // As step's own measure: a hidden host (display: none) has no height to rest at yet.
+    if (this.#glass.restHeight === undefined && host.offsetHeight === 0) return false
     this.#glass.restHeight ??= host.offsetHeight
     this.#tall ??= new FieldHeight(this.#glass.restHeight)
     const moving = this.#tall.step(goal, dt, still, host.dataset['glassTempo'] === 'quick')
