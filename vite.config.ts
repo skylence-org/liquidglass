@@ -87,6 +87,11 @@ export default defineConfig({
         rules: { 'eslint/max-lines': 'off' },
       },
       {
+        // A component's markup is most of its lines.
+        files: ['packages/react/src/search*.tsx', 'packages/react/src/search-state.ts'],
+        rules: { 'eslint/max-lines-per-function': 'off' },
+      },
+      {
         // The webgl2 tier of every kind of glass (button, card, tinted, field): one frame loop, so one file.
         files: ['packages/core/src/backdrop.ts'],
         rules: { 'eslint/max-lines': 'off', 'import/max-dependencies': 'off' },

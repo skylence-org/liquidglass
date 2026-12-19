@@ -50,6 +50,7 @@ export {
 } from './dialog.tsx'
 export { Glass, type GlassProps } from './glass.tsx'
 export { GlassToaster, toast, type GlassToasterProps } from './toast.tsx'
+export { GlassSearch, type GlassSearchItem, type GlassSearchLayer, type GlassSearchProps } from './search.tsx'
 export { GlassSlider, type GlassSliderProps } from './slider.tsx'
 export { GlassSwitch, type GlassSwitchProps } from './switch.tsx'
 export { useGlass, type UseGlassOptions } from './use-glass.ts'

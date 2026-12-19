@@ -68,6 +68,17 @@ export {
 } from './action-button.ts'
 export { createDialog, type GlassDialog, type GlassDialogOptions } from './dialog.ts'
 export { createOverlay, type Dismissal, type Overlay, type OverlayOptions, type OverlayReason } from './overlay.ts'
+export {
+  completionOf,
+  fold,
+  RemoteAnswers,
+  rowsOf,
+  settle,
+  type Row,
+  type SearchItem,
+  type SearchLayer,
+} from './search-model.ts'
+export { dropletsFit, SEARCH, SEARCH_DROPLETS, SEARCH_HEIGHT, SEARCH_OPTICS, SEARCH_QUICK } from './search.ts'
 
 // What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
 provide({ acquire, release, fit, loopOf, parseRadius, surfaces })
