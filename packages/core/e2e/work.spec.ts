@@ -240,11 +240,13 @@ async function measure(
     switches = 0,
     sliders = 0,
     checkboxes = 0,
+    badges = 0,
   }: {
     skipDraws: boolean
     switches?: number
     sliders?: number
     checkboxes?: number
+    badges?: number
   },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
   if (skip) await skipDraws(page)
@@ -254,6 +256,7 @@ async function measure(
   if (switches > 0) await addSwitches(page, switches)
   if (sliders > 0) await addSliders(page, sliders)
   if (checkboxes > 0) await addCheckboxes(page, checkboxes)
+  if (badges > 0) await addBadges(page, badges)
   await run(page, 500)
   await take(page)
   await run(page, 1000)
@@ -323,6 +326,34 @@ async function addCheckboxes(page: Page, n: number): Promise<void> {
   // (COMPACT_MS), which then fell just after the first take, into the rest. Both must be over before it.
   await run(page, 700)
   expect(await page.locator('[data-glass-checkbox][data-glass-tier="webgl2"]').count()).toBe(n)
+}
+
+/** Puts `n` badges (createBadge, a label) in a row below the checkboxes, b0 first, and waits until each has drawn. */
+async function addBadges(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('span')
+      element.id = `b${i}`
+      element.style.cssText = `position:absolute;left:${40 + i * 100}px;top:540px`
+      document.body.append(element)
+      w.lg.createBadge(element, { label: 'New' })
+    }
+  }, n)
+  // A badge flows once the browser has told it it is on screen, which is in real time, not the page's:
+  // an observer of ours, made after theirs, is told in the same turn.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const seen = new IntersectionObserver(() => {
+          seen.disconnect()
+          resolve()
+        })
+        seen.observe(document.querySelector('#b0') ?? document.body)
+      }),
+  )
+  await run(page, 700)
+  expect(await page.locator('[data-glass-badge][data-glass-tier="webgl2"]').count()).toBe(n)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
@@ -607,6 +638,45 @@ test('twelve glasses, four switches and four checkboxes: the glass does the same
   // The glasses under the cursor on the way to the box upload their back pictures in the same
   // window (one texImage2D each), so those are taken off the count.
   expect(sum(checked, 'texImage2D') - sum(checked, 'back pictures')).toBeLessThanOrEqual(sum(checked, 'control passes'))
+})
+
+test('twelve glasses and two badges, still: the badges draw nothing at rest and the glass does its work as alone', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext({ reducedMotion: 'reduce' })
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext({ reducedMotion: 'reduce' })
+  const { rest, moving } = await measure(await mixed.newPage(), SAME, { skipDraws: true, badges: 2 })
+  const body = [table('at rest', rest), table('hover and press of one glass', moving)].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and two badges, still\n${body}\n`)
+  await info.attach('twelve glasses and two badges, still', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  // At rest: nothing at all.
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  for (const what of ['around pictures', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  // A mouse that moves leans each badge's rim light, as theirs does: one pass a frame at most each, and
+  // each pass is made with the badge's own picture (the back picture) and nothing else.
+  const passes = sum(moving, 'glass passes') - sum(without.moving, 'glass passes')
+  expect(passes).toBeLessThanOrEqual(2 * moving.length)
+  expect(sum(moving, 'back pictures') - sum(without.moving, 'back pictures')).toBeLessThanOrEqual(passes)
+})
+
+test('twelve glasses and two flowing badges: each badge one glass pass a frame at most, no picture of the page', async ({
+  browser,
+}, info) => {
+  const mixed = await browser.newContext()
+  const { rest } = await measure(await mixed.newPage(), SAME, { skipDraws: true, badges: 2 })
+  const body = table('at rest, the badges flowing', rest)
+  console.log(`\n[${info.project.name}] twelve glasses and two flowing badges\n${body}\n`)
+  await info.attach('twelve glasses and two flowing badges', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  expect(Math.max(...rest.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(2)
+  // They do flow: a pass most frames, with the badge's own picture and nothing else.
+  expect(sum(rest, 'glass passes')).toBeGreaterThan(rest.length)
+  expect(sum(rest, 'back pictures')).toBeLessThanOrEqual(sum(rest, 'glass passes'))
+  for (const what of ['around pictures', 'late hand-offs']) expect(sum(rest, what)).toBe(0)
 })
 
 test('twelve glasses and two sliders: the glass does the same work as alone, and a slider one pass a frame at most', async ({

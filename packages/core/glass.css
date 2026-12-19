@@ -830,6 +830,10 @@
     user-select: none;
   }
 
+  :where([data-glass-badge][hidden]) {
+    display: none;
+  }
+
   :where([data-glass-badge][data-glass-badge-variant='label']) {
     width: 4rem;
   }
@@ -864,6 +868,7 @@
     max-width: none;
     visibility: hidden;
     pointer-events: none;
+    letter-spacing: normal;
   }
 
   :where([data-glass-badge]) > :where([data-glass-fallback]) {

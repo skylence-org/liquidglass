@@ -108,7 +108,7 @@ export function stepCursor(cursor: Cursor, dt: number, still: boolean): boolean 
  * vector, and how much the rim leans to it. The light turns in half-degree steps and stays up
  * while it is off.
  */
-function aimOf(dx: number, dy: number, mix: number): { dir: [number, number]; mix: number } {
+export function aimOf(dx: number, dy: number, mix: number): { dir: [number, number]; mix: number } {
   const aim =
     mix > 0 && Math.hypot(dx, dy) > 0.5
       ? (Math.round(Math.atan2(dy, dx) * (360 / Math.PI)) * Math.PI) / 360
