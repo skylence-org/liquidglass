@@ -816,6 +816,471 @@
   }
 
   /*
+   * Search (GlassSearch): a field that opens into its results, with its layers as droplets at its end.
+   * `<div data-glass-search>` holds `<div data-glass data-glass-field>`, which createGlass draws as field glass
+   * (kind: 'field'); the glass grows the host to `--glass-search-height` on a spring, and the droplets are
+   * its direct `data-glass-drop` children, sent out by `data-glass-apart`. Before the glass draws, and where
+   * it cannot (the css tier), the field is a frosted bar that grows on a CSS transition, and its droplets are
+   * round frosted buttons that show once they are out. The field's width is yours: 20 rem, at most the room
+   * it has, until a class or style says otherwise.
+   */
+  :where([data-glass-search]) {
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    width: 20rem;
+    max-width: 100%;
+    height: 48px;
+    font-size: 16px;
+  }
+
+  :where([data-glass-search][data-open]) {
+    z-index: 20;
+  }
+
+  :where([data-glass-search][data-disabled]) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  :where([data-glass-field]) {
+    --glass-radius: 24px;
+    --glass-clear: rgb(255 255 255 / 0.7);
+    --glass-blur: 12px;
+    --glass-rim: transparent;
+    --glass-edge: transparent;
+    --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    box-sizing: border-box;
+    height: calc(var(--glass-search-height, 48) * 1px);
+    border: 1px solid rgb(0 0 0 / 0.1);
+    color: oklch(20.5% 0 0);
+    cursor: text;
+    transition: height 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-field]) {
+      --glass-clear: rgb(23 23 23 / 0.7);
+      border-color: rgb(255 255 255 / 0.15);
+      color: #fff;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-field]) {
+    --glass-clear: rgb(23 23 23 / 0.7);
+    border-color: rgb(255 255 255 / 0.15);
+    color: #fff;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-field]) {
+    --glass-clear: rgb(255 255 255 / 0.7);
+    border-color: rgb(0 0 0 / 0.1);
+    color: oklch(20.5% 0 0);
+  }
+
+  /* A tinted field is your own fill alone until the glass draws. */
+  :where([data-glass-field][data-glass-material='tinted']) {
+    border-width: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Drawn, the glass is the field's whole look: its height is the glass's, and the text follows its tone. */
+  :where([data-glass-field][data-glass-tier='webgl2']) {
+    border-color: transparent;
+    transition: none;
+  }
+
+  :where([data-glass-field][data-glass-tone='light']) {
+    color: oklch(20.5% 0 0);
+  }
+
+  :where([data-glass-field][data-glass-tone='dark']) {
+    color: #fff;
+  }
+
+  :where([data-glass-search]) :where([data-glass-clip]) {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: calc(var(--glass-search-height, 48) * 1px);
+    overflow: hidden;
+    border-radius: inherit;
+    transition: height 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :where([data-glass-field][data-glass-tier='webgl2'] > [data-glass-clip]) {
+    transition: none;
+  }
+
+  :where([data-glass-search]) :where([data-glass-row]) {
+    display: flex;
+    box-sizing: border-box;
+    height: 48px;
+    align-items: center;
+    gap: 10px;
+    padding-inline-start: 16px;
+    transition-property: padding-inline-end;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :where([data-glass-search]) :where([data-glass-lens]) {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    opacity: 0.6;
+  }
+
+  :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]) {
+    display: inline-flex;
+    height: 28px;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px 0 8px;
+    border: 0;
+    border-radius: 9999px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]):hover {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick], [data-glass-drop]):focus-visible {
+    outline: 2px solid #3291ff;
+    outline-offset: 2px;
+  }
+
+  :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]) svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+  :where([data-glass-search]) :where([data-glass-room]) {
+    position: relative;
+    height: 100%;
+    min-width: 0;
+    flex: 1;
+  }
+
+  :where([data-glass-search]) :where([data-glass-room] > input) {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    outline: none;
+  }
+
+  :where([data-glass-search]) :where([data-glass-room] > input)::placeholder {
+    color: transparent;
+  }
+
+  :where([data-glass-search]) :where([data-glass-placeholder], [data-glass-completion]) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: pre;
+    pointer-events: none;
+  }
+
+  :where([data-glass-search]) :where([data-glass-placeholder]) {
+    color: color-mix(in srgb, currentColor 50%, transparent);
+  }
+
+  :where([data-glass-search]) :where([data-glass-placeholder][data-glass-flowing]) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  }
+
+  :where([data-glass-search]) :where([data-glass-sizer]) {
+    position: absolute;
+    visibility: hidden;
+  }
+
+  :where([data-glass-search]) :where([data-glass-marquee]) {
+    display: flex;
+    width: max-content;
+    animation: glass-marquee var(--glass-marquee-duration, 10s) linear infinite;
+  }
+
+  @keyframes glass-marquee {
+    to {
+      translate: -50% 0;
+    }
+  }
+
+  :where([data-glass-search]) :where([data-glass-completion]) {
+    font-weight: 500;
+  }
+
+  :where([data-glass-search]) :where([data-glass-typed]) {
+    visibility: hidden;
+  }
+
+  :where([data-glass-search]) :where([data-glass-rest]) {
+    border-radius: 5px;
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  :where([data-glass-search]) :where([data-glass-from]) {
+    overflow: hidden;
+    font-weight: 400;
+    opacity: 0.5;
+    text-overflow: ellipsis;
+  }
+
+  :where([data-glass-search]) :where([data-glass-from])::before {
+    content: ' \2014 ';
+  }
+
+  :where([data-glass-search]) :where([data-glass-best]) {
+    display: grid;
+    width: 24px;
+    flex: none;
+    place-items: center;
+  }
+
+  :where([data-glass-search]) :where([data-glass-best]) svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  :where([data-glass-search]) :where([data-glass-rule]) {
+    height: 1px;
+    margin-inline: 16px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  :where([data-glass-search]) :where([data-glass-chips]) {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 12px 0;
+    scrollbar-width: none;
+  }
+
+  :where([data-glass-search]) :where([data-glass-list]) {
+    max-height: min(20rem, 60vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    outline: none;
+  }
+
+  :where([data-glass-search]) :where([data-glass-list][data-filled]) {
+    padding: 6px;
+  }
+
+  :where([data-glass-search]) :where([data-glass-leaving]) {
+    overflow: hidden;
+  }
+
+  :where([data-glass-search]) :where([data-glass-item]) {
+    display: flex;
+    min-height: 44px;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px;
+    border-radius: 16px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  :where([data-glass-search]) :where([data-glass-item][data-highlighted]) {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  :where([data-glass-search]) :where([data-glass-item][data-disabled]) {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  :where([data-glass-search]) :where([data-glass-icon]) {
+    display: grid;
+    flex: none;
+    place-items: center;
+  }
+
+  :where([data-glass-search]) :where([data-glass-item] > [data-glass-icon]) {
+    width: 28px;
+    height: 28px;
+  }
+
+  :where([data-glass-search]) :where([data-glass-icon]) svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  :where([data-glass-search]) :where([data-glass-item] > [data-glass-text]) {
+    min-width: 0;
+    flex: 1;
+  }
+
+  :where([data-glass-search]) :where([data-glass-label], [data-glass-description]) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where([data-glass-search]) :where([data-glass-label]) {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  :where([data-glass-search]) :where([data-glass-description]) {
+    font-size: 12px;
+    line-height: 16px;
+    opacity: 0.6;
+  }
+
+  :where([data-glass-search]) :where([data-glass-layer-name]) {
+    flex: none;
+    padding-inline-end: 4px;
+    font-size: 12px;
+    opacity: 0.5;
+  }
+
+  :where([data-glass-search]) :where([data-glass-empty]) {
+    padding: 24px 16px;
+    font-size: 14px;
+    opacity: 0.6;
+    text-align: center;
+  }
+
+  /* The layers' droplets: 48 px, each at its place along the field's end. The glass tells each where it is. */
+  :where([data-glass-search]) :where([data-glass-drop]) {
+    --glass-focus: clamp(0, (var(--glass-drop-out, 1) - 0.7) / 0.29, 1);
+
+    position: absolute;
+    top: 0;
+    display: grid;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 9999px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    outline: none;
+    translate: var(--glass-drop-x, 0px) 0;
+    scale: var(--glass-drop-size, 1);
+  }
+
+  /* Its icon rides with the droplet and comes into focus as it lands: it fades up, grows from its centre and clears. */
+  :where([data-glass-search]) :where([data-glass-drop] > [data-glass-icon]) {
+    opacity: var(--glass-focus);
+    scale: calc(0.4 + 0.6 * var(--glass-focus));
+    filter: blur(calc((1 - var(--glass-focus)) * 7px));
+  }
+
+  :where([data-glass-search]) :where([data-glass-fallback]) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid rgb(0 0 0 / 0.1);
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.7);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-search]) :where([data-glass-fallback]) {
+      border-color: rgb(255 255 255 / 0.15);
+      background: rgb(23 23 23 / 0.7);
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-search]) :where([data-glass-fallback]) {
+    border-color: rgb(255 255 255 / 0.15);
+    background: rgb(23 23 23 / 0.7);
+  }
+
+  :where([data-glass-field]:not([data-glass-apart]) > [data-glass-drop]) {
+    pointer-events: none;
+  }
+
+  /* Without the glass nothing tells a droplet where it is: it is simply shown once it is out. */
+  :where([data-glass-field]:not([data-glass-apart], [data-glass-tier='webgl2']) > [data-glass-drop]) {
+    opacity: 0;
+  }
+
+  :where([data-glass-field]:not([data-glass-tier='webgl2']) > [data-glass-drop]) {
+    transition: opacity 0.2s ease-out;
+  }
+
+  /* Drawn, the glass is the droplet's look. */
+  :where([data-glass-field][data-glass-tier='webgl2'] [data-glass-fallback]) {
+    display: none;
+  }
+
+  /* Out of sight, kept for a screen reader. */
+  :where([data-glass-search]) :where([data-glass-sr]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* With `arrive`: the field comes in out of a blur, a little large. */
+  @keyframes glass-search-in {
+    from {
+      opacity: 0;
+      scale: var(--glass-search-from, 1.1);
+      filter: blur(4px);
+    }
+  }
+
+  @keyframes glass-search-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  :where([data-glass-search][data-glass-arrive]) {
+    animation: glass-search-in var(--glass-search-ms, 149ms) cubic-bezier(0.2, 0.9, 0.3, 1.12);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-search][data-glass-arrive]) {
+      animation: glass-search-fade 0.15s ease-out;
+    }
+
+    :where([data-glass-field], [data-glass-clip], [data-glass-row], [data-glass-drop]) {
+      transition: none;
+    }
+
+    :where([data-glass-search]) :where([data-glass-marquee]) {
+      animation: none;
+    }
+  }
+
+  /*
    * Toast (createToaster, GlassToaster): a stack of card-glass notices fixed to one corner or edge of
    * the screen, in the top layer where the browser has one. toast.ts writes where each toast stands
    * (--glass-toast-shift, -scale, -order, -height), the stack's height (--glass-toaster-height) and
@@ -1785,6 +2250,157 @@
     white-space: nowrap;
   }
 
+  /*
+   * Date reel (createDateReel, GlassDateReel): wheels of the date and the time that turn through one
+   * flat band, after Liquid Glass UI's GlassDateReel. Not glass: the band is a fill. Each reel is a
+   * drum of rows (every row faint, under the band), the same rows sharp over it inside the band's
+   * height, and a number input over all of it that the keyboard and assistive technology use, its
+   * text out of sight. Script lays the rows out (transform and opacity); this is the rest.
+   */
+  :where([data-glass-date-reel]) {
+    --glass-date-reel-band: rgb(0 0 0 / 0.05);
+    --glass-date-reel-ink: #171717;
+    --glass-date-reel-faint: #737373;
+    --glass-date-reel-focus: #3291ff;
+
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-date-reel]) {
+      --glass-date-reel-band: rgb(255 255 255 / 0.1);
+      --glass-date-reel-ink: #fff;
+      --glass-date-reel-faint: #a3a3a3;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-date-reel]),
+  :where([data-glass-date-reel]:is(.dark, [data-theme='dark'])) {
+    --glass-date-reel-band: rgb(255 255 255 / 0.1);
+    --glass-date-reel-ink: #fff;
+    --glass-date-reel-faint: #a3a3a3;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-date-reel]),
+  :where([data-glass-date-reel]:is(.light, [data-theme='light'])) {
+    --glass-date-reel-band: rgb(0 0 0 / 0.05);
+    --glass-date-reel-ink: #171717;
+    --glass-date-reel-faint: #737373;
+  }
+
+  :where([data-glass-date-reel-band]) {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 1;
+    border-radius: 0.75rem;
+    background: var(--glass-date-reel-band);
+    pointer-events: none;
+  }
+
+  :where([data-glass-date-reel-reel]) {
+    position: relative;
+    padding-inline: 0.5rem;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  :where([data-glass-date-reel][data-dragging] [data-glass-date-reel-reel]) {
+    cursor: grabbing;
+  }
+
+  :where([data-glass-date-reel-sizer]) {
+    display: grid;
+    font-weight: 500;
+    visibility: hidden;
+  }
+
+  :where([data-glass-date-reel-sizer] > *) {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+  }
+
+  :where([data-glass-date-reel-drum], [data-glass-date-reel-lens]) {
+    position: absolute;
+    inset-inline: 0.5rem;
+    pointer-events: none;
+  }
+
+  :where([data-glass-date-reel-drum]) {
+    inset-block: 0;
+    z-index: 0;
+    color: var(--glass-date-reel-faint);
+  }
+
+  :where([data-glass-date-reel-lens]) {
+    z-index: 2;
+    overflow: hidden;
+    font-weight: 500;
+    color: var(--glass-date-reel-ink);
+  }
+
+  :where([data-glass-date-reel-row]) {
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    text-align: center;
+    white-space: nowrap;
+    will-change: transform;
+  }
+
+  :where([data-glass-date-reel][data-intro] :is([data-glass-date-reel-drum], [data-glass-date-reel-lens])) {
+    opacity: 0;
+  }
+
+  :where([data-glass-date-reel-input]) {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.75rem;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    outline: none;
+    cursor: inherit;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  :where([data-glass-date-reel-input])::-webkit-inner-spin-button,
+  :where([data-glass-date-reel-input])::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
+  /* iOS draws a field's selection itself, over the page: a field that is transparent has none, so a press makes it so (data-pressed). */
+  :where([data-glass-date-reel-input])::selection {
+    background: transparent;
+  }
+
+  :where([data-glass-date-reel-input][data-pressed]) {
+    opacity: 0;
+  }
+
+  :where([data-glass-date-reel-input]:focus-visible:not([data-pressed])) {
+    box-shadow: 0 0 0 2px var(--glass-date-reel-focus);
+  }
+
+  :where([data-glass-date-reel][data-disabled] [data-glass-date-reel-reel]) {
+    cursor: default;
+    opacity: 0.5;
+  }
+
   /* A checkbox (createCheckbox): Liquid Glass UI's Checkbox, its glass cap drawn over the box once it
      can. Until then, and where it cannot, a plain box of the same size and colours: the recess with
      an edge, the accent and a white check while checked. The input covers the box and takes the
@@ -1915,6 +2531,421 @@
     }
   }
 
+  /*
+   * A badge (createBadge): Liquid Glass UI's GlassBadge, a small pill of glass with its text flowing
+   * through it. `<span data-glass-badge>`; createBadge adds the rest. Its colour is
+   * --glass-badge-color (the glass paints it, so a background of yours is not read), its text's the
+   * `color`. Until the glass draws, and where it cannot, this is the badge: a plain pill with the
+   * text flowing as a CSS marquee (still and centred under reduced motion). A label is 4rem wide, a
+   * count as wide as its number, a dot 10 px.
+   */
+  :where([data-glass-badge]) {
+    --glass-badge-color: #3291ff;
+    --glass-badge-duration: 5s;
+    --glass-radius: 9999px;
+    --glass-rim: transparent;
+    --glass-edge: transparent;
+    --glass-shadow: none;
+
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 22px;
+    min-width: 22px;
+    overflow: visible;
+    border-radius: 9999px;
+    background-color: var(--glass-badge-color);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  :where([data-glass-badge][hidden]) {
+    display: none;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='label']) {
+    width: 4rem;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='count']) {
+    padding-inline: 7px;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='dot']) {
+    width: 10px;
+    min-width: 0;
+    height: 10px;
+  }
+
+  /* The text for assistive technology: in the element, never seen. */
+  :where([data-glass-badge]) > :where([data-glass-badge-text]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The picture the glass draws from: laid out where the glass's canvas is, never seen. */
+  :where([data-glass-badge]) > :where([data-glass-badge-picture]) {
+    position: absolute;
+    display: block;
+    max-width: none;
+    visibility: hidden;
+    pointer-events: none;
+    letter-spacing: normal;
+  }
+
+  :where([data-glass-badge]) > :where([data-glass-fallback]) {
+    display: none;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-flow]) {
+    display: flex;
+    width: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-still]),
+  :where([data-glass-badge][data-glass-badge-variant='count']) > :where([data-glass-badge-still]) {
+    display: block;
+    text-align: center;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-still]) {
+    display: none;
+  }
+
+  :where([data-glass-badge-marquee]) {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    width: max-content;
+    animation: glass-badge-marquee var(--glass-badge-duration) linear infinite;
+  }
+
+  :where([data-glass-badge-unit]) {
+    display: flex;
+    align-items: center;
+  }
+
+  :where([data-glass-badge-unit]) > :where(:first-child) {
+    padding-inline: 4px;
+  }
+
+  :where([data-glass-badge-dot]) {
+    width: 4px;
+    height: 4px;
+    background: currentColor;
+  }
+
+  @keyframes glass-badge-marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-flow]) {
+      display: none;
+    }
+
+    :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-still]) {
+      display: block;
+      width: 100%;
+      text-align: center;
+    }
+  }
+
+  /* Drawn, the glass is the badge's whole look: its CSS badge stays for the layout, unseen and still. */
+  :where([data-glass-badge][data-glass-tier='webgl2']) {
+    background-color: transparent;
+  }
+
+  :where([data-glass-badge][data-glass-tier='webgl2']) > :where([data-glass-fallback]) {
+    visibility: hidden;
+  }
+
+  :where([data-glass-badge][data-glass-tier='webgl2']) :where([data-glass-badge-marquee]) {
+    animation: none;
+  }
+
+  /*
+   * Field: a text field of glass, as Liquid Glass UI's GlassInput renders it:
+   * `<div data-glass-input data-glass-size="md"><span data-glass-start>…</span><input><span
+   * data-glass-end>…</span><button data-glass-clear>…</button></div>`, with createInput. A pill
+   * 32, 40 or 48 px tall and 18rem wide (yours wins), its text 16px on a phone and smaller above it,
+   * so iOS does not zoom in on focus. Until the glass draws, and where it cannot, its look is their
+   * fallback's: a 1px edge, a frosted white (dark: grey) face and a small shadow. Drawn, the glass
+   * is all of it and the text follows its tone. The input is bare: the field takes the focus ring.
+   */
+  :where([data-glass-input]) {
+    --glass-field-height: 40px;
+    --glass-field-pad: 16px;
+    --glass-field-text: 14px;
+    --glass-field-icon: 16px;
+    --glass-field-clear: 24px;
+    --glass-field-edge: rgb(0 0 0 / 0.1);
+    --glass-field-ink: #171717;
+    --glass-clear: rgb(255 255 255 / 0.7);
+    --glass-blur: 12px;
+    --glass-saturate: 100%;
+    --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+    --glass-radius: 9999px;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 18rem;
+    max-width: 100%;
+    height: var(--glass-field-height);
+    padding-inline: var(--glass-field-pad);
+    border: 1px solid var(--glass-field-edge);
+    color: var(--glass-field-ink);
+    font-size: 16px;
+    cursor: text;
+    box-shadow: var(--glass-shadow);
+  }
+
+  :where([data-glass-input][data-glass-size='sm']) {
+    --glass-field-height: 32px;
+    --glass-field-pad: 12px;
+    --glass-field-text: 13px;
+    --glass-field-icon: 14px;
+    --glass-field-clear: 20px;
+  }
+
+  :where([data-glass-input][data-glass-size='lg']) {
+    --glass-field-height: 48px;
+    --glass-field-pad: 18px;
+    --glass-field-text: 16px;
+    --glass-field-icon: 18px;
+    --glass-field-clear: 28px;
+  }
+
+  @media (min-width: 640px) {
+    :where([data-glass-input]) {
+      font-size: var(--glass-field-text);
+    }
+  }
+
+  /* The dark face: from the system colour scheme, or from the page (which wins over it). */
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-input]) {
+      --glass-clear: rgb(23 23 23 / 0.7);
+      --glass-field-edge: rgb(255 255 255 / 0.15);
+      --glass-field-ink: #fff;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-input]),
+  :where([data-glass-input]:is(.dark, [data-theme='dark'])) {
+    --glass-clear: rgb(23 23 23 / 0.7);
+    --glass-field-edge: rgb(255 255 255 / 0.15);
+    --glass-field-ink: #fff;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-input]),
+  :where([data-glass-input]:is(.light, [data-theme='light'])) {
+    --glass-clear: rgb(255 255 255 / 0.7);
+    --glass-field-edge: rgb(0 0 0 / 0.1);
+    --glass-field-ink: #171717;
+  }
+
+  /* Drawn, the glass is the field's whole look (its edge keeps its room), and its text follows the glass's tone. */
+  :where([data-glass-input][data-glass-tier='webgl2']) {
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  :where([data-glass-input][data-glass-tone='dark']) {
+    color: #fff;
+  }
+
+  :where([data-glass-input][data-glass-tone='light']) {
+    color: #171717;
+  }
+
+  :where([data-glass-input]) > :where(input) {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+  }
+
+  :where([data-glass-input]) > :where(input)::placeholder {
+    color: currentColor;
+    font-weight: 400;
+    opacity: 0.5;
+  }
+
+  :where([data-glass-input]) > :where([data-glass-start], [data-glass-end]) {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    white-space: nowrap;
+    opacity: 0.6;
+    user-select: none;
+  }
+
+  :where([data-glass-input]) :where(svg) {
+    width: var(--glass-field-icon);
+    height: var(--glass-field-icon);
+  }
+
+  /* The clear button: out while there is text to clear, in its place (it has no room) while there is not. */
+  :where([data-glass-input]) > :where([data-glass-clear]) {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: var(--glass-field-clear);
+    height: var(--glass-field-clear);
+    margin: 0 -4px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.7;
+    transition:
+      opacity 0.3s 0.15s,
+      scale 0.3s 0.15s,
+      filter 0.3s 0.15s,
+      width 0.3s,
+      margin 0.3s;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :where([data-glass-input]:not([data-filled]), [data-glass-input]:has(> input:disabled, > input[readonly]))
+    > :where([data-glass-clear]) {
+    width: 0;
+    margin: 0 0 0 -8px;
+    opacity: 0;
+    scale: 0.4;
+    filter: blur(6px);
+    pointer-events: none;
+    transition-delay: 0s;
+    transition-duration: 0.15s, 0.15s, 0.15s, 0.3s, 0.3s;
+  }
+
+  :where([data-glass-input]) > :where([data-glass-clear]:focus-visible) {
+    outline: 2px solid #3291ff;
+    outline-offset: 2px;
+  }
+
+  :where([data-glass-input]:has(> input:focus-visible)) {
+    outline: 2px solid #3291ff;
+    outline-offset: 2px;
+  }
+
+  :where([data-glass-input]:has(> input:disabled)) {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  :where([data-glass-input]) > :where(input:disabled) {
+    cursor: not-allowed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-input]) > :where([data-glass-clear]) {
+      transition: none;
+    }
+
+    :where([data-glass-input]:not([data-filled])) > :where([data-glass-clear]) {
+      scale: 1;
+      filter: none;
+    }
+  }
+
+  /*
+   * The error pill of a field (createInputError): the anchor takes no room, its message stays in
+   * the page for screen readers, and the pill is a picture of it that floats under the field and
+   * comes and goes on its own time. A red wash, red text, as Liquid Glass UI's.
+   */
+  :where([data-glass-error]) {
+    position: relative;
+    height: 0;
+  }
+
+  :where([data-glass-error-text]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :where([data-glass-error-pills]) {
+    position: absolute;
+    inset-inline: 0;
+    top: 4px;
+    z-index: 10;
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+  }
+
+  :where([data-glass-error-pill]) {
+    grid-area: 1 / 1;
+    padding: 6px 14px;
+    border-radius: 9999px;
+    background: #ce2c3c1f;
+    color: #a12d39;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    backdrop-filter: blur(3px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-error-pill]) {
+      background: #ff5c6c29;
+      color: #ffa3ac;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-error-pill]) {
+    background: #ff5c6c29;
+    color: #ffa3ac;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-error-pill]) {
+    background: #ce2c3c1f;
+    color: #a12d39;
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {
@@ -1961,6 +2992,19 @@
       --glass-accordion-fill: rgb(0 0 0 / var(--glass-accordion-tint));
       --glass-accordion-ink: #fff;
       --glass-accordion-line: rgb(255 255 255 / 0.08);
+    }
+
+    :where([data-glass-error-pill]) {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    /* A field in system colours: the base's edge, and the system's focus colour on the field and its clear button. */
+    :where([data-glass-input]:has(> input:focus-visible)),
+    :where([data-glass-input]) > :where([data-glass-clear]:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
     }
   }
 
@@ -2843,6 +3887,13 @@
     :where([data-glass-checkbox]:has(> input:focus-visible)) {
       outline: 2px solid Highlight;
       outline-offset: 2px;
+    }
+
+    /* A search field in system colours: a Canvas bar edged in the text colour; its droplets the same. */
+    :where([data-glass-field], [data-glass-fallback]) {
+      border-color: CanvasText;
+      background: Canvas;
+      color: CanvasText;
     }
   }
 }

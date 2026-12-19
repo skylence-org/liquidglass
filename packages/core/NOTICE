@@ -71,6 +71,8 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   10 px peek and 5% shrink of the pile, the 10 px gap of the list, the corner radius, the icons and the
   leave transition. The queue, timers, swipe and live regions are written here; theirs come from a
   behaviour library that is not included.
+  packages/core/src/toast-gather.ts takes the page lean for an arriving toast from the same file: the
+  48 ms lead before the page leans, the toast waiting half of the lean's time, and the 40 px ring of haze.
 - packages/core/src/slide.ts, slide-motion.ts, slide-shape.ts, slide-options.ts, slide-input.ts, slide-write.ts, slide-shimmer.ts, slide-mark.ts, slide-glass.ts, slide-look.ts, slide-lookof.ts, slide-flash.ts, slide-picture.ts, slide-run.ts, the slide to confirm section of
   packages/core/glass.css and packages/react/src/slide-to-confirm.tsx: its GlassSlideToConfirm
   (src/components/liquid-glass/glass-slide-to-confirm.tsx): its thumb's springs, drag, flick,
@@ -96,6 +98,17 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   dim, the layout of the Alerts page, the spring in and the quick way out, and the uniforms it gives
   the shader, recorded from its GL calls. packages/core/src/overlay.ts is our own, after the
   behaviour of native dialogs and Zag.js (MIT).
+- packages/core/src/badge.ts, badge-look.ts, badge-options.ts, badge-picture.ts, badge-dom.ts, the badge
+  section of packages/core/glass.css and packages/react/src/badge.tsx: its GlassBadge
+  (src/components/liquid-glass/glass-badge.tsx) on the same renderer: its lens (the uniforms it gives
+  the button's shader, its room around the badge), its picture (the colour over the backdrop and the
+  flowing or still text, its speed and its hover) and its cursor light.
+- packages/core/src/date-reel.ts, date-reel-model.ts, date-reel-value.ts, date-reel-view.ts, date-reel-gestures.ts,
+  date-reel-watch.ts and date-reel-options.ts, the date reel section of packages/core/glass.css and
+  packages/react/src/date-reel.tsx: its GlassDateReel (src/components/liquid-glass/glass-date-reel.tsx):
+  the drum, the drag, the flick, the settle, the stretch and the way in (DATE_REEL, by its own account measured
+  frame by frame on Arc UI's Date reel, uiarc.dev/components/date-reel), the band and the look of the rows.
+  Its UI SDK date input is not used: the reels are native number inputs.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

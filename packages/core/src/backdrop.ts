@@ -98,7 +98,9 @@ class BackdropGlass {
           motion: new Motion(),
           pull: options.pull ? new Pull() : null,
           wake: this.#wake,
-          surface: options.card !== null || this.#field !== null,
+          surface: options.card !== null || this.#field !== null || options.badge,
+          badge: options.badge,
+          ...(this.#field === null ? {} : { leans: true }),
           // A hover may bring tinted glass a colour of its own.
           ...(source === null ? { hovered: this.#repainted } : {}),
         }
@@ -128,7 +130,8 @@ class BackdropGlass {
     if (this.#source !== null) offs.push(hearBackdrop(this.#win, this.#source, this.#wake, this.#changed))
     if (this.#pressable !== null) {
       offs.push(interact(this.#pressable, this.#loop))
-      if (this.#options.card === null && this.#field === null) this.#loop.lean(this.#tick)
+      // (A card's rim keeps still; a field's leans to the mouse, as theirs does.)
+      if (this.#options.card === null) this.#loop.lean(this.#tick)
     }
     return offs
   }
@@ -252,7 +255,8 @@ class BackdropGlass {
     if (natural !== null) {
       const regions = regionsOf(at, look, this.#styles, natural)
       if (regions === null) return { result: 'empty', relit, recoloured }
-      const around = look.card === undefined ? this.#around.of(regions.around, look, moving) : undefined
+      const around =
+        look.card === undefined && look.badge !== true ? this.#around.of(regions.around, look, moving) : undefined
       job = { back: regions.back, around, look, whole: this.#options.live }
     }
     place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
@@ -301,6 +305,7 @@ class BackdropGlass {
     const { refraction, tint, shadow } = this.#options
     const radius = this.#styles.radius(width, height)
     const dpr = this.#win.devicePixelRatio
+    const badge = this.#options.badge
     const look = {
       width,
       height,
@@ -314,6 +319,7 @@ class BackdropGlass {
       card: card?.card,
       shadow,
       field: shaped,
+      badge,
     }
     return { look, left, top, relit, recoloured }
   }

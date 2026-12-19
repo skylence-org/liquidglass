@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { writeFileSync } from 'node:fs'
-// node dump.mjs <url> <out.json> [dpr] [light|dark]
+// node dump.mjs <url> <out.json> [dpr] [light|dark]; MOUSE=x,y rests the mouse there first (the cursor light).
 const [url, out, dpr = '1', scheme = 'light'] = process.argv.slice(2)
 const browser = await chromium.launch()
 const page = await browser.newPage({
@@ -39,6 +39,10 @@ await page.addInitScript(() => {
   }
 })
 await page.goto(url)
+if (process.env.MOUSE !== undefined) {
+  const [x, y] = process.env.MOUSE.split(',').map(Number)
+  await page.mouse.move(x, y)
+}
 await page.waitForTimeout(2500)
 const data = await page.evaluate(() => {
   const c = document.querySelector('canvas')
