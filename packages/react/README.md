@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>` and a `<GlassCheckbox>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>` and `<GlassTabs>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -79,4 +79,24 @@ Props: `size` (`sm`, `md`, `lg`, `xl`: an 8 to 26 px track, default `md`), `colo
 
 Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` or `circle`), `color`, `swell`, `tier`, `onCheckedChange`; `className` and `style` go to the box, everything else to the `<input>`, `ref` included.
 
-All six render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+`<GlassTabs>` is Liquid Glass UI's GlassTabs: a tab list whose selected tab is a pill that slides to the chosen one as a lens of clear glass. Its behaviour is the WAI-ARIA tabs pattern's (a tab list, one tab stop, arrows, Home and End, panels the tabs control). Use it controlled (`value` with `onValueChange`) or not (`defaultValue`); `name` submits the value with a form. Panels are its children, one `<GlassTabPanel value>` for each tab.
+
+```tsx
+<GlassTabs
+  aria-label="Range"
+  value={range}
+  onValueChange={setRange}
+  options={[
+    { value: 'day', label: 'Day' },
+    { value: 'week', label: 'Week' },
+    { value: 'month', label: 'Month', disabled: true },
+  ]}
+>
+  <GlassTabPanel value="day">…</GlassTabPanel>
+  <GlassTabPanel value="week">…</GlassTabPanel>
+</GlassTabs>
+```
+
+Props: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`), `orientation` (`horizontal` or `vertical`), `activation` (`automatic` or `manual`), `size` (`sm`, `md`, `lg`), `name`, `tier`, `onValueChange`; every other prop (`className`, `style`, `aria-label`) goes to the tab list. The tab list and its tabs are rendered with their roles and `aria-selected` on the server.
+
+All seven render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

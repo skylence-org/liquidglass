@@ -144,4 +144,29 @@ remember.tier // 'css' | 'webgl2'
 
 The input is the checkbox and covers the box, so a click, Space, labels, forms, `disabled` (a disabled fieldset too) and `change` events are the browser's, and setting `checked` from a script fills or empties the box. Their Checkbox has no indeterminate state and neither does this one. Options: `size` (`sm` 18, `md` 22, `lg` 28 px), `shape` (`rounded` or `circle`), `color` (the box while checked), `swell` (default 1.18), `tier`. Restyle the css tier with `--glass-checkbox-size`, `--glass-checkbox-well`, `--glass-checkbox-edge`, `--glass-checkbox-color` and `--glass-checkbox-mark`. Memory (computed from the frame, not a GPU-process measurement): at rest a checkbox holds one canvas, 180 design units wide and 260 high, 9 KB at dpr 1 and 36 KB at dpr 2 for `md` (it scales with the square of `sm` 18, `lg` 28 px); held, its box layer and the mipmapped texture made from it are there too, about 30 KB and 120 KB for `md`. The shared surface the glass is drawn on grows to this frame only if no glass is larger (it only grows, and lets go of its drawing buffer when every glass rests, as the switch's does). No context of its own.
 
+Tabs, as Liquid Glass UI's GlassTabs: a track of tabs whose selected one is a pill that slides to the chosen tab as a lens of clear glass, bending and magnifying the labels it passes, and settles back into the flat pill. The behaviour is the WAI-ARIA tabs pattern's, which theirs (a radio group) is not. The lens needs no backdrop and no snapshot of the page: the tabs paint their own track and labels into a canvas, which the glass reads. It draws in the shared context, and until it does, and where it cannot (no WebGL2, reduced transparency, more contrast, forced colours, reduced motion), `glass.css` draws the track and a pill that jumps to the chosen tab, from the same elements.
+
+```html
+<div id="range" data-glass-tabs aria-label="Range">
+  <button type="button" role="tab" data-value="day" aria-controls="day-panel">Day</button>
+  <button type="button" role="tab" data-value="week" aria-controls="week-panel">Week</button>
+  <button type="button" role="tab" data-value="month" aria-controls="month-panel">Month</button>
+</div>
+<div id="day-panel">…</div>
+<div id="week-panel">…</div>
+<div id="month-panel">…</div>
+```
+
+```ts
+const tabs = createTabs(document.querySelector('#range'), {
+  value: 'week',
+  onValueChange: (value) => console.log(value),
+})
+tabs.value // 'week'
+tabs.select('day') // does not call onValueChange
+tabs.tier // 'css' | 'webgl2'
+```
+
+The element gets `role="tablist"` and the tabs `aria-selected`, ids and a roving `tabindex` (one tab stop); a tab's `aria-controls` names its panel, which gets `role="tabpanel"`, `aria-labelledby`, `tabindex="0"` and `hidden` unless selected. Arrow keys (up and down when `orientation` is `vertical`, reversed in right-to-left text), Home and End move focus and wrap, skipping disabled tabs; with `activation: 'manual'` Enter or Space selects the focused tab instead of focus alone. Controlled: pass `controlled: true` and move the selection yourself with `select` (a tab chosen only calls `onValueChange`). A `name` adds a hidden input that holds the value for a form. Options: `value`, `controlled`, `onValueChange`, `orientation`, `activation`, `name`, `size` (`sm` 28, `md` 32, `lg` 40 px tabs), `tier`. Restyle the css tier with `--glass-tabs-track`, `--glass-tabs-highlight`, `--glass-tabs-ink`, `--glass-tabs-dim`, `--glass-tabs-ring`, `--glass-tabs-height`, `--glass-tabs-pad`, `--glass-tabs-font`, `--glass-tabs-gap` and `--glass-tabs-corner`; the lens takes its colour from the selected tab's background. A press opens the lens where it lands; a press held on another tab (or dragged) has glass appear under it, a drag moves it, and letting go chooses the tab it is over. A tab that cannot be chosen opens no lens. Differences from theirs: tablist, tab and tabpanel in place of their radiogroup (their lens accepts both); the surroundings the rim mirrors are the colour the tabs sit on, in place of a picture of the page (so the pill is not seen reflecting a page behind it); a disabled tab takes no press. Memory (computed from the frame, not a GPU-process measurement): only while the lens is out, and none at rest (every canvas is emptied to no size, and the textures freed). For `md` tabs of 199 px (a canvas of 231 × 99 CSS px, `list + 32` wide and the tab height `× 1.4 + 14` more tall): about 0.8 MB at dpr 1 and 3.1 MB at dpr 2 (the glass's canvas, the painted track and labels and the same again in the selected colour, their mipmapped textures and the two pictures the shader reads, and the surroundings' picture at half a pixel per CSS px). The shared surface grows to this frame only if no glass is larger. No context of its own.
+
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.

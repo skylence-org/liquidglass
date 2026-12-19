@@ -240,11 +240,13 @@ async function measure(
     switches = 0,
     sliders = 0,
     checkboxes = 0,
+    tabs = 0,
   }: {
     skipDraws: boolean
     switches?: number
     sliders?: number
     checkboxes?: number
+    tabs?: number
   },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
   if (skip) await skipDraws(page)
@@ -254,6 +256,7 @@ async function measure(
   if (switches > 0) await addSwitches(page, switches)
   if (sliders > 0) await addSliders(page, sliders)
   if (checkboxes > 0) await addCheckboxes(page, checkboxes)
+  if (tabs > 0) await addTabs(page, tabs)
   await run(page, 500)
   await take(page)
   await run(page, 1000)
@@ -323,6 +326,24 @@ async function addCheckboxes(page: Page, n: number): Promise<void> {
   // (COMPACT_MS), which then fell just after the first take, into the rest. Both must be over before it.
   await run(page, 700)
   expect(await page.locator('[data-glass-checkbox][data-glass-tier="webgl2"]').count()).toBe(n)
+}
+
+/** Puts `n` tab lists (createTabs, three tabs) in a row below the sliders, t0 first. They draw nothing until the lens is out. */
+async function addTabs(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('div')
+      element.id = `t${i}`
+      element.style.cssText = `position:absolute;left:${40 + i * 260}px;top:560px`
+      element.innerHTML = ['Day', 'Week', 'Month']
+        .map((l) => `<button type="button" role="tab" data-value="${l.toLowerCase()}">${l}</button>`)
+        .join('')
+      document.body.append(element)
+      w.lg.createTabs(element, { value: 'week' })
+    }
+  }, n)
+  await run(page, 700)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
@@ -647,4 +668,46 @@ test('twelve glasses and two sliders: the glass does the same work as alone, and
   // track is uploaded only when its fill moved.
   expect(Math.max(...dragged.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(2)
   expect(sum(dragged, 'texImage2D')).toBeLessThanOrEqual(sum(dragged, 'control passes'))
+})
+
+test('twelve glasses and a tab list: the glass does the same work as alone, the tabs draw only while their lens is out', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, tabs: 1 })
+  // The last tab chosen: pressed and let go, then the lens slides to it and settles.
+  await page.mouse.move(150, 575)
+  await run(page, 64)
+  await take(page)
+  await page.mouse.down()
+  await run(page, 32)
+  await page.mouse.up()
+  await run(page, 1500)
+  const chosen = await take(page)
+  expect(await page.locator('#t0 [aria-selected="true"]').getAttribute('data-value')).toBe('month')
+  // Settled: the lens is in again, and nothing is drawn or counted.
+  await run(page, 1000)
+  const after = await take(page)
+  const body = [
+    table('at rest', rest),
+    table('hover and press of one glass', moving),
+    table('one tab chosen', chosen),
+    table('and then at rest', after),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and a tab list\n${body}\n`)
+  await info.attach('twelve glasses and a tab list', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'uniform calls', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes') + sum(moving, 'control passes'))
+  // The lens is one pass of the glass shader a frame, copied to its canvas once.
+  expect(sum(chosen, 'glass passes')).toBeGreaterThan(10)
+  // (At most one a frame of the page: the lens, and the glasses lit by the cursor on its way.)
+  expect(sum(chosen, 'drawImage')).toBeGreaterThanOrEqual(sum(chosen, 'glass passes'))
+  for (const what of COUNTED) expect(sum(after, what)).toBe(0)
 })

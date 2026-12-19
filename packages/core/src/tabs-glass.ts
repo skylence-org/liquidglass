@@ -50,6 +50,8 @@ export class TabsGlass implements Lit {
     this.#loop = loopOf(win)
     this.#canvas = doc.createElement('canvas')
     this.#canvas.setAttribute('aria-hidden', 'true')
+    // A canvas starts 300 by 150: this one holds nothing until the lens is out.
+    this.#canvas.width = this.#canvas.height = 0
     this.#pictures = new Pictures(doc)
     root.append(this.#canvas)
     this.#measure = new Measure(root, win)
