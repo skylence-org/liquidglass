@@ -100,6 +100,7 @@ class BackdropGlass {
           wake: this.#wake,
           surface: options.card !== null || this.#field !== null || options.badge,
           badge: options.badge,
+          ...(this.#field === null ? {} : { leans: true }),
           // A hover may bring tinted glass a colour of its own.
           ...(source === null ? { hovered: this.#repainted } : {}),
         }
@@ -129,7 +130,8 @@ class BackdropGlass {
     if (this.#source !== null) offs.push(hearBackdrop(this.#win, this.#source, this.#wake, this.#changed))
     if (this.#pressable !== null) {
       offs.push(interact(this.#pressable, this.#loop))
-      if (this.#options.card === null && this.#field === null) this.#loop.lean(this.#tick)
+      // (A card's rim keeps still; a field's leans to the mouse, as theirs does.)
+      if (this.#options.card === null) this.#loop.lean(this.#tick)
     }
     return offs
   }

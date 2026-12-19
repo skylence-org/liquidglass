@@ -33,6 +33,8 @@ export type Pressable = {
   surface?: boolean
   /** Badge glass, a surface that also leans its rim towards the mouse (pose.ts). */
   badge?: boolean
+  /** A surface whose rim leans to the mouse as interactive glass's does (a field: theirs takes the cursor light). */
+  leans?: boolean
 }
 
 /** Glass that a hover or a press leaves alone. */
