@@ -48,7 +48,9 @@ export type LensGlass = {
   /** The rim light's direction (a unit vector) and lean, the light of a press and the flash; see pose.ts. */
   lightDir: readonly [number, number]
   lightMix: number
+  /** The light under a press (uLight: its centre and radius in CSS px, and how white) and the flash (uGlow: centre, reach and amount); undefined while out. */
   light: readonly [number, number, number, number] | undefined
+  glow: readonly [number, number, number, number] | undefined
 }
 
 const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v))
@@ -143,7 +145,9 @@ function putLight(lens: LensGlass, put: Put): void {
   put('uShadowFlush', 0)
   put('uLightDir', lens.lightDir[0], lens.lightDir[1])
   put('uLightMix', lens.lightMix)
-  put('uGlow', 0, 0, 0, 0)
+  const glow = lens.glow
+  if (glow === undefined) put('uGlow', 0, 0, 0, 0)
+  else put('uGlow', glow[0] / unit, glow[1] / unit, glow[2] / unit, glow[3])
   const light = lens.light
   if (light === undefined) put('uLight', 0, 0, 1, 0)
   else put('uLight', light[0] / unit, light[1] / unit, light[2] / unit, light[3])
