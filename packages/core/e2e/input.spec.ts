@@ -145,12 +145,24 @@ async function open(
   await p.clock.runFor(1500)
 }
 
+/**
+ * Their pictures were taken on a Mac, the placeholder set in its system font (ui-sans-serif, system-ui): other
+ * systems set other glyphs. There the native input's box (the text over the glass's face) is left out, and the
+ * rest (the rim, the shadow, what lies around) is compared as on a Mac.
+ */
+const MAC_FONT = process.platform === 'darwin'
+
 /** How far a picture of the page around the field is from theirs: the largest and the mean difference of a channel. */
 async function difference(p: Page, reference: string): Promise<{ max: number; mean: number }> {
   const shot = await p.screenshot({ clip: CLIP })
   const expected = readFileSync(new URL(`reference/${reference}`, import.meta.url))
+  const [x0, y0, x1, y1] = await p.locator('#field input').evaluate((e) => {
+    const r = e.getBoundingClientRect()
+    return [r.left, r.top, r.right, r.bottom] as const
+  })
+  const text = MAC_FONT ? null : [x0 - CLIP.x, y0 - CLIP.y, x1 - CLIP.x, y1 - CLIP.y]
   return p.evaluate(
-    async ([a, b]) => {
+    async ([a, b, left, width]) => {
       // It runs in the page, so it is written inside what page.evaluate sends there.
       // oxlint-disable-next-line unicorn/consistent-function-scoping
       const load = async (bytes: readonly number[]): Promise<ImageData> => {
@@ -161,16 +173,22 @@ async function difference(p: Page, reference: string): Promise<{ max: number; me
         return ctx?.getImageData(0, 0, image.width, image.height) ?? new ImageData(1, 1)
       }
       const [ours, theirs] = await Promise.all([load(a), load(b)])
+      // The text's box in device px of the picture, if it is left out.
+      const scale = ours.width / width
+      const out = left?.map((v) => v * scale)
       let max = ours.width === theirs.width && ours.height === theirs.height ? 0 : 255
       let sum = 0
       for (let i = 0; i < ours.data.length; i++) {
+        const px = (i >> 2) % ours.width
+        const py = Math.floor((i >> 2) / ours.width)
+        if (out !== undefined && px >= out[0]! && px < out[2]! && py >= out[1]! && py < out[3]!) continue
         const d = Math.abs((ours.data[i] ?? 0) - (theirs.data[i] ?? 0))
         max = Math.max(max, d)
         sum += d
       }
       return { max, mean: sum / ours.data.length }
     },
-    [[...shot], [...expected]] as const,
+    [[...shot], [...expected], text ?? undefined, CLIP.width] as const,
   )
 }
 
