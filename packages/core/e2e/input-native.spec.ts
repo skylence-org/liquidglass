@@ -228,6 +228,16 @@ test('destroy leaves the element as it was, and the clear button does nothing mo
   await expect(p.locator('input')).toHaveValue('abc')
 })
 
+test('destroy gives the clear button back what the page gave it', async ({ page: p }) => {
+  await open(p)
+  expect(await out(p)).toBe(false)
+  await p.evaluate(() => {
+    ;(window as unknown as { made: { destroy(): void } }).made.destroy()
+  })
+  await expect(clearButton(p)).not.toHaveAttribute('aria-hidden')
+  await expect(clearButton(p)).not.toHaveAttribute('tabindex')
+})
+
 test('a second createInput on the same element returns the first', async ({ page: p }) => {
   await open(p)
   expect(

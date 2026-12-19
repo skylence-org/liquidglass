@@ -88,7 +88,7 @@ class InputView implements GlassInput {
     this.#element = element
     this.input = input
     this.#clear = element.querySelector<HTMLElement>('[data-glass-clear]')
-    this.#restore = remember(element, options.size ?? 'md')
+    this.#restore = remember(element, options.size ?? 'md', this.#clear)
     this.#glass = createGlass(element, {
       kind: 'field',
       ...(options.backdrop === undefined ? {} : { backdrop: options.backdrop }),
@@ -216,10 +216,11 @@ class InputView implements GlassInput {
   }
 }
 
-/** Marks the element as a field of this size, and returns what puts it back as it was. */
-function remember(element: HTMLElement, size: InputSize): () => void {
+/** Marks the element as a field of this size, and returns what puts it back as it was, its clear button too. */
+function remember(element: HTMLElement, size: InputSize, clear: HTMLElement | null): () => void {
   const { dataset } = element
   const had = { field: Object.hasOwn(dataset, 'glassInput'), size: dataset['glassSize'] }
+  const button = { hidden: clear?.getAttribute('aria-hidden') ?? null, tab: clear?.getAttribute('tabindex') ?? null }
   dataset['glassInput'] = ''
   dataset['glassSize'] = size
   return () => {
@@ -227,5 +228,12 @@ function remember(element: HTMLElement, size: InputSize): () => void {
     if (had.size === undefined) delete dataset['glassSize']
     else dataset['glassSize'] = had.size
     delete dataset['filled']
+    putBack(clear, 'aria-hidden', button.hidden)
+    putBack(clear, 'tabindex', button.tab)
   }
+}
+
+function putBack(element: HTMLElement | null, name: string, value: string | null): void {
+  if (value === null) element?.removeAttribute(name)
+  else element?.setAttribute(name, value)
 }
