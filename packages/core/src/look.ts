@@ -12,7 +12,9 @@
 
 import type { Pose } from './pose.ts'
 import type { Box } from './mapping.ts'
-import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
+import { putCard, putCardMirror, putFrostPass, type CardLook } from './card-look.ts'
+import { clearOf, fieldRoom, putField, type FieldLook } from './field-look.ts'
+import { light, strengthOf } from './look-light.ts'
 import { putTinted } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
@@ -47,6 +49,8 @@ export type LookInput = {
   pose?: Pose | undefined
   /** Card glass (createGlass's `kind: 'card'`, card.ts). Left out: button glass. */
   card?: CardLook | undefined
+  /** Field glass (createGlass's `kind: 'field'`, field-look.ts): frosted button glass that holds still. Left out: button glass. */
+  field?: FieldLook | undefined
 }
 
 /** Where the canvas lies around the glass, in CSS px: room for the shadow below. */
@@ -72,14 +76,27 @@ export const CARD_ROOM: Room = { x: ROOM_X, top: ROOM_TOP, bottom: ROOM_TOP }
 
 /** The canvas's room around this glass: at rest, or as its pose has it. */
 export function roomFor(input: LookInput): Room {
-  return input.pose?.room ?? (input.card === undefined ? roomOf(input.height) : CARD_ROOM)
+  return input.pose?.room ?? ownRoom(input)
+}
+
+/** The room of glass at rest: a button's, a card's, or the field's (its shadow is tuned). */
+function ownRoom(input: LookInput): Room {
+  if (input.field !== undefined) return fieldRoom(input.height, input.field)
+  return input.card === undefined ? roomOf(input.height) : CARD_ROOM
 }
 
 // The room's sides one by one, so a frame's uniforms are worked out without making a Room.
-const roomX = (input: LookInput): number => input.pose?.room.x ?? ROOM_X
-const roomTop = (input: LookInput): number => input.pose?.room.top ?? ROOM_TOP
+const roomX = (input: LookInput): number =>
+  input.pose?.room.x ?? (input.field === undefined ? ROOM_X : ownRoom(input).x)
+const roomTop = (input: LookInput): number =>
+  input.pose?.room.top ?? (input.field === undefined ? ROOM_TOP : ownRoom(input).top)
 const roomBottom = (input: LookInput): number =>
-  input.pose?.room.bottom ?? (input.card === undefined ? Math.round(input.height * 0.8 + 4) : ROOM_TOP)
+  input.pose?.room.bottom ??
+  (input.field === undefined
+    ? input.card === undefined
+      ? Math.round(input.height * 0.8 + 4)
+      : ROOM_TOP
+    : ownRoom(input).bottom)
 
 /** The body's half size as drawn: stretched by a pull. */
 export function drawnHalf(half: readonly [number, number], stretch?: readonly [number, number]): [number, number] {
@@ -153,7 +170,10 @@ export function writeLook(input: LookInput, put: Put): void {
   const corner = pill ? 999 : input.radius * (hy / (input.height / 2))
   const bevel = lerp(BEVEL, PRESSED_BEVEL, pressed)
   const radius = Math.max(0, Math.min(corner, dx - 0.5, dy - 0.5) / unit)
-  const band = pill || input.tinted !== undefined ? 0 : bevel * 0.35 * Math.max(0.05, input.card?.bendDepth ?? 1)
+  const band =
+    pill || input.tinted !== undefined
+      ? 0
+      : bevel * 0.35 * Math.max(0.05, input.card?.bendDepth ?? input.field?.bendDepth ?? 1)
   const field = Math.min(Math.max(radius, band), Math.max(0, (Math.min(dx, dy) - 0.5) / unit))
   const { dpr } = input
   const pulled = pose?.pulled
@@ -187,11 +207,17 @@ function material(input: LookInput, put: Put, unit: number, bevel: number, press
   put('uBlurShift', Math.log2(Math.max((unit * input.dpr) / 2.27, 1e-3)))
   put('uBezel', 0, 0, 1, 0)
   put('uBezelShine', 0)
-  put('uBevel', bevel)
+  put('uBevel', bevel * Math.max(0.05, input.field?.bevel ?? 1))
   put('uSurface', surface[0], surface[1], surface[2])
   put('uEdgeClear', 0.2)
   if (input.card !== undefined) {
     putCard(input, input.card, put, unit, pressed)
+    return
+  }
+  if (input.field !== undefined) {
+    // The glass's own colour: white on a light page, black on a dark one.
+    const tone = toneOf(surface) === 'light' ? 1 : 0
+    putField(input, input.field, put, unit, pressed, [tone, tone, tone])
     return
   }
   put('uBackSkip', 0)
@@ -227,44 +253,6 @@ function material(input: LookInput, put: Put, unit: number, bevel: number, press
 }
 
 /**
- * The light: rim, inner shading, top reflection, caustic and the drop shadow, which a press makes
- * darker, softer and longer; the rim's lean to the mouse, the flash of a press and the light under it.
- */
-function light(input: LookInput, put: Put, unit: number, pressed: number): void {
-  const glow = input.pose?.glow
-  const lit = input.pose?.light
-  const strength = input.card === undefined ? 1 : UNLIT
-  put('uRim', 0.55 * strength)
-  put('uCaustic', 0.08 * strength)
-  put('uInner', 0.1 * strength)
-  put('uTopRefl', 0.3 * strength)
-  put('uTopBase', 0.02 * strength)
-  put('uRimWidth', 1)
-  put('uFresnel', 0.02)
-  put('uShadow', input.card === undefined ? 0.12 * lerp(0.55, 1, pressed) : 0)
-  put('uShadowSoft', 34 * lerp(0.6, 1, pressed))
-  put('uShadowOffset', 22 * lerp(0.5, 1, pressed))
-  put('uShadowFlush', 0)
-  put('uLightDir', input.pose?.lightDir[0] ?? 0, input.pose?.lightDir[1] ?? -1)
-  put('uLightMix', input.pose?.lightMix ?? 0)
-  if (glow === undefined) put('uGlow', 0, 0, 0, 0)
-  else put('uGlow', glow[0] / unit, glow[1] / unit, glow[2] / unit, glow[3])
-  put('uGlowHalo', 0, 0)
-  put('uGlowBlob', 1)
-  if (lit === undefined) put('uLight', 0, 0, 1, 0)
-  else put('uLight', lit[0] / unit, lit[1] / unit, lit[2] / unit, lit[3])
-  put('uDrop', 0, 0, 0)
-  put('uDropCount', 0)
-  put('uBlob', 0, 0, 0, 0)
-  put('uBlobShape', 0, 0)
-  put('uBlobNeck', 0, 0)
-  put('uBlobFade', 0, 0.5)
-  put('uBlobMat', 0, 0, 1.6, 0.35)
-  put('uBlobLine', 0, 0, 0, 1)
-  put('uNearCount', 0)
-}
-
-/**
  * What the rim mirrors of the surroundings (the engine's MIRROR), read from their picture. Tinted
  * glass mirrors nothing and takes no picture.
  */
@@ -276,8 +264,10 @@ function mirror(input: LookInput, put: Put, unit: number, dx: number, dy: number
     putCardMirror(input, put, unit, deep, reach)
     return
   }
-  const seen = tinted ? 0 : 1
-  put('uMirror', seen, 0.7 * seen, deep, 0.65)
+  // (A field's rim mirrors as much as its mirror and its tint's cover let: less the more the tint covers.)
+  const seen = tinted ? 0 : input.field === undefined ? 1 : clearOf(input.tint ?? 0.6)
+  const lit = input.field === undefined ? seen : seen * Math.max(0, input.field.mirror) * strengthOf(input.field.light)
+  put('uMirror', lit, 0.7 * lit, deep, 0.65)
   put('uSoft', tinted ? 0 : reach / unit)
   put('uSeen', 0.25, 0.35, 0.4, 1.8)
   put('uBounce', 0.6, seen)
