@@ -7,6 +7,7 @@ import { BudRow, dropletsOf, ride, unride, type BudShape } from './droplets.ts'
 import { fieldRoom, type Field, type FieldGlass, type FieldLook } from './field-look.ts'
 import type { Pose } from './pose.ts'
 import type { Rgb } from './look.ts'
+import { FieldHeight } from './search.ts'
 
 export class FieldDriver {
   readonly #glass: FieldGlass
@@ -14,6 +15,10 @@ export class FieldDriver {
   #shape: BudShape = { pull: 0, swing: 0, drops: [], rides: [] }
   /** The droplets it has told where they are, to take that off them again. */
   #rode: HTMLElement[] = []
+  /** A search field's height on its spring, once its host has a goal (--glass-search-height). */
+  #tall: FieldHeight | null = null
+  #written = ''
+  #grew = false
 
   constructor(glass: FieldGlass) {
     this.#glass = glass
@@ -34,7 +39,8 @@ export class FieldDriver {
       host.offsetWidth,
     )
     const apart = Object.hasOwn(host.dataset, 'glassApart')
-    const moving = !still && this.#row.step(dt, apart)
+    const grows = this.#grow(host, dt, still)
+    const moving = (!still && this.#row.step(dt, apart)) || grows
     if (still) this.#row.rest(apart)
     // Measured on the first frame the host has a height: a hidden host (display: none) has none yet.
     if (this.#glass.restHeight === undefined && host.offsetHeight > 0) this.#glass.restHeight = host.offsetHeight
@@ -44,6 +50,29 @@ export class FieldDriver {
       const rides = this.#shape.rides[i]
       if (rides !== undefined) ride(f.el, rides)
     }
+    return moving
+  }
+
+  /**
+   * A host with a `--glass-search-height` (the height of the field with its results in px, unitless, from its binding) grows to it on a
+   * spring and shuts over them again: its height and its clip's are written here, before the glass is measured,
+   * so the field and its glass are of the same frame. `glass-settle` is sent once it has landed. True while it moves.
+   */
+  #grow(host: HTMLElement, dt: number, still: boolean): boolean {
+    const raw = host.style.getPropertyValue('--glass-search-height').trim()
+    const goal = raw === '' ? Number.NaN : Number(raw)
+    if (Number.isNaN(goal)) return false
+    this.#glass.restHeight ??= host.offsetHeight
+    this.#tall ??= new FieldHeight(this.#glass.restHeight)
+    const moving = this.#tall.step(goal, dt, still, host.dataset['glassTempo'] === 'quick')
+    const height = `${this.#tall.height.toFixed(2)}px`
+    if (height !== this.#written) {
+      this.#written = height
+      host.style.height = height
+      for (const clip of host.querySelectorAll<HTMLElement>(':scope > [data-glass-clip]')) clip.style.height = height
+    }
+    if (this.#grew && !moving) host.dispatchEvent(new Event('glass-settle'))
+    this.#grew = moving
     return moving
   }
 
