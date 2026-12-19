@@ -220,7 +220,7 @@ test('destroy leaves the element as it was, and the clear button does nothing mo
   await p.evaluate(() => {
     ;(window as unknown as { made: { destroy(): void } }).made.destroy()
   })
-  await expect(field(p)).not.toHaveAttribute('data-glass-field')
+  await expect(field(p)).not.toHaveAttribute('data-glass-input')
   await expect(field(p)).not.toHaveAttribute('data-filled')
   await expect(field(p)).not.toHaveAttribute('data-glass-size')
   expect(await p.locator('#field canvas').count()).toBe(0)

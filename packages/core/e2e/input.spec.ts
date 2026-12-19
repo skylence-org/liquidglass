@@ -116,7 +116,7 @@ function page({
   backdrop?: boolean
 } = {}): string {
   return `<canvas id="scene" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
-<div style="position:absolute;left:40px;top:160px"><div id="field" data-glass-field data-glass-size="${size}">${before}<input aria-label="Email" placeholder="Email" ${attrs}>${after}<button type="button" data-glass-clear aria-label="Clear">${CROSS}</button></div></div>
+<div style="position:absolute;left:40px;top:160px"><div id="field" data-glass-input data-glass-size="${size}">${before}<input aria-label="Email" placeholder="Email" ${attrs}>${after}<button type="button" data-glass-clear aria-label="Clear">${CROSS}</button></div></div>
 <script type="module">
   import { createInput } from '/core.mjs'
   const scene = document.getElementById('scene')

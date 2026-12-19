@@ -100,7 +100,7 @@ function useField(
  * are the browser's. Use it controlled (`value` with `onChange`) or not (`defaultValue`). The
  * glass frosts and bends what lies behind it (a `backdrop`) and leans its light to the pointer; a
  * failed check shakes it. Its look before the glass draws, and where it cannot, comes from
- * `glass.css` (`data-glass-field`). Props other than those below go to the input.
+ * `glass.css` (`data-glass-input`). Props other than those below go to the input.
  */
 export function GlassInput({
   size = 'md',
@@ -127,7 +127,7 @@ export function GlassInput({
   const filled = String(props.value ?? props.defaultValue ?? '') !== ''
   return (
     <div
-      data-glass-field=""
+      data-glass-input=""
       data-glass-size={size}
       data-filled={clearable && filled ? '' : undefined}
       className={className}

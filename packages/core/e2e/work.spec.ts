@@ -424,7 +424,7 @@ async function addFields(page: Page, n: number): Promise<void> {
     }
   }, n)
   await run(page, 700)
-  expect(await page.locator('[data-glass-field][data-glass-tier="webgl2"]').count()).toBe(n)
+  expect(await page.locator('[data-glass-input][data-glass-tier="webgl2"]').count()).toBe(n)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {

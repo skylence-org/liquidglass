@@ -52,7 +52,7 @@ const inputs = new WeakMap<HTMLElement, GlassInput>()
  * `data-glass-end` (an icon, `https://`, `.com`: pressing them focuses the field) and a button
  * marked `data-glass-clear`, which empties the field and is out of the way while it is empty,
  * disabled or read-only. The look before the glass draws, and where it cannot, is glass.css's
- * (`data-glass-field`). One per element: calling it again returns the field the element has.
+ * (`data-glass-input`). One per element: calling it again returns the field the element has.
  */
 export function createInput(element: HTMLElement, options: GlassInputOptions = {}): GlassInput {
   const existing = inputs.get(element)
@@ -219,11 +219,11 @@ class InputView implements GlassInput {
 /** Marks the element as a field of this size, and returns what puts it back as it was. */
 function remember(element: HTMLElement, size: InputSize): () => void {
   const { dataset } = element
-  const had = { field: Object.hasOwn(dataset, 'glassField'), size: dataset['glassSize'] }
-  dataset['glassField'] = ''
+  const had = { field: Object.hasOwn(dataset, 'glassInput'), size: dataset['glassSize'] }
+  dataset['glassInput'] = ''
   dataset['glassSize'] = size
   return () => {
-    if (!had.field) delete dataset['glassField']
+    if (!had.field) delete dataset['glassInput']
     if (had.size === undefined) delete dataset['glassSize']
     else dataset['glassSize'] = had.size
     delete dataset['filled']

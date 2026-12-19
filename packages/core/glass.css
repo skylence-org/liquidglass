@@ -2540,14 +2540,14 @@
 
   /*
    * Field: a text field of glass, as Liquid Glass UI's GlassInput renders it:
-   * `<div data-glass-field data-glass-size="md"><span data-glass-start>…</span><input><span
+   * `<div data-glass-input data-glass-size="md"><span data-glass-start>…</span><input><span
    * data-glass-end>…</span><button data-glass-clear>…</button></div>`, with createInput. A pill
    * 32, 40 or 48 px tall and 18rem wide (yours wins), its text 16px on a phone and smaller above it,
    * so iOS does not zoom in on focus. Until the glass draws, and where it cannot, its look is their
    * fallback's: a 1px edge, a frosted white (dark: grey) face and a small shadow. Drawn, the glass
    * is all of it and the text follows its tone. The input is bare: the field takes the focus ring.
    */
-  :where([data-glass-field]) {
+  :where([data-glass-input]) {
     --glass-field-height: 40px;
     --glass-field-pad: 16px;
     --glass-field-text: 14px;
@@ -2576,7 +2576,7 @@
     box-shadow: var(--glass-shadow);
   }
 
-  :where([data-glass-field][data-glass-size='sm']) {
+  :where([data-glass-input][data-glass-size='sm']) {
     --glass-field-height: 32px;
     --glass-field-pad: 12px;
     --glass-field-text: 13px;
@@ -2584,7 +2584,7 @@
     --glass-field-clear: 20px;
   }
 
-  :where([data-glass-field][data-glass-size='lg']) {
+  :where([data-glass-input][data-glass-size='lg']) {
     --glass-field-height: 48px;
     --glass-field-pad: 18px;
     --glass-field-text: 16px;
@@ -2593,49 +2593,49 @@
   }
 
   @media (min-width: 640px) {
-    :where([data-glass-field]) {
+    :where([data-glass-input]) {
       font-size: var(--glass-field-text);
     }
   }
 
   /* The dark face: from the system colour scheme, or from the page (which wins over it). */
   @media (prefers-color-scheme: dark) {
-    :where([data-glass-field]) {
+    :where([data-glass-input]) {
       --glass-clear: rgb(23 23 23 / 0.7);
       --glass-field-edge: rgb(255 255 255 / 0.15);
       --glass-field-ink: #fff;
     }
   }
 
-  :where(.dark, [data-theme='dark']) :where([data-glass-field]),
-  :where([data-glass-field]:is(.dark, [data-theme='dark'])) {
+  :where(.dark, [data-theme='dark']) :where([data-glass-input]),
+  :where([data-glass-input]:is(.dark, [data-theme='dark'])) {
     --glass-clear: rgb(23 23 23 / 0.7);
     --glass-field-edge: rgb(255 255 255 / 0.15);
     --glass-field-ink: #fff;
   }
 
-  :where(.light, [data-theme='light']) :where([data-glass-field]),
-  :where([data-glass-field]:is(.light, [data-theme='light'])) {
+  :where(.light, [data-theme='light']) :where([data-glass-input]),
+  :where([data-glass-input]:is(.light, [data-theme='light'])) {
     --glass-clear: rgb(255 255 255 / 0.7);
     --glass-field-edge: rgb(0 0 0 / 0.1);
     --glass-field-ink: #171717;
   }
 
   /* Drawn, the glass is the field's whole look (its edge keeps its room), and its text follows the glass's tone. */
-  :where([data-glass-field][data-glass-tier='webgl2']) {
+  :where([data-glass-input][data-glass-tier='webgl2']) {
     border-color: transparent;
     box-shadow: none;
   }
 
-  :where([data-glass-field][data-glass-tone='dark']) {
+  :where([data-glass-input][data-glass-tone='dark']) {
     color: #fff;
   }
 
-  :where([data-glass-field][data-glass-tone='light']) {
+  :where([data-glass-input][data-glass-tone='light']) {
     color: #171717;
   }
 
-  :where([data-glass-field]) > :where(input) {
+  :where([data-glass-input]) > :where(input) {
     flex: 1;
     min-width: 0;
     height: 100%;
@@ -2649,13 +2649,13 @@
     font-weight: 500;
   }
 
-  :where([data-glass-field]) > :where(input)::placeholder {
+  :where([data-glass-input]) > :where(input)::placeholder {
     color: currentColor;
     font-weight: 400;
     opacity: 0.5;
   }
 
-  :where([data-glass-field]) > :where([data-glass-start], [data-glass-end]) {
+  :where([data-glass-input]) > :where([data-glass-start], [data-glass-end]) {
     display: flex;
     flex-shrink: 0;
     align-items: center;
@@ -2664,13 +2664,13 @@
     user-select: none;
   }
 
-  :where([data-glass-field]) :where(svg) {
+  :where([data-glass-input]) :where(svg) {
     width: var(--glass-field-icon);
     height: var(--glass-field-icon);
   }
 
   /* The clear button: out while there is text to clear, in its place (it has no room) while there is not. */
-  :where([data-glass-field]) > :where([data-glass-clear]) {
+  :where([data-glass-input]) > :where([data-glass-clear]) {
     display: grid;
     flex-shrink: 0;
     place-items: center;
@@ -2694,7 +2694,7 @@
     transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  :where([data-glass-field]:not([data-filled]), [data-glass-field]:has(> input:disabled, > input[readonly]))
+  :where([data-glass-input]:not([data-filled]), [data-glass-input]:has(> input:disabled, > input[readonly]))
     > :where([data-glass-clear]) {
     width: 0;
     margin: 0 0 0 -8px;
@@ -2706,31 +2706,31 @@
     transition-duration: 0.15s, 0.15s, 0.15s, 0.3s, 0.3s;
   }
 
-  :where([data-glass-field]) > :where([data-glass-clear]:focus-visible) {
+  :where([data-glass-input]) > :where([data-glass-clear]:focus-visible) {
     outline: 2px solid #3291ff;
     outline-offset: 2px;
   }
 
-  :where([data-glass-field]:has(> input:focus-visible)) {
+  :where([data-glass-input]:has(> input:focus-visible)) {
     outline: 2px solid #3291ff;
     outline-offset: 2px;
   }
 
-  :where([data-glass-field]:has(> input:disabled)) {
+  :where([data-glass-input]:has(> input:disabled)) {
     opacity: 0.4;
     cursor: not-allowed;
   }
 
-  :where([data-glass-field]) > :where(input:disabled) {
+  :where([data-glass-input]) > :where(input:disabled) {
     cursor: not-allowed;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :where([data-glass-field]) > :where([data-glass-clear]) {
+    :where([data-glass-input]) > :where([data-glass-clear]) {
       transition: none;
     }
 
-    :where([data-glass-field]:not([data-filled])) > :where([data-glass-clear]) {
+    :where([data-glass-input]:not([data-filled])) > :where([data-glass-clear]) {
       scale: 1;
       filter: none;
     }
@@ -2850,8 +2850,8 @@
     }
 
     /* A field in system colours: the base's edge, and the system's focus colour on the field and its clear button. */
-    :where([data-glass-field]:has(> input:focus-visible)),
-    :where([data-glass-field]) > :where([data-glass-clear]:focus-visible) {
+    :where([data-glass-input]:has(> input:focus-visible)),
+    :where([data-glass-input]) > :where([data-glass-clear]:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: 2px;
     }

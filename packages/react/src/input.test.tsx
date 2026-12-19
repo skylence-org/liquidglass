@@ -52,7 +52,7 @@ afterEach(() => {
 })
 
 const field = (): HTMLElement => {
-  const found = host?.querySelector<HTMLElement>('[data-glass-field]')
+  const found = host?.querySelector<HTMLElement>('[data-glass-input]')
   if (found === null || found === undefined) throw new Error('no field')
   return found
 }
@@ -106,7 +106,7 @@ function Owner({ onValue }: { onValue?: (value: string) => void }): ReactNode {
 describe('server render', () => {
   it('writes the field, its size, and a clear button that is out only with text', () => {
     const empty = renderToString(<GlassInput placeholder="Email" />)
-    expect(empty).toContain('data-glass-field')
+    expect(empty).toContain('data-glass-input')
     expect(empty).toContain('data-glass-size="md"')
     expect(empty).not.toContain('data-filled')
     expect(empty).toMatch(/<button[^>]*aria-hidden="true"/u)
@@ -284,6 +284,6 @@ describe('the webgl2 tier', () => {
     flushSync(() => {
       root?.render(<span />)
     })
-    expect(document.querySelectorAll('[data-glass-field]').length).toBe(0)
+    expect(document.querySelectorAll('[data-glass-input]').length).toBe(0)
   })
 })

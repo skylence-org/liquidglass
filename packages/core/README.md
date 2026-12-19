@@ -159,7 +159,7 @@ The input is the checkbox and covers the box, so a click, Space, labels, forms, 
 A text field, as Liquid Glass UI's GlassInput: a native `<input>` in a pill of clear glass that frosts and bends what lies behind it, leans its light to the pointer, holds still under a press (it only lights where it lands), and shakes when its value fails a check.
 
 ```html
-<div data-glass-field>
+<div data-glass-input>
   <span data-glass-start>https://</span>
   <input name="site" placeholder="example.com" />
   <button type="button" data-glass-clear data-glass-drop aria-label="Clear"><svg>…</svg></button>
