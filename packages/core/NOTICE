@@ -50,10 +50,10 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   (src/components/liquid-glass/controls/RangeSlider.tsx, with controls/glass/physics.ts and
   draw.ts): its track and fill, its thumb and lens, its springs and squash and stretch, its drag
   and the jump of a press beside the thumb, and its sizes.
-- packages/core/src/counter.ts and counter-drum.ts, and the counter section of
-  packages/core/glass.css: its GlassCounter (src/components/liquid-glass/glass-counter.tsx), the
-  drum in its follow mode; by its own account the look and timing of "Spinning counter" of Jakub
-  Antalik's Transitions.dev.
+- packages/core/src/counter.ts and counter-drum.ts, the counter section of packages/core/glass.css
+  and packages/react/src/counter.tsx: its GlassCounter (src/components/liquid-glass/glass-counter.tsx),
+  the drum, its follow mode and its formatting with Intl.NumberFormat; by its own account the look
+  and timing of "Spinning counter" of Jakub Antalik's Transitions.dev.
 - packages/core/src/checkbox.ts, checkbox-look.ts and checkbox-input.ts, the checkbox section of
   packages/core/glass.css and packages/react/src/checkbox.tsx: its Checkbox
   (src/components/liquid-glass/controls/Checkbox.tsx, its useGlassCap) on the same renderer: its

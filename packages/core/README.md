@@ -126,7 +126,16 @@ volume.tier // 'css' | 'webgl2'
 
 The input is the slider: focus, the arrow keys, Page Up and Down, Home and End, labels, forms, `min`, `max` and `step` (a negative `min` too), and `input` and `change` events are the browser's, and setting `value` from a script moves the thumb. The element is the strip the thumb sits in, as wide as you lay it out (`width: 100%` by default). A press on the thumb picks it up; a press beside it jumps there first, and a drag moves the value by as much as the pointer moves. Values from the pointer land on the input's own step grid, counted from `min`. Options: `size` (`sm` 8, `md` 12, `lg` 18, `xl` 26 px track), `color` (the fill), `restFrost` (1 a white pill at rest, 0 clear glass), `lensScale` (1 down to 0.57), `refraction` (default 37), `tier`. Restyle the css tier with `--glass-slider-height`, `--glass-slider-track`, `--glass-slider-color` and `--glass-slider-thumb`. Memory (computed from the frame, not a GPU-process measurement): at rest a slider holds one canvas, the track's length plus 160 design units wide and 300 high, 167 KB at dpr 1 and 667 KB at dpr 2 for `md` on a 320 px track (`sm` 105/421 KB, `lg` 270/1082 KB, `xl` 428/1715 KB); held, about three times that (about 500 KB and 2 MB for `md` on 320 px). A wide slider grows the one surface all glass shares to its frame, as the switch does; that surface only grows, and lets go of its drawing buffer when every glass rests. No context of its own.
 
-`createCounter(element)` makes the number written in `element` roll its digits to each new one it is given (`counter.set(text, value)`), the way the value went: the drum their RangeSlider shows its value with.
+`createCounter(element, options)` makes the number written in `element` (its text, as a server put it there) roll its digits to each new one, each on a drum of 0 to 9: `counter.show(1500)` writes the number with `Intl.NumberFormat` and rolls there, and `counter.set(text, value)` shows a text of your own (the slider's input value). Options: `follow` (the drum turns the way the value went, up for a larger number and down for a smaller one; without it the drum always turns onward, so one down is nine numbers round), `locales` and `format` (as `Intl.NumberFormat` takes them; pass `locales` for the same text on a server and in the browser), `value` (the number the first text is). It is the drum of their GlassCounter and the value of the slider (`follow` on): not glass, so no canvas, no renderer, no GPU memory, and the same with WebGL2 off. Under reduced motion the new number is simply there. A screen reader gets the number as one text and not the drums, unless `element` is `aria-hidden` (or inside such an element) because the page says the number itself, as the slider does. `glass.css` lays the drums out (`data-glass-counter`); `counter.destroy()` puts the text back.
+
+```html
+<span id="visitors">1,204</span>
+```
+
+```ts
+const visitors = createCounter(document.querySelector('#visitors'), { locales: 'en-US' })
+visitors.show(1310)
+```
 
 A checkbox, as Liquid Glass UI's Checkbox: a clear glass cap over a recessed box that fills with the accent and draws its check in when checked, and swells under a press. Like the switch it needs no backdrop, draws in the shared context, and falls back to a plain box from `glass.css` (an edged recess, the colour and a white check while checked).
 
