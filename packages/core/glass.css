@@ -988,6 +988,65 @@
     }
   }
 
+  /*
+   * The error pill of a field (createInputError): the anchor takes no room, its message stays in
+   * the page for screen readers, and the pill is a picture of it that floats under the field and
+   * comes and goes on its own time. A red wash, red text, as Liquid Glass UI's.
+   */
+  :where([data-glass-error]) {
+    position: relative;
+    height: 0;
+  }
+
+  :where([data-glass-error-text]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :where([data-glass-error-pills]) {
+    position: absolute;
+    inset-inline: 0;
+    top: 4px;
+    z-index: 10;
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+  }
+
+  :where([data-glass-error-pill]) {
+    grid-area: 1 / 1;
+    padding: 6px 14px;
+    border-radius: 9999px;
+    background: #ce2c3c1f;
+    color: #a12d39;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    backdrop-filter: blur(3px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-error-pill]) {
+      background: #ff5c6c29;
+      color: #ffa3ac;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-error-pill]) {
+    background: #ff5c6c29;
+    color: #ffa3ac;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-error-pill]) {
+    background: #ce2c3c1f;
+    color: #a12d39;
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {
@@ -1084,6 +1143,12 @@
     :where([data-glass-checkbox]:has(> input:focus-visible)) {
       outline: 2px solid Highlight;
       outline-offset: 2px;
+    }
+
+    :where([data-glass-error-pill]) {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
     }
 
     /* A field in system colours: the base's edge, and the system's focus colour on the field and its clear button. */

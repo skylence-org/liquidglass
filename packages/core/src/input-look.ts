@@ -45,3 +45,20 @@ export const SHAKE: { x: readonly number[]; ms: number; ease: string } = {
   ms: 200,
   ease: 'cubic-bezier(.42,0,1,1)',
 }
+
+/**
+ * The error pill (GlassInputError): it comes in from `from` on a spring (motion's `bounce` and
+ * `visualDuration`), stays `hideAfter` ms, and goes to `leave` in `leave.ms` on `leave.ease`
+ * (motion's easeOut). Lué Studio's numbers, as theirs (INPUT_ERROR).
+ */
+export const ERROR: {
+  from: { y: number; scale: number; blur: number }
+  spring: { bounce: number; visualDuration: number }
+  hideAfter: number
+  leave: { y: number; scale: number; blur: number; ms: number; ease: string }
+} = {
+  from: { y: 20, scale: 0.9, blur: 4 },
+  spring: { bounce: 0.2, visualDuration: 0.2 },
+  hideAfter: 2000,
+  leave: { y: -20, scale: 1.4, blur: 12, ms: 300, ease: 'cubic-bezier(0,0,.58,1)' },
+}
