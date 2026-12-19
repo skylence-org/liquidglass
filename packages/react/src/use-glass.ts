@@ -10,13 +10,13 @@ export type UseGlassOptions = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?:
   backdrop?: RefObject<BackdropSource | null> | BackdropSource | null | undefined
 }
 
-function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
+export function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined
   return 'current' in backdrop ? (backdrop.current ?? undefined) : backdrop
 }
 
 /** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */
-function sortKeys(_key: string, value: unknown): unknown {
+export function sortKeys(_key: string, value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
   return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
 }
