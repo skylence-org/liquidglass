@@ -645,6 +645,21 @@
     }
   }
 
+  /* The standalone counter (GlassCounter): the drums are for the eye, and the number is read out from this text. */
+  :where([data-glass-counter-field]) {
+    position: relative;
+    display: inline-block;
+  }
+
+  :where([data-glass-counter-text]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* A checkbox (createCheckbox): Liquid Glass UI's Checkbox, its glass cap drawn over the box once it
      can. Until then, and where it cannot, a plain box of the same size and colours: the recess with
      an edge, the accent and a white check while checked. The input covers the box and takes the
