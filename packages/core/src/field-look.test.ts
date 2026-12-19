@@ -1,27 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { GlassOptics } from './card.ts'
 import { BudRow } from './droplets.ts'
 import { fieldOf, fieldRoom, type FieldLook } from './field-look.ts'
 import { lookUniforms, type Rgb, type Uniform } from './look.ts'
+import { SEARCH_OPTICS } from './search.ts'
 import fixture from './search.json' with { type: 'json' }
-
-// GlassSearch's own glass (its OPTICS in glass-search.tsx), over the white page of their harness.
-export const SEARCH_OPTICS: GlassOptics = {
-  outlineColor: '#000000',
-  outlineAlpha: 0.13,
-  outlineWidth: 0.85,
-  inner: 0.25,
-  reflection: 0.25,
-  caustic: 0.25,
-  rim: 0.75,
-  mirror: 0.25,
-  saturation: 2,
-  shadow: 1.74,
-  shadowSoftness: 4.17,
-  shadowOffset: 1.82,
-  shadowFlush: true,
-}
 
 const WHITE: Rgb = [1, 1, 1]
 const resolve = (colour: string): [number, number, number, number] => {

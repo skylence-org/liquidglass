@@ -85,3 +85,5 @@ draws these as ours does, bar the page behind it; `badge.spec.ts` holds ours to 
 `badge-traces.json` holds where the first "New" of their flowing row is drawn on each of 150 frames of 16 ms: at rest
 (`trace`) and with the mouse moved onto the badge's parent at frame 40 (`hover`). `src/badge.json` holds the uniforms their
 engine gives the shader for four badges (light at dpr 1 and 2, dark, narrow), which `badge-look.test.ts` compares.
+
+Their GlassSearch field, the harness's `/search.html` (a 320 × 48 px field at (40, 120) with three layers, its content hidden so only the glass draws, on the four-colour scene; recorded by `tools/reference/search.mjs theirs` with `BG=` and `BARE=1`): `search-rest-light.png` and `search-rest-dark.png` at rest, `search-apart-*.png` with the layers out (the 64th frame of their recording of it, which ends mid-motion), and `search-press-*.png` held down at (100, 144) for 0.6 s; each at 1 and 2 device px per CSS px (`@2x`). `src/search.json` holds their uniforms for the rest and apart frames, which `field-look.test.ts` and `droplets-trace.test.ts` compare. `search-glass.spec.ts` compares ours with all twelve pictures.

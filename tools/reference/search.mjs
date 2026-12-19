@@ -5,11 +5,14 @@
 //   node search.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]
 //
 // theirs: Liquid Glass UI's GlassSearch from the harness (HARNESS=, default http://localhost:5199, its
-//         search.html). ours: createSearch from packages/core/dist (npm run build first).
+//         search.html). ours: not recorded here: packages/core/e2e/search-glass.spec.ts draws ours over the same
+//         scene and compares it to the pictures made here.
 // sequence: rest | apart (focus, then 3 s: the layers bud off) | type (focus, "no" typed, 2 s) |
-//           close (typed, then Escape, 2 s) | layer (apart, then a press on the second droplet, 2 s)
+//           close (typed, then Escape, 2 s) | layer (apart, then a press on the second droplet, 2 s) |
+//           press (the field pressed 60 px right of its start, held 600 ms)
 // Environment: LAYERS (2 to 4, default 3), W (the field's width, default 320), AFTER (ms before the
-// layers bud off, default theirs' 2000).
+// layers bud off, default theirs' 2000), BG (the page colour, hex without #), BARE=1 (the field's own content
+// hidden: the picture is the glass alone).
 // Writes <out>.json (the frames) and <out>.png (the field's surroundings, 400 x 400 at the page's corner).
 import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -21,6 +24,8 @@ const HARNESS = process.env.HARNESS ?? 'http://localhost:5199'
 const layers = Number(process.env.LAYERS ?? 3)
 const width = Number(process.env.W ?? 320)
 const after = process.env.AFTER
+const bg = process.env.BG
+const bare = process.env.BARE === '1'
 const field = { x: 40, y: 120, width, height: 48 }
 
 const browser = await chromium.launch()
@@ -87,11 +92,18 @@ await page.clock.install()
 if (who === 'theirs') {
   const q = new URLSearchParams({ x: String(field.x), y: String(field.y), w: String(width), layers: String(layers) })
   if (after !== undefined) q.set('after', after)
+  if (bg !== undefined) q.set('bg', bg)
   await page.goto(`${HARNESS}/search.html?${q}`)
 } else {
   throw new Error('ours: not written yet')
 }
 await page.waitForTimeout(1500)
+if (bare) {
+  await page.addStyleTag({
+    content:
+      '[data-glass-host] *{color:transparent!important;caret-color:transparent!important;text-shadow:none!important}[data-glass-fallback]{display:none!important}',
+  })
+}
 await page.waitForFunction(() => window.__glass.draws > 0)
 await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
 await page.clock.runFor(500)
@@ -139,6 +151,12 @@ if (sequence === 'layer') {
   await step('down')
   await page.mouse.up()
   await run(2000, 'layer')
+}
+if (sequence === 'press') {
+  await run(160, 'rest')
+  await page.mouse.move(field.x + 60, field.y + 24)
+  await page.mouse.down()
+  await run(600, 'press')
 }
 if (sequence === 'type' || sequence === 'close') {
   await focus()
