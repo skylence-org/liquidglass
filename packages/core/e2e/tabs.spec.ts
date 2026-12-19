@@ -108,6 +108,20 @@ test.describe('tabs behaviour', () => {
     expect(await focused(page)).toBe('after')
   })
 
+  test('a focused tab shows its ring as an outline, which forced colours keep', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' })
+    await open(page, TABS, MAKE("value: 'week'"))
+    await page.locator('#before').focus()
+    await page.keyboard.press('Tab')
+    expect(await focused(page)).toBe('week')
+    // (Forced colours take every box-shadow away, so a ring drawn as one is gone there.)
+    const ring = await page.evaluate(() => {
+      const style = getComputedStyle(document.activeElement ?? document.body)
+      return [style.outlineStyle, style.outlineWidth]
+    })
+    expect(ring).toEqual(['solid', '2px'])
+  })
+
   test('a click selects, calls onValueChange once, and a click on the selected tab calls nothing', async ({ page }) => {
     await open(page, TABS, MAKE())
     await page.locator('[data-value=month]').click()

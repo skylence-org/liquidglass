@@ -2891,8 +2891,9 @@
     color: var(--glass-tabs-dim);
   }
 
+  /* An outline, not a box-shadow: forced colours take every box-shadow away. */
   :where([data-glass-tabs]) > :where([role='tab']:focus-visible) {
-    box-shadow: 0 0 0 2px var(--glass-tabs-ring);
+    outline: 2px solid var(--glass-tabs-ring);
   }
 
   :where([data-glass-tabs]) > :where([role='tab']:disabled, [role='tab'][aria-disabled='true']) {
