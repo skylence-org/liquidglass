@@ -118,4 +118,14 @@ toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could no
 
 `toast()` returns the toast's id (`toast.update(id, …)`, `toast.dismiss(id)`); one asked for before a toaster has mounted is shown when it does. Props are `createToaster`'s: `side`, `align`, `offset`, `maxVisible`, `duration`, `title`, `labels`, `shortcut`, `tint`, `blur`, `optics`, `backdrop`, `tier`. The list is controlled with `expanded` and `onExpandedChange`, or uncontrolled (`defaultExpanded`). Changing a prop keeps the toasts that are showing. Toasts are plain text (a title, a description and an action); a toast of your own markup is not supported yet.
 
+`<GlassDateReel>` is Liquid Glass UI's GlassDateReel: reels of the date and the time that turn through one flat band (drag, flick, tap, wheel, keys), after their numbers. Not glass, so it draws no canvas and is the same with WebGL2 off. Every reel is a number input over it (a spinbutton), so the arrow keys, Page Up and Down, Home and End, typing, focus, forms and screen readers are the browser's; the group takes `aria-label` or `aria-labelledby`. The reels are made in the browser, after hydration, so the markup of the server is one empty group whatever the date and the language of the page (their review 34: a server in December and a browser in April, or a browser in another language, no longer disagree). The value is an ISO string.
+
+```tsx
+<GlassDateReel aria-label="Send at" defaultValue="2026-12-10T09:00" />
+<GlassDateReel aria-label="Born" mode="date" min="1900-01-01" max="2026-12-31" value={born} onValueChange={setBorn} />
+<GlassDateReel aria-label="Alarm" mode="time" minuteStep={5} hourCycle={24} name="alarm" />
+```
+
+Props: `mode` (`datetime`, `date`, `time`), `value` (controlled) or `defaultValue`, `onValueChange` (once a reel has come to rest on a new entry, and at once on a key; a value you pass in does not run it), `min`, `max`, `hourCycle`, `locale`, `minuteStep`, `intro`, `disabled`, `readOnly`, `name` (a hidden input carries the ISO value into a form) and `form`. A controlled picker shows what `value` says: if the parent does not follow what the user turned, the reels turn back. The reels are made again when one of the settings changes (an uncontrolled picker keeps its value); a `value` that changes while a reel still glides leaves that glide alone (their review 10: it snapped back and lost the flick). `className`, `style`, `ref` and the rest go to the outer `div`. The unavailable dates, `required` and the controller of their version are not here (see the core README).
+
 All nine render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

@@ -975,6 +975,157 @@
     white-space: nowrap;
   }
 
+  /*
+   * Date reel (createDateReel, GlassDateReel): wheels of the date and the time that turn through one
+   * flat band, after Liquid Glass UI's GlassDateReel. Not glass: the band is a fill. Each reel is a
+   * drum of rows (every row faint, under the band), the same rows sharp over it inside the band's
+   * height, and a number input over all of it that the keyboard and assistive technology use, its
+   * text out of sight. Script lays the rows out (transform and opacity); this is the rest.
+   */
+  :where([data-glass-date-reel]) {
+    --glass-date-reel-band: rgb(0 0 0 / 0.05);
+    --glass-date-reel-ink: #171717;
+    --glass-date-reel-faint: #737373;
+    --glass-date-reel-focus: #3291ff;
+
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-date-reel]) {
+      --glass-date-reel-band: rgb(255 255 255 / 0.1);
+      --glass-date-reel-ink: #fff;
+      --glass-date-reel-faint: #a3a3a3;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-date-reel]),
+  :where([data-glass-date-reel]:is(.dark, [data-theme='dark'])) {
+    --glass-date-reel-band: rgb(255 255 255 / 0.1);
+    --glass-date-reel-ink: #fff;
+    --glass-date-reel-faint: #a3a3a3;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-date-reel]),
+  :where([data-glass-date-reel]:is(.light, [data-theme='light'])) {
+    --glass-date-reel-band: rgb(0 0 0 / 0.05);
+    --glass-date-reel-ink: #171717;
+    --glass-date-reel-faint: #737373;
+  }
+
+  :where([data-glass-date-reel-band]) {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 1;
+    border-radius: 0.75rem;
+    background: var(--glass-date-reel-band);
+    pointer-events: none;
+  }
+
+  :where([data-glass-date-reel-reel]) {
+    position: relative;
+    padding-inline: 0.5rem;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  :where([data-glass-date-reel][data-dragging] [data-glass-date-reel-reel]) {
+    cursor: grabbing;
+  }
+
+  :where([data-glass-date-reel-sizer]) {
+    display: grid;
+    font-weight: 500;
+    visibility: hidden;
+  }
+
+  :where([data-glass-date-reel-sizer] > *) {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+  }
+
+  :where([data-glass-date-reel-drum], [data-glass-date-reel-lens]) {
+    position: absolute;
+    inset-inline: 0.5rem;
+    pointer-events: none;
+  }
+
+  :where([data-glass-date-reel-drum]) {
+    inset-block: 0;
+    z-index: 0;
+    color: var(--glass-date-reel-faint);
+  }
+
+  :where([data-glass-date-reel-lens]) {
+    z-index: 2;
+    overflow: hidden;
+    font-weight: 500;
+    color: var(--glass-date-reel-ink);
+  }
+
+  :where([data-glass-date-reel-row]) {
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    text-align: center;
+    white-space: nowrap;
+    will-change: transform;
+  }
+
+  :where([data-glass-date-reel][data-intro] :is([data-glass-date-reel-drum], [data-glass-date-reel-lens])) {
+    opacity: 0;
+  }
+
+  :where([data-glass-date-reel-input]) {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.75rem;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    outline: none;
+    cursor: inherit;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  :where([data-glass-date-reel-input])::-webkit-inner-spin-button,
+  :where([data-glass-date-reel-input])::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
+  /* iOS draws a field's selection itself, over the page: a field that is transparent has none, so a press makes it so (data-pressed). */
+  :where([data-glass-date-reel-input])::selection {
+    background: transparent;
+  }
+
+  :where([data-glass-date-reel-input][data-pressed]) {
+    opacity: 0;
+  }
+
+  :where([data-glass-date-reel-input]:focus-visible:not([data-pressed])) {
+    box-shadow: 0 0 0 2px var(--glass-date-reel-focus);
+  }
+
+  :where([data-glass-date-reel][data-disabled] [data-glass-date-reel-reel]) {
+    cursor: default;
+    opacity: 0.5;
+  }
+
   /* A checkbox (createCheckbox): Liquid Glass UI's Checkbox, its glass cap drawn over the box once it
      can. Until then, and where it cannot, a plain box of the same size and colours: the recess with
      an edge, the accent and a white check while checked. The input covers the box and takes the

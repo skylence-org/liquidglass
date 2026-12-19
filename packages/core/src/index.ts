@@ -41,6 +41,8 @@ export type {
   ToastType,
 } from './toast-types.ts'
 export type { ToastAlign, ToastSide } from './toast-model.ts'
+export { createDateReel, type GlassDateReel, type GlassDateReelOptions } from './date-reel.ts'
+export type { DateReelMode } from './date-reel-value.ts'
 
 // What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
 provide({ acquire, release, fit, loopOf, parseRadius, surfaces })

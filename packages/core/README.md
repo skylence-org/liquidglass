@@ -194,4 +194,24 @@ Behaviour: toasts beyond `maxVisible` (3) wait for room; each goes after `durati
 
 The toast's glass is the css tier, backdrop-filter over whatever is behind it, and it draws as webgl2 only when you pass a `backdrop`. The page does not lean towards an arriving toast: that needs the page picture. Draw cost: a toast without a backdrop has no canvas and no GPU memory; with one, each toast owns a canvas the size of the toast plus its shadow room, as every card does. Styles are `data-glass-toaster` and `data-glass-toast` in `glass.css`.
 
+A date and time picker of wheels, as Liquid Glass UI's GlassDateReel: `createDateReel(element, options)` turns the date and the time into reels that run through one flat band, and every reel is a number input the keyboard, typing, focus and assistive technology use (a spinbutton: Arrow Up and Down, Page Up and Down, Home and End, a typed number, a focus ring), so the picker is a group of spinbuttons named Month, Day, Year, Hour, Minute and AM/PM, read out as the entry (`aria-valuetext`: "Dec"). Drag a reel, flick it and it glides on and lands on an entry; drag it past its first or last entry (the year) and it stretches and comes back; tap above or below the band and that entry turns in; the wheel turns it too. The month, the day, the hour and the minute go round; the year and AM/PM end. The value is an ISO string (`"2026-12-10T09:00"`, `"2026-12-10"` for `mode: 'date'`, `"09:00"` for `mode: 'time'`), and the day stays inside its month. Not glass: the band is a flat fill and there is no renderer, no canvas and no picture of the page, so it holds no GPU memory and is the same with WebGL2 off. The drum, the drag, the flick and the settle are their numbers, measured on Arc UI's Date reel (`DATE_REEL` in date-reel-model.ts: 20° a row, a radius of 3.36 rows, a spring of ω 17.5 and ζ 1.04, a rubber band of 3 rows). Under reduced motion a reel is simply there.
+
+```html
+<div id="when" aria-label="Send at"></div>
+```
+
+```ts
+const when = createDateReel(document.getElementById('when'), {
+  value: '2026-12-10T09:00',
+  min: '2026-01-01T00:00',
+  minuteStep: 5,
+  name: 'when', // a hidden input of this name holds the ISO value, for a form
+  onValueChange: (value) => console.log(value), // once a reel has come to rest on a new entry, and at once on a key
+})
+when.setValue('2027-03-04T17:30') // the reels turn to it on a softer spring; onValueChange does not run
+when.value // '2027-03-04T17:30' (null while none was given or chosen)
+```
+
+Options: `mode` (`datetime`, `date`, `time`), `value`, `onValueChange`, `min` and `max` (ISO; they also bound the year reel, by default 100 years back and 20 ahead), `hourCycle` (12 or 24, default the locale's), `locale` (month names, AM/PM and the order of the reels; default the page's `<html lang>`, followed while the picker is on the page), `minuteStep` (1, 5, 10, 15, 30), `intro` (the reels turn in, one after another, the first time half of the picker is seen), `disabled`, `readOnly`, `name` and `form`. The element is the group (`role="group"`: give it `aria-label` or `aria-labelledby`) and what it holds is replaced; `destroy()` puts it back. The names of the reels are English, and the unavailable dates, `required` and the controller of their version (it needs UI SDK's Date Input) are not here: the reels are native inputs and a hidden input carries the value. `glass.css` lays it out (`data-glass-date-reel`; `--glass-date-reel-band`, `--glass-date-reel-ink`, `--glass-date-reel-faint` and `--glass-date-reel-focus` restyle it).
+
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.
