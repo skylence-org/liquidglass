@@ -37,9 +37,14 @@ function later(run: (toaster: Toaster) => void): void {
   else run(toaster)
 }
 
-/** Shows a toast in the page's toaster: a title, or the toast's options. Returns its id, once it is shown. */
+/** Shows a toast in the page's toaster: a title, or the toast's options. Returns its id, once it is shown; before a toaster has mounted it waits for one. */
 function show(content: string | GlassToastOptions): string | undefined {
-  return current()?.show(content)
+  const id = current()?.show(content)
+  if (id === undefined)
+    later((toaster) => {
+      toaster.show(content)
+    })
+  return id
 }
 
 function typed(type: ToastType): (content: string | GlassToastOptions) => string | undefined {
@@ -61,36 +66,31 @@ export type ToastFunction = {
 
 /**
  * Shows a toast from anywhere, in the `<GlassToaster />` that is mounted (the last one, if there
- * are several). `toast('Saved')`, `toast.success('Saved', …)`. Returns the toast's id, or
+ * are several). `toast('Saved')`, `toast.success('Saved')`. Returns the toast's id, or
  * `undefined` when no toaster is mounted yet: the toast then waits and is shown as one mounts.
  */
-export const toast: ToastFunction = Object.assign(
-  (content: string | GlassToastOptions): string | undefined => {
-    const id = show(content)
-    if (id === undefined)
-      later((toaster) => {
-        toaster.show(content)
-      })
-    return id
+export const toast: ToastFunction = Object.assign(show, {
+  success: typed('success'),
+  info: typed('info'),
+  warning: typed('warning'),
+  error: typed('error'),
+  loading: typed('loading'),
+  update: (id: string, patch: Omit<GlassToastOptions, 'id'>): void => {
+    later((toaster) => {
+      toaster.update(id, patch)
+    })
   },
-  {
-    success: typed('success'),
-    info: typed('info'),
-    warning: typed('warning'),
-    error: typed('error'),
-    loading: typed('loading'),
-    update: (id: string, patch: Omit<GlassToastOptions, 'id'>): void => {
-      later((toaster) => {
-        toaster.update(id, patch)
-      })
-    },
-    dismiss: (id?: string): void => {
-      current()?.dismiss(id)
-    },
-    promise: <T,>(promise: Promise<T>, messages: PromiseMessages<T>): Promise<T> =>
-      current()?.promise(promise, messages) ?? promise,
+  dismiss: (id?: string): void => {
+    current()?.dismiss(id)
   },
-)
+  promise: <T,>(promise: Promise<T>, messages: PromiseMessages<T>): Promise<T> => {
+    // (Before a toaster has mounted, its loading toast waits for one; the promise is the caller's either way.)
+    later((toaster) => {
+      void toaster.promise(promise, messages)
+    })
+    return promise
+  },
+})
 
 /**
  * A stack of glass toasts at one corner or edge of the screen. Mount it once, near the root of the

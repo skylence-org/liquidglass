@@ -463,6 +463,15 @@ describe('mounting', () => {
     expect(standing().map((t) => t.querySelector('[data-glass-toast-title]')?.textContent)).toEqual(['Early'])
   })
 
+  it('shows a typed toast and a promise asked for before a toaster mounted, too (they were dropped)', async () => {
+    toast.success('Early success')
+    void toast.promise(new Promise<string>(noop), { loading: 'Early wait', success: 'Done', error: 'Failed' })
+    await mount(<Toaster />)
+    await frames()
+    const titles = standing().map((t) => t.querySelector('[data-glass-toast-title]')?.textContent)
+    expect(titles.toSorted((a, b) => String(a).localeCompare(String(b)))).toEqual(['Early success', 'Early wait'])
+  })
+
   it('takes everything away as it unmounts, and mounts again (StrictMode runs the effect twice)', async () => {
     await mount(
       <StrictMode>
