@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>` and a `<GlassDialog>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>`, a `<GlassDialog>`, a `<GlassPopover>`, a `<GlassMenu>`, a `<GlassDropdownMenu>` and a `<GlassSelect>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -161,5 +161,22 @@ Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`non
 ```
 
 `GlassDialog` takes `alert` and `modal` (`true`, `false` or `'trap-focus'`). `GlassDialogContent` takes `dim` (a number, 0 to 1), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `inline`, `closeOnEscape`, `closeOnOutsidePress`, and your `className`, whose width wins over the default; beside the page (`modal={false}`) it is rendered in a portal on the body. `GlassDialogClose` takes `variant` (`quiet`, `solid`, `destructive`), `value` (the `returnValue`) and `action`, a function whose Promise keeps the dialog open, the button `data-pending`, until it settles.
+
+`<GlassPopover>`, `<GlassMenu>` and `<GlassDropdownMenu>` are Liquid Glass UI's components of those names on native `popover` elements. Each has a trigger (`GlassPopoverTrigger`, `GlassMenuTrigger`, `GlassDropdownMenuTrigger`: a button, or `asChild` for your own, which is followed when it remounts) and a content part (`side`, `align`, `sideOffset`, `alignOffset`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `closeOnEscape`, `closeOnOutsidePress`, and `loop` on the menus; the menus' root takes `over` to lie over the trigger). Use them uncontrolled (`defaultOpen`) or controlled (`open` with `onOpenChange(open, { reason })`). The popover has `GlassPopoverTitle`, `GlassPopoverDescription` and `GlassPopoverClose`. The menus have `GlassMenuItem`, `GlassMenuCheckboxItem` (`checked`, `onCheckedChange`), `GlassMenuRadioGroup` (`value`, `onValueChange`) with `GlassMenuRadioItem`, `GlassMenuGroup`, `GlassMenuLabel`, `GlassMenuSeparator`, `GlassMenuShortcut` and `GlassMenuSub` with `GlassMenuSubTrigger` and `GlassMenuSubContent`; an item takes `onSelect` (call `preventDefault()` to keep the menu open), `disabled`, `destructive` and `value`.
+
+```tsx
+<GlassDropdownMenu>
+  <GlassDropdownMenuTrigger>Options</GlassDropdownMenuTrigger>
+  <GlassDropdownMenuContent>
+    <GlassMenuItem onSelect={rename}>Rename</GlassMenuItem>
+    <GlassMenuSeparator />
+    <GlassMenuItem destructive onSelect={remove}>
+      Delete
+    </GlassMenuItem>
+  </GlassDropdownMenuContent>
+</GlassDropdownMenu>
+```
+
+`<GlassSelect>` renders a native `<select>` (what the form submits and a `<label>` names) and the glass button and list in front of it. Props: `label`, `options` (`{ value, label, disabled }`, or `{ label, options }` for a group; the option with value `''` means nothing is chosen), `value` with `onValueChange` or `defaultValue`, `placeholder`, `name`, `disabled`, `required`, `onOpenChange`, `tint`, `blur`, `backdrop`, `live`, `tier`, `className` and a `ref` to the `<select>`. The glass is the popup family's: the css tier, and webgl2 only over a `backdrop`.
 
 Every component renders the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

@@ -33,6 +33,60 @@ export { GlassCheckbox, type GlassCheckboxProps } from './checkbox.tsx'
 export { GlassCounter, type GlassCounterProps } from './counter.tsx'
 export { GlassDialogContent, type GlassDialogContentProps } from './dialog-content.tsx'
 export {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+  type GlassDropdownMenuChange,
+  type GlassDropdownMenuContentProps,
+  type GlassDropdownMenuItemProps,
+  type GlassDropdownMenuProps,
+  type GlassDropdownMenuTriggerProps,
+} from './dropdown-menu.tsx'
+export { GlassMenuContent, type GlassMenuContentProps } from './menu-content.tsx'
+export {
+  GlassMenuCheckboxItem,
+  GlassMenuItem,
+  GlassMenuRadioGroup,
+  GlassMenuRadioItem,
+  type GlassMenuCheckboxItemProps,
+  type GlassMenuItemProps,
+  type GlassMenuRadioGroupProps,
+  type GlassMenuRadioItemProps,
+  type GlassMenuSelectEvent,
+} from './menu-items.tsx'
+export {
+  GlassMenuGroup,
+  GlassMenuLabel,
+  GlassMenuSeparator,
+  GlassMenuShortcut,
+  GlassMenuSub,
+  GlassMenuSubContent,
+  GlassMenuSubTrigger,
+} from './menu-parts.tsx'
+export {
+  GlassMenu,
+  GlassMenuTrigger,
+  type GlassMenuChange,
+  type GlassMenuProps,
+  type GlassMenuReason,
+  type GlassMenuTriggerProps,
+} from './menu.tsx'
+export { GlassPopoverContent, type GlassPopoverContentProps } from './popover-content.tsx'
+export {
+  GlassPopover,
+  GlassPopoverClose,
+  GlassPopoverDescription,
+  GlassPopoverTitle,
+  GlassPopoverTrigger,
+  type GlassPopoverChange,
+  type GlassPopoverCloseProps,
+  type GlassPopoverProps,
+  type GlassPopoverReason,
+  type GlassPopoverTriggerProps,
+} from './popover.tsx'
+export {
   GlassDialog,
   GlassDialogClose,
   GlassDialogDescription,
@@ -49,6 +103,7 @@ export {
 } from './dialog.tsx'
 export { Glass, type GlassProps } from './glass.tsx'
 export { GlassToaster, toast, type GlassToasterProps } from './toast.tsx'
+export { GlassSelect, type GlassSelectGroup, type GlassSelectOption, type GlassSelectProps } from './select.tsx'
 export { GlassSlider, type GlassSliderProps } from './slider.tsx'
 export { GlassSwitch, type GlassSwitchProps } from './switch.tsx'
 export { useGlass, type UseGlassOptions } from './use-glass.ts'

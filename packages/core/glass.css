@@ -1466,6 +1466,538 @@
   }
 
   /*
+   * Popups (createPopover, createMenu, createDropdownMenu, createSelect; GlassPopover and the rest): a surface of glass in
+   * the top layer (`popover="manual"`, `data-glass-popup`) that lies against the control that opened it. The glass is
+   * the card's with the values of every surface that opens over the page, the dialog's pane (60% tint, a 10.25 px frost,
+   * 1.5 times as saturated; black and a white line on a dark page): this is its whole look on the css and svg tiers.
+   * popup.ts writes where it stands (the left and top of a fixed box), `data-side` and `data-align`, and four custom
+   * properties: `--glass-anchor-width` and `--glass-anchor-height` (the control's box), `--glass-available-height` (the
+   * room it has to grow into) and `--glass-origin` (where the control is in the popup: the popup grows out of it). It
+   * springs out of that point and fades, and goes back quicker, as a dialog does (browsers without discrete transitions
+   * just hide it). Never a scroll box itself: its glass is drawn a little past its edge, long content scrolls in an
+   * element of its own inside. Everything has zero specificity, so a class of yours wins.
+   */
+  :where([data-glass-popup]) {
+    --glass-radius: 24px;
+    --glass-card-tint: 60%;
+    --glass-card-tint-dark: 60%;
+    --glass-card-blur: 10.25px;
+    --glass-card-shadow:
+      0 16.5px 36px rgb(0 0 0 / 0.08), 0 26.4px 55.9px rgb(0 0 0 / 0.08), 0 28px 70px rgb(0 0 0 / 0.16);
+    --glass-popup-line: rgb(0 0 0 / 0.024);
+    --glass-popup-quiet: color-mix(in oklab, currentColor 10%, transparent);
+    --glass-popup-quiet-hover: color-mix(in oklab, currentColor 15%, transparent);
+    --glass-popup-solid: #171717;
+    --glass-popup-solid-text: #fff;
+    --glass-popup-solid-hover: #262626;
+    --glass-popup-danger: #dc2626;
+
+    position: fixed;
+    display: none;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: calc(100vw - 16px);
+    height: fit-content;
+    margin: 0;
+    padding: 6px;
+    overflow: visible;
+    border: 0;
+    font-size: 15px;
+    /* The line of the css tier, inside the box (no border: the glass is as large as the box, as theirs is). */
+    outline: 1px solid var(--glass-popup-line);
+    outline-offset: -1px;
+    opacity: 0;
+    scale: 0.96;
+    transform-origin: var(--glass-origin, center);
+    transition:
+      opacity 0.1s cubic-bezier(0.23, 1, 0.32, 1),
+      scale 0.1s cubic-bezier(0.23, 1, 0.32, 1),
+      display 0.1s allow-discrete,
+      overlay 0.1s allow-discrete;
+  }
+
+  :where([data-glass-popup]:popover-open) {
+    display: block;
+    opacity: 1;
+    scale: 1;
+    transition:
+      opacity 0.15s ease-out,
+      scale 0.4s
+        linear(
+          0,
+          0.094,
+          0.303,
+          0.54,
+          0.752,
+          0.914,
+          1.02,
+          1.076,
+          1.094,
+          1.089,
+          1.07,
+          1.048,
+          1.027,
+          1.011,
+          1,
+          0.993,
+          0.991,
+          0.991,
+          0.993,
+          0.995,
+          1
+        ),
+      display 0.1s allow-discrete,
+      overlay 0.1s allow-discrete;
+  }
+
+  @starting-style {
+    :where([data-glass-popup]:popover-open) {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-popup]) {
+      scale: 1;
+    }
+  }
+
+  /* Dark glass: black at the tint, a white line. (Its words and buttons follow.) */
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-popup]) {
+      --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+      --glass-popup-line: rgb(255 255 255 / 0.24);
+      --glass-popup-solid: #fff;
+      --glass-popup-solid-text: #171717;
+      --glass-popup-solid-hover: #e5e5e5;
+      --glass-popup-danger: #f87171;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-popup]),
+  :where([data-glass-popup][data-glass-tone='dark']) {
+    --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+    --glass-popup-line: rgb(255 255 255 / 0.24);
+    --glass-popup-solid: #fff;
+    --glass-popup-solid-text: #171717;
+    --glass-popup-solid-hover: #e5e5e5;
+    --glass-popup-danger: #f87171;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-popup]),
+  :where([data-glass-popup][data-glass-tone='light']) {
+    --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+    --glass-popup-line: rgb(0 0 0 / 0.024);
+    --glass-popup-solid: #171717;
+    --glass-popup-solid-text: #fff;
+    --glass-popup-solid-hover: #262626;
+    --glass-popup-danger: #dc2626;
+  }
+
+  /* Drawn, the glass is the line and the fill. */
+  :where([data-glass-popup][data-glass-tier='webgl2']) {
+    outline-color: transparent;
+  }
+
+  /*
+   * Popover (createPopover, GlassPopover): 18rem wide at most the window, 26 px corners, 16 px of room round a column
+   * of a title, a line that says what it is for and the answers, 12 px apart. A close part is `data-glass-popover-close`,
+   * `data-variant` quiet (the default) or solid.
+   */
+  :where([data-glass-popup='popover']) {
+    --glass-radius: 26px;
+
+    flex-direction: column;
+    gap: 12px;
+    width: 18rem;
+    padding: 16px;
+  }
+
+  :where([data-glass-popup='popover']:popover-open) {
+    display: flex;
+  }
+
+  :where([data-glass-popover-title]) {
+    margin: 0;
+    padding: 0 4px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.5;
+  }
+
+  :where([data-glass-popover-description]) {
+    margin: -8px 0 0;
+    padding: 0 4px;
+    font-size: 14px;
+    line-height: 1.625;
+    opacity: 0.7;
+  }
+
+  :where([data-glass-popover-close]) {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--glass-popup-quiet);
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 0.15s,
+      scale 0.15s;
+  }
+
+  :where([data-glass-popover-close][data-variant='solid']) {
+    background: var(--glass-popup-solid);
+    color: var(--glass-popup-solid-text);
+  }
+
+  :where([data-glass-popover-close]:focus-visible) {
+    outline: 2px solid #3291ff;
+    outline-offset: 2px;
+  }
+
+  :where([data-glass-popover-close]:active) {
+    scale: 0.97;
+  }
+
+  :where([data-glass-popover-close]:disabled) {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  :where([data-glass-popover-close] svg) {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+  }
+
+  @media (hover: hover) {
+    :where([data-glass-popover-close]:hover) {
+      background: var(--glass-popup-quiet-hover);
+    }
+
+    :where([data-glass-popover-close][data-variant='solid']:hover) {
+      background: var(--glass-popup-solid-hover);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-popover-close]:active) {
+      scale: 1;
+    }
+  }
+
+  /*
+   * Menu (createMenu, GlassMenu) and the dropdown menu (createDropdownMenu): a `data-glass-menu` popup, 11rem wide at least,
+   * 24 px corners, 6 px of room round rows of 40 px that take the highlight (`data-highlighted`, set as focus moves) in
+   * the menu's own tone. A row is `data-glass-menu-item` (`data-destructive` paints it red), `-checkbox-item` or
+   * `-radio-item` (their mark is drawn at the row's end when `aria-checked` is true) or `-sub-trigger` (a chevron), set
+   * apart by `data-glass-menu-label`, `-separator` and `-shortcut`. A submenu is a `data-glass-menu-sub-content` that
+   * stays out of the page until it is a popup.
+   */
+  :where([data-glass-menu]) {
+    min-width: 11rem;
+    flex-direction: column;
+  }
+
+  :where([data-glass-menu]:popover-open) {
+    display: flex;
+  }
+
+  :where([data-glass-menu-sub-content]:not([popover])) {
+    display: none;
+  }
+
+  :where([data-glass-menu-group], [data-glass-menu-radio-group], [data-glass-menu-sub]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :where(
+    [data-glass-menu-item],
+    [data-glass-menu-checkbox-item],
+    [data-glass-menu-radio-item],
+    [data-glass-menu-sub-trigger]
+  ) {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    box-sizing: border-box;
+    gap: 10px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-glass-menu-item][data-highlighted]),
+  :where([data-glass-menu-checkbox-item][data-highlighted]),
+  :where([data-glass-menu-radio-item][data-highlighted]),
+  :where([data-glass-menu-sub-trigger][data-highlighted]),
+  :where([data-glass-menu-sub-trigger][aria-expanded='true']) {
+    background: var(--glass-popup-quiet);
+  }
+
+  :where([data-glass-menu-item][aria-disabled='true']),
+  :where([data-glass-menu-checkbox-item][aria-disabled='true']),
+  :where([data-glass-menu-radio-item][aria-disabled='true']),
+  :where([data-glass-menu-sub-trigger][aria-disabled='true']) {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  :where([data-glass-menu-item][data-destructive]) {
+    color: var(--glass-popup-danger);
+  }
+
+  :where([data-glass-menu] svg) {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+  }
+
+  :where([data-glass-menu-checkbox-item])::after,
+  :where([data-glass-menu-radio-item])::after,
+  :where([data-glass-menu-sub-trigger])::after {
+    content: '';
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-inline-start: auto;
+    background: currentColor;
+    mask: center / contain no-repeat;
+    -webkit-mask: center / contain no-repeat;
+  }
+
+  :where([data-glass-menu-checkbox-item])::after {
+    --glass-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    mask-image: var(--glass-mask);
+    -webkit-mask-image: var(--glass-mask);
+  }
+
+  :where([data-glass-menu-radio-item])::after {
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 4px;
+    border-radius: 9999px;
+    mask: none;
+    -webkit-mask: none;
+  }
+
+  :where([data-glass-menu-sub-trigger])::after {
+    --glass-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+    mask-image: var(--glass-mask);
+    -webkit-mask-image: var(--glass-mask);
+    opacity: 0.5;
+  }
+
+  :where([data-glass-menu-sub-trigger]:dir(rtl))::after {
+    scale: -1 1;
+  }
+
+  :where([data-glass-menu-checkbox-item][aria-checked='false'])::after,
+  :where([data-glass-menu-radio-item][aria-checked='false'])::after {
+    visibility: hidden;
+  }
+
+  :where([data-glass-menu-label]) {
+    padding: 8px 14px 4px;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.55;
+    user-select: none;
+  }
+
+  :where([data-glass-menu-shortcut]) {
+    margin-inline-start: auto;
+    padding-inline-start: 24px;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.025em;
+    opacity: 0.5;
+  }
+
+  :where([data-glass-menu-separator]) {
+    flex-shrink: 0;
+    height: 1px;
+    margin: 4px 14px;
+    background: var(--glass-popup-quiet-hover);
+  }
+
+  /*
+   * Select (createSelect, GlassSelect): the native `<select>` stays in the page, out of sight, and a button
+   * (`data-glass-select-trigger`, 48 px, round) shows its value over a chevron; its list is a `data-glass-select-list`
+   * in a popup (`data-glass-popup='select'`), as wide as the button, scrolling inside at 18rem. Rows are
+   * `data-glass-select-option` (`aria-selected` is bold, `data-disabled` dim); `data-glass-select-group` and
+   * `-label` name a group. An unchosen select shows its empty option's words dimmed (`data-placeholder`).
+   */
+  [data-glass-select-native] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    opacity: 0;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+
+  :where([data-glass-select-trigger]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+    gap: 8px;
+    width: 100%;
+    height: 48px;
+    padding: 0 16px 0 20px;
+    border: 1px solid rgb(0 0 0 / 0.1);
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.6);
+    color: #171717;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    text-align: start;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-glass-select-trigger])::after {
+    content: '';
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    --glass-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    mask: var(--glass-mask) center / contain no-repeat;
+    -webkit-mask: var(--glass-mask) center / contain no-repeat;
+    opacity: 0.6;
+  }
+
+  :where([data-glass-select-trigger]:focus-visible) {
+    outline: 2px solid #3291ff;
+    outline-offset: 2px;
+  }
+
+  :where([data-glass-select-trigger]:disabled) {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  :where([data-glass-select-value]) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :where([data-glass-select-value][data-placeholder]) {
+    opacity: 0.6;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-select-trigger]) {
+      border-color: rgb(255 255 255 / 0.15);
+      background: rgb(255 255 255 / 0.1);
+      color: #fff;
+    }
+  }
+
+  :where([data-glass-select]) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 16rem;
+  }
+
+  :where([data-glass-select-name]) {
+    font-size: 14px;
+    font-weight: 500;
+    color: #171717;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-select-name]) {
+      color: #fff;
+    }
+  }
+
+  :where([data-glass-popup='select']) {
+    min-width: 8rem;
+  }
+
+  :where([data-glass-select-list]) {
+    box-sizing: border-box;
+    max-height: min(18rem, var(--glass-available-height, 18rem));
+    overflow-y: auto;
+    border-radius: 18px;
+    outline: none;
+    overscroll-behavior: contain;
+  }
+
+  :where([data-glass-select-option]) {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-glass-select-option]:focus),
+  :where([data-glass-select-option]:hover:not([data-disabled])) {
+    background: var(--glass-popup-quiet);
+  }
+
+  :where([data-glass-select-option][aria-selected='true']) {
+    font-weight: 600;
+  }
+
+  :where([data-glass-select-option][data-disabled]) {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  :where([data-glass-select-label]) {
+    padding: 8px 14px 4px;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.55;
+    user-select: none;
+  }
+
+  /*
    * Switch (createSwitch, GlassSwitch): Liquid Glass UI's Switch, a track of 137 x 60 units of
    * 1/60 of its height. Before its glass draws, and wherever it cannot (the css tier), a plain
    * switch of the same size and colours: the track, a white knob, the accent while on. The input

@@ -1,0 +1,247 @@
+/*!
+ * The look of Liquid Glass UI's popup family (github.com/bilalgursen/liquid-glass, ce60ac1: glass-popup.tsx and the
+ * components on it), on native elements where theirs is on the UI SDK's. MIT License, Copyright (c) 2026 Bilal Abdullah
+ * Gürşen; full notice in glass-shader.ts.
+ */
+
+/**
+ * What a popover, a menu and a select list share: a top-layer element (`popover="manual"`) that lies against the
+ * control that opened it (position.ts), made of the card glass with the pane's values (dialog-look.ts: every surface
+ * that opens over the page has them), answers Escape and a press outside through the overlay (overlay.ts), and draws no
+ * glass when it is shut. Over arbitrary page content the glass cannot picture, it stays the CSS material (css tier,
+ * svg tier in Chromium); with a `backdrop` it draws on the webgl2 tier, as the dialog does.
+ *
+ * Their popup swells out of its control on a neck that thins and snaps. This one opens and closes with a CSS spring
+ * out of the control (glass.css): the glass is one surface, not two bodies joined.
+ */
+
+import { type GlassOptics } from './card.ts'
+import { PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
+import { createGlass, type Glass } from './glass.ts'
+import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
+import { follow, type Follow, type PlaceOptions } from './position.ts'
+import type { GlassTier } from './tier.ts'
+import type { BackdropSource } from './webgl.ts'
+
+/** The glass of a popup, as the dialog's: what you can tune, and the picture of the page behind it. */
+export type PopupGlassOptions = {
+  /** The glass's tint (0 to 1, default 0.6: white on a light page, black on a dark one). */
+  tint?: number
+  /** The glass's frost in CSS px, like `blur()` (default 10.25). */
+  blur?: number
+  /** Fine-tuning of the glass, over the popup's own (dialog-look.ts). */
+  optics?: GlassOptics
+  /** The picture of the page behind the popup (see createGlass): with one, it draws on the webgl2 tier. */
+  backdrop?: BackdropSource
+  /** Redraw the backdrop on every frame, for a canvas that changes. */
+  live?: boolean
+  /** The highest tier to use. */
+  tier?: GlassTier
+}
+
+export type PopupOptions = PlaceOptions &
+  PopupGlassOptions & {
+    /** The element the popup lies against (its anchor). */
+    trigger: HTMLElement
+    /** The popup is at least as wide as its trigger (a select's list). */
+    matchWidth?: boolean
+    /** Escape asks to close (default true). */
+    closeOnEscape?: boolean
+    /** A press outside asks to close (default true). */
+    closeOnOutsidePress?: boolean
+    /** Elements a press on does not count as outside, besides the trigger (a submenu's parent). */
+    ignore?: () => readonly Element[]
+    /** Where focus goes on the way in, after the popup has opened: null or undefined leaves it on the popup. */
+    initialFocus?: () => HTMLElement | null | undefined
+    /** The visitor asked to close it: return `false` to keep it open. */
+    onDismiss?: (dismissal: Dismissal) => boolean | void
+    /** It has closed, by whatever means. */
+    onHidden?: () => void
+  }
+
+/** The glass options that were given (a popup that looks as another does, as a submenu does, passes these on). */
+export function glassOptionsOf(options: PopupGlassOptions): PopupGlassOptions {
+  const { tint, blur, optics, backdrop, live, tier } = options
+  return {
+    ...(tint === undefined ? {} : { tint }),
+    ...(blur === undefined ? {} : { blur }),
+    ...(optics === undefined ? {} : { optics }),
+    ...(backdrop === undefined ? {} : { backdrop }),
+    ...(live === undefined ? {} : { live }),
+    ...(tier === undefined ? {} : { tier }),
+  }
+}
+
+/** Sets an attribute and returns what puts it back as it was. */
+export function setAttribute(element: HTMLElement, name: string, value: string): () => void {
+  const before = element.getAttribute(name)
+  element.setAttribute(name, value)
+  return () => {
+    if (before === null) element.removeAttribute(name)
+    else element.setAttribute(name, before)
+  }
+}
+
+let counter = 0
+
+/** A fresh id for a part that needs one (to be named, described or controlled by another). */
+export function freshId(kind: string): string {
+  counter += 1
+  return `glass-${kind}-${counter}`
+}
+
+/** An id on `element`, kept if it has one, and what takes a given one off. */
+export function ensureId(element: HTMLElement, kind: string, restore: (() => void)[]): string {
+  if (element.id === '') {
+    element.id = freshId(kind)
+    restore.push(() => {
+      element.removeAttribute('id')
+    })
+  }
+  return element.id
+}
+
+export class Popup {
+  readonly #element: HTMLElement
+  readonly #options: PopupOptions
+  readonly #overlay: Overlay
+  readonly #restore: (() => void)[] = []
+  #glass: Glass | null = null
+  #follow: Follow | null = null
+  #destroyed = false
+  /** Whether the element had a `style` attribute of its own. */
+  readonly #styled: boolean
+
+  constructor(element: HTMLElement, kind: string, options: PopupOptions) {
+    this.#element = element
+    this.#options = options
+    this.#styled = element.hasAttribute('style')
+    this.#overlay = createOverlay(element, {
+      modal: false,
+      ...(options.closeOnEscape === undefined ? {} : { closeOnEscape: options.closeOnEscape }),
+      ...(options.closeOnOutsidePress === undefined ? {} : { closeOnOutsidePress: options.closeOnOutsidePress }),
+      ignore: () => [options.trigger, ...(options.ignore?.() ?? [])],
+      ...(options.initialFocus === undefined ? {} : { initialFocus: options.initialFocus }),
+      ...(options.onDismiss === undefined ? {} : { onDismiss: options.onDismiss }),
+      onHidden: this.#hidden,
+    })
+    this.#mark(kind)
+  }
+
+  get open(): boolean {
+    return this.#overlay.open
+  }
+
+  /** The tier drawing the popup's glass right now: `webgl2` once it has drawn, else the tier below. */
+  get tier(): GlassTier {
+    return this.#glass?.tier ?? 'css'
+  }
+
+  show(): void {
+    if (this.#destroyed || this.#overlay.open) return
+    this.#overlay.show()
+    const element = this.#element
+    element.dataset['state'] = 'open'
+    const { trigger, matchWidth } = this.#options
+    if (matchWidth === true) element.style.minWidth = `${trigger.getBoundingClientRect().width}px`
+    this.#stop()
+    this.#follow = follow(trigger, element, this.#options)
+    // The glass is made once the popup is laid out, and taken off when it has gone: a shut popup costs nothing.
+    this.#glass ??= createGlass(element, {
+      kind: 'card',
+      tint: this.#options.tint ?? PANE_TINT,
+      blur: this.#options.blur ?? PANE_BLUR,
+      optics: paneOptics(this.#options.optics),
+      ...(this.#options.backdrop === undefined ? {} : { backdrop: this.#options.backdrop }),
+      ...(this.#options.live === undefined ? {} : { live: this.#options.live }),
+      ...(this.#options.tier === undefined ? {} : { tier: this.#options.tier }),
+    })
+  }
+
+  /** Closes it, calling nothing. */
+  hide(): void {
+    this.#overlay.hide()
+  }
+
+  /** Asks to close it as a visitor would: `onDismiss` runs, and it closes unless that returns `false`. */
+  dismiss(reason: OverlayReason): void {
+    this.#overlay.dismiss(reason)
+  }
+
+  /** Places it again, as its content has changed size. */
+  update(): void {
+    this.#follow?.update()
+  }
+
+  destroy(): void {
+    if (this.#destroyed) return
+    this.#destroyed = true
+    this.#overlay.destroy()
+    this.#stop()
+    this.#glass?.destroy()
+    this.#glass = null
+    for (const restore of this.#restore.toReversed()) restore()
+    const { style } = this.#element
+    for (const name of ['position', 'inset', 'margin', 'left', 'top', 'min-width']) style.removeProperty(name)
+    for (const name of ['--glass-anchor-width', '--glass-anchor-height', '--glass-available-height', '--glass-origin'])
+      style.removeProperty(name)
+    delete this.#element.dataset['state']
+    delete this.#element.dataset['side']
+    delete this.#element.dataset['align']
+    if (!this.#styled && this.#element.getAttribute('style') === '') this.#element.removeAttribute('style')
+  }
+
+  /** It has closed, whoever closed it. */
+  readonly #hidden = (): void => {
+    if (this.#destroyed) return
+    this.#element.dataset['state'] = 'closed'
+    this.#release()
+    this.#options.onHidden?.()
+  }
+
+  #stop(): void {
+    this.#follow?.destroy()
+    this.#follow = null
+  }
+
+  /** The attributes the CSS and the browser's accessibility tree read. */
+  #mark(kind: string): void {
+    const element = this.#element
+    const { tint, blur } = this.#options
+    this.#restore.push(
+      setAttribute(element, 'popover', 'manual'),
+      setAttribute(element, 'data-glass-popup', kind),
+      setAttribute(element, 'data-glass-card', ''),
+      setAttribute(element, 'data-state', 'closed'),
+    )
+    if (!element.hasAttribute('tabindex')) this.#restore.push(setAttribute(element, 'tabindex', '-1'))
+    // (The tint and frost of the css tier, until the glass draws.)
+    const look: Record<string, string> = {}
+    if (tint !== undefined) {
+      look['--glass-card-tint'] = `${Math.min(1, Math.max(0, tint)) * 100}%`
+      look['--glass-card-tint-dark'] = look['--glass-card-tint']
+    }
+    if (blur !== undefined) look['--glass-card-blur'] = `${Math.max(0, blur)}px`
+    for (const [name, value] of Object.entries(look)) {
+      const before = element.style.getPropertyValue(name)
+      element.style.setProperty(name, value)
+      this.#restore.push(() => {
+        if (before === '') element.style.removeProperty(name)
+        else element.style.setProperty(name, before)
+      })
+    }
+  }
+
+  /** Takes the glass off, and stops following, once the popup has finished going (its way out is a transition). */
+  #release(): void {
+    const element = this.#element
+    const gone = (): void => {
+      if (this.#overlay.open || this.#destroyed) return
+      this.#stop()
+      this.#glass?.destroy()
+      this.#glass = null
+    }
+    const running = element.getAnimations?.() ?? []
+    void Promise.allSettled(running.map((animation) => animation.finished)).then(gone)
+  }
+}

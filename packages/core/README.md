@@ -241,6 +241,36 @@ Parts are found by attribute: `data-glass-dialog-title` and `-description` name 
 
 The overlay behind it is a module of its own, `createOverlay(element, options)`, for the popups built on the same ground (a popover, a menu, a sheet). It takes the element (a `<dialog>`, a `popover` element or any element) and returns `{ open, show(), hide(returnValue?), dismiss(reason, returnValue?), destroy() }`. A `<dialog>` opens with `showModal()` (`modal: true`, the default), `show()` (`false`, and `'trap-focus'`, which also holds Tab inside and leaves the page live); an element with `popover="manual"` with `showPopover()`; anything else is shown by its `hidden` attribute. It holds the scroll still while a modal is open (a count per document, the scrollbar's width kept so the page does not shift), sends focus back to what opened it, moves the element to `portal` while open and puts it back, and asks to close on Escape and on a press outside (`ignore` names elements that are not outside, such as the trigger). Only the topmost overlay answers either. The answers are `onDismiss({ reason, returnValue })` with `reason` one of `escape`, `outside`, `close` and `form`; returning `false` keeps it open, and `onHidden` runs after it has closed whoever closed it. `destroy()` lets go of every listener and the held scroll.
 
+A popup family, as Liquid Glass UI's GlassPopover, GlassMenu, GlassDropdownMenu and GlassSelect: a popover, a menu, a dropdown menu and a select whose list is glass. Each is a `popover="manual"` element in the top layer, placed against its button by `position.ts` (`side`, `align`, `sideOffset`, `alignOffset`, flipped when there is no room on the side asked for, slid along the edge, `--glass-available-height` and `--glass-origin` written for your own CSS), and drawn as the dialog's pane is: the card glass with tint 0.6, blur 10.25 and 24 px corners (the popover's are 26), a spring in and a quick way out. It is built on `createOverlay`, so Escape and a press outside reach only the top one, focus goes back to the button, and a close the browser makes (`popover="auto"` light dismiss, `dialog.close()`) is heard as `browser` (a form that submits it as `form`).
+
+```html
+<button id="remind">Remind me</button>
+<div id="pop">
+  <h2 data-glass-popover-title>Remind me</h2>
+  <p data-glass-popover-description>Pick a time.</p>
+  <button data-glass-popover-close>In an hour</button>
+  <button data-glass-popover-close data-variant="solid">Tomorrow morning</button>
+</div>
+```
+
+```ts
+const pop = createPopover(popElement, {
+  trigger: remind,
+  side: 'bottom',
+  align: 'center',
+  onDismiss: ({ reason }) => {},
+})
+pop.show() // pop.close(), pop.tier, pop.destroy()
+```
+
+`createPopover` takes `trigger`, `side`, `align`, `sideOffset` (8), `alignOffset`, `over` (`'edge'` or `'center'`: lies over the button instead of beside it), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `closeOnEscape`, `closeOnOutsidePress`, `onDismiss` (return `false` to keep it open: controlled use), `onHidden` and `onToggle` (the button's press asks; return `false` to leave the answer to you). The button gets `aria-haspopup`, `aria-expanded` and `aria-controls`; the popover is a `dialog` named by its title and described by its description. `data-glass-popover-close` closes it.
+
+`createMenu(element, { trigger })` makes a menu. Its markup is yours: `data-glass-menu-item`, `data-glass-menu-checkbox-item` (`aria-checked`), `data-glass-menu-radio-item` inside a `data-glass-menu-radio-group`, `data-glass-menu-group` with a `data-glass-menu-label`, `data-glass-menu-separator`, `data-glass-menu-shortcut` and a submenu as `<div data-glass-menu-sub>` holding a `data-glass-menu-sub-trigger` row and its `data-glass-menu-sub-content`; `data-disabled` and `data-destructive` on an item. Roles and `tabindex` are written where you left them out and taken off by `destroy()`. Keys: the arrows on the button open it on the first or last item; in it the arrows, Home and End move over the items that are not disabled (round at the ends unless `loop: false`), typing a word finds one (a repeated letter cycles), Enter or Space choose, ArrowRight or the pointer resting 120 ms opens a submenu (ArrowLeft in right to left text), ArrowLeft or Escape close it, Tab leaves the menu. A press on an item is a cancelable `glass-menu-select` event on it (`listenSelect(element, handler)` types it: `detail` is `{ kind, value, checked }`, `value` the item's `data-value`); unless you `preventDefault()`, a checkbox flips, a radio is chosen, and an action (or an item with `data-close-on-select`) closes the whole menu. `createDropdownMenu` is the same with the dropdown's placement: centred on the button and 12 px clear of it, or `over` it.
+
+`createSelect(select)` keeps the native `<select>` where it is, out of sight: it is what the form submits, what a `<label for>` names (a press on the label reaches the button), what `disabled`, `required` and `form.reset()` act on, and where `input` then `change` are heard, once, when the value changed. A `role="combobox"` button after it shows the value (an empty option's words dimmed: the placeholder) and opens a `listbox` made from the `<option>`s and `<optgroup>`s each time it opens, as wide as the button, scrolling inside at 18rem. Changes to the `<select>` as markup are seen on their own; `select.sync()` after setting `select.value` from script. Keys as a native select has them, and typing on the shut button chooses what it finds. A select that takes several choices throws.
+
+On every tier the surface is the css material from `glass.css`; the webgl2 pass draws only from a `backdrop` you hand it, as a card's does (the same declared difference as the dialog's). Without WebGL2 everything works on the css or svg tier. Theirs is not this pass: its popup is one canvas with the button, which swells out of it on a neck that thins and snaps (Popover, Menu, Select) and carries a glow of 0.22. Not ported: the neck, the morph from the button and the glow; the surface is the dialog's pane. Measured against their popover (a 288 × 152 pane, over four quadrants, 440 × 300 crop in `e2e/reference/popover-light.png`) the pictures differ by 5.8 of 255 on average on the css and svg tiers (203 at most, on the pane's edge) and by 1.8 on webgl2 over the same four quadrants (29 at most); `popover.spec.ts` keeps them as ceilings. Glass work: a shut popup has no glass, no canvas and no listeners beyond the button's; an open one on the css or svg tier costs no GPU memory; with a `backdrop` it owns one canvas for as long as it is open (the pane plus the card's shadow room, 288 × 152 at 2x is 0.7 MB before the room, computed and not measured), taken off when its way out ends. A submenu is a popup of its own. The glass counted on a page with other glass is unchanged (`work.spec.ts`).
+
 A button group, as Liquid Glass UI's GlassButtonGroup: buttons joined in one body of glass (the same glass a `GlassButton` has: it swells under a hover, grows under a press and follows a held pointer), with a separator, text or a nested group between them. The items are plain buttons with no glass of their own. Needs a `backdrop` for the webgl2 tier; `glass.css` draws the body without one.
 
 ```html

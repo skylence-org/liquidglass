@@ -1,0 +1,168 @@
+import { createSelect, type GlassSelect as Controller } from '@skylence-ai/liquidglass'
+import { useEffect, useId, useLayoutEffect, useRef, type ReactElement, type ReactNode, type Ref } from 'react'
+
+import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
+
+export type GlassSelectOption = {
+  value: string
+  label: ReactNode
+  disabled?: boolean | undefined
+}
+
+export type GlassSelectGroup = {
+  /** What names the group. */
+  label: string
+  options: GlassSelectOption[]
+  disabled?: boolean | undefined
+}
+
+export type GlassSelectProps = {
+  /** What names the select, above its button. */
+  label: ReactNode
+  /** The options, or groups of them. The value of an option is a string; `''` is the one that means nothing is chosen. */
+  options: (GlassSelectOption | GlassSelectGroup)[]
+  /** The chosen value (controlled): change it from `onValueChange`. */
+  value?: string | undefined
+  /** The value to start with (uncontrolled). Without one nothing is chosen and `placeholder` shows. */
+  defaultValue?: string | undefined
+  /** The visitor chose a value. */
+  onValueChange?: ((value: string) => void) | undefined
+  /** What shows while nothing is chosen. */
+  placeholder?: string | undefined
+  disabled?: boolean | undefined
+  required?: boolean | undefined
+  /** The name the form sends the value under. */
+  name?: string | undefined
+  /** The list opened or closed. */
+  onOpenChange?: ((open: boolean) => void) | undefined
+  /** The glass's tint (0 to 1, default 0.6). */
+  tint?: number | undefined
+  /** The glass's frost in CSS px (default 10.25). */
+  blur?: number | undefined
+  /** The picture of the page behind the list (the webgl2 tier); without one it is the css material. */
+  backdrop?: UseGlassOptions['backdrop']
+  live?: boolean | undefined
+  tier?: UseGlassOptions['tier']
+  /** On the wrapper. */
+  className?: string | undefined
+  ref?: Ref<HTMLSelectElement> | undefined
+}
+
+type Look = Pick<GlassSelectProps, 'tint' | 'blur' | 'backdrop' | 'live' | 'tier' | 'onOpenChange'>
+
+function isGroup(entry: GlassSelectOption | GlassSelectGroup): entry is GlassSelectGroup {
+  return 'options' in entry
+}
+
+function Option({ value, label, disabled }: GlassSelectOption): ReactElement {
+  return (
+    <option value={value} disabled={disabled === true}>
+      {label}
+    </option>
+  )
+}
+
+/** The `<option>`s and `<optgroup>`s of the select. */
+function Options({ options }: { options: GlassSelectProps['options'] }): ReactElement[] {
+  return options.map((entry) =>
+    isGroup(entry) ? (
+      <optgroup key={entry.label} label={entry.label} disabled={entry.disabled === true}>
+        {entry.options.map((option) => (
+          <Option key={option.value} {...option} />
+        ))}
+      </optgroup>
+    ) : (
+      <Option key={entry.value} {...entry} />
+    ),
+  )
+}
+
+/** The core select on the element, for as long as it is mounted; it reads the value again after every render. */
+function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Look): void {
+  const controller = useRef<Controller | null>(null)
+  const latest = useRef(look.onOpenChange)
+  useLayoutEffect(() => {
+    latest.current = look.onOpenChange
+  })
+  const { tint, blur, live, tier } = look
+  const source = sourceOf(look.backdrop)
+  useEffect(() => {
+    const node = element.current
+    const made =
+      node === null
+        ? null
+        : createSelect(node, {
+            ...(tint === undefined ? {} : { tint }),
+            ...(blur === undefined ? {} : { blur }),
+            ...(source === undefined ? {} : { backdrop: source }),
+            ...(live === undefined ? {} : { live }),
+            ...(tier === undefined ? {} : { tier }),
+            onOpenChange: (open) => {
+              latest.current?.(open)
+            },
+          })
+    controller.current = made
+    return () => {
+      made?.destroy()
+      controller.current = null
+    }
+  }, [element, tint, blur, source, live, tier])
+  // The select's value is React's, set from outside the core's view: it reads it again.
+  useEffect(() => {
+    controller.current?.sync()
+  })
+}
+
+/**
+ * A select whose list is glass, after Liquid Glass UI's GlassSelect: a native `<select>` underneath (the form, the
+ * label, `disabled` and `required` act on it) with a glass button and list in front.
+ *
+ *     <GlassSelect label="Role" placeholder="Pick a role" options={[{ value: 'admin', label: 'Admin' }]} />
+ */
+export function GlassSelect({
+  label,
+  options,
+  value,
+  defaultValue,
+  onValueChange,
+  placeholder,
+  disabled,
+  required,
+  name,
+  onOpenChange,
+  tint,
+  blur,
+  backdrop,
+  live,
+  tier,
+  className,
+  ref,
+}: GlassSelectProps): ReactElement {
+  const id = useId()
+  const element = useRef<HTMLSelectElement | null>(null)
+  useCoreSelect(element, { tint, blur, backdrop, live, tier, onOpenChange })
+  const chosen = value === undefined ? { defaultValue: defaultValue ?? '' } : { value }
+  return (
+    <div data-glass-select="" className={className}>
+      <label htmlFor={id} data-glass-select-name="">
+        {label}
+      </label>
+      <select
+        id={id}
+        name={name}
+        disabled={disabled}
+        required={required}
+        {...chosen}
+        onChange={(event) => {
+          onValueChange?.(event.target.value)
+        }}
+        ref={useRefs(element, ref)}
+      >
+        <option value="" disabled hidden>
+          {placeholder ?? ''}
+        </option>
+        <Options options={options} />
+      </select>
+    </div>
+  )
+}
