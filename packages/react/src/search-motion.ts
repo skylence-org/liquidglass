@@ -45,7 +45,8 @@ function useShutting(
     const done = (): void => {
       setLeaving(false)
     }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Reduced motion, or shut before it ever grew (emptied while its droplets melted back in): nothing will end.
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || el.offsetHeight <= SEARCH_HEIGHT + 0.5) {
       done()
       return NOTHING
     }

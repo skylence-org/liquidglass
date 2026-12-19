@@ -306,6 +306,17 @@ describe('GlassSearch', () => {
     expect(apart()).toBe(false)
   })
 
+  it('lets go of its open state when it is emptied while its droplets are still melting back in', async () => {
+    await render(<GlassSearch tier="css" layers={layers} label="Search" layersAfter={30} />)
+    input().focus()
+    await expect.poll(apart).toBe(true)
+    // Typed and taken back within the melt: the field never grew, so no height transition ends.
+    await userEvent.keyboard('n{Backspace}')
+    const search = document.querySelector<HTMLElement>('[data-glass-search]')
+    await expect.poll(() => search?.dataset['open'], { timeout: 2000 }).toBeUndefined()
+    expect(document.querySelector('[data-glass-leaving]')).toBeNull()
+  })
+
   it('looks in a layer when its droplet is pressed', async () => {
     await render(<GlassSearch tier="css" layers={layers} label="Search" layersAfter={30} />)
     input().focus()
