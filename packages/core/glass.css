@@ -1703,6 +1703,149 @@
   }
 
   /*
+   * Menu (createMenu, GlassMenu) and the dropdown menu (createDropdownMenu): a `data-glass-menu` popup, 11rem wide at least,
+   * 24 px corners, 6 px of room round rows of 40 px that take the highlight (`data-highlighted`, set as focus moves) in
+   * the menu's own tone. A row is `data-glass-menu-item` (`data-destructive` paints it red), `-checkbox-item` or
+   * `-radio-item` (their mark is drawn at the row's end when `aria-checked` is true) or `-sub-trigger` (a chevron), set
+   * apart by `data-glass-menu-label`, `-separator` and `-shortcut`. A submenu is a `data-glass-menu-sub-content` that
+   * stays out of the page until it is a popup.
+   */
+  :where([data-glass-menu]) {
+    min-width: 11rem;
+    flex-direction: column;
+  }
+
+  :where([data-glass-menu]:popover-open) {
+    display: flex;
+  }
+
+  :where([data-glass-menu-sub-content]:not([popover])) {
+    display: none;
+  }
+
+  :where([data-glass-menu-group], [data-glass-menu-radio-group], [data-glass-menu-sub]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :where(
+    [data-glass-menu-item],
+    [data-glass-menu-checkbox-item],
+    [data-glass-menu-radio-item],
+    [data-glass-menu-sub-trigger]
+  ) {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    box-sizing: border-box;
+    gap: 10px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-glass-menu-item][data-highlighted]),
+  :where([data-glass-menu-checkbox-item][data-highlighted]),
+  :where([data-glass-menu-radio-item][data-highlighted]),
+  :where([data-glass-menu-sub-trigger][data-highlighted]),
+  :where([data-glass-menu-sub-trigger][aria-expanded='true']) {
+    background: var(--glass-popup-quiet);
+  }
+
+  :where([data-glass-menu-item][aria-disabled='true']),
+  :where([data-glass-menu-checkbox-item][aria-disabled='true']),
+  :where([data-glass-menu-radio-item][aria-disabled='true']),
+  :where([data-glass-menu-sub-trigger][aria-disabled='true']) {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  :where([data-glass-menu-item][data-destructive]) {
+    color: var(--glass-popup-danger);
+  }
+
+  :where([data-glass-menu] svg) {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+  }
+
+  :where([data-glass-menu-checkbox-item])::after,
+  :where([data-glass-menu-radio-item])::after,
+  :where([data-glass-menu-sub-trigger])::after {
+    content: '';
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-inline-start: auto;
+    background: currentColor;
+    mask: center / contain no-repeat;
+    -webkit-mask: center / contain no-repeat;
+  }
+
+  :where([data-glass-menu-checkbox-item])::after {
+    --glass-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    mask-image: var(--glass-mask);
+    -webkit-mask-image: var(--glass-mask);
+  }
+
+  :where([data-glass-menu-radio-item])::after {
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 4px;
+    border-radius: 9999px;
+    mask: none;
+    -webkit-mask: none;
+  }
+
+  :where([data-glass-menu-sub-trigger])::after {
+    --glass-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+    mask-image: var(--glass-mask);
+    -webkit-mask-image: var(--glass-mask);
+    opacity: 0.5;
+  }
+
+  :where([data-glass-menu-sub-trigger]:dir(rtl))::after {
+    scale: -1 1;
+  }
+
+  :where([data-glass-menu-checkbox-item][aria-checked='false'])::after,
+  :where([data-glass-menu-radio-item][aria-checked='false'])::after {
+    visibility: hidden;
+  }
+
+  :where([data-glass-menu-label]) {
+    padding: 8px 14px 4px;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.55;
+    user-select: none;
+  }
+
+  :where([data-glass-menu-shortcut]) {
+    margin-inline-start: auto;
+    padding-inline-start: 24px;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.025em;
+    opacity: 0.5;
+  }
+
+  :where([data-glass-menu-separator]) {
+    flex-shrink: 0;
+    height: 1px;
+    margin: 4px 14px;
+    background: var(--glass-popup-quiet-hover);
+  }
+
+  /*
    * Switch (createSwitch, GlassSwitch): Liquid Glass UI's Switch, a track of 137 x 60 units of
    * 1/60 of its height. Before its glass draws, and wherever it cannot (the css tier), a plain
    * switch of the same size and colours: the track, a white knob, the accent while on. The input

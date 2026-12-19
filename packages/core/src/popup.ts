@@ -59,6 +59,19 @@ export type PopupOptions = PlaceOptions &
     onHidden?: () => void
   }
 
+/** The glass options that were given (a popup that looks as another does, as a submenu does, passes these on). */
+export function glassOptionsOf(options: PopupGlassOptions): PopupGlassOptions {
+  const { tint, blur, optics, backdrop, live, tier } = options
+  return {
+    ...(tint === undefined ? {} : { tint }),
+    ...(blur === undefined ? {} : { blur }),
+    ...(optics === undefined ? {} : { optics }),
+    ...(backdrop === undefined ? {} : { backdrop }),
+    ...(live === undefined ? {} : { live }),
+    ...(tier === undefined ? {} : { tier }),
+  }
+}
+
 /** Sets an attribute and returns what puts it back as it was. */
 export function setAttribute(element: HTMLElement, name: string, value: string): () => void {
   const before = element.getAttribute(name)
