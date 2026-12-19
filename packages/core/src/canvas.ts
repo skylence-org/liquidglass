@@ -4,6 +4,7 @@
  */
 
 import type { CardGlass } from './card.ts'
+import type { FieldGlass } from './field-look.ts'
 import { loopOf } from './frames.ts'
 import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room } from './look.ts'
 import { onPage, textureWindow, type Box, type Size } from './mapping.ts'
@@ -28,6 +29,8 @@ export type BackdropOptions = {
   pull: boolean
   /** Card glass (card.ts); null: button glass. */
   card: CardGlass | null
+  /** Field glass (field-look.ts), with the height it is shaded for; null: not. */
+  field: FieldGlass | null
   /** Told whether the glass shows the backdrop, whenever that changes. */
   onDrawn(drawn: boolean): void
   /** Given the glass that answers the pointer, or null where it does not (interactive glass only). */
