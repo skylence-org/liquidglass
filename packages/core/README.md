@@ -153,6 +153,28 @@ remember.tier // 'css' | 'webgl2'
 
 The input is the checkbox and covers the box, so a click, Space, labels, forms, `disabled` (a disabled fieldset too) and `change` events are the browser's, and setting `checked` from a script fills or empties the box. Their Checkbox has no indeterminate state and neither does this one. Options: `size` (`sm` 18, `md` 22, `lg` 28 px), `shape` (`rounded` or `circle`), `color` (the box while checked), `swell` (default 1.18), `tier`. Restyle the css tier with `--glass-checkbox-size`, `--glass-checkbox-well`, `--glass-checkbox-edge`, `--glass-checkbox-color` and `--glass-checkbox-mark`. Memory (computed from the frame, not a GPU-process measurement): at rest a checkbox holds one canvas, 180 design units wide and 260 high, 9 KB at dpr 1 and 36 KB at dpr 2 for `md` (it scales with the square of `sm` 18, `lg` 28 px); held, its box layer and the mipmapped texture made from it are there too, about 30 KB and 120 KB for `md`. The shared surface the glass is drawn on grows to this frame only if no glass is larger (it only grows, and lets go of its drawing buffer when every glass rests, as the switch's does). No context of its own.
 
+An action button, as Liquid Glass UI's GlassActionButton: a button that runs one action and shows where it is. Pressed, it goes pending (the label changes letter by letter, a spinner takes the icon's place, `aria-busy` and `aria-disabled` are set and a second press does nothing, not even a form submit); when the action resolves it shows a drawn check, and the glass answers with a pulse: light at its centre, a swell, and the content stretching with the glass (`--glass-bend` on the element). It takes the button glass as it is (`createGlass`, interactive), so it needs a backdrop for the full glass and falls back to the button's look from `glass.css` without WebGL2; there the pulse is a CSS swell (the Web Animations API, none under reduced motion).
+
+```html
+<button type="submit" data-glass-action-button>Save</button>
+```
+
+```ts
+const save = createActionButton(element, {
+  size: 'md',
+  pendingLabel: 'Saving',
+  successLabel: 'Saved',
+  onAction: () => fetch('/save', { method: 'POST' }),
+  onActionError: (error) => report(error),
+})
+save.state // 'idle' | 'pending' | 'success'
+save.reset() // back to idle; the result of an action still running no longer reaches the button
+```
+
+The element stays a native button: Enter, Space, `disabled`, `type`, `form` and `name` are the browser's, and the form submits as it would (once; a press while pending is cancelled). `data-state` (`idle`, `pending`, `success`) carries the state for your own CSS, and a visually hidden `role="status"` line says the pending, success and error labels aloud. A rejected or throwing `onAction` returns the button to idle, shows `errorLabel` and calls `onActionError`. `resetAfter` (ms) takes a success back to idle. Options: `size` (`sm` 32, `md` 40, `lg` 48 px high), `label`, `pendingLabel`, `successLabel`, `errorLabel`, `resetAfter`, `refraction`, `bevel`, `tint`, `material`, `backdrop`, `pull`, `tier`; `set()` changes the callbacks and labels afterwards. Restyle with `--glass-merged` (the padding after the label, which the icon slot takes), `--glass-apart`, `--glass-drop`, `--glass-letter-time` and `--glass-swap-time`. A `style` you pass (a `min-width`, say) leaves the padding alone.
+Memory: nothing new. The button's glass is the only canvas, and the pulse lights, swells and bends that glass with the springs it already has (no allocation, no second context). `glass.pulse(hold?)` is the same pulse for any interactive glass; it returns false on the CSS tier and on a surface-drawn glass.
+Not here, on purpose: the droplet that splits off the button (`data-glass-droplet="apart"`, `"merged"`) and the page sweep of theirs. The droplet layer is built with the search field's; once it lands it reads `data-glass-droplet` and draws the drop in the button's drop slot (`--glass-drop`), and the CSS divider that stands in for it while the button is apart (`::after` in `glass.css`) goes. The sweep is not ported. Labels are strings here (theirs take any node).
+
 An accordion, as Liquid Glass UI's GlassAccordion: `createAccordion(root, options)` makes glass pills that each grow into a card (`variant: 'pills'`, the default), or a block of glass tiles that part to let one open (`variant: 'tiles'`). The behaviour is the WAI-ARIA accordion's on native elements: a `<button>` in a heading opens the region it controls (so Enter, Space and `disabled` are the browser's), the arrow keys, Home and End move between the buttons, Escape hands a pill's card back, and `aria-expanded`, `aria-controls` and `aria-labelledby` are written. Each item gets card glass (`createGlass`, `kind: 'card'`, the accordion's own tint, frost and optics): over a `backdrop` it draws on the webgl2 tier in the shared context, and without one, or without WebGL2, `glass.css` is the whole look (the css tier, a tint and a frost, in light and dark). The size of a pill or a tile while it moves is written on the engine's frame, so the glass draws at the size its item has on that frame; at rest the item gives its size back to CSS. Under reduced motion nothing moves.
 
 ```html
@@ -178,6 +200,21 @@ faq.step(1) // the item below the open one, without closing the card
 ```
 
 Pills add a `<div data-glass-accordion-clip>` inside each item around the heading and the panel (it cuts what the pill shows to its shape); the panel's first child holds the content. Options: `variant`, `multiple`, `collapsible` (default true: `false` keeps one open), `value` (controlled: the accordion only asks, through `onValueChange`, and you answer with `setValue`) or `defaultValue`, `tempo: 'quick'` (a pill grows in 300 ms and shrinks in 250, Emil Kowalski's budget), `bounce` (tiles, default true), `tint` (0.6), `blur` (10.25 px), `optics`, `backdrop`, `live`, `tier`. An item without `data-value` is named by its place, so the steps still reach it (theirs dropped it: review 21). Pills grow over 450 ms on cubic-bezier(0.645, 0.045, 0.355, 1); tiles part on a spring of stiffness 300 and damping 20 (11% past its size at about 240 ms, settled by 650 ms), whose numbers are the ones their source records from Skiper UI's Bouncy accordion. Memory (page bookkeeping, not a GPU-process measurement): no context, program or texture of its own; on the webgl2 tier each item is one card glass with a canvas of its size plus a margin, which for three closed tiles of 500 × 40 CSS px is 124 KB each at dpr 1 and 495 KB each at dpr 2 (the card's pictures are given back at rest, as the card's are).
+
+A stack of toasts, after Liquid Glass UI's GlassToast: notices that arrive over the page, each a card of glass (their tint, frost and line) that frosts whatever lies behind it. `createToaster` puts the stack in the top layer at a corner or an edge of the screen and returns what drives it.
+
+```ts
+const toaster = createToaster({ side: 'top', align: 'end' })
+toaster.show('Event created')
+toaster.show({ title: 'Message archived', type: 'success', action: { label: 'Undo', onAction: restore } })
+toaster.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
+toaster.dismiss() // every toast
+toaster.destroy()
+```
+
+Behaviour: toasts beyond `maxVisible` (3) wait for room; each goes after `duration` (5000 ms, `0` or `loading`: it stays), and the timers wait while the pointer or the keyboard's focus is on the stack. Several toasts are a pile, the newest in front and the others 10 px past it and 5% smaller; pressing the pile, or tabbing into it, opens it into a list under a header with a `Show less` and a `Clear` button (`expanded` and `onExpandedChange` make that yours). A toast is swiped away towards the edge it stands on or the side it is aligned to. Each toast is a live region: `role="alert"` for `error` and `warning`, `role="status"` for the rest. F6 moves the focus into the stack, Escape folds the list or dismisses the toast the focus is in. `labels` (`close`, `less`, `clear`, `region`) put every word the stack says in the page's language. `configure(settings)` changes a stack that is up; glass options (`tint`, `blur`, `optics`, `backdrop`, `tier`) reach the toasts that arrive after.
+
+The toast's glass is the css tier, backdrop-filter over whatever is behind it, and it draws as webgl2 only when you pass a `backdrop`. The page does not lean towards an arriving toast: that needs the page picture. Draw cost: a toast without a backdrop has no canvas and no GPU memory; with one, each toast owns a canvas the size of the toast plus its shadow room, as every card does. Styles are `data-glass-toaster` and `data-glass-toast` in `glass.css`.
 
 A dialog, as Liquid Glass UI's GlassDialog: a pane of card glass frosted further (tint 0.6, blur 10.25, 38 px corners) that rises over a dim in the middle of the page, laid out as the Alerts page of Apple's Human Interface Guidelines. It is a native `<dialog>`, so the top layer, the inert page, `::backdrop`, focus return and the `close` event are the browser's; the core adds the held scroll, Escape and Command-Period as requests, and the press on the dim. It needs no new pass: the pane is the card pass with the dialog's values, drawn on the shared renderer (no second context), and only while the dialog is open. A closed dialog holds no canvas and does no work.
 

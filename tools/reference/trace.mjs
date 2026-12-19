@@ -6,7 +6,8 @@
 // theirs: Liquid Glass UI's button glass from the harness (http://localhost:5199/button.html).
 // ours:   createGlass(element, { backdrop, interactive: true }) over the same scene, from
 //         packages/core/dist (npm run build first).
-// sequence: hover-press | double | hover | press | reduced (hover-press under reduced motion) |
+// sequence: hover-press | double | hover | press | reduced (hover-press under reduced motion) | pulse
+//           (the glass's pulse, at rest) | pulse-hover (the same under the mouse; HOLD= seconds, default 1.2) |
 //           drag (press, 40 px right over 300 ms, hold 200 ms, let go, 800 ms with the mouse moved
 //           to where it is before each frame: the pull of a held button; the only sequence that
 //           leaves theirs its pull, and gives ours `pull: true`)
@@ -27,6 +28,8 @@ const ORIGIN = 'https://liquidglass.test'
 const radius = process.env.R === undefined ? 9999 : Number(process.env.R)
 const bg = process.env.BG ?? 'ffffff'
 const fill = process.env.FILL
+// The seconds a pulse holds the glass swollen (ours: `glass.pulse(hold)`, theirs: `pulseHold`).
+const hold = Number(process.env.HOLD ?? 1.2)
 const pull = sequence === 'drag'
 const [dragX, dragY] = (process.env.DRAG ?? '40,0').split(',').map(Number)
 
@@ -89,7 +92,8 @@ await page.addInitScript(() => {
 
 await page.clock.install()
 if (who === 'theirs') {
-  const r = process.env.R === undefined ? '' : `&r=${process.env.R}`
+  const r =
+    (process.env.R === undefined ? '' : `&r=${process.env.R}`) + (sequence.startsWith('pulse') ? `&hold=${hold}` : '')
   const tinted = fill === undefined ? '' : `&material=tinted&fill=${encodeURIComponent(fill)}`
   await page.goto(
     `http://localhost:5199/button.html?x=${x}&y=${y}&w=${w}&h=${h}&bg=${bg}${pull ? '' : '&pull=0'}${r}${tinted}`,
@@ -114,11 +118,12 @@ if (who === 'theirs') {
     ctx.fillStyle = c
     ctx.fillRect(x, y, 200, 200)
   }
-  createGlass(document.getElementById('glass'), {
+  const glass = createGlass(document.getElementById('glass'), {
     ${fill === undefined ? "backdrop: document.getElementById('scene')," : "material: 'tinted',"}
     interactive: true,
     pull: ${pull},
   })
+  window.__pulse = () => glass.pulse(${hold})
 </script></body></html>`,
     }),
   )
@@ -140,6 +145,7 @@ const snap = async (label) =>
         label,
         draws: window.__glass.draws,
         scale: host?.style.scale ?? '',
+        bend: host?.style.getPropertyValue('--glass-bend') ?? '',
         translate: host?.style.translate ?? '',
         canvas: canvas ? canvas.getAttribute('style') : null,
         tone: host?.dataset.glassTone ?? null,
@@ -178,11 +184,14 @@ const steps = {
   hover: [['move'], ['run', 2400, 'hover']],
   press: [['move'], ['run', 1200, 'hover'], ['down'], ['run', 2400, 'press']],
   drag: [['move'], ['down'], ['drag', 1, 304, 'drag'], ['run', 208, 'hold'], ['up'], ['still', 800, 'release']],
+  pulse: [['pulse'], ['run', 1600, 'pulse']],
+  'pulse-hover': [['move'], ['run', 1200, 'hover'], ['pulse'], ['run', 2400, 'pulse']],
 }[sequence]
 for (const [what, ms, label, more] of steps) {
   if (what === 'move') await page.mouse.move((mouse = { x: px, y: py }).x, py)
   if (what === 'down') await page.mouse.down()
   if (what === 'up') await page.mouse.up()
+  if (what === 'pulse') await page.evaluate(() => window.__pulse())
   if (what === 'run' || what === 'still') await run(ms, label, what === 'still')
   // DRAG's way, `ms` times, over `label` ms, a step every 16 ms frame.
   if (what === 'drag') {
@@ -195,7 +204,7 @@ for (const [what, ms, label, more] of steps) {
     }
   }
 }
-writeFileSync(out, JSON.stringify({ who, sequence, x, y, w, h, radius, bg, fill, px, py, dpr, frames }))
+writeFileSync(out, JSON.stringify({ who, sequence, x, y, w, h, radius, bg, fill, px, py, dpr, hold, frames }))
 const last = frames.at(-1)
 console.log(
   JSON.stringify({ frames: frames.length, draws: last.draws, scale: last.scale, canvas: last.canvas, tone: last.tone }),
