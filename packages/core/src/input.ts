@@ -4,7 +4,7 @@
  * full notice in glass-shader.ts.
  */
 
-import type { FieldOptics } from './field-look.ts'
+import type { GlassOptics } from './card.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { DEFAULTS, OPTICS, SHAKE, type InputSize } from './input-look.ts'
 import { watchProperty } from './switch-input.ts'
@@ -26,8 +26,8 @@ export type GlassInputOptions = {
   tint?: number | undefined
   /** How much the backdrop is frosted, in px like CSS `blur()`. Default 3.5, as Search's. */
   blur?: number | undefined
-  /** Fine-tuning of the glass, merged over the field's own (see FieldOptics). */
-  optics?: FieldOptics | undefined
+  /** Fine-tuning of the glass, merged over the field's own: the field glass's lines, saturation, light and shadow (see GlassOptics). */
+  optics?: GlassOptics | undefined
   /** Shake from side to side when the value fails its check (a submit, or `aria-invalid` coming on). Default true. */
   shake?: boolean | undefined
 }
@@ -96,7 +96,7 @@ class InputView implements GlassInput {
       ...(options.tier === undefined ? {} : { tier: options.tier }),
       tint: options.tint ?? DEFAULTS.tint,
       blur: options.blur ?? DEFAULTS.blur,
-      fieldOptics: { ...OPTICS, ...options.optics },
+      optics: { ...OPTICS, ...options.optics },
     })
     this.#offs = [
       watchProperty(input, 'value', ['input', 'change'], this.#sync),

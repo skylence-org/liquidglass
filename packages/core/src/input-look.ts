@@ -4,7 +4,8 @@
  * glass-shader.ts.
  */
 
-import type { FieldOptics } from './field-look.ts'
+import type { GlassOptics } from './card.ts'
+import { SEARCH_OPTICS } from './search.ts'
 
 export type InputSize = 'sm' | 'md' | 'lg'
 
@@ -16,25 +17,11 @@ export const DEFAULTS = { tint: 0.74, blur: 3.5 }
 
 /**
  * Search's field glass: button glass with a frosted face that takes a quarter of the kit's light,
- * a hairline of dark on its very edge, vivid colour through it and Card's shadow. The values of
- * OPTICS in their glass-search.tsx and glass-input.tsx, so a field and a search field side by side
- * are one material.
+ * a hairline of dark on its very edge, vivid colour through it and Card's shadow. Their
+ * glass-input.tsx gives its GlassLayer the OPTICS of glass-search.tsx, so a field and a search
+ * field side by side are one material: ours are Search's own (search.ts).
  */
-export const OPTICS: FieldOptics = {
-  outlineColor: '#000000',
-  outlineAlpha: 0.13,
-  outlineWidth: 0.85,
-  inner: 0.25,
-  reflection: 0.25,
-  caustic: 0.25,
-  rim: 0.75,
-  mirror: 0.25,
-  saturation: 2,
-  shadow: 1.74,
-  shadowSoftness: 4.17,
-  shadowOffset: 1.82,
-  shadowFlush: true,
-}
+export const OPTICS: GlassOptics = SEARCH_OPTICS
 
 /**
  * The shake of a value that fails its check: these steps of `translateX` (px) in this long (ms),

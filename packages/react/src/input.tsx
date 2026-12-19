@@ -1,4 +1,4 @@
-import { createInput, type FieldOptics, type InputSize } from '@skylence-ai/liquidglass'
+import { createInput, type GlassOptics, type InputSize } from '@skylence-ai/liquidglass'
 import {
   useEffect,
   useRef,
@@ -34,7 +34,7 @@ export type GlassInputProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | '
   /** Upload and redraw the backdrop on every frame, for a canvas that changes behind the field. Default false. */
   live?: boolean | undefined
   /** Fine-tuning of the glass, merged over the field's own. */
-  optics?: FieldOptics | undefined
+  optics?: GlassOptics | undefined
   /** The image or canvas under the field, or a ref to it: the glass draws itself from it (the webgl2 tier). */
   backdrop?: UseGlassOptions['backdrop']
   /** The highest tier to use. */
@@ -86,7 +86,7 @@ function useField(
             ...(shake === undefined ? {} : { shake }),
             // The optics given, read back from what the effect hangs on.
             // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-            ...(shown === undefined ? {} : { optics: JSON.parse(shown) as FieldOptics }),
+            ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),
           })
     return () => {
       made?.destroy()

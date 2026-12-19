@@ -1,90 +1,82 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import field from './field.json' with { type: 'json' }
-import { fieldOf, fieldRoom, type FieldOptics } from './field-look.ts'
-import { lookUniforms, type LookInput, type Uniform } from './look.ts'
+import { BudRow } from './droplets.ts'
+import { fieldOf, fieldRoom, type FieldLook } from './field-look.ts'
+import { lookUniforms, type Rgb, type Uniform } from './look.ts'
+import { SEARCH_OPTICS } from './search.ts'
+import fixture from './search.json' with { type: 'json' }
 
-// Glass of Liquid Glass UI's GlassInput (bilalgursen/liquid-glass at ce60ac1): a GlassLayer (clear,
-// tint 0.74, blur 3.5, swell off) with Search's optics. field.json holds what its engine sent to the
-// shader at rest, recorded from its WebGL calls (tools/reference/dump.mjs on harness/input.html).
-const OPTICS: FieldOptics = {
-  outlineColor: '#000000',
-  outlineAlpha: 0.13,
-  outlineWidth: 0.85,
-  inner: 0.25,
-  reflection: 0.25,
-  caustic: 0.25,
-  rim: 0.75,
-  mirror: 0.25,
-  saturation: 2,
-  shadow: 1.74,
-  shadowSoftness: 4.17,
-  shadowOffset: 1.82,
-  shadowFlush: true,
+const WHITE: Rgb = [1, 1, 1]
+const resolve = (colour: string): [number, number, number, number] => {
+  const hex = colour.replace('#', '')
+  return [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255).concat(1) as [
+    number,
+    number,
+    number,
+    number,
+  ]
 }
 
-const HEIGHT = { sm: 32, md: 40, lg: 48 }
-// The dark page of the recordings is #1c1c1e.
-const PAGE = { light: [1, 1, 1], dark: [28 / 255, 28 / 255, 30 / 255] } as const
-
-function inputOf(c: { size: string; dark: boolean; dpr: number }): LookInput {
-  const look = fieldOf(OPTICS, 3.5, () => [0, 0, 0, 1])
-  return {
-    width: 288,
-    height: HEIGHT[c.size as keyof typeof HEIGHT],
-    dpr: c.dpr,
-    radius: 9999,
-    surface: c.dark ? PAGE.dark : PAGE.light,
-    tint: 0.74,
-    field: look,
-  }
+/** What our look gives a 320 x 48 field at rest, or with its droplets budded off (`apart`), against their recorded frame. */
+function lookOf(apart: boolean): Record<string, Uniform> {
+  const { look, tone } = fieldOf(SEARCH_OPTICS, 0.74, 3.5, WHITE, resolve)
+  expect(tone).toBe('light')
+  const bud = new BudRow()
+  bud.place(
+    [23, 79, 135].map((x) => ({ x, y: 1, r: 24 })),
+    320,
+  )
+  // Theirs, at its last drawn frame: the first frame after rest is 1/60 s, then 62 of 16 ms.
+  const frames = Number(apart) * 63
+  for (let i = 0; i < frames; i++) bud.step(i === 0 ? 1 / 60 : 0.016, true)
+  const shape = bud.shape(48)
+  const field: FieldLook = { ...look, restHeight: 48, pull: shape.pull, drops: shape.drops, swing: shape.swing }
+  return lookUniforms({
+    width: 320,
+    height: 48,
+    dpr: 1,
+    radius: 24,
+    surface: WHITE,
+    pose: {
+      half: [160 - shape.pull / 2, 24],
+      press: 0,
+      room: fieldRoom(field),
+      lightDir: [0, -1],
+      lightMix: 0,
+    },
+    field,
+  })
 }
 
-const list = (value: Uniform | readonly number[] | undefined): number[] =>
-  typeof value === 'number' ? [value] : [...(value ?? [])]
+const flat = (u: Uniform | undefined): number[] => (u === undefined ? [] : typeof u === 'number' ? [u] : [...u])
 
-/** Every value as a list, rounded to 6 places, for the names given. */
-const rounded = (
-  values: Record<string, Uniform | readonly number[] | undefined>,
-  names: string[],
-): Record<string, number[]> =>
-  Object.fromEntries(names.map((name) => [name, list(values[name]).map((v) => Math.round(v * 1e6) / 1e6)]))
-
-// Their engine's own, besides the ones that are not about the glass's look: the pictures it samples.
-const SAMPLERS = new Set(['uBack', 'uFront', 'uAround', 'uFrostPic'])
-
-describe('field glass', () => {
-  it.each(Object.entries(field.cases))(
-    "gives the shader what Liquid Glass UI's GlassInput gives its glass: %s",
-    (_, c) => {
-      const names = Object.keys(c.uniforms).filter((name) => !SAMPLERS.has(name))
-      const ours = lookUniforms(inputOf(c))
-      expect(rounded(ours, names)).toEqual(rounded(c.uniforms, names))
-    },
-  )
-
-  it.each(Object.entries(field.cases))(
-    'keeps the canvas as large as theirs, so the shadow has the room theirs has: %s',
-    (_, c) => {
-      const look = inputOf(c).field
-      expect(look).toBeDefined()
-      const room = fieldRoom(HEIGHT[c.size as keyof typeof HEIGHT], look!)
-      const width = Math.round((288 + 2 * room.x) * c.dpr)
-      const height = Math.round((HEIGHT[c.size as keyof typeof HEIGHT] + room.top + room.bottom) * c.dpr)
-      expect([width, height]).toEqual(c.uniforms.uSize)
-    },
-  )
-
-  it('keeps the room of kit glass whose shadow is left as it is', () => {
-    // No tuned shadow: 8 px beside, 10 above and 0.8 of the height + 4 below, as a button has them.
-    const room = fieldRoom(
-      40,
-      fieldOf(undefined, undefined, () => [0, 0, 0, 1]),
-    )
-    expect(room).toEqual({
-      x: 8,
-      top: 10,
-      bottom: Math.round(40 * 0.8 + 4),
+/** The uniforms theirs recorded that ours does not match (to 1e-6), with both values. */
+function differences(ours: Record<string, Uniform>, theirs: Record<string, number[]>): string[] {
+  return Object.entries(theirs)
+    .filter(([name, value]) => {
+      const mine = flat(ours[name])
+      return mine.length !== value.length || mine.some((v, i) => Math.abs(v - value[i]!) > 1e-6)
     })
+    .map(([name, value]) => `${name}: ours ${JSON.stringify(ours[name])}, theirs ${JSON.stringify(value)}`)
+}
+
+function lastApart(): Record<string, number[]> {
+  const merged: Record<string, number[]> = { ...fixture.apart.first.values }
+  for (const frame of fixture.apart.frames) Object.assign(merged, frame.changed)
+  return merged
+}
+
+describe('field glass against theirs', () => {
+  it('draws the field at rest with every uniform theirs gave it', () => {
+    expect(differences(lookOf(false), fixture.rest)).toEqual([])
+  })
+
+  it('draws the field with its layers budded off as theirs does', () => {
+    expect(differences(lookOf(true), lastApart())).toEqual([])
+  })
+
+  it('keeps the room theirs kept around the field: 60 beside it, 20 above, 80 below', () => {
+    const { look } = fieldOf(SEARCH_OPTICS, 0.74, 3.5, WHITE, resolve)
+    expect(fieldRoom({ ...look, restHeight: 48, pull: 0, drops: [], swing: 0 })).toEqual({ x: 60, top: 20, bottom: 80 })
   })
 })
