@@ -206,7 +206,7 @@
   }
 
   :where([data-glass-button]:focus-visible) {
-    box-shadow: 0 0 0 2px #3291ff;
+    outline: 2px solid #3291ff;
     outline-offset: 2px;
   }
 
@@ -968,7 +968,7 @@
   }
 
   :where([data-glass-switch]:has(> input:focus-visible)) {
-    box-shadow: 0 0 0 2px #3291ff;
+    outline: 2px solid #3291ff;
     outline-offset: 2px;
   }
 
@@ -1105,7 +1105,7 @@
   }
 
   :where([data-glass-slider]:has(> input:focus-visible)) {
-    box-shadow: 0 0 0 2px #3291ff;
+    outline: 2px solid #3291ff;
     outline-offset: 4px;
   }
 
@@ -1297,7 +1297,7 @@
   }
 
   :where([data-glass-checkbox]:has(> input:focus-visible)) {
-    box-shadow: 0 0 0 2px #3291ff;
+    outline: 2px solid #3291ff;
     outline-offset: 2px;
   }
 
