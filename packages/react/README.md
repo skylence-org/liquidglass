@@ -106,7 +106,6 @@ Props: `value`, `follow` (the drum turns the way the value went; without it alwa
 
 Parts: `GlassAccordionList` (pills), `GlassAccordionItem` (`value`, `disabled`; without a `value` it gets an id, so the up and down buttons still reach it), `GlassAccordionTrigger`, `GlassAccordionContent`, and the up, down and close buttons `GlassAccordionPrevious`, `GlassAccordionNext` and `GlassAccordionClose` (glass buttons that show while a card is open; place them with classes). Props of `GlassAccordion`: `variant`, `multiple`, `collapsible`, `value`, `defaultValue`, `onValueChange`, `bounce`, `tempo`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`; `className` and `style` go to the accordion's root.
 
-All eight render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
 `<GlassBadge>` is Liquid Glass UI's GlassBadge: a `label` (the children, or `label`) that flows through it, a `count` (over `max` it reads "99+"; `hideZero` hides it at 0) or a `dot`. Its text is in the page as text for assistive technology; `aria-label` names it and `announce` makes it a live region.
 
 ```tsx
@@ -117,4 +116,4 @@ All eight render the same markup on the server and the client; the glass is adde
 
 Props: `variant`, `label`, `count`, `max`, `hideZero`, `speed`, `tint`, `dotColor`, `announce`, `tier`, `color` (`--glass-badge-color`); `className`, `style` and everything else go to the `<span>`, `ref` included. A change of props moves the same glass; only `tier` makes another.
 
-All seven render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+All nine render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
