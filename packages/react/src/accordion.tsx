@@ -1,9 +1,17 @@
-import type { AccordionTempo, AccordionVariant, BackdropSource, GlassOptics } from '@skylence-ai/liquidglass'
+import type { AccordionTempo, AccordionVariant, GlassOptics } from '@skylence-ai/liquidglass'
 import { useRef, useState, type ComponentPropsWithoutRef, type ReactElement, type Ref } from 'react'
 
 import { RootContext, type Root } from './accordion-context.ts'
-import { useAccordion } from './use-accordion.ts'
+import { useAccordion, type Setup } from './use-accordion.ts'
 import { useRefs, type UseGlassOptions } from './use-glass.ts'
+
+/** The same tint and frost in CSS, until the glass draws (and where it cannot). */
+function lookOf(tint: number | undefined, blur: number | undefined): Record<`--${string}`, string> {
+  const look: Record<`--${string}`, string> = {}
+  if (tint !== undefined) look['--glass-accordion-tint'] = `${Math.min(1, Math.max(0, tint)) * 100}%`
+  if (blur !== undefined) look['--glass-accordion-blur'] = `${Math.max(0, blur)}px`
+  return look
+}
 
 export type GlassAccordionProps = Omit<ComponentPropsWithoutRef<'div'>, 'defaultValue'> & {
   ref?: Ref<HTMLDivElement> | undefined
@@ -30,11 +38,29 @@ export type GlassAccordionProps = Omit<ComponentPropsWithoutRef<'div'>, 'default
   /** Fine-tuning of the glass, merged over the accordion's own. */
   optics?: GlassOptics | undefined
   /** The picture under the items, for the webgl2 tier (a canvas or image, not a ref). */
-  backdrop?: BackdropSource | undefined
+  backdrop?: Exclude<UseGlassOptions['backdrop'], { current: unknown } | null>
   /** Redraw the backdrop on every frame. */
   live?: boolean | undefined
   /** The highest tier to use. */
   tier?: UseGlassOptions['tier']
+}
+
+/** The setup of the accordion out of the props, and what is left of them. */
+function split({
+  variant = 'pills',
+  multiple,
+  collapsible,
+  bounce,
+  tempo,
+  tint,
+  blur,
+  optics,
+  backdrop,
+  live,
+  tier,
+  ...rest
+}: GlassAccordionProps): [Setup & { variant: AccordionVariant }, GlassAccordionProps] {
+  return [{ variant, multiple, collapsible, bounce, tempo, tint, blur, optics, backdrop, live, tier }, rest]
 }
 
 /**
@@ -59,39 +85,17 @@ export type GlassAccordionProps = Omit<ComponentPropsWithoutRef<'div'>, 'default
  * drawn over a `backdrop` on the webgl2 tier and by `glass.css` (`data-glass-accordion`) everywhere else.
  * The height motion follows `prefers-reduced-motion`.
  */
-export function GlassAccordion({
-  variant = 'pills',
-  multiple,
-  collapsible,
-  value: controlled,
-  defaultValue,
-  onValueChange,
-  bounce,
-  tempo,
-  tint,
-  blur,
-  optics,
-  backdrop,
-  live,
-  tier,
-  ref,
-  children,
-  ...props
-}: GlassAccordionProps): ReactElement {
+export function GlassAccordion(props: GlassAccordionProps): ReactElement {
+  const [setup, { value: controlled, defaultValue, onValueChange, style, ref, children, ...rest }] = split(props)
   const root = useRef<HTMLDivElement | null>(null)
   const [own, setOwn] = useState<string[]>(defaultValue ?? [])
   const value = controlled ?? own
-  const { made, entries } = useAccordion(
-    root,
-    { variant, multiple, collapsible, bounce, tempo, tint, blur, optics, backdrop, live, tier },
-    value,
-    (next) => {
-      if (controlled === undefined) setOwn(next)
-      onValueChange?.(next)
-    },
-  )
+  const { made, entries } = useAccordion(root, setup, value, (next) => {
+    if (controlled === undefined) setOwn(next)
+    onValueChange?.(next)
+  })
   const context: Root = {
-    variant,
+    variant: setup.variant,
     value,
     entries,
     step: (offset) => void made.current?.step(offset),
@@ -99,7 +103,14 @@ export function GlassAccordion({
   }
   return (
     <RootContext.Provider value={context}>
-      <div data-glass-accordion="" data-glass-variant={variant} {...props} ref={useRefs(root, ref)}>
+      <div
+        data-glass-accordion=""
+        data-glass-variant={setup.variant}
+        data-glass-tempo={setup.tempo === 'quick' ? 'quick' : undefined}
+        style={{ ...lookOf(setup.tint, setup.blur), ...style }}
+        {...rest}
+        ref={useRefs(root, ref)}
+      >
         {children}
       </div>
     </RootContext.Provider>

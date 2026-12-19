@@ -83,6 +83,7 @@ class AccordionView implements GlassAccordion {
     this.#value = options.value ?? options.defaultValue ?? []
     root.dataset['glassAccordion'] = ''
     root.dataset['glassVariant'] = this.#variant
+    if (options.tempo === 'quick') root.dataset['glassTempo'] = 'quick'
     root.addEventListener('click', this.#click)
     root.addEventListener('keydown', this.#keydown)
     this.#observer = new MutationObserver(this.#changed)
@@ -126,6 +127,7 @@ class AccordionView implements GlassAccordion {
     for (const item of this.#items()) this.#clear(item)
     delete this.#root.dataset['glassAccordion']
     delete this.#root.dataset['glassVariant']
+    delete this.#root.dataset['glassTempo']
   }
 
   // ── The DOM ──
@@ -170,7 +172,7 @@ class AccordionView implements GlassAccordion {
     }
     for (const item of items) if (!this.#glasses.has(item)) this.#glasses.set(item, this.#glassOf(item))
     this.#value = this.#clean(this.#value)
-    this.#aim(true)
+    this.#aim(false)
     const entries = this.#entries()
     const key = JSON.stringify(entries)
     if (key === this.#reported) return
@@ -238,7 +240,12 @@ class AccordionView implements GlassAccordion {
   /** The state in the DOM, and an id for each part to tie them. */
   #write(): void {
     this.#items().forEach((item, i) => {
-      writeItem(item, this.#value.includes(this.#valueOf(item, i)), `glass-accordion-${this.#id}-${i}`)
+      writeItem(
+        item,
+        this.#value.includes(this.#valueOf(item, i)),
+        `glass-accordion-${this.#id}-${i}`,
+        this.#variant === 'pills',
+      )
     })
   }
 

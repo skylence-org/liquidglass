@@ -63,6 +63,12 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   (src/components/liquid-glass/controls/Checkbox.tsx, its useGlassCap) on the same renderer: its
   glass cap, box and check, their springs, sizes, shapes and colours, and the uniforms it gives
   the shader.
+- packages/core/src/accordion.ts, accordion-motion.ts, accordion-options.ts, accordion-parts.ts,
+  accordion-pills.ts and accordion-tiles.ts, the accordion section of packages/core/glass.css and
+  packages/react/src/accordion*.tsx: its GlassAccordion (src/components/liquid-glass/glass-accordion.tsx):
+  the pills' tween and the tiles' spring and their numbers, the glass values, the sizes, the label and
+  content timings, and the focus rules. It credits Chánh Đại's Apple Accordion (chanhdai.com/components/apple-accordion,
+  MIT) for the pills' motion and Skiper UI's Bouncy accordion (skiper-ui.com/v1/skiper103) for the tiles'.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

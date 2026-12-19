@@ -33,7 +33,7 @@ export function jump(key: string, at: number, count: number): number | undefined
 }
 
 /** Writes the state on one item: open and closed on it, its button and its region, and ids that tie the two (`id` names them). */
-export function writeItem(item: HTMLElement, open: boolean, id: string): void {
+export function writeItem(item: HTMLElement, open: boolean, id: string, card: boolean): void {
   const trigger = part(item, 'trigger')
   const panel = part(item, 'panel')
   item.toggleAttribute('data-open', open)
@@ -47,6 +47,8 @@ export function writeItem(item: HTMLElement, open: boolean, id: string): void {
   if (panel === null) return
   panel.id ||= `${id}-panel`
   panel.setAttribute('role', 'region')
+  // A card takes focus as it opens.
+  if (card && !panel.hasAttribute('tabindex')) panel.tabIndex = -1
   panel.setAttribute('aria-labelledby', trigger.id)
   trigger.setAttribute('aria-controls', panel.id)
 }

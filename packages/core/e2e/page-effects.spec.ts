@@ -298,6 +298,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
   })
   // What the page effects draw with is not an export of core: the nine names of the API and no other.
   expect(core).toEqual([
+    'createAccordion',
     'createCheckbox',
     'createCounter',
     'createGlass',
@@ -306,6 +307,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'detectGlassTier',
     'displacementAt',
     'insideDistance',
+    'neighbourOf',
     'redrawBackdrop',
   ])
   expect(effects).toEqual([
