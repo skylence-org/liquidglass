@@ -58,6 +58,19 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   and packages/react/src/counter.tsx: its GlassCounter (src/components/liquid-glass/glass-counter.tsx),
   the drum, its follow mode and its formatting with Intl.NumberFormat; by its own account the look
   and timing of "Spinning counter" of Jakub Antalik's Transitions.dev.
+- packages/core/src/counter.ts and counter-drum.ts, and the counter section of
+  packages/core/glass.css: its GlassCounter (src/components/liquid-glass/glass-counter.tsx), the
+  drum in its follow mode; by its own account the look and timing of "Spinning counter" of Jakub
+  Antalik's Transitions.dev.
+- packages/core/src/droplets.ts, field-look.ts, field.ts and search.ts, and the search section of
+  packages/core/glass.css: its budding (BUD and the budBody, budOut and budIn springs, how
+  GlassLayer steps and shapes the row of droplets), the values of its GlassSearch field (its
+  optics, size, and height springs), and its look (src/components/liquid-glass/engine.ts,
+  glass-layer.tsx and glass-search.tsx). packages/core/src/search-model.ts and
+  packages/react/src/search*.tsx follow GlassSearch's behaviour in the same files, with the faults
+  its code review lists (item 8, 20 and 24) fixed. The pictures in packages/core/e2e/reference/
+  search-*.png and the traces in packages/core/src/droplets-trace.test.ts (search.json) were
+  recorded from its own code in its harness.
 - packages/core/src/checkbox.ts, checkbox-look.ts and checkbox-input.ts, the checkbox section of
   packages/core/glass.css and packages/react/src/checkbox.tsx: its Checkbox
   (src/components/liquid-glass/controls/Checkbox.tsx, its useGlassCap) on the same renderer: its

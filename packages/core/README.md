@@ -19,6 +19,9 @@ createGlass(button, { backdrop: heroImage, interactive: true })
 
 // A card, as Liquid Glass UI's GlassCard: a frosted face, the rim pulling the backdrop in.
 createGlass(card, { backdrop: heroImage, kind: 'card' })
+// A search field, as Liquid Glass UI's GlassSearch: a pill that lets its layers out as droplets
+// (children marked data-glass-drop) while the host has data-glass-apart.
+createGlass(field, { backdrop: heroImage, kind: 'field', restHeight: 48, optics: SEARCH_OPTICS, tint: 0.74, blur: 3.5 })
 
 // Glass in the button's own background colour, needing no backdrop; held and dragged, it follows
 // the pointer a little way, stretches along the pull and swings back.

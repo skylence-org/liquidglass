@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>` and a `<GlassDialog>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>`, a `<GlassDialog>` and a `<GlassSearch>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -171,5 +171,21 @@ Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`non
 ```
 
 Props: `variant`, `label`, `count`, `max`, `hideZero`, `speed`, `tint`, `dotColor`, `announce`, `tier`, `color` (`--glass-badge-color`); `className`, `style` and everything else go to the `<span>`, `ref` included. A change of props moves the same glass; only `tier` makes another.
+
+`<GlassSearch>` is Liquid Glass UI's GlassSearch: a 48 px pill of glass over a native `<input>` (an ARIA 1.2 combobox), with its layers as droplets that bud out of the field while it is open and a list of results that the field grows over, on a spring.
+
+```tsx
+<GlassSearch
+  label="Search"
+  backdrop={image}
+  layers={[
+    { value: 'people', label: 'People', items: [{ value: 'ada', label: 'Ada Lovelace' }] },
+    { value: 'docs', label: 'Docs', search: (query, signal) => fetchDocs(query, signal) },
+  ]}
+  onAction={(item, layer) => open(layer.value, item.value)}
+/>
+```
+
+Props: `layers` (`items` known up front, or an async `search(query, signal)`; a rejected or replaced search never lists its items), `label`, `placeholder`, `name`, `disabled`, `onAction`, `query`/`defaultQuery`/`onQueryChange` and `layer`/`defaultLayer`/`onLayerChange` (controlled or not), `layersAfter` (ms at rest before the layers come out, 2000), `arrive`, `empty`, `limit` (50), `tempo` (`'quick'`), `material`, `tint`, `blur`, `optics`, `backdrop` and `tier`. Arrow keys move through the results, Enter chooses, Tab or the right arrow completes the best match, Backspace on an empty field leaves the layer and Escape closes. The width comes from CSS you give it (a class or a style wins). Without WebGL2 the field is a frosted bar on a CSS transition.
 
 Every component renders the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
