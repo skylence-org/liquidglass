@@ -4,6 +4,13 @@ import { loopOf } from './frames.ts'
 import { provide } from './internal.ts'
 import { fit, surfaces } from './surface.ts'
 
+export {
+  createButtonGroup,
+  type ButtonGroupOrientation,
+  type ButtonGroupSelection,
+  type GlassButtonGroup,
+  type GlassButtonGroupOptions,
+} from './button-group.ts'
 export type { GlassOptics } from './card.ts'
 export { createGlass, type Glass, type GlassKind, type GlassMaterial, type GlassOptions } from './glass.ts'
 export type { BackdropSource } from './webgl.ts'
@@ -18,6 +25,17 @@ export {
   type GlassCheckboxOptions,
 } from './checkbox.ts'
 export { createSwitch, type GlassSwitch, type GlassSwitchOptions, type SwitchSize } from './switch.ts'
+export {
+  badgeAttributes,
+  badgeHidden,
+  badgeText,
+  countText,
+  createBadge,
+  variantOf,
+  type BadgeVariant,
+  type GlassBadge,
+  type GlassBadgeOptions,
+} from './badge.ts'
 export { createSlider, type GlassSlider, type GlassSliderOptions, type SliderSize } from './slider.ts'
 export {
   neighbourOf,
@@ -41,6 +59,26 @@ export type {
   ToastType,
 } from './toast-types.ts'
 export type { ToastAlign, ToastSide } from './toast-model.ts'
+export {
+  createActionButton,
+  type GlassActionButton,
+  type GlassActionButtonOptions,
+  type GlassActionLive,
+  type GlassActionState,
+} from './action-button.ts'
+export { createDialog, type GlassDialog, type GlassDialogOptions } from './dialog.ts'
+export { createOverlay, type Dismissal, type Overlay, type OverlayOptions, type OverlayReason } from './overlay.ts'
+export {
+  completionOf,
+  fold,
+  RemoteAnswers,
+  rowsOf,
+  settle,
+  type Row,
+  type SearchItem,
+  type SearchLayer,
+} from './search-model.ts'
+export { dropletsFit, SEARCH, SEARCH_DROPLETS, SEARCH_HEIGHT, SEARCH_OPTICS, SEARCH_QUICK } from './search.ts'
 export { createDateReel, type GlassDateReel, type GlassDateReelOptions } from './date-reel.ts'
 export type { DateReelMode } from './date-reel-value.ts'
 

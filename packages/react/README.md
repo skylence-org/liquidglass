@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>` and a `<GlassToaster>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>`, a `<GlassDialog>` and a `<GlassSearch>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -116,7 +116,77 @@ toast.success({ title: 'Changes saved', description: 'Friday at 10:00' })
 toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
 ```
 
-`toast()` returns the toast's id (`toast.update(id, …)`, `toast.dismiss(id)`); one asked for before a toaster has mounted is shown when it does. Props are `createToaster`'s: `side`, `align`, `offset`, `maxVisible`, `duration`, `title`, `labels`, `shortcut`, `tint`, `blur`, `optics`, `backdrop`, `tier`. The list is controlled with `expanded` and `onExpandedChange`, or uncontrolled (`defaultExpanded`). Changing a prop keeps the toasts that are showing. Toasts are plain text (a title, a description and an action); a toast of your own markup is not supported yet.
+`toast()` returns the toast's id (`toast.update(id, …)`, `toast.dismiss(id)`); one asked for before a toaster has mounted is shown when it does. Props are `createToaster`'s: `side`, `align`, `offset`, `maxVisible`, `duration`, `title`, `labels`, `shortcut`, `tint`, `blur`, `optics`, `backdrop`, `tier` and `gather` (default `true`: the page leans in towards a toast as it arrives and ripples as it lets go; `gather={false}` leaves it still. See the core README for what it needs and holds). The list is controlled with `expanded` and `onExpandedChange`, or uncontrolled (`defaultExpanded`). Changing a prop keeps the toasts that are showing. Toasts are plain text (a title, a description…(+65 chars @ byte offset 8424)
+
+`<GlassActionButton>` is Liquid Glass UI's GlassActionButton, a real `<button>` that runs `onAction` and shows pending and success. `children` is the label (a string); give `pendingLabel` and `successLabel` to change it while it runs and when it is done. Return a promise from `onAction` to stay pending until it settles; a rejection returns the button to idle with `errorLabel` and calls `onActionError`. `resetKey` changes cut off an action still running (its result reaches nothing) and return the button to idle.
+
+```tsx
+<GlassActionButton pendingLabel="Saving" successLabel="Saved" onAction={() => save(form)}>
+  Save
+</GlassActionButton>
+```
+
+Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `onAction`, `onActionError`, `pendingLabel`, `successLabel`, `errorLabel`, `resetAfter`, `resetKey`, `icon` (the idle icon), `refraction`, `bevel`, `tint`, `material`, `backdrop`, `pull`, `tier`; the rest (`type`, `form`, `disabled`, `className`, `style`, `ref`) goes to the button, and a `style` leaves its padding alone. It renders the same markup on the server and the client, and keeps no state of its own: the glass package's `createActionButton` holds it, so the button reads the same with React or without. No droplet and no page sweep yet (see the core README).
+
+`<GlassButtonGroup>` is Liquid Glass UI's GlassButtonGroup: `<GlassButtonGroupItem>` buttons joined in one glass body, with `<GlassButtonGroupSeparator />` and `<GlassButtonGroupText>` between them, and a group inside a group for a frame of bodies. Use the selection controlled (`value` with `onValueChange`, an array of item `value`s) or not (`defaultValue`); a controlled group shows what you pass, even when it refuses a change.
+
+```tsx
+<GlassButtonGroup selection="single" value={align} onValueChange={setAlign} aria-label="Alignment" backdrop={hero}>
+  <GlassButtonGroupItem value="left" aria-label="Left">
+    <LeftIcon />
+  </GlassButtonGroupItem>
+  <GlassButtonGroupSeparator />
+  <GlassButtonGroupItem value="right" reveal="Right" aria-label="Right">
+    <RightIcon />
+  </GlassButtonGroupItem>
+</GlassButtonGroup>
+```
+
+Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`none`, `single`, `multiple`), `loop`, `disabled`, `backdrop` and the glass options (`refraction`, `bevel`, `tint`, `material`, `live`, `interactive`, `pull`, `tier`); an item takes `value` (needed for a selection) and `reveal` (a word that opens beside its icon). `className` and `style` go to the body, everything else to the element, `ref` included. The roles and states render on the server; the tab stop and the glass are added after hydration.
+
+`<GlassDialog>` is Liquid Glass UI's GlassDialog on a native `<dialog>`. Parts: `GlassDialogTrigger` (a `GlassButton`, or `asChild` for your own), `GlassDialogContent`, `GlassDialogIcon`, `GlassDialogTitle`, `GlassDialogDescription`, `GlassDialogFooter` and `GlassDialogClose`. Use it uncontrolled (`defaultOpen`) or controlled (`open` with `onOpenChange(open, { reason, returnValue })`; a request to close changes nothing until you set `open`).
+
+```tsx
+<GlassDialog open={open} onOpenChange={setOpen}>
+  <GlassDialogTrigger>Rename</GlassDialogTrigger>
+  <GlassDialogContent backdrop={pictureOfThePage}>
+    <GlassDialogTitle>Rename Board</GlassDialogTitle>
+    <GlassDialogDescription>Everyone on the team will see the new name.</GlassDialogDescription>
+    <GlassDialogFooter>
+      <GlassDialogClose>Cancel</GlassDialogClose>
+      <GlassDialogClose variant="solid">Save</GlassDialogClose>
+    </GlassDialogFooter>
+  </GlassDialogContent>
+</GlassDialog>
+```
+
+`GlassDialog` takes `alert` and `modal` (`true`, `false` or `'trap-focus'`). `GlassDialogContent` takes `dim` (a number, 0 to 1), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `inline`, `closeOnEscape`, `closeOnOutsidePress`, and your `className`, whose width wins over the default; beside the page (`modal={false}`) it is rendered in a portal on the body. `GlassDialogClose` takes `variant` (`quiet`, `solid`, `destructive`), `value` (the `returnValue`) and `action`, a function whose Promise keeps the dialog open, the button `data-pending`, until it settles.
+
+`<GlassBadge>` is Liquid Glass UI's GlassBadge: a `label` (the children, or `label`) that flows through it, a `count` (over `max` it reads "99+"; `hideZero` hides it at 0) or a `dot`. Its text is in the page as text for assistive technology; `aria-label` names it and `announce` makes it a live region.
+
+```tsx
+<GlassBadge>New</GlassBadge>
+<GlassBadge count={unread} max={99} hideZero announce aria-label={`${unread} unread messages`} color="#ef4444" />
+<GlassBadge variant="dot" aria-label="Online" />
+```
+
+Props: `variant`, `label`, `count`, `max`, `hideZero`, `speed`, `tint`, `dotColor`, `announce`, `tier`, `color` (`--glass-badge-color`); `className`, `style` and everything else go to the `<span>`, `ref` included. A change of props moves the same glass; only `tier` makes another.
+
+`<GlassSearch>` is Liquid Glass UI's GlassSearch: a 48 px pill of glass over a native `<input>` (an ARIA 1.2 combobox), with its layers as droplets that bud out of the empty field once it has been waited on (focus or the pointer) and a list of results that the field grows over, on a spring.
+
+```tsx
+<GlassSearch
+  label="Search"
+  backdrop={image}
+  layers={[
+    { value: 'people', label: 'People', items: [{ value: 'ada', label: 'Ada Lovelace' }] },
+    { value: 'docs', label: 'Docs', search: (query, signal) => fetchDocs(query, signal) },
+  ]}
+  onAction={(item, layer) => open(layer.value, item.value)}
+/>
+```
+
+Props: `layers` (`items` known up front, or an async `search(query, signal)`; a rejected or replaced search never lists its items), `label`, `placeholder`, `name`, `disabled`, `onAction`, `query`/`defaultQuery`/`onQueryChange` and `layer`/`defaultLayer`/`onLayerChange` (controlled or not), `layersAfter` (ms at rest before the layers come out, 2000), `arrive`, `empty`, `limit` (50), `tempo` (`'quick'`), `material`, `tint`, `blur`, `optics`, `backdrop` and `tier`. Arrow keys move through the results, Enter chooses, Tab or the right arrow completes the best match, Backspace on an empty field leaves the layer and Escape closes. The width comes from CSS you give it (a class or a style wins). Without WebGL2 the field is a frosted bar on a CSS transition.
 
 `<GlassDateReel>` is Liquid Glass UI's GlassDateReel: reels of the date and the time that turn through one flat band (drag, flick, tap, wheel, keys), after their numbers. Not glass, so it draws no canvas and is the same with WebGL2 off. Every reel is a number input over it (a spinbutton), so the arrow keys, Page Up and Down, Home and End, typing, focus, forms and screen readers are the browser's; the group takes `aria-label` or `aria-labelledby`. The reels are made in the browser, after hydration, so the markup of the server is one empty group whatever the date and the language of the page (their review 34: a server in December and a browser in April, or a browser in another language, no longer disagree). The value is an ISO string.
 
@@ -128,4 +198,4 @@ toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could no
 
 Props: `mode` (`datetime`, `date`, `time`), `value` (controlled) or `defaultValue`, `onValueChange` (once a reel has come to rest on a new entry, and at once on a key; a value you pass in does not run it), `min`, `max`, `hourCycle`, `locale`, `minuteStep`, `intro`, `disabled`, `readOnly`, `name` (a hidden input carries the ISO value into a form) and `form`. A controlled picker shows what `value` says: if the parent does not follow what the user turned, the reels turn back. The reels are made again when one of the settings changes (an uncontrolled picker keeps its value); a `value` that changes while a reel still glides leaves that glide alone (their review 10: it snapped back and lost the flick). `className`, `style`, `ref` and the rest go to the outer `div`. The unavailable dates, `required` and the controller of their version are not here (see the core README).
 
-All nine render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+Every component renders the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

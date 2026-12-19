@@ -10,7 +10,7 @@ export type UseGlassOptions = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?:
   backdrop?: RefObject<BackdropSource | null> | BackdropSource | null | undefined
 }
 
-function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
+export function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined
   return 'current' in backdrop ? (backdrop.current ?? undefined) : backdrop
 }
@@ -28,7 +28,8 @@ function sortKeys(_key: string, value: unknown): unknown {
  * paint. One glass per element: put it on an element no other glass is on.
  */
 export function useGlass(ref: RefObject<HTMLElement | null>, options: UseGlassOptions = {}): void {
-  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, optics } = options
+  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, optics, restHeight } =
+    options
   // Optics written in place are a new object on every render: the glass is made again only when they change.
   const shown = optics === undefined ? undefined : JSON.stringify(optics, sortKeys)
   useEffect(() => {
@@ -50,6 +51,7 @@ export function useGlass(ref: RefObject<HTMLElement | null>, options: UseGlassOp
             ...(tier === undefined ? {} : { tier }),
             ...(kind === undefined ? {} : { kind }),
             ...(blur === undefined ? {} : { blur }),
+            ...(restHeight === undefined ? {} : { restHeight }),
             // The optics given, read back from what the effect hangs on.
             // oxlint-disable-next-line typescript/no-unsafe-type-assertion
             ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),
@@ -57,7 +59,7 @@ export function useGlass(ref: RefObject<HTMLElement | null>, options: UseGlassOp
     return () => {
       glass?.destroy()
     }
-  }, [ref, refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, shown])
+  }, [ref, refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, restHeight, shown])
 }
 
 /** A ref that sets the component's own ref object and the one its caller passed. */

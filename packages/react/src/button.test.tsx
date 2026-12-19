@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 
 import { GlassButton } from './button.tsx'
 import { frames } from './test-helpers.ts'
@@ -125,6 +126,16 @@ describe('GlassButton', () => {
     expect(s.borderTopWidth).toBe('0px')
     // uBlobLook carries the glass's own colour (and a saturation of 1).
     await expect.poll(() => given['uBlobLook']?.map((v) => Math.round(v * 255))).toEqual([59, 130, 246, 255])
+  })
+
+  it('shows the keyboard its focus ring once it draws, tinted too: an outline, which drawn glass does not hide', async () => {
+    const look = { ...style, backgroundColor: '#3b82f6', color: '#fff' }
+    await render(createElement(GlassButton, { id: 'b', material: 'tinted', style: look }, 'Save'))
+    await drawn()
+    await userEvent.keyboard('{Tab}')
+    expect(button().matches(':focus-visible')).toBe(true)
+    const s = getComputedStyle(button())
+    expect([s.outlineStyle, s.outlineWidth, s.outlineColor]).toEqual(['solid', '2px', 'rgb(50, 145, 255)'])
   })
 
   it('follows a pointer that holds it and drags away, and swings back when let go', async () => {

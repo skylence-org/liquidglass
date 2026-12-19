@@ -143,7 +143,7 @@ export class StyleCache {
   }
 }
 
-function surfaceOf(from: Element | null, view: Window): Rgb {
+export function surfaceOf(from: Element | null, view: Window): Rgb {
   for (let at = from; at !== null; at = at.parentElement) {
     const colour = resolve(view.getComputedStyle(at).backgroundColor, view.document)
     if (colour !== null) return colour
@@ -214,6 +214,7 @@ export function watchTheme(doc: Document, win: Window, changed: () => void): () 
 const GLASS_ATTRIBUTES = [
   'class',
   'style',
+  'data-glass-apart',
   'disabled',
   'aria-pressed',
   'aria-checked',

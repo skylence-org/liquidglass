@@ -4,10 +4,13 @@
  */
 
 import type { CardGlass } from './card.ts'
+import type { FieldGlass } from './field-look.ts'
 import { loopOf } from './frames.ts'
 import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room } from './look.ts'
 import { onPage, textureWindow, type Box, type Size } from './mapping.ts'
 import type { StyleCache } from './styles.ts'
+import type { Pressable } from './interaction.ts'
+import type { Shadow } from './shadow-look.ts'
 import { Renderer, type BackdropSource, type Region } from './webgl.ts'
 
 /** What the webgl2 tier of one glass is given (backdrop.ts, attachBackdrop). */
@@ -20,12 +23,20 @@ export type BackdropOptions = {
   live: boolean
   /** Swell under a hover and a press, and light up under a press (motion.ts). */
   interactive: boolean
+  /** A drop shadow tuned smaller or larger than the kit's own; undefined: its own. */
+  shadow: Shadow | undefined
   /** With `interactive`: follow a pointer that holds the glass, stretched (pull.ts). */
   pull: boolean
   /** Card glass (card.ts); null: button glass. */
   card: CardGlass | null
+  /** Field glass (field-look.ts), with the height it is shaded for; null: not. */
+  field: FieldGlass | null
+  /** Badge glass (badge-look.ts): a surface that leans to the mouse, with a lens of its own. */
+  badge: boolean
   /** Told whether the glass shows the backdrop, whenever that changes. */
   onDrawn(drawn: boolean): void
+  /** Given the glass that answers the pointer, or null where it does not (interactive glass only). */
+  onGlass(glass: Pressable | null): void
 }
 
 /**

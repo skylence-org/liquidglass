@@ -25,6 +25,7 @@ import {
   type Entry,
   type Parts,
 } from './toast-dom.ts'
+import { loadGather, meet, type Arrival } from './toast-gather.ts'
 import { watchHold, watchKeys, watchSwipe, type Controls } from './toast-input.ts'
 import { TOAST_BLUR, TOAST_TINT } from './toast-look.ts'
 import { HEAD, placeStack } from './toast-model.ts'
@@ -68,6 +69,7 @@ class Toaster implements GlassToaster {
     this.#parts = buildRegion(this.#doc)
     this.element = this.#parts.region
     mountRegion(container, this.element)
+    if (settings.gather !== false) void loadGather()
     this.#parts.less.addEventListener('click', this.#fold)
     this.#parts.clear.addEventListener('click', this.#clear)
     const swipe = watchSwipe(this.element, this.#controls())
@@ -144,6 +146,7 @@ class Toaster implements GlassToaster {
   configure(settings: GlassToasterSettings): void {
     this.#settings = { ...this.#settings, ...settings }
     this.#paint()
+    if (this.#settings.gather !== false) void loadGather()
     this.#promote()
     this.#layout()
   }
@@ -266,9 +269,28 @@ class Toaster implements GlassToaster {
       this.#start(entry)
       this.#layout()
       entry.element.getBoundingClientRect()
-      delete entry.element.dataset['entering']
+      entry.arrival = this.#meet(entry)
+      if (entry.arrival === null) this.#rise(entry)
       this.#wait()
     }
+  }
+
+  /**
+   * The page leans in towards the newest toast as it arrives, and the toast comes up on that lean's
+   * timeline. Null where nothing leans (not the newest, `gather` off, reduced motion, no WebGL2):
+   * the toast comes up at once.
+   */
+  #meet(entry: Entry): Arrival | null {
+    if (this.#settings.gather === false || this.#reduced.matches || entry.element.dataset['front'] === undefined)
+      return null
+    const side = this.#settings.side ?? 'top'
+    return meet(this.#win, { region: this.element, element: entry.element, side }, () => {
+      this.#rise(entry)
+    })
+  }
+
+  #rise(entry: Entry): void {
+    delete entry.element.dataset['entering']
   }
 
   #remove(entry: Entry): void {
@@ -284,6 +306,8 @@ class Toaster implements GlassToaster {
       if (entry.state === 'leaving') continue
       const queued = entry.state === 'queued'
       entry.state = 'leaving'
+      entry.arrival?.cancel()
+      entry.arrival = null
       markLeaving(entry, exit)
       entry.options.onClose?.(id === undefined ? 'cleared' : reason)
       if (queued || this.#reduced.matches) this.#remove(entry)
