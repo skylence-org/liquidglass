@@ -1605,6 +1605,7 @@
     --glass-slide-height: 48px;
     --glass-slide-thumb: 40px;
     --glass-slide-text: 14px;
+    --glass-slide-leading: 1.4286;
     --glass-slide-icon: 18px;
     --glass-slide-bed: rgb(0 0 0 / 0.06);
     --glass-slide-label: #525252;
@@ -1621,6 +1622,7 @@
     border-radius: 9999px;
     color: var(--glass-slide-label);
     font-size: var(--glass-slide-text);
+    line-height: var(--glass-slide-leading);
     font-weight: 500;
     white-space: nowrap;
     cursor: grab;
@@ -1633,6 +1635,7 @@
     --glass-slide-height: 40px;
     --glass-slide-thumb: 32px;
     --glass-slide-text: 13px;
+    --glass-slide-leading: 1.5;
     --glass-slide-icon: 16px;
   }
 
@@ -1640,6 +1643,7 @@
     --glass-slide-height: 56px;
     --glass-slide-thumb: 48px;
     --glass-slide-text: 15px;
+    --glass-slide-leading: 1.5;
     --glass-slide-icon: 20px;
   }
 
@@ -1647,6 +1651,7 @@
     --glass-slide-height: 96px;
     --glass-slide-thumb: 88px;
     --glass-slide-text: 20px;
+    --glass-slide-leading: 1.5;
     --glass-slide-icon: 32px;
   }
 
@@ -1810,6 +1815,23 @@
     box-shadow:
       0 1px 2px rgb(0 0 0 / 0.14),
       0 3px 8px rgb(0 0 0 / 0.12);
+  }
+
+  /* Drawn, the glass is the thumb: it sits under the thumb's icon and over the track, and the flat disc goes. */
+  :where([data-glass-slide-confirm]) > :where([data-glass-canvas]) {
+    position: absolute;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  :where([data-glass-slide-confirm][data-glass-moving]) :where([data-glass-slide='disc']) {
+    opacity: 0;
+  }
+
+  /* While the glass is clear the icon is written in the fill's text colour (on a bare track it keeps its own). */
+  :where([data-glass-slide-confirm]:not([data-bare])[data-glass-traveling]) :where([data-glass-slide='thumb']) {
+    color: var(--glass-slide-ink);
+    transition: color 150ms;
   }
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='mark'], [data-glass-slide='glyph']) {

@@ -40,7 +40,8 @@ export function mark(element: HTMLElement, options: GlassSlideToConfirmOptions):
   dataset['state'] = 'idle'
   update(element, options)
   return () => {
-    for (const key of ['glassTier', 'state', 'disabled', 'bare', 'failed']) delete dataset[key]
+    for (const key of ['glassTier', 'glassMoving', 'glassTraveling', 'state', 'disabled', 'bare', 'failed'])
+      delete dataset[key]
     if (!hadMark) delete dataset['glassSlideConfirm']
     if (!hadSize) delete dataset['glassSize']
     if (style === null) element.removeAttribute('style')

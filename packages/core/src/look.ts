@@ -13,6 +13,7 @@
 import type { Pose } from './pose.ts'
 import type { Box } from './mapping.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
+import { putSlide, type SlideLook } from './slide-look.ts'
 import { putTinted } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
@@ -47,6 +48,8 @@ export type LookInput = {
   pose?: Pose | undefined
   /** Card glass (createGlass's `kind: 'card'`, card.ts). Left out: button glass. */
   card?: CardLook | undefined
+  /** A slide to confirm's thumb (slide-look.ts): written over this look. Left out: button glass. */
+  slide?: SlideLook | undefined
 }
 
 /** Where the canvas lies around the glass, in CSS px: room for the shadow below. */
@@ -114,15 +117,6 @@ export function aroundSize(input: LookInput): [number, number] {
   return [aroundWidth(input, reach), aroundHeight(input, reach)]
 }
 
-/** The glass shader's uniforms for one glass, by name (what writeLook gives). */
-export function lookUniforms(input: LookInput): Record<string, Uniform> {
-  const values: Record<string, Uniform> = {}
-  writeLook(input, (name, a, b, c, d) => {
-    values[name] = b === undefined ? a : [a, b, c, d].filter((v): v is number => v !== undefined)
-  })
-  return values
-}
-
 const BEVEL = DESIGN_HEIGHT * 0.42
 /** The bevel of glass pressed all the way. */
 const PRESSED_BEVEL = 62
@@ -175,6 +169,7 @@ export function writeLook(input: LookInput, put: Put): void {
   material(input, put, unit, Math.max(pill ? bevel : Math.min(bevel, (corner / unit) * 1.2), 2), pressed)
   light(input, put, unit, pressed)
   mirror(input, put, unit, dx, dy)
+  if (input.slide !== undefined) putSlide(input, input.slide, put)
 }
 
 /** Whether the glass on this surface is light (white) or dark (black) glass: what text on it should follow. */

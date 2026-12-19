@@ -1,0 +1,238 @@
+/*!
+ * Ported from Liquid Glass UI's GlassSlideToConfirm and engine (github.com/bilalgursen/liquid-glass,
+ * ce60ac1). MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen; full notice in glass-shader.ts.
+ */
+
+/**
+ * The thumb of a slide to confirm, drawn as glass: a canvas over the track, a lens (slide-look.ts) on
+ * the renderer of the webgl2 tier over a picture of the track beneath it (slide-picture.ts), lit by
+ * the pointer as a glass is and by the success light (slide-flash.ts). It is on while the slide is
+ * visible and the page asks for motion; until it has drawn, and where it cannot, the css tier's
+ * disc is the thumb.
+ */
+
+import { acquire, glassCanvas, release } from './canvas.ts'
+import type { FrameLoop } from './frames.ts'
+import { interact, type Pressable } from './interaction.ts'
+import { Motion } from './motion.ts'
+import { SuccessLight } from './slide-flash.ts'
+import { coloursOf, lookOf, roomOf, type Colours, type GlassFrame, type Room } from './slide-lookof.ts'
+import type { Slide } from './slide-motion.ts'
+import type { Parts } from './slide-options.ts'
+import { loadPainter, paintPicture } from './slide-picture.ts'
+import type { Renderer, RenderJob } from './webgl.ts'
+
+export type { GlassFrame } from './slide-lookof.ts'
+
+type Paint = Parameters<typeof paintPicture>[0]
+
+export class SlideGlass {
+  readonly #root: HTMLElement
+  readonly #parts: Parts
+  readonly #loop: FrameLoop
+  readonly #renderer: Renderer
+  readonly #win: Window
+  readonly #canvas: HTMLCanvasElement
+  readonly #picture: HTMLCanvasElement
+  readonly #motion = new Motion()
+  readonly #light = new SuccessLight()
+  readonly #pressable: Pressable
+  readonly #offs: (() => void)[]
+  readonly #wake: () => void
+  #paint: Paint | null = null
+  #on = false
+  #lost = false
+  #refused = false
+  #shown = false
+  #stale = true
+  #last = ''
+  #colors: Colours = { color: [1, 1, 1], fill: [0.2, 0.57, 1], surface: [1, 1, 1] }
+
+  /** Null where WebGL2 is not there. */
+  static create(root: HTMLElement, parts: Parts, loop: FrameLoop, wake: () => void): SlideGlass | null {
+    const win = root.ownerDocument.defaultView
+    const renderer = win === null ? null : acquire(root.ownerDocument, win)
+    if (win === null || renderer === null) return null
+    return new SlideGlass(root, parts, loop, renderer, win, wake)
+  }
+
+  private constructor(
+    root: HTMLElement,
+    parts: Parts,
+    loop: FrameLoop,
+    renderer: Renderer,
+    win: Window,
+    wake: () => void,
+  ) {
+    this.#root = root
+    this.#parts = parts
+    this.#loop = loop
+    this.#renderer = renderer
+    this.#win = win
+    this.#canvas = glassCanvas(root)
+    this.#picture = root.ownerDocument.createElement('canvas')
+    // (A surface: it takes the light under a press, and nothing else of a button's.)
+    this.#wake = wake
+    this.#pressable = { element: root, motion: this.#motion, pull: null, wake, surface: true }
+    this.#offs = [
+      interact(this.#pressable, loop),
+      renderer.onContext((lost) => {
+        this.#lost = lost
+        if (lost) this.#hide()
+        else {
+          this.#stale = true
+          wake()
+        }
+      }),
+    ]
+    void loadPainter().then((paint) => {
+      this.#paint = paint
+      wake()
+    })
+  }
+
+  /** The glass is on: the lens draws the thumb. */
+  get on(): boolean {
+    return this.#on
+  }
+
+  /** The glass has drawn, and the css disc is out. */
+  get shown(): boolean {
+    return this.#shown
+  }
+
+  /** The slide asks for the glass: it comes on once it can draw. */
+  start(visible: boolean): void {
+    if (this.#on || !visible || this.#refused || this.#lost || this.#paint === null || this.#loop.still) return
+    this.read()
+    this.#on = true
+  }
+
+  /** Reduced motion, or the glass is gone: the css disc is the thumb. */
+  stop(slide: Slide): void {
+    if (!this.#on) return
+    this.#on = false
+    slide.press.x = slide.press.v = 0
+    this.#hide()
+  }
+
+  /** The colours the thumb is drawn in: its own, the fill's (a success takes it) and the surface's. Read again when the theme changes. */
+  read(): void {
+    this.#colors = coloursOf(this.#root, this.#parts.disc, this.#parts.done)
+    this.#stale = true
+  }
+
+  /** What the track shows beneath the thumb has changed. */
+  refresh(): void {
+    this.#stale = true
+  }
+
+  readonly #changed = (): void => {
+    this.#stale = true
+    this.#wake()
+  }
+
+  /** The success: the thumb is lit once, briefly. */
+  celebrate(): void {
+    this.#light.light()
+  }
+
+  /** The lights step. True while they change. */
+  step(dt: number, still: boolean): boolean {
+    return this.#motion.step(dt, this.#root.offsetWidth, still) || this.#light.step(dt, still)
+  }
+
+  /**
+   * Draws the thumb on this frame, after the slide's frame is written: its picture (painted again
+   * when the track beneath it changed) and its lens. True while the lights still change.
+   */
+  draw(g: GlassFrame): boolean {
+    if (!this.#on || this.#paint === null) return false
+    const { geo } = g
+    const dpr = Math.min(this.#win.devicePixelRatio, 2)
+    const room = roomOf(geo.d, g.state)
+    const { look, relit } = lookOf({
+      g,
+      room,
+      dpr,
+      box: this.#root.getBoundingClientRect(),
+      colours: this.#colors,
+      cursor: this.#loop.cursor,
+      motion: this.#motion,
+      pressable: this.#pressable,
+      glow: this.#light.glow(geo.d) ?? undefined,
+    })
+    const canvasW = geo.width + 2 * room.x
+    const canvasH = geo.height + room.top + room.bottom
+    const width = Math.max(1, Math.round(canvasW * dpr))
+    const height = Math.max(1, Math.round(canvasH * dpr))
+    this.#place(room, canvasW, canvasH)
+    if (g.repaint || this.#stale) {
+      const size = { width, height, dpr, left: room.x, top: room.top }
+      const skip = (el: Element): boolean =>
+        el === this.#canvas ||
+        el === this.#parts.thumb ||
+        (el instanceof HTMLElement && el.dataset['glassSlide'] === 'band')
+      if (!paintPicture(this.#paint, this.#picture, size, this.#root, { skip, stale: this.#changed })) return false
+      this.#renderer.invalidate(this.#picture)
+    }
+    const whole = { x: 0, y: 0, width: 1, height: 1 }
+    const job: RenderJob = { back: { window: whole, visible: whole, width: canvasW, height: canvasH }, look }
+    const key = JSON.stringify(job)
+    if (key !== this.#last || this.#stale) {
+      this.#stale = false
+      const result = this.#renderer.draw(this.#canvas, this.#picture, job)
+      if (result === 'pending') this.#stale = true
+      else if (result === 'drawn') this.#last = key
+      else this.#refuse(result)
+      if (result === 'drawn') this.#show(g)
+    }
+    return relit || this.#light.lit
+  }
+
+  #place(room: Room, width: number, height: number): void {
+    const style = this.#canvas.style
+    style.display = ''
+    style.left = `${-room.x}px`
+    style.top = `${-room.top}px`
+    style.width = `${width}px`
+    style.height = `${height}px`
+  }
+
+  /** The first frame drawn takes the css disc out; the icon takes the fill's text colour while the glass is clear. */
+  #show(g: GlassFrame): void {
+    const { dataset } = this.#root
+    const landing = g.slide.locked && g.input === 'none' && !g.fill && g.slide.press.x > 0.5
+    if (!this.#shown) {
+      this.#shown = true
+      dataset['glassMoving'] = ''
+      dataset['glassTier'] = 'webgl2'
+      if (g.input !== 'none' || g.slide.press.x > 0.05) dataset['glassTraveling'] = ''
+    } else if (!g.slide.open && !landing) delete dataset['glassTraveling']
+    else dataset['glassTraveling'] = ''
+  }
+
+  /** The GPU would not take the picture, or the context is gone: the css tier keeps the thumb. */
+  #refuse(result: string): void {
+    if (result === 'lost') return
+    this.#refused = true
+    this.#on = false
+    this.#hide()
+  }
+
+  destroy(): void {
+    for (const off of this.#offs) off()
+    this.#renderer.forget(this.#canvas)
+    this.#canvas.remove()
+    release(this.#root.ownerDocument, this.#win)
+  }
+
+  #hide(): void {
+    this.#shown = false
+    this.#last = ''
+    delete this.#root.dataset['glassMoving']
+    delete this.#root.dataset['glassTraveling']
+    this.#root.dataset['glassTier'] = 'css'
+    this.#canvas.style.display = 'none'
+  }
+}

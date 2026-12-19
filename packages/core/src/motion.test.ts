@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { FrameLoop, type Ticker } from './frames.ts'
-import { lookUniforms, type Rgb, type Uniform } from './look.ts'
+import { lookUniforms } from './look-uniforms.ts'
+import type { Rgb, Uniform } from './look.ts'
 import { Motion, stepSpring } from './motion.ts'
 import { framePose, scaleOf } from './pose.ts'
 import traces from './traces.json' with { type: 'json' }

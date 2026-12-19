@@ -13,19 +13,19 @@
  */
 
 import { loopOf, type FrameLoop } from './frames.ts'
-import { SlideGesture } from './slide-input.ts'
+import { SlideGlass } from './slide-glass.ts'
+import { SlideGesture, type SlideHost } from './slide-input.ts'
 import { stepSlide, newSlide, geometryOf, type Drive, type Geometry, type SlideState } from './slide-motion.ts'
 import {
   buildParts,
   DEFAULTS,
   HINT_EVERY,
   NUDGE_BY,
-  showStatus,
-  statusOf,
   writeText,
   type GlassSlideToConfirmOptions,
   type Parts,
 } from './slide-options.ts'
+import { Run, type RunHost } from './slide-run.ts'
 import { frameOf } from './slide-shape.ts'
 import { Shimmer } from './slide-shimmer.ts'
 import { mark, measure, textOf, update } from './slide-mark.ts'
@@ -74,18 +74,15 @@ class SlideView implements GlassSlideToConfirm {
   readonly #io: IntersectionObserver
   readonly #ro: ResizeObserver
   readonly #nudge: number
+  readonly #runner: Run
+  readonly #glass: SlideGlass | null
   #options: GlassSlideToConfirmOptions
   #text: string
   #geo: Geometry = geometryOf(1, 1, 1, 0, 0)
-  #state: SlideState = 'idle'
-  #failed = false
-  #touched = false
   #visible = true
-  #alive = true
   #destroyed = false
-  #status = ''
   #nudged = false
-  #after: ReturnType<typeof setTimeout> | undefined
+  #moved = true
 
   constructor(element: HTMLElement, options: GlassSlideToConfirmOptions) {
     const win = element.ownerDocument.defaultView
@@ -98,33 +95,24 @@ class SlideView implements GlassSlideToConfirm {
     this.#restore = mark(element, options)
     this.#parts = buildParts(element, this.#text, options, this.#shimmers())
     this.#writer = new SlideWriter(this.#parts)
+    this.#runner = new Run(this.#runHost())
     this.#shimmer = new Shimmer(
       () => this.#parts,
       () => this.#shimmers() && this.#visible && !this.#writer.faded && !this.#loop.still,
     )
-    this.#gesture = new SlideGesture(element, this.#parts.input, {
-      slide: this.#slide,
-      usable: () => this.#usable(),
-      commit: () => {
-        this.#commit()
-      },
-      wake: () => {
-        this.#loop.request(this.#tick)
-      },
-      touched: () => {
-        this.#nudged = true
-      },
-      threshold: () => this.#options.threshold ?? DEFAULTS.threshold,
-      place: () => ({ left: this.#geo.pad + this.#slide.x.x, d: this.#geo.d, travel: this.#geo.travel }),
-    })
+    this.#gesture = new SlideGesture(element, this.#parts.input, this.#gestureHost())
+    this.#glass = SlideGlass.create(element, this.#parts, this.#loop, this.#wake)
+    if (this.#glass !== null) this.#loop.lean(this.#tick)
     this.#io = new win.IntersectionObserver(([entry]) => {
       this.#visible = entry?.isIntersecting ?? true
       this.#shimmer.sync()
+      this.#wake()
     })
     this.#io.observe(element)
     this.#ro = new win.ResizeObserver(() => {
       this.#measure()
-      this.#loop.request(this.#tick)
+      this.#moved = true
+      this.#wake()
     })
     this.#ro.observe(element)
     this.#nudge = win.setInterval(this.#hint, HINT_EVERY)
@@ -134,16 +122,48 @@ class SlideView implements GlassSlideToConfirm {
     this.#shimmer.sync()
   }
 
+  #runHost(): RunHost {
+    return {
+      element: this.#element,
+      parts: this.#parts,
+      slide: this.#slide,
+      options: () => this.#options,
+      release: () => {
+        this.#gesture.release()
+      },
+      request: this.#wake,
+      repaint: () => {
+        this.#paint()
+      },
+    }
+  }
+
+  #gestureHost(): SlideHost {
+    return {
+      slide: this.#slide,
+      usable: () => this.#usable(),
+      commit: () => {
+        this.#commit()
+      },
+      wake: this.#wake,
+      touched: () => {
+        this.#nudged = true
+      },
+      threshold: () => this.#options.threshold ?? DEFAULTS.threshold,
+      place: () => ({ left: this.#geo.pad + this.#slide.x.x, d: this.#geo.d, travel: this.#geo.travel }),
+    }
+  }
+
   get tier(): 'css' | 'webgl2' {
-    return 'css'
+    return this.#glass?.shown === true ? 'webgl2' : 'css'
   }
 
   get state(): SlideState {
-    return this.#state
+    return this.#runner.state
   }
 
   reset(): void {
-    if (this.#state === 'success') this.#toIdle(false)
+    if (this.state === 'success') this.#runner.toIdle(false)
   }
 
   set(next: Partial<GlassSlideToConfirmOptions> & { text?: string }): void {
@@ -157,13 +177,14 @@ class SlideView implements GlassSlideToConfirm {
     this.#parts.input.disabled = o.disabled === true
     update(this.#element, o)
     this.#measure()
-    this.#loop.request(this.#tick)
+    this.#glass?.read()
+    this.#moved = true
+    this.#wake()
   }
 
   destroy(): void {
     if (this.#destroyed) return
     this.#destroyed = true
-    this.#alive = false
     slides.delete(this.#element)
     this.#loop.remove(this.#tick)
     this.#gesture.stop()
@@ -171,18 +192,19 @@ class SlideView implements GlassSlideToConfirm {
     this.#io.disconnect()
     this.#ro.disconnect()
     clearInterval(this.#nudge)
-    clearTimeout(this.#after)
+    this.#runner.stop()
+    this.#glass?.destroy()
     this.#element.replaceChildren(...this.#original)
     this.#restore()
   }
 
   /** The thumb can be moved: the slide is idle, enabled and not locked. */
   #usable(): boolean {
-    return !this.#slide.locked && this.#options.disabled !== true && this.#state === 'idle'
+    return !this.#slide.locked && this.#options.disabled !== true && this.state === 'idle'
   }
 
   #shimmers(): boolean {
-    return (this.#options.shimmer ?? DEFAULTS.shimmer) && !this.#failed && this.#options.disabled !== true
+    return (this.#options.shimmer ?? DEFAULTS.shimmer) && !this.#runner.failed && this.#options.disabled !== true
   }
 
   /** The thumb is let go at the end: it stays there, and the track draws into it. */
@@ -193,7 +215,7 @@ class SlideView implements GlassSlideToConfirm {
 
   /** The instruction, as it reads now (the error's after a failure). */
   #label(): string {
-    return this.#failed ? (this.#options.errorLabel ?? this.#text) : this.#text
+    return this.#runner.failed ? (this.#options.errorLabel ?? this.#text) : this.#text
   }
 
   #paint(): void {
@@ -211,6 +233,10 @@ class SlideView implements GlassSlideToConfirm {
     const idle = this.#gesture.said.input === 'none' && this.#usable()
     if (this.#nudged || !(this.#options.hint ?? DEFAULTS.hint) || !idle || !this.#visible || this.#loop.still) return
     this.#slide.x.v = NUDGE_BY * this.#geo.d
+    this.#wake()
+  }
+
+  readonly #wake = (): void => {
     this.#loop.request(this.#tick)
   }
 
@@ -220,81 +246,35 @@ class SlideView implements GlassSlideToConfirm {
       input: said.input,
       dragGoal: said.dragGoal,
       keyValue: said.keyValue,
-      state: this.#state,
-      lensOn: false,
+      state: this.state,
+      lensOn: this.#glass?.on === true,
       custom: this.#options.icon !== undefined,
       fill: this.#options.fill ?? DEFAULTS.fill,
     }
   }
 
-  /** A frame: every spring steps, and the result is written. */
+  /** A frame: every spring steps, the result is written, and the glass thumb is drawn over it. */
   readonly #tick = (dt: number, _relight: boolean): boolean => {
     if (this.#destroyed) return false
+    const glass = this.#glass
     const still = this.#loop.still
+    if (still) glass?.stop(this.#slide)
+    else glass?.start(this.#visible)
     const drive = this.#drive()
     const stepped = stepSlide(this.#slide, this.#geo, drive, dt, still)
     // Space or Enter held all the way: the thumb is at the end, and let go there.
     if (stepped.held) this.#commit()
-    if (stepped.arrived) void this.#run()
-    this.#writer.write(frameOf(this.#slide, this.#geo, drive.input, false, drive.fill), false)
+    if (stepped.arrived) void this.#runner.start()
+    const frame = frameOf(this.#slide, this.#geo, drive.input, drive.lensOn, drive.fill)
+    this.#writer.write(frame, drive.lensOn)
     this.#shimmer.sync()
-    return stepped.moving
-  }
-
-  /** The thumb reached the end: `onConfirm` runs, and the state follows it. */
-  async #run(): Promise<void> {
-    this.#touched = true
-    this.#setState('pending', false)
-    try {
-      await this.#options.onConfirm()
-      if (this.#alive) this.#setState('success', false)
-    } catch (error) {
-      if (this.#alive) this.#toIdle(true)
-      this.#options.onConfirmError?.(error)
-    }
-  }
-
-  /** A success opens the track again after `resetAfter` ms, if it is asked to. */
-  #reset(state: SlideState): void {
-    clearTimeout(this.#after)
-    const ms = this.#options.resetAfter ?? DEFAULTS.resetAfter
-    if (state !== 'success' || ms <= 0) return
-    this.#after = setTimeout(() => {
-      if (this.#alive) this.#toIdle(false)
-    }, ms)
-  }
-
-  #toIdle(failed: boolean): void {
-    this.#setState('idle', failed)
-    // The track opens first; the thumb waits at the end and then goes home as it is.
-    const s = this.#slide
-    if (s.locked) {
-      s.arrived = false
-      s.reopening = true
-      this.#gesture.release()
-    }
-    this.#loop.request(this.#tick)
-  }
-
-  #setState(state: SlideState, failed: boolean): void {
-    this.#state = state
-    const changed = failed !== this.#failed
-    this.#failed = failed
-    const el = this.#element
-    const { input } = this.#parts
-    el.dataset['state'] = state
-    if (failed) el.dataset['failed'] = ''
-    else delete el.dataset['failed']
-    input.setAttribute('aria-busy', String(state === 'pending'))
-    const text = statusOf(state, this.#options)
-    // The last status stays written while the track opens again, so it leaves with the track's edge.
-    if (text !== '' && text !== this.#status) {
-      this.#status = text
-      showStatus(this.#parts, text, this.#touched)
-    }
-    this.#parts.live.textContent = text === '' && failed ? (this.#options.errorLabel ?? '') : text
-    if (changed) this.#paint()
-    this.#reset(state)
-    this.#loop.request(this.#tick)
+    if (glass === null) return stepped.moving
+    if (stepped.kicked) glass.celebrate()
+    const moved = stepped.moving || this.#moved
+    this.#moved = false
+    const lit = glass.step(dt, still)
+    const { slide, geo } = { slide: this.#slide, geo: this.#geo }
+    const g = { slide, geo, frame, state: this.state, input: drive.input, fill: drive.fill, repaint: moved }
+    return glass.draw(g) || lit || stepped.moving
   }
 }

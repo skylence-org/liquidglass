@@ -80,6 +80,8 @@ export type Slide = {
   greeted: boolean
   /** How far Space or Enter has glided the thumb (0 to 1). */
   hold: number
+  /** The lens is clear: the thumb is followed, or is still far from where it goes. */
+  open: boolean
 }
 
 /** A slide in this state: at the start, or (a state that already ran) locked at the end. */
@@ -103,6 +105,7 @@ export function newSlide(state: SlideState): Slide {
     homing: false,
     greeted: state === 'success',
     hold: 0,
+    open: false,
   }
 }
 
@@ -171,6 +174,7 @@ function stepThumb(s: Slide, g: Geometry, drive: Drive, goal: number, dt: number
   if (!a) s.homing = false
   // The lens stays clear until it is within 6 % of the thumb's width from its target.
   const open = drive.lensOn && (following || Math.abs(s.x.x - goal) > g.d * 0.06)
+  s.open = open
   const b = drive.lensOn && stepSpring(s.press, open ? 1 : 0, PRESS, dt)
   const c = stepSpring(s.tail, s.x.x, TAIL, dt)
   const e = stepSpring(s.swell, following ? 1 : 0, MEMBRANE, dt)
