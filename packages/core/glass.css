@@ -1612,6 +1612,7 @@
     --glass-slide-dim: #a3a3a3;
     --glass-slide-lit: #000;
     --glass-slide-strong: #171717;
+    --glass-slide-bare-ink: #171717;
 
     position: relative;
     isolation: isolate;
@@ -1655,6 +1656,17 @@
     --glass-slide-icon: 32px;
   }
 
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-slide-confirm]) {
+      --glass-slide-bed: rgb(255 255 255 / 0.1);
+      --glass-slide-label: #d4d4d4;
+      --glass-slide-dim: #737373;
+      --glass-slide-lit: #fff;
+      --glass-slide-strong: #fff;
+      --glass-slide-bare-ink: #fff;
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass-slide-confirm]),
   :where([data-glass-slide-confirm]:is(.dark, [data-theme='dark'])) {
     --glass-slide-bed: rgb(255 255 255 / 0.1);
@@ -1662,6 +1674,7 @@
     --glass-slide-dim: #737373;
     --glass-slide-lit: #fff;
     --glass-slide-strong: #fff;
+    --glass-slide-bare-ink: #fff;
   }
 
   :where(.light, [data-theme='light']) :where([data-glass-slide-confirm]),
@@ -1671,6 +1684,7 @@
     --glass-slide-dim: #a3a3a3;
     --glass-slide-lit: #000;
     --glass-slide-strong: #171717;
+    --glass-slide-bare-ink: #171717;
   }
 
   :where([data-glass-slide-confirm]:not([data-state='idle'])) {
@@ -1683,8 +1697,10 @@
   }
 
   :where([data-glass-slide-confirm]:has(> input:focus-visible)) {
-    outline: 2px solid #3291ff;
-    outline-offset: 2px;
+    /* A ring and its gap, as box shadows: an outline is not part of the picture the glass thumb reads. */
+    box-shadow:
+      0 0 0 2px var(--glass-slide-gap, #fff),
+      0 0 0 4px var(--glass-slide-ring, #3291ff);
   }
 
   :where([data-glass-slide-confirm]) > :where(input) {
@@ -1720,6 +1736,11 @@
     border-radius: 9999px;
     background: var(--glass-slide-color);
     opacity: 0;
+  }
+
+  /* (The text's own box takes no part: the swapped span is the status's flex item, as it is on theirs.) */
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='status-text']) {
+    display: contents;
   }
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='status']) {
@@ -1804,7 +1825,8 @@
     justify-content: center;
     width: var(--glass-slide-thumb);
     height: var(--glass-slide-thumb);
-    color: var(--glass-slide-strong);
+    color: #171717;
+    transition: color 150ms;
   }
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='disc']) {
@@ -1828,10 +1850,13 @@
     opacity: 0;
   }
 
-  /* While the glass is clear the icon is written in the fill's text colour (on a bare track it keeps its own). */
+  /* While the glass is clear the icon is written in the fill's text colour (on a bare track: dark on a light page, white on a dark one). */
   :where([data-glass-slide-confirm]:not([data-bare])[data-glass-traveling]) :where([data-glass-slide='thumb']) {
     color: var(--glass-slide-ink);
-    transition: color 150ms;
+  }
+
+  :where([data-glass-slide-confirm][data-bare][data-glass-traveling]) :where([data-glass-slide='thumb']) {
+    color: var(--glass-slide-bare-ink);
   }
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='mark'], [data-glass-slide='glyph']) {
@@ -1926,7 +1951,7 @@
 
   /* In forced colours a focused button shows the system's own focus colour. */
   @media (forced-colors: active) {
-    :where([data-glass-button]:focus-visible) {
+    :where([data-glass-button]:focus-visible, [data-glass-slide-confirm]:has(> input:focus-visible)) {
       outline: 2px solid Highlight;
       outline-offset: 2px;
     }

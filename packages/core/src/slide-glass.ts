@@ -17,10 +17,12 @@ import { interact, type Pressable } from './interaction.ts'
 import { Motion } from './motion.ts'
 import { SuccessLight } from './slide-flash.ts'
 import { coloursOf, lookOf, roomOf, type Colours, type GlassFrame, type Room } from './slide-lookof.ts'
-import type { Slide } from './slide-motion.ts'
+import type { Slide, SlideState } from './slide-motion.ts'
 import type { Parts } from './slide-options.ts'
 import { loadPainter, paintPicture } from './slide-picture.ts'
-import type { Renderer, RenderJob } from './webgl.ts'
+import { watchTheme } from './styles.ts'
+
+type Renderer = NonNullable<ReturnType<typeof acquire>>
 
 export type { GlassFrame } from './slide-lookof.ts'
 
@@ -41,6 +43,7 @@ export class SlideGlass {
   readonly #wake: () => void
   #paint: Paint | null = null
   #on = false
+  #seen: SlideState = 'idle'
   #lost = false
   #refused = false
   #shown = false
@@ -74,21 +77,46 @@ export class SlideGlass {
     // (A surface: it takes the light under a press, and nothing else of a button's.)
     this.#wake = wake
     this.#pressable = { element: root, motion: this.#motion, pull: null, wake, surface: true }
+    root.addEventListener('keydown', this.#keys)
     this.#offs = [
+      () => {
+        root.removeEventListener('keydown', this.#keys)
+      },
       interact(this.#pressable, loop),
-      renderer.onContext((lost) => {
-        this.#lost = lost
-        if (lost) this.#hide()
-        else {
-          this.#stale = true
-          wake()
-        }
-      }),
+      watchTheme(root.ownerDocument, win, this.#themed),
+      renderer.onContext(this.#context),
     ]
-    void loadPainter().then((paint) => {
-      this.#paint = paint
-      wake()
-    })
+    // (A painter that does not load leaves the thumb to the css tier.)
+    loadPainter().then(
+      (paint) => {
+        this.#paint = paint
+        wake()
+      },
+      () => {
+        this.#paint = null
+      },
+    )
+  }
+
+  /** Space or Enter on the focused thumb lights the middle of its glass while the key is down. */
+  readonly #keys = (event: KeyboardEvent): void => {
+    if ((event.key !== ' ' && event.key !== 'Enter') || event.repeat || this.#parts.input.disabled) return
+    this.#motion.lightKey()
+    this.#wake()
+  }
+
+  readonly #themed = (): void => {
+    this.read()
+    this.#wake()
+  }
+
+  readonly #context = (lost: boolean): void => {
+    this.#lost = lost
+    if (lost) this.#hide()
+    else {
+      this.#stale = true
+      this.#wake()
+    }
   }
 
   /** The glass is on: the lens draws the thumb. */
@@ -150,7 +178,9 @@ export class SlideGlass {
     if (!this.#on || this.#paint === null) return false
     const { geo } = g
     const dpr = Math.min(this.#win.devicePixelRatio, 2)
-    const room = roomOf(geo.d, g.state)
+    // (The canvas has room to spill from the frame after the state changes: theirs is sized by a render that follows it.)
+    const room = roomOf(geo.d, this.#seen)
+    this.#seen = g.state
     const { look, relit } = lookOf({
       g,
       room,
@@ -177,7 +207,10 @@ export class SlideGlass {
       this.#renderer.invalidate(this.#picture)
     }
     const whole = { x: 0, y: 0, width: 1, height: 1 }
-    const job: RenderJob = { back: { window: whole, visible: whole, width: canvasW, height: canvasH }, look }
+    const job: Parameters<Renderer['draw']>[2] = {
+      back: { window: whole, visible: whole, width: canvasW, height: canvasH },
+      look,
+    }
     const key = JSON.stringify(job)
     if (key !== this.#last || this.#stale) {
       this.#stale = false

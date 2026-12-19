@@ -224,7 +224,10 @@ function stepMarks(s: Slide, drive: Drive, dt: number, still: boolean): { moving
 export function stepSlide(s: Slide, g: Geometry, drive: Drive, dt: number, still: boolean): Stepped {
   const goal = goalOf(s, g, drive, dt)
   const held = drive.input === 'hold' && s.hold >= 1
-  const moving = stepThumb(s, g, drive, goal, dt, still)
+  // Held all the way, the thumb is let go at the end in this very frame: it is not followed any more.
+  if (held) s.locked = true
+  const now = held ? { ...drive, input: 'none' as const } : drive
+  const moving = stepThumb(s, g, now, goal, dt, still)
   // The thumb reached the end: the action starts and the track draws into the thumb.
   const arrived = s.locked && !s.arrived && !s.reopening && Math.abs(s.x.x - g.travel) <= g.d * 0.06
   if (arrived) s.arrived = true
@@ -240,9 +243,9 @@ export function stepSlide(s: Slide, g: Geometry, drive: Drive, dt: number, still
     s.reopening = s.locked = false
     freed = s.homing = true
   }
-  const marks = stepMarks(s, drive, dt, still)
+  const marks = stepMarks(s, now, dt, still)
   return {
-    moving: moving || closing || marks.moving || freed || drive.input === 'hold',
+    moving: moving || closing || marks.moving || freed || now.input === 'hold',
     arrived,
     freed,
     kicked: marks.kicked,

@@ -93,9 +93,9 @@ class SlideView implements GlassSlideToConfirm {
     this.#text = textOf(element, options.icon)
     this.#original = [...element.childNodes]
     this.#restore = mark(element, options)
+    this.#runner = new Run(this.#runHost())
     this.#parts = buildParts(element, this.#text, options, this.#shimmers())
     this.#writer = new SlideWriter(this.#parts)
-    this.#runner = new Run(this.#runHost())
     this.#shimmer = new Shimmer(
       () => this.#parts,
       () => this.#shimmers() && this.#visible && !this.#writer.faded && !this.#loop.still,
@@ -125,7 +125,7 @@ class SlideView implements GlassSlideToConfirm {
   #runHost(): RunHost {
     return {
       element: this.#element,
-      parts: this.#parts,
+      parts: () => this.#parts,
       slide: this.#slide,
       options: () => this.#options,
       release: () => {
@@ -269,6 +269,7 @@ class SlideView implements GlassSlideToConfirm {
     this.#writer.write(frame, drive.lensOn)
     this.#shimmer.sync()
     if (glass === null) return stepped.moving
+    this.#element.dataset['glassTier'] = this.tier
     if (stepped.kicked) glass.celebrate()
     const moved = stepped.moving || this.#moved
     this.#moved = false

@@ -12,7 +12,7 @@ import { DEFAULTS, showStatus, statusOf, type GlassSlideToConfirmOptions, type P
 /** What the run reads and calls on the slide. */
 export type RunHost = {
   element: HTMLElement
-  parts: Parts
+  parts(): Parts
   slide: Slide
   options(): GlassSlideToConfirmOptions
   /** The gesture lets go of the thumb. */
@@ -74,7 +74,8 @@ export class Run {
     const changed = failed !== this.failed
     this.failed = failed
     const { dataset } = host.element
-    const { input } = host.parts
+    const parts = host.parts()
+    const { input } = parts
     dataset['state'] = state
     if (failed) dataset['failed'] = ''
     else delete dataset['failed']
@@ -83,9 +84,9 @@ export class Run {
     // The last status stays written while the track opens again, so it leaves with the track's edge.
     if (text !== '' && text !== this.#status) {
       this.#status = text
-      showStatus(host.parts, text, this.#touched)
+      showStatus(parts, text, this.#touched)
     }
-    host.parts.live.textContent = text === '' && failed ? (options.errorLabel ?? '') : text
+    parts.live.textContent = text === '' && failed ? (options.errorLabel ?? '') : text
     if (changed) host.repaint()
     this.#reset(state, options)
     host.request()

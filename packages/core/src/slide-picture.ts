@@ -16,7 +16,14 @@ let loading: Promise<Paint> | undefined
 
 /** The painter, loaded once. */
 export function loadPainter(): Promise<Paint> {
-  loading ??= import('./page-picture/dom-snapshot.ts').then((module) => module.drawDom)
+  loading ??= import('./page-picture/dom-snapshot.ts').then(
+    (module) => module.drawDom,
+    (error: unknown) => {
+      // (Asked for again by the next slide: a chunk that failed to load may load later.)
+      loading = undefined
+      throw error
+    },
+  )
   return loading
 }
 

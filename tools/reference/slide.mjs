@@ -7,7 +7,7 @@
 // theirs: Liquid Glass UI's GlassSlideToConfirm from the harness (HARNESS=, default
 //         http://localhost:5199, its slide.html). ours: createSlideToConfirm from
 //         packages/core/dist (npm run build first).
-// sequence: rest | press (held on the thumb) | drag (held, moved 120 px right over 12 frames, then
+// sequence: rest | hover | focus (Tab) | key (Tab, Enter held, 1.6 s) | press (held on the thumb) | drag (held, moved 120 px right over 12 frames, then
 //           held still) | success (dragged to the end and let go, then 1.5 s) | release (held, moved
 //           120 px, let go, 1 s).
 // Environment: SIZE (sm | md | lg | xl), FILL=0 (a bare track).
@@ -113,6 +113,10 @@ if (who === 'theirs') {
   await page.goto(`${ORIGIN}/`)
 }
 await page.waitForTimeout(1500)
+// Animations that run on the real clock (a swapped label's rise, the spinner's turn) end where they end: both pages are taken without them.
+await page.addStyleTag({ content: '[data-glass-in], [data-glass-spin] { animation: none !important }' })
+if (process.env.HIDESTATUS)
+  await page.addStyleTag({ content: '[data-glass-slide="status"] { visibility: hidden !important }' })
 await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
 await page.clock.runFor(500)
 const thumb = await page.evaluate(() => {
@@ -143,6 +147,20 @@ const drag = async (to, label) => {
   }
 }
 if (sequence === 'rest') await run(160, 'rest')
+if (sequence === 'hover') {
+  await page.mouse.move(thumb.x, thumb.y)
+  await run(640, 'hover')
+}
+if (sequence === 'focus') {
+  await page.keyboard.press('Tab')
+  await run(640, 'focus')
+}
+if (sequence === 'key') {
+  await page.keyboard.press('Tab')
+  await run(160, 'focus')
+  await page.keyboard.down('Enter')
+  await run(3200, 'key')
+}
 if (sequence === 'press' || sequence === 'drag' || sequence === 'success' || sequence === 'release') {
   await page.mouse.move(thumb.x, thumb.y)
   await step('hover')
@@ -155,14 +173,26 @@ if (sequence === 'drag') {
 }
 if (sequence === 'success') {
   await drag(400, 'drag')
-  await run(1600, 'success')
+  await run(3200, 'success')
 }
 if (sequence === 'release') {
   await drag(120, 'drag')
   await page.mouse.up()
   await run(1000, 'release')
 }
-await page.screenshot({ path: `${out}.png`, clip: { x: 0, y: 0, width: 420, height: 160 } })
+// CSS transitions (the thumb's colour) run on the real clock, not Playwright's.
+await page.waitForTimeout(Number(process.env.SETTLE ?? 500))
+if (process.env.ONLYCANVAS)
+  await page.addStyleTag({
+    content:
+      '* { visibility: hidden } canvas { visibility: visible !important } html, body { background: transparent !important }',
+  })
+if (process.env.NOCANVAS) await page.addStyleTag({ content: 'canvas { visibility: hidden !important }' })
+await page.screenshot({
+  path: `${out}.png`,
+  clip: { x: 0, y: 0, width: 420, height: 160 },
+  omitBackground: Boolean(process.env.ONLYCANVAS),
+})
 const back = await page.evaluate(() => window.__glass.back?.toDataURL() ?? null)
 if (back) writeFileSync(`${out}-back.png`, Buffer.from(back.split(',')[1], 'base64'))
 const drawn = frames.filter((f) => f.draws.length > 0)
@@ -174,9 +204,81 @@ const layout = await page.evaluate(() =>
     }),
   ),
 )
+const canvases = await page.evaluate(() =>
+  [...document.querySelectorAll('canvas')].map((c) => {
+    const r = c.getBoundingClientRect()
+    const s = getComputedStyle(c)
+    return [
+      r.left,
+      r.top,
+      r.width,
+      r.height,
+      c.width,
+      c.height,
+      s.zIndex,
+      s.position,
+      s.opacity,
+      s.mixBlendMode,
+      c.parentElement?.dataset.glassSlide ?? c.parentElement?.className.slice(0, 30),
+    ]
+  }),
+)
+const statusBox = await page.evaluate(() => {
+  const s = document.querySelector('[data-glass-slide="status"]')
+  const box = (el) => {
+    const r = el.getBoundingClientRect()
+    return [
+      r.left,
+      r.top,
+      r.width,
+      r.height,
+      getComputedStyle(el).transform,
+      getComputedStyle(el).filter,
+      el.outerHTML.slice(0, 120),
+    ]
+  }
+  return { status: box(s), inner: [...s.querySelectorAll('*')].map(box) }
+})
+const styles = await page.evaluate(() =>
+  Object.fromEntries(
+    ['thumb', 'disc', 'mark', 'glyph', 'ink', 'check', 'check svg', 'check path', 'bed', 'fill'].map((k) => {
+      const el = document.querySelector(
+        k.includes(' ') ? k.replace(/^(\w+)/, '[data-glass-slide="$1"]') : `[data-glass-slide="${k}"]`,
+      )
+      const c = el && getComputedStyle(el)
+      return [
+        k,
+        c && {
+          clip: el.style.clipPath,
+          d: el.getAttribute('d'),
+          box: [el.getBoundingClientRect().width, el.getBoundingClientRect().height],
+          color: c.color,
+          opacity: c.opacity,
+          filter: c.filter,
+          scale: c.scale,
+          translate: c.translate,
+          stroke: c.strokeWidth,
+        },
+      ]
+    }),
+  ),
+)
 writeFileSync(
   `${out}.json`,
-  JSON.stringify({ who, sequence, dpr: Number(dpr), scheme, size, fill, thumb, layout, frames }),
+  JSON.stringify({
+    who,
+    sequence,
+    dpr: Number(dpr),
+    scheme,
+    size,
+    fill,
+    thumb,
+    layout,
+    styles,
+    statusBox,
+    canvases,
+    frames,
+  }),
 )
 console.log(JSON.stringify({ frames: frames.length, drawn: drawn.length, back: back !== null, logs: logs.slice(0, 5) }))
 await browser.close()

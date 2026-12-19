@@ -240,11 +240,13 @@ async function measure(
     switches = 0,
     sliders = 0,
     checkboxes = 0,
+    slides = 0,
   }: {
     skipDraws: boolean
     switches?: number
     sliders?: number
     checkboxes?: number
+    slides?: number
   },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
   if (skip) await skipDraws(page)
@@ -254,6 +256,7 @@ async function measure(
   if (switches > 0) await addSwitches(page, switches)
   if (sliders > 0) await addSliders(page, sliders)
   if (checkboxes > 0) await addCheckboxes(page, checkboxes)
+  if (slides > 0) await addSlides(page, slides)
   await run(page, 500)
   await take(page)
   await run(page, 1000)
@@ -323,6 +326,29 @@ async function addCheckboxes(page: Page, n: number): Promise<void> {
   // (COMPACT_MS), which then fell just after the first take, into the rest. Both must be over before it.
   await run(page, 700)
   expect(await page.locator('[data-glass-checkbox][data-glass-tier="webgl2"]').count()).toBe(n)
+}
+
+/** Puts `n` slides to confirm (createSlideToConfirm, 320 px, no band or nudge) in a column below the sliders, t0 first, and waits until each has drawn. */
+async function addSlides(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('div')
+      element.id = `t${i}`
+      element.style.cssText = `position:absolute;left:40px;top:${540 + i * 70}px;width:320px`
+      element.textContent = 'Slide to send $240'
+      document.body.append(element)
+      w.lg.createSlideToConfirm(element, { hint: false, shimmer: false, onConfirm: () => Promise.resolve() })
+    }
+  }, n)
+  // (The painter is loaded in real time, which the page's clock does not move.)
+  await expect
+    .poll(async () => {
+      await run(page, 100)
+      return page.locator('[data-glass-slide-confirm][data-glass-tier="webgl2"]').count()
+    })
+    .toBe(n)
+  await run(page, 600)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
@@ -647,4 +673,52 @@ test('twelve glasses and two sliders: the glass does the same work as alone, and
   // track is uploaded only when its fill moved.
   expect(Math.max(...dragged.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(2)
   expect(sum(dragged, 'texImage2D')).toBeLessThanOrEqual(sum(dragged, 'control passes'))
+})
+
+test('twelve glasses and a slide to confirm: the glass does the same work as alone, and a slide one pass a frame at most', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, slides: 1 })
+  // The thumb (at 64, 564) dragged 120 px right and let go.
+  await page.mouse.move(64, 564)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) {
+    // oxlint-disable-next-line no-await-in-loop
+    await page.mouse.move(64 + 12 * i, 564)
+    // oxlint-disable-next-line no-await-in-loop
+    await run(page, 16)
+  }
+  await page.mouse.up()
+  await run(page, 1200)
+  const dragged = await take(page)
+  const body = [
+    table('at rest', rest),
+    table('hover and press of one glass', moving),
+    table('drag of the slide', dragged),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and a slide to confirm\n${body}\n`)
+  await info.attach('twelve glasses and a slide to confirm', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  // The slide's thumb is drawn by the glass shader: what it adds, over the glass's own work alone, is a pass a frame
+  // at most (while the cursor light turns to the mouse, as a switch's does), and no picture of the page around it.
+  const extra = sum(moving, 'glass passes') - sum(without.moving, 'glass passes')
+  expect(extra).toBeGreaterThanOrEqual(0)
+  expect(extra).toBeLessThanOrEqual(moving.length)
+  for (const what of ['around pictures', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  // (Its own picture of the track is blitted for its pass, once: not one of the page's.)
+  expect(sum(moving, 'back pictures') - sum(without.moving, 'back pictures')).toBeLessThanOrEqual(extra)
+  // (Drawn between the page's glasses, each pass sets the uniforms that differ from the last's: under the ~90 of a full set.)
+  expect(sum(moving, 'uniform calls') - sum(without.moving, 'uniform calls')).toBeLessThanOrEqual(extra * 60)
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
+  // A drag draws the slide once a frame at most, and the shared surface grows to fit its canvas once.
+  expect(sum(dragged, 'surface resizes')).toBeLessThanOrEqual(2)
+  // (As the cursor moves, every glass takes its light again: the twelve and the slide, a pass each a frame at most.)
+  expect(Math.max(...dragged.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(13)
 })
