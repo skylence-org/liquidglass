@@ -1,3 +1,4 @@
+import { createCounter } from '@skylence-ai/liquidglass'
 import { StrictMode, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
@@ -246,5 +247,34 @@ describe('GlassCounter, where theirs fails', () => {
     expect(asked).not.toHaveBeenCalled()
     expect(shown()).toBe('1.500')
     expect(spoken()).toBe('1.500')
+  })
+})
+
+/** The text a screen reader gets from `node`: its text, leaving out whatever is aria-hidden. */
+const readOut = (node: Node): string => {
+  if (node instanceof Element && node.getAttribute('aria-hidden') === 'true') return ''
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
+  return [...node.childNodes].map((child) => readOut(child)).join('')
+}
+
+describe('createCounter on an element of its own (core)', () => {
+  it('is read out as its number, not as the digits of every drum', async () => {
+    const el = document.createElement('span')
+    el.textContent = '1,204'
+    mount().append(el)
+    const counter = createCounter(el, { locales: 'en-US' })
+    expect(readOut(el)).toBe('1,204')
+    counter.show(1310)
+    expect(readOut(el)).toBe('1,310')
+    await frames()
+    expect(readOut(el)).toBe('1,310')
+    counter.destroy()
+    expect(el.textContent).toBe('1,204')
+  })
+
+  it('adds no text of its own inside an aria-hidden element (GlassCounter, the slider say the number themselves)', async () => {
+    await render(<GlassCounter value={42} locales="en-US" />)
+    expect(reel().querySelector('[data-glass-counter-text]')).toBeNull()
+    expect(readOut(host as HTMLElement)).toBe('42')
   })
 })

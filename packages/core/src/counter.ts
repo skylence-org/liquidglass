@@ -52,6 +52,15 @@ function mark(element: HTMLElement, text: string | null): () => void {
   }
 }
 
+/** Hides the drums from a screen reader and gives it the number as one text instead (glass.css hides that from the eye). */
+function speak(element: HTMLElement, text: string): void {
+  for (const part of element.children) part.setAttribute('aria-hidden', 'true')
+  const said = element.ownerDocument.createElement('span')
+  said.dataset['glassCounterText'] = ''
+  said.textContent = text
+  element.append(said)
+}
+
 type State = { text: string; value: number; cols: Column[] | null; raf: number }
 
 /** Turns the drums of `element` to `next`, the number `value` written out. */
@@ -94,10 +103,15 @@ export function createCounter(element: HTMLElement, options: GlassCounterOptions
   const text = element.textContent
   const restore = mark(element, text)
   const s: State = { text, value: first ?? Number(text), cols: null, raf: 0 }
+  // Inside an aria-hidden element (GlassCounter, the slider) the page says the number itself.
+  const spoken = element.closest('[aria-hidden="true"]') === null
   const set = (next: string, value: number): void => {
     // The same text again (a value that rounds to it): the drums are left as they are.
     if (s.cols !== null && next === s.text) s.value = value
-    else if (win !== null) turn(element, win, s, next, value, follow)
+    else if (win !== null) {
+      turn(element, win, s, next, value, follow)
+      if (spoken) speak(element, next)
+    }
   }
   const numbers = new Intl.NumberFormat(locales, format)
   // The first number is shown as it was written; later ones roll.

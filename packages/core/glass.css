@@ -645,7 +645,7 @@
     }
   }
 
-  /* The standalone counter (GlassCounter): the drums are for the eye, and the number is read out from this text. */
+  /* The counter's text for a screen reader (GlassCounter, createCounter on an element of its own): the drums are for the eye, and the number is read out from this text. */
   :where([data-glass-counter-field]) {
     position: relative;
     display: inline-block;
