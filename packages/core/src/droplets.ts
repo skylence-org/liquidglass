@@ -111,6 +111,8 @@ export class BudRow {
       spring.v = 0
     }
     this.#closing = apart ? 0 : 1
+    // Out at rest is past every droplet's start: motion that comes back while apart leaves them out.
+    this.#clock = apart ? Number.POSITIVE_INFINITY : 0
   }
 
   /** The row as it is now, for a glass shaded at `restHeight` px. */

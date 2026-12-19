@@ -169,3 +169,13 @@ describe('a row of droplets', () => {
     expect(bud.shape(HEIGHT).pull).toBe(0)
   })
 })
+
+describe('BudRow after rest', () => {
+  it('keeps droplets that rested out where they are when motion comes back', () => {
+    const bud = row()
+    // Reduced motion: the row rests out at once, then the page lets motion back while the host stays apart.
+    bud.rest(true)
+    for (let i = 0; i < 10; i++) bud.step(0.016, true)
+    for (const ride of bud.shape(HEIGHT).rides) expect(ride.out).toBeGreaterThan(0.99)
+  })
+})
