@@ -40,7 +40,12 @@ async function render(node: ReactNode): Promise<void> {
   await frames()
 }
 
-afterEach(() => {
+/**
+ * What every test leaves behind is taken away, the mouse too: a press leaves it where it pressed, and the files
+ * after this one run in the same page, so glass they draw there would come under it (a fake hover). It waits in
+ * the page's top left corner, in the body's margin, where no test draws anything that answers the pointer.
+ */
+async function tidy(): Promise<void> {
   root?.unmount()
   host?.remove()
   scene?.remove()
@@ -49,7 +54,14 @@ afterEach(() => {
   host = null
   scene = null
   sheet = null
-})
+  const corner = document.createElement('div')
+  corner.style.cssText = 'position:fixed;left:0;top:0;width:4px;height:4px;z-index:2147483647'
+  document.body.append(corner)
+  await userEvent.hover(corner)
+  corner.remove()
+}
+
+afterEach(tidy)
 
 /** Four squares at the top left of the page, for the field to draw from. */
 function backdrop(): HTMLCanvasElement {
@@ -348,6 +360,25 @@ describe('GlassSearch', () => {
     await expect.poll(() => field().offsetHeight, { timeout: 5000 }).toBeGreaterThan(120)
     await userEvent.keyboard('{Escape}')
     await expect.poll(() => field().offsetHeight, { timeout: 5000 }).toBe(48)
+  })
+
+  it('leaves the mouse where nothing the next test draws lies under it', async () => {
+    await render(<GlassSearch tier="css" layers={layers} label="Search" layersAfter={30} />)
+    input().focus()
+    await expect.poll(apart).toBe(true)
+    await press('[data-glass-drop]', 0)
+    await tidy()
+    // What a test after this one draws in the page: no pointer comes onto it.
+    const next = document.createElement('div')
+    next.style.cssText = 'position:absolute;left:8px;top:8px;width:400px;height:400px'
+    let entered = 0
+    next.addEventListener('pointerenter', () => {
+      entered++
+    })
+    document.body.append(next)
+    await frames(30)
+    next.remove()
+    expect(entered).toBe(0)
   })
 
   it('takes its glass off when it unmounts', async () => {
