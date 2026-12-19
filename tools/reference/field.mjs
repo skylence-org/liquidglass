@@ -104,11 +104,12 @@ if (who === 'theirs') {
     r.fulfill({
       contentType: 'text/html',
       body: `<!doctype html><html style="background:#${bg}"><head><link rel="stylesheet" href="/glass.css"></head><body style="margin:0;background:#${bg};font-family:ui-sans-serif,system-ui,sans-serif,'Apple Color Emoji','Segoe UI Emoji','Segoe UI Symbol','Noto Color Emoji';line-height:1.5;-webkit-text-size-adjust:100%">
-<canvas id="scene" width="400" height="400" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
+<canvas id="scene" width="${400 * Number(dpr)}" height="${400 * Number(dpr)}" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
 <div style="position:absolute;left:${field.x}px;top:${field.y}px"><div id="field"><input aria-label="Email" placeholder="Email"${value === undefined ? '' : ' value=' + JSON.stringify(value)}><button type="button" data-glass-clear aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div></div>
 <script type="module">
   import { createInput } from '/core.mjs'
   const ctx = document.getElementById('scene').getContext('2d')
+  ctx.scale(${Number(dpr)}, ${Number(dpr)})
   for (const [x, y, c] of [[0, 0, '#ff0000'], [200, 0, '#00ff00'], [0, 200, '#0000ff'], [200, 200, '#ffff00']]) {
     ctx.fillStyle = c
     ctx.fillRect(x, y, 200, 200)
