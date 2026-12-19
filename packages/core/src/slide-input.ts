@@ -155,12 +155,13 @@ export class SlideGesture {
   }
 
   readonly #key = (e: KeyboardEvent): void => {
-    if (!this.#host.usable()) return
     const k = e.key
     const step = STEPS[k] ?? 0
     const holds = k === ' ' || k === 'Enter'
     if (step === 0 && !holds && k !== 'Home' && k !== 'End') return
+    // Not only while it can move: pending or confirmed, the range's own keys would move its value under a thumb that stays.
     e.preventDefault()
+    if (!this.#host.usable()) return
     if (this.said.input === 'drag' || (holds && e.repeat)) return
     this.#host.touched()
     const s = this.#host.slide

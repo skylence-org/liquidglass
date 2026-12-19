@@ -239,6 +239,20 @@ test.describe('the keys', () => {
     expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(1)
   })
 
+  test('once confirmed the keys move nothing: the slider still reads 100', async ({ page }) => {
+    await open(page)
+    await page.locator('#s input').focus()
+    await page.keyboard.press('End')
+    await expect.poll(() => state(page)).toBe('success')
+    await expect.poll(() => value(page)).toBe(100)
+    // (The range's own keys would move its value, which an assistive technology reads out, under a thumb that stays.)
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('PageDown')
+    await page.keyboard.press('Home')
+    expect(await value(page)).toBe(100)
+    expect(await state(page)).toBe('success')
+  })
+
   test('holding Space glides the thumb to the end and confirms; a tap does not', async ({ page }) => {
     await open(page)
     await page.locator('#s input').focus()
