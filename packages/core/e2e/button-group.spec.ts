@@ -243,3 +243,18 @@ test('an icon opens into its word under the pointer and with the keyboard focus'
   await page.keyboard.press('ArrowRight')
   await expect.poll(word).toBe(0)
 })
+
+test('in forced colours the focused item still shows its ring, an outline in the system colour', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await mount(page, row)
+  await page.focus('#before')
+  await page.keyboard.press('Tab')
+  expect(await focused(page)).toBe('a')
+  const ring = await page.evaluate(() => {
+    const item = document.querySelector('#a')
+    if (item === null) throw new Error('no item')
+    const s = getComputedStyle(item)
+    return [s.outlineStyle, s.outlineWidth]
+  })
+  expect(ring).toEqual(['solid', '2px'])
+})

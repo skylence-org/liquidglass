@@ -488,9 +488,10 @@
     }
   }
 
+  /* Forced colours drop the box-shadow ring: the item shows an outline in the system's focus colour. */
   @media (forced-colors: active) {
     :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]):where(:focus-visible) {
-      outline-color: Highlight;
+      outline: 2px solid Highlight;
     }
   }
 
