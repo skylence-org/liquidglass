@@ -56,9 +56,17 @@ export class FieldGlass {
   readonly #optics: GlassOptics
   readonly #tint: number
   readonly #blur: number
+  /** The height the glass is shaded for (CSS px): given, else the host's own the first time it is measured. */
+  restHeight: number | undefined
   #kept: { surface: Rgb; field: Field } | null = null
 
-  constructor(optics: GlassOptics | undefined, tint: number | undefined, blur: number | undefined) {
+  constructor(
+    optics: GlassOptics | undefined,
+    tint: number | undefined,
+    blur: number | undefined,
+    restHeight?: number,
+  ) {
+    this.restHeight = restHeight
     this.#optics = optics ?? {}
     this.#tint = tint ?? 0.6
     this.#blur = blur ?? 0

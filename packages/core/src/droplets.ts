@@ -155,6 +155,12 @@ export function dropletsOf(host: HTMLElement): { el: HTMLElement; place: Place }
 
 const told = new WeakMap<HTMLElement, string>()
 
+/** Takes a droplet's rides off it again (its glass is gone). */
+export function unride(el: HTMLElement): void {
+  told.delete(el)
+  for (const name of ['--glass-drop-x', '--glass-drop-size', '--glass-drop-out']) el.style.removeProperty(name)
+}
+
 /** Tells a droplet's own element where it is (`--glass-drop-x`, `--glass-drop-size`, `--glass-drop-out`), when that has changed. */
 export function ride(el: HTMLElement, { dx, size, out }: Ride): void {
   const key = `${dx.toFixed(1)}|${size.toFixed(3)}|${out.toFixed(3)}`
