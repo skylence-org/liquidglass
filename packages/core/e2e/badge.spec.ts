@@ -51,25 +51,15 @@ async function open(p: Page, options: Options, { style = '', background = '' } =
   await p.clock.runFor(500)
 }
 
-/** The references were set in the system font of a Mac: other systems set other glyphs (see `difference`, and the traces). */
+/** The references (pictures and traces) were set in the system font of a Mac (ui-sans-serif, system-ui). */
 const MAC_FONT = process.platform === 'darwin'
 
-/**
- * How far a picture of the badge is from theirs: the largest difference of a channel. Off a Mac the band
- * the text is drawn in is left out (as dialog.spec.ts leaves out its words): what the glass draws is every
- * other pixel.
- */
+/** How far a picture of the badge is from theirs: the largest difference of a channel. */
 async function difference(p: Page, reference: string): Promise<number> {
-  const band = MAC_FONT
-    ? null
-    : await p.evaluate(() => {
-        const r = document.querySelector('#badge')?.getBoundingClientRect()
-        return r === undefined ? null : [r.x - 2, r.y + r.height / 2 - 8, r.width + 4, 16]
-      })
   const shot = await p.screenshot({ clip: CLIP })
   const expected = readFileSync(new URL(`reference/${reference}`, import.meta.url))
   return p.evaluate(
-    async ([a, b, words, clip]) => {
+    async ([a, b]) => {
       // It runs in the page, so it is written inside what page.evaluate sends there.
       // oxlint-disable-next-line unicorn/consistent-function-scoping
       const load = async (bytes: readonly number[]): Promise<ImageData> => {
@@ -81,19 +71,11 @@ async function difference(p: Page, reference: string): Promise<number> {
       }
       const [ours, theirs] = await Promise.all([load(a), load(b)])
       let max = ours.width === theirs.width && ours.height === theirs.height ? 0 : 255
-      const scale = ours.width / clip.width
-      const [wx = 0, wy = 0, ww = 0, wh = 0] = words ?? []
-      for (let i = 0; i < ours.data.length; i++) {
-        const x = (i >> 2) % ours.width
-        const y = Math.floor((i >> 2) / ours.width)
-        const px = clip.x + x / scale
-        const py = clip.y + y / scale
-        if (words !== null && px >= wx && px < wx + ww && py >= wy && py < wy + wh) continue
+      for (let i = 0; i < ours.data.length; i++)
         max = Math.max(max, Math.abs((ours.data[i] ?? 0) - (theirs.data[i] ?? 0)))
-      }
       return max
     },
-    [[...shot], [...expected], band, CLIP] as const,
+    [[...shot], [...expected]] as const,
   )
 }
 
@@ -105,6 +87,7 @@ test.describe('at 2 device px per CSS px', () => {
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+    test.skip(!MAC_FONT, "The reference was set in a Mac's system font: other systems set other glyphs and widths.")
     await p.emulateMedia({ reducedMotion: 'reduce' })
     await open(p, { label: 'New' })
     expect(await difference(p, 'badge-still-light@2x.png')).toBeLessThanOrEqual(1)
@@ -112,6 +95,7 @@ test.describe('at 2 device px per CSS px', () => {
 
   test("a label looks as Liquid Glass UI's does, its flow where it begins", async ({ page: p, browserName }) => {
     test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+    test.skip(!MAC_FONT, "The reference was set in a Mac's system font: other systems set other glyphs and widths.")
     await open(p, { label: 'New', speed: 0 })
     expect(await difference(p, 'badge-flow-light@2x.png')).toBeLessThanOrEqual(1)
   })
@@ -119,6 +103,7 @@ test.describe('at 2 device px per CSS px', () => {
   // (A count is their still text, in a badge 40 px wide.)
   test("a count looks as Liquid Glass UI's text does, centred in a narrow badge", async ({ page: p, browserName }) => {
     test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+    test.skip(!MAC_FONT, "The reference was set in a Mac's system font: other systems set other glyphs and widths.")
     await open(p, { count: 120 }, { style: ';width:40px' })
     expect(await difference(p, 'badge-still-narrow-light@2x.png')).toBeLessThanOrEqual(1)
   })
@@ -126,6 +111,7 @@ test.describe('at 2 device px per CSS px', () => {
 
 test("a label looks as Liquid Glass UI's does on a dark page", async ({ page: p, browserName }) => {
   test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+  test.skip(!MAC_FONT, "The reference was set in a Mac's system font: other systems set other glyphs and widths.")
   await open(p, { label: 'New', speed: 0 }, { background: ';background:#1c1c1e' })
   expect(await difference(p, 'badge-flow-dark.png')).toBeLessThanOrEqual(1)
 })
@@ -178,7 +164,7 @@ function apart(theirs: number[], ours: number[]): { shift: number; max: number }
 
 test("a label's flow keeps Liquid Glass UI's place and speed, frame by frame", async ({ page: p, browserName }) => {
   test.skip(browserName !== 'chromium', 'The reference traces were taken in Chromium.')
-  test.skip(!MAC_FONT, "The row's place follows the width of the text, set in a Mac's system font in the reference.")
+  test.skip(!MAC_FONT, "The reference was set in a Mac's system font: other systems set other glyphs and widths.")
   const ours = await flowOf(p, false)
   const best = apart(traces.trace, ours)
   // (Their first step is 1/60 s and ours 16 ms: a tenth of a px at most, 0.07 to 0.10 measured.)
@@ -190,7 +176,7 @@ test("a label's flow speeds up while the pointer is over its parent, as Liquid G
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'The reference traces were taken in Chromium.')
-  test.skip(!MAC_FONT, "The row's place follows the width of the text, set in a Mac's system font in the reference.")
+  test.skip(!MAC_FONT, "The reference was set in a Mac's system font: other systems set other glyphs and widths.")
   const ours = await flowOf(p, true)
   // (The mouse reaches the parent in the middle of one frame in ours and the next in theirs: a few tenths of a px.)
   expect(apart(traces.hover, ours).max).toBeLessThan(0.5)
