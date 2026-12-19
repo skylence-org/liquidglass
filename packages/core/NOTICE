@@ -95,6 +95,12 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   (src/components/liquid-glass/glass-badge.tsx) on the same renderer: its lens (the uniforms it gives
   the button's shader, its room around the badge), its picture (the colour over the backdrop and the
   flowing or still text, its speed and its hover) and its cursor light.
+- packages/core/src/date-reel.ts, date-reel-model.ts, date-reel-value.ts, date-reel-view.ts, date-reel-gestures.ts,
+  date-reel-watch.ts and date-reel-options.ts, the date reel section of packages/core/glass.css and
+  packages/react/src/date-reel.tsx: its GlassDateReel (src/components/liquid-glass/glass-date-reel.tsx):
+  the drum, the drag, the flick, the settle, the stretch and the way in (DATE_REEL, by its own account measured
+  frame by frame on Arc UI's Date reel, uiarc.dev/components/date-reel), the band and the look of the rows.
+  Its UI SDK date input is not used: the reels are native number inputs.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

@@ -170,12 +170,14 @@ test('a second failed submit replaces the pill', async ({ page: p, browserName }
   expect((await probe(p)).pills).toHaveLength(2)
 })
 
-test('match picks the message for what is wrong: valueMissing shows, typeMismatch does not', async ({ page: p }) => {
+test('match picks the message for what is wrong: typeMismatch shows, valueMissing does not', async ({ page: p }) => {
   await open(p, { attrs: 'required type="email"', options: "match: 'typeMismatch'" })
-  await submit(p)
+  // The check a submit runs, run by reportValidity: Firefox sends a second submit's invalid only sometimes (CI).
+  const check = (): Promise<boolean> => p.locator('input').evaluate((e) => (e as HTMLInputElement).reportValidity())
+  expect(await check()).toBe(false)
   expect((await probe(p)).pills).toHaveLength(0)
   await p.locator('input').fill('not an email')
-  await submit(p)
+  expect(await check()).toBe(false)
   expect((await probe(p)).pills).toHaveLength(1)
 })
 
