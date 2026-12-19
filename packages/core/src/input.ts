@@ -112,7 +112,7 @@ class InputView implements GlassInput {
   }
 
   clear(): void {
-    if (this.input.disabled || this.input.readOnly || this.input.value === '') return
+    if (this.input.matches(':disabled') || this.input.readOnly || this.input.value === '') return
     setValue(this.input, '')
     this.input.dispatchEvent(new Event('input', { bubbles: true }))
     this.input.focus()
@@ -136,16 +136,18 @@ class InputView implements GlassInput {
     else delete this.#element.dataset['filled']
     const clear = this.#clear
     if (clear === null) return
-    const out = filled && !input.disabled && !input.readOnly
+    const out = filled && !input.matches(':disabled') && !input.readOnly
     clear.toggleAttribute('aria-hidden', !out)
     if (out) clear.removeAttribute('tabindex')
     else clear.tabIndex = -1
   }
 
-  /** The field's own state: disabled and read-only change the clear button too. */
+  /** The field's own state: disabled (its own, or a fieldset's around it) and read-only change the clear button too. */
   #watchState(): () => void {
     const watch = new MutationObserver(this.#sync)
     watch.observe(this.input, { attributes: true, attributeFilter: ['disabled', 'readonly'] })
+    for (let set = this.input.closest('fieldset'); set !== null; set = set.parentElement?.closest('fieldset') ?? null)
+      watch.observe(set, { attributes: true, attributeFilter: ['disabled'] })
     const clear = this.#clear
     const press = (): void => {
       this.clear()
@@ -161,7 +163,7 @@ class InputView implements GlassInput {
   #watchPress(): () => void {
     const press = (event: MouseEvent): void => {
       const { target } = event
-      if (event.button !== 0 || !(target instanceof Element) || this.input.disabled) return
+      if (event.button !== 0 || !(target instanceof Element) || this.input.matches(':disabled')) return
       if (target === this.input || target.closest('button, a, input, select, textarea') !== null) return
       event.preventDefault()
       this.input.focus()
@@ -193,9 +195,10 @@ class InputView implements GlassInput {
         SHAKE.x.map((x) => ({ transform: `translateX(${x}px)`, easing: SHAKE.ease })),
         { duration: SHAKE.ms },
       )
-      // On the frame it was asked for, as motion's does, not the next one.
+      // On the frame it was asked for, as motion's does, not the next one. (A page with nothing
+      // moving has a timeline that has stood still since its last frame: no more than one frame back.)
       const time = target.ownerDocument.timeline.currentTime
-      if (time !== null) running.startTime = time
+      if (time !== null) running.startTime = Math.max(Number(time), win.performance.now() - 16)
     }
     let was = input.getAttribute('aria-invalid') === 'true'
     const watch = new MutationObserver(() => {
