@@ -125,6 +125,13 @@ export async function mount(
   await page.route(`${ORIGIN}/core.mjs`, (route) =>
     route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
   )
+  // (The painter a slide to confirm loads, a chunk beside the core.)
+  await page.route(`${ORIGIN}/dom-snapshot-*.mjs`, (route) =>
+    route.fulfill({
+      path: `packages/core/dist/${new URL(route.request().url()).pathname.slice(1)}`,
+      contentType: 'text/javascript',
+    }),
+  )
   await page.route(`${ORIGIN}/`, (route) =>
     route.fulfill({
       contentType: 'text/html',

@@ -98,6 +98,14 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   behaviour library that is not included.
   packages/core/src/toast-gather.ts takes the page lean for an arriving toast from the same file: the
   48 ms lead before the page leans, the toast waiting half of the lean's time, and the 40 px ring of haze.
+- packages/core/src/slide.ts, slide-motion.ts, slide-shape.ts, slide-options.ts, slide-input.ts, slide-write.ts, slide-shimmer.ts, slide-mark.ts, slide-glass.ts, slide-look.ts, slide-lookof.ts, slide-flash.ts, slide-picture.ts, slide-run.ts, the slide to confirm section of
+  packages/core/glass.css and packages/react/src/slide-to-confirm.tsx: its GlassSlideToConfirm
+  (src/components/liquid-glass/glass-slide-to-confirm.tsx): its thumb's springs, drag, flick,
+  held-key glide and squash, the track's bell and the fill's bridge, the marks that turn the
+  chevron into a spinner and a check, the label's shimmer (motion-primitives' Text Shimmer at its
+  defaults), its sizes, and the thumb's lens: the uniforms their component gives the engine's shader
+  while the thumb rests, is held, is dragged and confirms, the room its canvas has, the light of a
+  success and the picture of the track it refracts.
 - packages/core/src/action-button.ts, action-markup.ts and pulse.ts, the action button section of
   packages/core/glass.css and packages/react/src/action-button.tsx: its GlassActionButton
   (src/components/liquid-glass/glass-action-button.tsx, without its droplet and its page sweep) and

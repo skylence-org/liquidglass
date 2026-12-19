@@ -108,6 +108,13 @@ async function load(browser, who) {
       ['/page-effects/index.mjs', 'packages/core/dist/page-effects/index.mjs'],
     ])
       await page.route(ORIGIN + path, (r) => r.fulfill({ path: ROOT + '/' + file, contentType: 'text/javascript' }))
+    // (The page picture's painter is a chunk of its own: dom-snapshot-<hash>.mjs.)
+    await page.route(ORIGIN + '/dom-snapshot-*.mjs', (r) =>
+      r.fulfill({
+        path: ROOT + '/packages/core/dist/' + new URL(r.request().url()).pathname.slice(1),
+        contentType: 'text/javascript',
+      }),
+    )
     await page.route(ORIGIN + '/', (r) =>
       r.fulfill({
         contentType: 'text/html',
