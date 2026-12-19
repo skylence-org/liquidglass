@@ -19,6 +19,7 @@ export {
 } from './checkbox.ts'
 export { createSwitch, type GlassSwitch, type GlassSwitchOptions, type SwitchSize } from './switch.ts'
 export {
+  badgeAttributes,
   badgeHidden,
   badgeText,
   countText,

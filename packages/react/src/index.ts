@@ -17,6 +17,7 @@ export {
   type GlassAccordionListProps,
   type GlassAccordionTriggerProps,
 } from './accordion-items.tsx'
+export { GlassBadge, type GlassBadgeProps } from './badge.tsx'
 export { GlassButton, type GlassButtonProps, type GlassButtonSize } from './button.tsx'
 export { GlassCard, type GlassCardProps } from './card.tsx'
 export { GlassCheckbox, type GlassCheckboxProps } from './checkbox.tsx'

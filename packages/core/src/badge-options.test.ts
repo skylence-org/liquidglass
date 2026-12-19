@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { badgeHidden, badgeText, countText, variantOf } from './badge-options.ts'
+import { badgeAttributes, badgeHidden, badgeText, countText, variantOf } from './badge-options.ts'
+
+const of = (options: Parameters<typeof badgeAttributes>[0]): Record<string, string | null> =>
+  Object.fromEntries(badgeAttributes(options))
 
 describe('badge options', () => {
   it('reads the variant from what it is given', () => {
@@ -26,6 +29,24 @@ describe('badge options', () => {
     expect(badgeText({ label: 'New' })).toBe('New')
     expect(badgeText({ count: 120, max: 99 })).toBe('99+')
     expect(badgeText({ variant: 'dot', label: 'New' })).toBe('')
+  })
+
+  it('has the role, the name and the visibility of its options as attributes', () => {
+    expect(of({ count: 3, announce: true })).toEqual({
+      role: 'status',
+      'aria-label': null,
+      'aria-hidden': null,
+      hidden: null,
+    })
+    expect(of({ count: 3, ariaLabel: '3 unread' })).toEqual({
+      role: 'img',
+      'aria-label': '3 unread',
+      'aria-hidden': null,
+      hidden: null,
+    })
+    expect(of({})).toEqual({ role: null, 'aria-label': null, 'aria-hidden': 'true', hidden: null })
+    expect(of({ ariaLabel: '' })).toEqual({ role: null, 'aria-label': null, 'aria-hidden': 'true', hidden: null })
+    expect(of({ count: 0, hideZero: true })).toMatchObject({ hidden: '' })
   })
 
   it('is hidden by a count of nothing, only where that was asked', () => {

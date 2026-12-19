@@ -56,6 +56,22 @@ export function badgeText(options: GlassBadgeOptions): string {
   return ''
 }
 
+/**
+ * The attributes a badge has on its element, for these options (a null is none): its role, its name and
+ * whether it is hidden. A live region where it announces, an image where it is named, hidden from
+ * assistive technology where it is a dot alone. A framework that renders the element writes the same.
+ */
+export function badgeAttributes(options: GlassBadgeOptions): [string, string | null][] {
+  const named = options.ariaLabel !== undefined && options.ariaLabel !== ''
+  const role = options.announce === true ? 'status' : named ? 'img' : null
+  return [
+    ['role', role],
+    ['aria-label', named ? (options.ariaLabel ?? null) : null],
+    ['aria-hidden', variantOf(options) === 'dot' && role === null ? 'true' : null],
+    ['hidden', badgeHidden(options) ? '' : null],
+  ]
+}
+
 /** Whether a badge with these options is hidden: a count of nothing, where that was asked. */
 export function badgeHidden(options: GlassBadgeOptions): boolean {
   return variantOf(options) === 'count' && options.hideZero === true && Math.trunc(options.count ?? 0) <= 0

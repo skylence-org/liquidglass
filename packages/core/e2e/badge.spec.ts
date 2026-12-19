@@ -319,6 +319,26 @@ test.describe('a badge as an element', () => {
     expect(look).toEqual(['none', 'block'])
   })
 
+  test('leaves a role a framework took off to the framework, and does not put back what it had rendered', async ({
+    page: p,
+  }) => {
+    await serve(
+      p,
+      `<span id="badge" role="status"></span>
+<script type="module">
+  import { createBadge } from '/core.mjs'
+  window.badge = createBadge(document.getElementById('badge'), { count: 3, announce: true })
+</script>`,
+    )
+    expect(await p.locator('#badge').getAttribute('role')).toBe('status')
+    // A framework's re-render takes the attribute off, and the badge is told of the change.
+    await p.evaluate(() => {
+      document.querySelector('#badge')?.removeAttribute('role')
+    })
+    await update(p, { announce: false })
+    expect(await p.locator('#badge').getAttribute('role')).toBeNull()
+  })
+
   test('is taken off as it was found: its glass, its parts and its attributes', async ({ page: p }) => {
     await serve(p, page({ count: 3, announce: true, ariaLabel: 'three' }, '', ''))
     await p.waitForFunction(() => document.querySelector<HTMLElement>('#badge')?.dataset['glassTier'] === 'webgl2')

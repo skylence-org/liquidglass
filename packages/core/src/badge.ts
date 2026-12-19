@@ -32,7 +32,7 @@ import { watchTheme } from './styles.ts'
 import type { GlassTier } from './tier.ts'
 
 export type { BadgeVariant, GlassBadgeOptions } from './badge-options.ts'
-export { badgeHidden, badgeText, countText, variantOf } from './badge-options.ts'
+export { badgeAttributes, badgeHidden, badgeText, countText, variantOf } from './badge-options.ts'
 
 export type GlassBadge = {
   /** The tier drawing this badge right now: webgl2 once the glass has drawn, else css. */

@@ -6,7 +6,7 @@
 
 /** The parts of a badge that are not its glass (badge.ts): what it puts in the element, and the attributes it writes there. */
 
-import { badgeHidden, badgeText, variantOf, type GlassBadgeOptions } from './badge-options.ts'
+import { badgeAttributes, badgeText, variantOf, type GlassBadgeOptions } from './badge-options.ts'
 
 /**
  * The text for assistive technology (the element's own, if it has one already: a framework's), the
@@ -79,21 +79,14 @@ export function renderParts(element: HTMLElement, parts: Parts, options: GlassBa
     parts.flow.replaceChildren(marquee(element.ownerDocument, shown, options.dotColor))
   } else parts.flow.replaceChildren()
   parts.still.textContent = shown
-  // Its name and its role: a live region where it announces, an image where it is named, hidden where it is a dot alone.
-  const named = options.ariaLabel !== undefined && options.ariaLabel !== ''
-  const role = options.announce === true ? 'status' : named ? 'img' : null
-  return [
-    ['role', role],
-    ['aria-label', named ? (options.ariaLabel ?? null) : null],
-    ['aria-hidden', variant === 'dot' && role === null ? 'true' : null],
-    ['hidden', badgeHidden(options) ? '' : null],
-  ]
+  return badgeAttributes(options)
 }
 
 /** The attributes a badge writes on its element, and what puts each back as it was. */
 export class Written {
   readonly #element: HTMLElement
   readonly #had = new Map<string, string | null>()
+  readonly #wrote = new Map<string, string | null>()
 
   constructor(element: HTMLElement) {
     this.#element = element
@@ -103,12 +96,18 @@ export class Written {
   set(attributes: [string, string | null][]): void {
     const element = this.#element
     for (const [name, value] of attributes) {
+      const now = element.getAttribute(name)
       if (!this.#had.has(name)) {
         if (value === null) continue
-        this.#had.set(name, element.getAttribute(name))
+        this.#had.set(name, now)
+        // (What the element is given to begin with is what a framework renders: the same.)
+      } else if (now !== this.#wrote.get(name)) {
+        // Changed by someone else since the badge wrote it (a framework's render): that is what is there now.
+        this.#had.set(name, now)
       }
       if (value === null) this.#put(name, this.#had.get(name) ?? null)
-      else if (element.getAttribute(name) !== value) element.setAttribute(name, value)
+      else if (now !== value) element.setAttribute(name, value)
+      this.#wrote.set(name, element.getAttribute(name))
     }
   }
 
@@ -116,6 +115,7 @@ export class Written {
   restore(): void {
     for (const [name, had] of this.#had) this.#put(name, had)
     this.#had.clear()
+    this.#wrote.clear()
   }
 
   #put(name: string, value: string | null): void {

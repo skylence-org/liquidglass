@@ -1,0 +1,167 @@
+import { type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { createRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+
+import { GlassBadge } from './badge.tsx'
+import { frames } from './test-helpers.ts'
+
+const STYLES = new URL('../../core/glass.css', import.meta.url).href
+
+/** Loads glass.css into a document. */
+async function styled(doc: Document): Promise<void> {
+  const link = doc.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = STYLES
+  const loaded = new Promise((resolve, reject) => {
+    link.addEventListener('load', resolve)
+    link.addEventListener('error', reject)
+  })
+  doc.head.append(link)
+  await loaded
+}
+
+beforeAll(async () => {
+  await styled(document)
+})
+
+let root: Root | null = null
+let host: HTMLElement | null = null
+
+/** Renders into a host; again into the same one (an update) when there is one. */
+async function render(node: ReactNode): Promise<HTMLElement> {
+  if (host === null || root === null) {
+    host = document.createElement('div')
+    host.style.cssText = 'position:absolute;left:100px;top:100px'
+    document.body.append(host)
+    root = createRoot(host)
+  }
+  const mounted = root
+  flushSync(() => {
+    mounted.render(node)
+  })
+  await frames()
+  return host
+}
+
+afterEach(() => {
+  root?.unmount()
+  root = null
+  host?.remove()
+  host = null
+})
+
+const badge = (): HTMLElement => {
+  const found = host?.querySelector<HTMLElement>('[data-glass-badge]')
+  if (found === null || found === undefined) throw new Error('no badge')
+  return found
+}
+const text = (): string | null => badge().querySelector('[data-glass-badge-text]')?.textContent ?? null
+
+// The tests that do not look at the glass draw none (tier="css"), so the WebGL of the browser
+// project's other files is not slowed by them.
+describe('GlassBadge', () => {
+  it('renders its text and its attributes on the server, and never a tier', () => {
+    const html = renderToString(<GlassBadge count={120} announce aria-label="120 unread" />)
+    expect(html).toContain('data-glass-badge=""')
+    expect(html).toContain('data-glass-badge-variant="count"')
+    expect(html).toContain('<span data-glass-badge-text="">99+</span>')
+    expect(html).toContain('role="status"')
+    expect(html).toContain('aria-label="120 unread"')
+    expect(html).not.toContain('data-glass-tier')
+  })
+
+  it('renders a hidden count at zero where asked, a dot as hidden from assistive technology, a child as the label', () => {
+    expect(renderToString(<GlassBadge count={0} hideZero />)).toContain(' hidden=""')
+    expect(renderToString(<GlassBadge count={0} />)).not.toContain(' hidden')
+    expect(renderToString(<GlassBadge />)).toContain('aria-hidden="true"')
+    const label = renderToString(<GlassBadge>New</GlassBadge>)
+    expect(label).toContain('data-glass-badge-variant="label"')
+    expect(label).toContain('>New</span>')
+    expect(label).not.toContain('aria-hidden')
+  })
+
+  it('draws its glass on the webgl2 tier once it can, in a canvas over the badge', async () => {
+    await render(<GlassBadge>New</GlassBadge>)
+    await expect.poll(() => badge().dataset['glassTier']).toBe('webgl2')
+    expect(badge().querySelector('canvas[data-glass-canvas]')).not.toBeNull()
+    const b = badge().getBoundingClientRect()
+    expect([b.width, b.height]).toEqual([64, 22])
+  })
+
+  it('shows a count whole and "99+" over the most, and follows it as it changes, in the same glass', async () => {
+    await render(<GlassBadge count={120} tier="css" />)
+    expect(text()).toBe('99+')
+    const before = badge()
+    await render(<GlassBadge count={7} tier="css" />)
+    expect(badge()).toBe(before)
+    expect(text()).toBe('7')
+    await render(<GlassBadge count={12} max={9} tier="css" />)
+    expect(text()).toBe('9+')
+  })
+
+  it('keeps the same glass through a change of count, and makes another for another tier', async () => {
+    await render(<GlassBadge count={1} />)
+    await expect.poll(() => badge().dataset['glassTier']).toBe('webgl2')
+    const canvas = badge().querySelector('canvas[data-glass-canvas]')
+    await render(<GlassBadge count={2} />)
+    expect(badge().querySelector('canvas[data-glass-canvas]')).toBe(canvas)
+    await render(<GlassBadge count={2} tier="css" />)
+    await expect.poll(() => badge().dataset['glassTier']).toBe('css')
+    expect(badge().querySelector('canvas[data-glass-canvas]')).toBeNull()
+  })
+
+  it('is hidden at zero and back with a count, role and name following the props', async () => {
+    await render(<GlassBadge count={0} hideZero tier="css" />)
+    expect(badge().hidden).toBe(true)
+    await render(<GlassBadge count={3} hideZero announce aria-label="3 unread" tier="css" />)
+    expect(badge().hidden).toBe(false)
+    expect(badge().getAttribute('role')).toBe('status')
+    expect(badge().getAttribute('aria-label')).toBe('3 unread')
+    await render(<GlassBadge count={3} hideZero tier="css" />)
+    expect(badge().getAttribute('role')).toBeNull()
+    expect(badge().getAttribute('aria-label')).toBeNull()
+  })
+
+  it('shows the label as a CSS marquee on the css tier, in its colour', async () => {
+    await render(
+      <GlassBadge tier="css" color="#ff0000">
+        New
+      </GlassBadge>,
+    )
+    expect(badge().querySelectorAll('[data-glass-badge-unit]')).toHaveLength(4)
+    expect(getComputedStyle(badge()).backgroundColor).toBe('rgb(255, 0, 0)')
+  })
+
+  it('passes the rest to the span, and its ref, class and style', async () => {
+    let held: HTMLSpanElement | null = null
+    await render(
+      <GlassBadge
+        tier="css"
+        count={1}
+        id="unread"
+        data-extra="yes"
+        className="mine"
+        style={{ marginLeft: 4 }}
+        ref={(node) => {
+          held = node
+        }}
+      />,
+    )
+    expect(held).toBe(badge())
+    expect(badge().id).toBe('unread')
+    expect(badge().dataset['extra']).toBe('yes')
+    expect(badge().classList.contains('mine')).toBe(true)
+    expect(badge().style.marginLeft).toBe('4px')
+  })
+
+  it('takes its glass and parts off when it unmounts', async () => {
+    await render(<GlassBadge>New</GlassBadge>)
+    await expect.poll(() => badge().dataset['glassTier']).toBe('webgl2')
+    root?.unmount()
+    root = null
+    expect(host?.innerHTML).toBe('')
+    expect(document.querySelectorAll('[data-glass-badge-picture]')).toHaveLength(0)
+  })
+})
