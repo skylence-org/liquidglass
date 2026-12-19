@@ -65,6 +65,12 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   the pills' tween and the tiles' spring and their numbers, the glass values, the sizes, the label and
   content timings, and the focus rules. It credits Chánh Đại's Apple Accordion (chanhdai.com/components/apple-accordion,
   MIT) for the pills' motion and Skiper UI's Bouncy accordion (skiper-ui.com/v1/skiper103) for the tiles'.
+- packages/core/src/toast-look.ts, the toast section of packages/core/glass.css and the stack's
+  numbers in packages/core/src/toast-model.ts: the look of its GlassToast
+  (src/components/liquid-glass/glass-toast.tsx): the glass's tint, frost, line and bend, the
+  10 px peek and 5% shrink of the pile, the 10 px gap of the list, the corner radius, the icons and the
+  leave transition. The queue, timers, swipe and live regions are written here; theirs come from a
+  behaviour library that is not included.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

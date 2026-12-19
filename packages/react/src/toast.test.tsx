@@ -77,6 +77,21 @@ const shiftOf = (el: HTMLElement | undefined, name = 'shift'): number =>
 const heightOf = (el: HTMLElement | undefined): number => el?.offsetHeight ?? 0
 const backdropOf = (el: HTMLElement | undefined): string => getComputedStyle(el ?? document.body).backdropFilter
 const stackHeight = (): number => Number(region().style.getPropertyValue('--glass-toaster-height').replace('px', ''))
+/** A picture of the viewport, in the page behind the toasts, as the glass reads it. */
+function viewportPicture(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = window.innerWidth
+  canvas.height = window.innerHeight
+  canvas.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none'
+  const context = canvas.getContext('2d')
+  if (context !== null) {
+    context.fillStyle = '#3b82f6'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  document.body.append(canvas)
+  return canvas
+}
+
 /** Waits for every transition and animation of the page to end. */
 const settled = async (): Promise<void> => {
   await Promise.all(document.getAnimations().map((a) => a.finished.catch(noop)))
@@ -299,6 +314,27 @@ describe('GlassToaster', () => {
       expect(standing()).toHaveLength(2)
     })
     expect(standing().map((t) => text(t, 'title'))).toEqual(['Two', 'Three'])
+  })
+})
+
+describe('glass', () => {
+  it('is the css tier over the page, and webgl2 only where a backdrop is passed', async () => {
+    const canvas = viewportPicture()
+    await mount(<Toaster backdrop={canvas} />)
+    toast('Over a picture')
+    await vi.waitFor(() => {
+      expect(front().dataset['glassTier']).toBe('webgl2')
+    })
+    expect(front().querySelector('canvas')).not.toBeNull()
+    canvas.remove()
+  })
+
+  it('has no canvas and no GPU memory without a backdrop', async () => {
+    await mount(<Toaster />)
+    toast('Over the page')
+    await frames(2)
+    expect(front().querySelector('canvas')).toBeNull()
+    expect(front().dataset['glassTier']).toBe('css')
   })
 })
 

@@ -30,7 +30,7 @@ const TOAST = {
 const DARK = { tintColor: '#000000', borderColor: '#ffffff', borderAlpha: 0.79 }
 
 /** A toast's optics: its own, yours over them, and the dark glass's (a line colour or opacity of yours applies to dark glass too). */
-export function toastOptics(optics: GlassOptics | undefined, tint: number | undefined): GlassOptics {
+export function toastOptics(optics?: GlassOptics, tint?: number): GlassOptics {
   const own = { ...TOAST, ...optics }
   return {
     ...own,
