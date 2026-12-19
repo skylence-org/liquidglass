@@ -172,7 +172,7 @@ const faq = createAccordion(document.getElementById('faq'), {
   multiple: true,
   onValueChange: (open) => {},
 })
-faq.value // ['hours']
+faq.value // the open items: [] here, ['hours'] once it is opened
 faq.setValue([]) // as a controlled accordion is answered
 faq.step(1) // the item below the open one, without closing the card
 ```
