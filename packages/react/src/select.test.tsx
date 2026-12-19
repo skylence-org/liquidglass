@@ -1,0 +1,170 @@
+import { useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { createRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+
+import { GlassSelect, type GlassSelectProps } from './select.tsx'
+import { frames } from './test-helpers.ts'
+
+// The material and the select's look, as a page that imports glass.css has them.
+beforeAll(async () => {
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = new URL('../../core/glass.css', import.meta.url).href
+  const loaded = new Promise((resolve, reject) => {
+    link.addEventListener('load', resolve)
+    link.addEventListener('error', reject)
+  })
+  document.head.append(link)
+  await loaded
+})
+
+let root: Root | null = null
+let host: HTMLElement | null = null
+
+async function render(node: ReactNode): Promise<void> {
+  host = document.createElement('div')
+  host.style.cssText = 'position:absolute;left:20px;top:60px'
+  document.body.append(host)
+  root = createRoot(host)
+  flushSync(() => {
+    root?.render(node)
+  })
+  await frames(2)
+}
+
+afterEach(() => {
+  root?.unmount()
+  host?.remove()
+  root = null
+  host = null
+})
+
+const get = (selector: string): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(selector)
+  if (found === null) throw new Error(`nothing matches ${selector}`)
+  return found
+}
+const trigger = (): HTMLElement => get('[data-glass-select-trigger]')
+const native = (): HTMLSelectElement => {
+  const found = document.querySelector('select')
+  if (found === null) throw new Error('no select')
+  return found
+}
+const option = (text: string): HTMLElement => {
+  const found = [...document.querySelectorAll<HTMLElement>('[data-glass-select-option]')].find(
+    (row) => row.textContent === text,
+  )
+  if (found === undefined) throw new Error(`no option ${text}`)
+  return found
+}
+
+const OPTIONS: GlassSelectProps['options'] = [
+  { value: 'admin', label: 'Admin' },
+  { value: 'editor', label: 'Editor' },
+  { value: 'viewer', label: 'Viewer', disabled: true },
+  { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
+]
+
+describe('GlassSelect', () => {
+  it('shows the placeholder, then the value chosen from the list (uncontrolled)', async () => {
+    const seen: string[] = []
+    await render(
+      <GlassSelect
+        label="Role"
+        placeholder="Pick a role"
+        name="role"
+        options={OPTIONS}
+        onValueChange={(next) => {
+          seen.push(next)
+        }}
+      />,
+    )
+    expect(trigger().textContent).toBe('Pick a role')
+    expect(trigger().getAttribute('aria-labelledby')).not.toBeNull()
+    trigger().click()
+    await frames(2)
+    expect(option('Admin').getAttribute('aria-selected')).toBe('false')
+    option('Editor').click()
+    await frames(2)
+    expect(trigger().textContent).toBe('Editor')
+    expect(native().value).toBe('editor')
+    expect(seen).toEqual(['editor'])
+    expect(get('[data-glass-popup]').matches(':popover-open')).toBe(false)
+  })
+
+  it('starts on defaultValue, and a group is a group in the list', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} defaultValue="guest" />)
+    expect(trigger().textContent).toBe('Guest')
+    trigger().click()
+    await frames(2)
+    expect(option('Guest').getAttribute('aria-selected')).toBe('true')
+    expect(get('[role="group"]').textContent).toContain('Guests')
+    expect(document.activeElement).toBe(option('Guest'))
+  })
+
+  it('is controlled by value: a choice only asks, and the owner sets the value', async () => {
+    const asked: string[] = []
+    function Owner(): ReactNode {
+      const [value, setValue] = useState('admin')
+      return (
+        <>
+          <button
+            id="owner"
+            type="button"
+            onClick={() => {
+              setValue('guest')
+            }}
+          >
+            owner
+          </button>
+          <GlassSelect
+            label="Role"
+            options={OPTIONS}
+            value={value}
+            onValueChange={(next) => {
+              asked.push(next)
+            }}
+          />
+        </>
+      )
+    }
+    await render(<Owner />)
+    expect(trigger().textContent).toBe('Admin')
+    trigger().click()
+    await frames(2)
+    option('Editor').click()
+    await frames(2)
+    expect(asked).toEqual(['editor'])
+    expect(trigger().textContent).toBe('Admin')
+    expect(native().value).toBe('admin')
+    get('#owner').click()
+    await frames(2)
+    expect(trigger().textContent).toBe('Guest')
+    expect(native().value).toBe('guest')
+  })
+
+  it('disabled turns the button off and keeps the list shut', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} disabled />)
+    expect((trigger() as HTMLButtonElement).disabled).toBe(true)
+    trigger().click()
+    await frames(2)
+    expect(get('[data-glass-popup]').matches(':popover-open')).toBe(false)
+  })
+
+  it('takes its button and list away when unmounted', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    root?.unmount()
+    root = null
+    expect(document.querySelector('[data-glass-select-trigger]')).toBeNull()
+    expect(document.querySelector('[data-glass-popup]')).toBeNull()
+  })
+
+  it('renders on the server as a plain select', () => {
+    const html = renderToString(<GlassSelect label="Role" options={OPTIONS} name="role" />)
+    expect(html).toContain('<select')
+    expect(html).toContain('name="role"')
+    expect(html).toContain('Admin')
+  })
+})
