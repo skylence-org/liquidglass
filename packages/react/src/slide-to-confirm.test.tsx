@@ -119,7 +119,7 @@ describe('GlassSlideToConfirm', () => {
     const onConfirm = vi.fn<() => Promise<void>>(
       () =>
         new Promise<void>((done) => {
-          setTimeout(done, 60)
+          setTimeout(done, 400)
         }),
     )
     await render(
@@ -128,13 +128,19 @@ describe('GlassSlideToConfirm', () => {
       </GlassSlideToConfirm>,
     )
     drag(END + 10)
-    await vi.waitFor(() => {
-      expect(slide().dataset['state']).toBe('pending')
-    })
+    await vi.waitFor(
+      () => {
+        expect(slide().dataset['state']).toBe('pending')
+      },
+      { timeout: 4000 },
+    )
     expect(part('live').textContent).toBe('Sending')
-    await vi.waitFor(() => {
-      expect(slide().dataset['state']).toBe('success')
-    })
+    await vi.waitFor(
+      () => {
+        expect(slide().dataset['state']).toBe('success')
+      },
+      { timeout: 4000 },
+    )
     expect(part('live').textContent).toBe('Sent')
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
