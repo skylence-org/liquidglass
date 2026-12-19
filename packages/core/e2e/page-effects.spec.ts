@@ -318,6 +318,8 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'createCounter',
     'createDialog',
     'createGlass',
+    'createInput',
+    'createInputError',
     'createOverlay',
     'createSlider',
     'createSwitch',
