@@ -1915,6 +1915,164 @@
     }
   }
 
+  /*
+   * A badge (createBadge): Liquid Glass UI's GlassBadge, a small pill of glass with its text flowing
+   * through it. `<span data-glass-badge>`; createBadge adds the rest. Its colour is
+   * --glass-badge-color (the glass paints it, so a background of yours is not read), its text's the
+   * `color`. Until the glass draws, and where it cannot, this is the badge: a plain pill with the
+   * text flowing as a CSS marquee (still and centred under reduced motion). A label is 4rem wide, a
+   * count as wide as its number, a dot 10 px.
+   */
+  :where([data-glass-badge]) {
+    --glass-badge-color: #3291ff;
+    --glass-badge-duration: 5s;
+    --glass-radius: 9999px;
+    --glass-rim: transparent;
+    --glass-edge: transparent;
+    --glass-shadow: none;
+
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 22px;
+    min-width: 22px;
+    overflow: visible;
+    border-radius: 9999px;
+    background-color: var(--glass-badge-color);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  :where([data-glass-badge][hidden]) {
+    display: none;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='label']) {
+    width: 4rem;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='count']) {
+    padding-inline: 7px;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='dot']) {
+    width: 10px;
+    min-width: 0;
+    height: 10px;
+  }
+
+  /* The text for assistive technology: in the element, never seen. */
+  :where([data-glass-badge]) > :where([data-glass-badge-text]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The picture the glass draws from: laid out where the glass's canvas is, never seen. */
+  :where([data-glass-badge]) > :where([data-glass-badge-picture]) {
+    position: absolute;
+    display: block;
+    max-width: none;
+    visibility: hidden;
+    pointer-events: none;
+    letter-spacing: normal;
+  }
+
+  :where([data-glass-badge]) > :where([data-glass-fallback]) {
+    display: none;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-flow]) {
+    display: flex;
+    width: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-still]),
+  :where([data-glass-badge][data-glass-badge-variant='count']) > :where([data-glass-badge-still]) {
+    display: block;
+    text-align: center;
+  }
+
+  :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-still]) {
+    display: none;
+  }
+
+  :where([data-glass-badge-marquee]) {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    width: max-content;
+    animation: glass-badge-marquee var(--glass-badge-duration) linear infinite;
+  }
+
+  :where([data-glass-badge-unit]) {
+    display: flex;
+    align-items: center;
+  }
+
+  :where([data-glass-badge-unit]) > :where(:first-child) {
+    padding-inline: 4px;
+  }
+
+  :where([data-glass-badge-dot]) {
+    width: 4px;
+    height: 4px;
+    background: currentColor;
+  }
+
+  @keyframes glass-badge-marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-flow]) {
+      display: none;
+    }
+
+    :where([data-glass-badge][data-glass-badge-variant='label']) > :where([data-glass-badge-still]) {
+      display: block;
+      width: 100%;
+      text-align: center;
+    }
+  }
+
+  /* Drawn, the glass is the badge's whole look: its CSS badge stays for the layout, unseen and still. */
+  :where([data-glass-badge][data-glass-tier='webgl2']) {
+    background-color: transparent;
+  }
+
+  :where([data-glass-badge][data-glass-tier='webgl2']) > :where([data-glass-fallback]) {
+    visibility: hidden;
+  }
+
+  :where([data-glass-badge][data-glass-tier='webgl2']) :where([data-glass-badge-marquee]) {
+    animation: none;
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {

@@ -31,6 +31,8 @@ export type BackdropOptions = {
   card: CardGlass | null
   /** Field glass (field-look.ts), with the height it is shaded for; null: not. */
   field: FieldGlass | null
+  /** Badge glass (badge-look.ts): a surface that leans to the mouse, with a lens of its own. */
+  badge: boolean
   /** Told whether the glass shows the backdrop, whenever that changes. */
   onDrawn(drawn: boolean): void
   /** Given the glass that answers the pointer, or null where it does not (interactive glass only). */

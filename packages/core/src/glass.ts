@@ -39,7 +39,9 @@ export type GlassOptions = {
    * a white line just inside its rim), and no rim light or drop shadow of its own: give the element
    * `data-glass-card` for the card's CSS look and shadow. A card is a surface: it takes the light
    * under a press, as theirs does, and nothing else (`interactive`, `pull`, `refraction` and
-   * `bevel` do not apply to it).
+   * `bevel` do not apply to it). `badge` is the glass of their GlassBadge (createBadge draws it
+   * from a picture of its own): a pill that bends the picture the element paints under it, with a
+   * lens of its own; it takes no tint or frost of yours, and leans its rim towards the mouse.
    */
   kind?: GlassKind
   /** Card and field glass: its frost in CSS px, as CSS `blur()`. Default 3; 0 shows the backdrop sharp. */
@@ -93,7 +95,7 @@ export type GlassOptions = {
 }
 
 /** What the glass is: see `GlassOptions.kind`. */
-export type GlassKind = 'button' | 'card' | 'field'
+export type GlassKind = 'button' | 'card' | 'field' | 'badge'
 
 /** What the glass is made of: see `GlassOptions.material`. */
 export type GlassMaterial = 'clear' | 'tinted'
@@ -203,24 +205,24 @@ class GlassView implements Glass {
   /** Starts or stops the backdrop canvas, then picks the tier. */
   readonly #update = (): void => {
     if (this.#destroyed) return
-    const { backdrop } = this.#settings
+    const { backdrop, optics, tint, blur } = this.#settings
     const tinted = this.#settings.material === 'tinted'
     const wanted = (tinted || backdrop !== undefined) && this.#plain?.matches !== true && this.#allows('webgl2')
     if (wanted && this.#backdrop === null) {
       const card = this.#settings.kind === 'card'
       const field = this.#settings.kind === 'field'
+      const badge = this.#settings.kind === 'badge'
       this.#backdrop = attachBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
         refraction: this.#settings.ownRefraction,
-        tint: this.#settings.tint,
+        tint,
         shadow: shadowOf(this.#settings.shadow),
         live: this.#settings.live === true,
-        // (A card or a field is a surface: it takes the light under a press, and nothing else.)
-        interactive: card || field || this.#settings.interactive === true,
-        pull: !card && !field && this.#settings.pull === true,
-        card: card ? new CardGlass(this.#settings.optics, this.#settings.tint, this.#settings.blur) : null,
-        field: field
-          ? new FieldGlass(this.#settings.optics, this.#settings.tint, this.#settings.blur, this.#settings.restHeight)
-          : null,
+        // (A card or a field is a surface: it takes the light under a press, and nothing else. A badge is one too, and leans to the mouse.)
+        interactive: card || field || badge || this.#settings.interactive === true,
+        pull: !card && !field && !badge && this.#settings.pull === true,
+        card: card ? new CardGlass(optics, tint, blur) : null,
+        field: field ? new FieldGlass(optics, tint, blur, this.#settings.restHeight) : null,
+        badge,
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()
@@ -241,9 +243,9 @@ class GlassView implements Glass {
   /** The tier is webgl2 once the backdrop has drawn, else svg where it can draw, else css. */
   #apply(): void {
     if (this.#destroyed) return
-    // (A card has no bevel bend: until webgl2 draws it, it is tint, blur and saturate only, as theirs.)
-    const svg =
-      this.#svgCapable && this.#settings.kind !== 'card' && this.#plain?.matches !== true && this.#allows('svg')
+    // (A card has no bevel bend: until webgl2 draws it, it is tint, blur and saturate only, as theirs. A badge has no svg tier.)
+    const bent = this.#settings.kind !== 'card' && this.#settings.kind !== 'badge'
+    const svg = this.#svgCapable && bent && this.#plain?.matches !== true && this.#allows('svg')
     this.#tier = this.#backdrop !== null && this.#drawn ? 'webgl2' : svg ? 'svg' : 'css'
     if (this.#tier === 'svg' && this.#rim === null) {
       this.#rim = new RimFilter(this.#element.ownerDocument, this.#settings.refraction)

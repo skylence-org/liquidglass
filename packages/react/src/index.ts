@@ -18,6 +18,7 @@ export {
   type GlassAccordionTriggerProps,
 } from './accordion-items.tsx'
 export { GlassActionButton, type GlassActionButtonProps } from './action-button.tsx'
+export { GlassBadge, type GlassBadgeProps } from './badge.tsx'
 export {
   GlassButtonGroup,
   GlassButtonGroupItem,

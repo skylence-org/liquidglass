@@ -76,3 +76,12 @@ Their Dialog, the harness's `/dialog.html`, open over four quadrants of 400 × 3
 page clipped to 100, 140, 600 × 380 once every animation has ended. `src/dialog.json` holds the uniforms their shader was given
 for the empty pane (448 × 159), light and dark, at 1 and 2. `dialog.spec.ts` compares ours with all of them: at 1 the largest
 difference is 4 of 255, on the one row where the quadrants meet and the frost is sharpest, at 2 it is 1.
+
+Their GlassBadge, the harness's `/badge.html` (a 64 × 22 px badge at 80, 160 over a plain page, the page picture left out: ours
+has no picture of the page behind it), taken with `tools/reference/badge.mjs theirs`: `badge-still-light@2x.png` (reduced
+motion, `still`), `badge-flow-light@2x.png` and `badge-flow-dark.png` (the flow where it begins, `SPEED=0`, light at dpr 2 and a
+`BG=1c1c1e` page at dpr 1) and `badge-still-narrow-light@2x.png` (`WIDTH=40 TEXT=99+`, a count in a narrow badge). Their glass
+draws these as ours does, bar the page behind it; `badge.spec.ts` holds ours to 1 of 255 against each.
+`badge-traces.json` holds where the first "New" of their flowing row is drawn on each of 150 frames of 16 ms: at rest
+(`trace`) and with the mouse moved onto the badge's parent at frame 40 (`hover`). `src/badge.json` holds the uniforms their
+engine gives the shader for four badges (light at dpr 1 and 2, dark, narrow), which `badge-look.test.ts` compares.

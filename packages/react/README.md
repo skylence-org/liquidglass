@@ -162,4 +162,14 @@ Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`non
 
 `GlassDialog` takes `alert` and `modal` (`true`, `false` or `'trap-focus'`). `GlassDialogContent` takes `dim` (a number, 0 to 1), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `inline`, `closeOnEscape`, `closeOnOutsidePress`, and your `className`, whose width wins over the default; beside the page (`modal={false}`) it is rendered in a portal on the body. `GlassDialogClose` takes `variant` (`quiet`, `solid`, `destructive`), `value` (the `returnValue`) and `action`, a function whose Promise keeps the dialog open, the button `data-pending`, until it settles.
 
+`<GlassBadge>` is Liquid Glass UI's GlassBadge: a `label` (the children, or `label`) that flows through it, a `count` (over `max` it reads "99+"; `hideZero` hides it at 0) or a `dot`. Its text is in the page as text for assistive technology; `aria-label` names it and `announce` makes it a live region.
+
+```tsx
+<GlassBadge>New</GlassBadge>
+<GlassBadge count={unread} max={99} hideZero announce aria-label={`${unread} unread messages`} color="#ef4444" />
+<GlassBadge variant="dot" aria-label="Online" />
+```
+
+Props: `variant`, `label`, `count`, `max`, `hideZero`, `speed`, `tint`, `dotColor`, `announce`, `tier`, `color` (`--glass-badge-color`); `className`, `style` and everything else go to the `<span>`, `ref` included. A change of props moves the same glass; only `tier` makes another.
+
 Every component renders the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
