@@ -191,11 +191,18 @@ export function framePose(
  * and its lights, then its pull (which reads the swell of this frame). What its element's CSS
  * `translate` and `scale` are on this frame, and whether it still moves.
  */
-export function stepGlass({ element, motion, pull }: Pressable, dt: number, still: boolean): Pulled {
+export function stepGlass({ element, motion, pull }: Pressable, dt: number, still: boolean): Pulled & { bend: string } {
   const moving = motion.step(dt, element.offsetWidth, still)
-  if (pull === null) return { translate: '', scale: scaleOf(motion), moving }
+  const bend = motion.pulse.bendOf(
+    element.offsetWidth,
+    element.offsetHeight,
+    motion.growX.x,
+    motion.growY.x,
+    HOVER_GROW,
+  )
+  if (pull === null) return { translate: '', scale: scaleOf(motion), moving, bend }
   const pulled = pull.step(element, dt, still, motion.scale.x)
-  return { ...pulled, moving: moving || pulled.moving }
+  return { ...pulled, moving: moving || pulled.moving, bend }
 }
 
 /**

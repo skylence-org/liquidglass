@@ -1,4 +1,6 @@
 import { attachBackdrop } from './backdrop.ts'
+import type { Pressable } from './interaction.ts'
+import { PULSE, pulseGlass } from './pulse.ts'
 import { CardGlass, type GlassOptics } from './card.ts'
 import { drawsSvgBackdrop, RimFilter, shapeOf } from './svg.ts'
 import { PLAIN_QUERY, type GlassTier } from './tier.ts'
@@ -91,6 +93,16 @@ export type Glass = {
   readonly tier: GlassTier
   /** Takes the glass off: listeners, observers, the filter and the canvas go, and the element is left as it was. Safe to call twice. */
   destroy(): void
+  /**
+   * The glass answers once, as if hovered and pressed for `hold` seconds (default 0.16: a nod),
+   * lit as by a press at its centre, and lets go (Liquid Glass UI's GlassLayer `pulse`; the action
+   * button does it when its action succeeds). While it lasts the element carries `--glass-bend`
+   * (two numbers): put `scale: var(--glass-bend, 1)` on the content that should stretch with the
+   * glass. True when it played, false where it cannot (the glass is not drawn on the webgl2 tier,
+   * is not `interactive`, is disabled): the caller may answer in its own way. Under reduced motion
+   * it plays nothing and says true.
+   */
+  pulse(hold?: number): boolean
 }
 
 /** The glass on each element: one per element, so two callers never take each other's filter off. */
@@ -137,8 +149,9 @@ class GlassView implements Glass {
   readonly #unwatch: () => void
   #tier: GlassTier = 'css'
   #rim: RimFilter | null = null
-  #backdrop: (() => void) | null = null
+  #backdrop: ReturnType<typeof attachBackdrop> = null
   #drawn = false
+  #glass: Pressable | null = null
   #destroyed = false
 
   constructor(element: HTMLElement, settings: Settings) {
@@ -155,6 +168,10 @@ class GlassView implements Glass {
 
   get tier(): GlassTier {
     return this.#tier
+  }
+
+  pulse(hold = PULSE.hold): boolean {
+    return this.#backdrop !== null && this.#drawn && pulseGlass(this.#glass, hold)
   }
 
   destroy(): void {
@@ -192,6 +209,9 @@ class GlassView implements Glass {
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()
+        },
+        onGlass: (glass) => {
+          this.#glass = glass
         },
       })
     }

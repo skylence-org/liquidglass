@@ -6,6 +6,7 @@
  * liquid-glass 0.0.2 (github.com/Glass-HQ/liquid-glass), MIT License.
  */
 
+import { Pulse } from './pulse.ts'
 /**
  * Interactive glass: what a hover and a press do to Liquid Glass UI's button glass, as plain state
  * and arithmetic (no DOM). The glass swells under a hover with width and height on springs that
@@ -168,6 +169,7 @@ export class Motion {
     key: false,
   }
   readonly light: Light = { glow: { x: 0, v: 0 }, x: 0, y: 0, press: false, key: false }
+  readonly pulse: Pulse = new Pulse()
 
   /**
    * Advances the swell and both lights by `dt` seconds, for glass `width` px wide. Under reduced
@@ -185,7 +187,7 @@ export class Motion {
    * A press lands on the glass, `x` and `y` px from its centre on screen, within `halfWidth` and
    * `halfHeight` (the glass on screen): its flash starts there. `width` and `height` are the
    * glass's own (its layout size). `pointer` holds it until `release`; -1 is a key, held until
-   * `releaseKeys`. Presses that land before the last has faded add up.
+   * `releaseKeys`; less (pulse.ts's NOBODY): nobody holds it. Presses that land before the last has faded add up.
    */
   flashAt(
     x: number,
@@ -204,7 +206,7 @@ export class Motion {
     f.level = Math.min(Math.max(f.glow.x, 0) + 1, tune.stack)
     f.hold = tune.hold
     if (pointer === -1) f.key = true
-    else f.by = pointer
+    else if (pointer >= 0) f.by = pointer
   }
 
   /** The pointer that held the flash lets go. */
@@ -235,21 +237,23 @@ export class Motion {
   }
 
   #swell(dt: number, width: number, still: boolean): boolean {
+    const greeting = this.pulse.tick(dt, still, this.hovered)
     if (still) {
       this.press.x = this.growX.x = this.growY.x = this.press.v = this.growX.v = this.growY.v = 0
       this.scale.x = 1
       this.scale.v = 0
       return false
     }
-    const hov = this.hovered ? 1 : 0
+    const hov = this.hovered || greeting ? 1 : 0
     const most = maxScale(width)
-    const down = this.pressed || this.held
+    const down = this.pressed || this.held || greeting
     const target = down ? Math.min(PRESS_SCALE, most) : hov ? Math.min(HOVER_SCALE, most) : 1
     const a = stepSpring(this.press, down ? 1 : 0, SPRINGS.press, dt)
     const b = stepSpring(this.growX, hov, SPRINGS.hoverX, dt)
     const c = stepSpring(this.growY, hov, SPRINGS.hoverY, dt)
     const d = stepSpring(this.scale, target, SPRINGS.press, dt)
-    return a || b || c || d
+    const e = this.pulse.follow(dt, greeting, hov)
+    return a || b || c || d || e
   }
 
   #stepLight(dt: number, still: boolean): boolean {
