@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentPropsWithRef,
   type ComponentPropsWithoutRef,
   type MouseEvent,
   type ReactElement,
@@ -107,24 +108,27 @@ export function GlassDialogTrigger({
   ...props
 }: GlassDialogTriggerProps): ReactElement {
   const dialog = useDialog()
-  const own = useRefs(dialog.trigger, ref)
+  const child = asChild ? Children.only(children) : null
+  const own = isValidElement<ComponentPropsWithRef<'button'>>(child) ? child : null
+  // The trigger is the element the visitor presses, so a press on it is never a press outside (modal={false}).
+  const trigger = useRefs(dialog.trigger, own === null ? ref : own.props.ref)
   const click = (event: MouseEvent<HTMLButtonElement>): void => {
     onClick?.(event)
     if (!event.defaultPrevented) dialog.change(!dialog.open, { reason: 'trigger', returnValue: '' })
   }
   const aria = { 'aria-haspopup': 'dialog', 'aria-expanded': dialog.open, 'aria-controls': dialog.id } as const
-  const child = asChild ? Children.only(children) : null
-  if (isValidElement<ComponentPropsWithoutRef<'button'>>(child)) {
-    return cloneElement(child, {
+  if (own !== null) {
+    return cloneElement(own, {
       ...aria,
+      ref: trigger,
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
-        child.props.onClick?.(event)
+        own.props.onClick?.(event)
         click(event)
       },
     })
   }
   return (
-    <GlassButton {...aria} {...props} onClick={click} ref={own}>
+    <GlassButton {...aria} {...props} onClick={click} ref={trigger}>
       {children}
     </GlassButton>
   )

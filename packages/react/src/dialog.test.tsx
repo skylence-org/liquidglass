@@ -215,3 +215,40 @@ describe('GlassDialog (React), on the server', () => {
     expect(html).not.toContain(' open')
   })
 })
+
+describe('GlassDialog (React), beside the page', () => {
+  it('takes a press on its own trigger (asChild) as the trigger, not as a press outside', async () => {
+    const seen: unknown[] = []
+    await render(
+      <GlassDialog
+        modal={false}
+        onOpenChange={(open, details) => {
+          seen.push([open, details.reason])
+        }}
+      >
+        <GlassDialogTrigger asChild>
+          <button id="own" type="button">
+            Rename
+          </button>
+        </GlassDialogTrigger>
+        <GlassDialogContent>
+          <GlassDialogTitle>Rename Board</GlassDialogTitle>
+        </GlassDialogContent>
+      </GlassDialog>,
+    )
+    const own = document.querySelector<HTMLElement>('#own')
+    press('#own')
+    await frames()
+    expect(pane().open).toBe(true)
+    // A press on the trigger, as the browser sends it: pointerdown, then the click a frame later.
+    own?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await frames()
+    own?.click()
+    await frames()
+    expect(seen).toEqual([
+      [true, 'trigger'],
+      [false, 'trigger'],
+    ])
+    expect(pane().open).toBe(false)
+  })
+})
