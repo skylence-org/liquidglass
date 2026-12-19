@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>` and a `<GlassCheckbox>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>` and a `<GlassToaster>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -106,4 +106,16 @@ Props: `value`, `follow` (the drum turns the way the value went; without it alwa
 
 Parts: `GlassAccordionList` (pills), `GlassAccordionItem` (`value`, `disabled`; without a `value` it gets an id, so the up and down buttons still reach it), `GlassAccordionTrigger`, `GlassAccordionContent`, and the up, down and close buttons `GlassAccordionPrevious`, `GlassAccordionNext` and `GlassAccordionClose` (glass buttons that show while a card is open; place them with classes). Props of `GlassAccordion`: `variant`, `multiple`, `collapsible`, `value`, `defaultValue`, `onValueChange`, `bounce`, `tempo`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`; `className` and `style` go to the accordion's root.
 
-All eight render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+`<GlassToaster />` is the stack of toasts, mounted once near the root, and `toast()` shows one from anywhere. It renders nothing in place: the stack stands in the top layer.
+
+```tsx
+;<GlassToaster side="bottom" align="center" labels={{ close: 'Fermer' }} />
+
+toast('Event created')
+toast.success({ title: 'Changes saved', description: 'Friday at 10:00' })
+toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
+```
+
+`toast()` returns the toast's id (`toast.update(id, …)`, `toast.dismiss(id)`); one asked for before a toaster has mounted is shown when it does. Props are `createToaster`'s: `side`, `align`, `offset`, `maxVisible`, `duration`, `title`, `labels`, `shortcut`, `tint`, `blur`, `optics`, `backdrop`, `tier`. The list is controlled with `expanded` and `onExpandedChange`, or uncontrolled (`defaultExpanded`). Changing a prop keeps the toasts that are showing. Toasts are plain text (a title, a description and an action); a toast of your own markup is not supported yet.
+
+All nine render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
