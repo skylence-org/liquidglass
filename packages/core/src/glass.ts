@@ -243,8 +243,8 @@ class GlassView implements Glass {
   /** The tier is webgl2 once the backdrop has drawn, else svg where it can draw, else css. */
   #apply(): void {
     if (this.#destroyed) return
-    // (A card has no bevel bend: until webgl2 draws it, it is tint, blur and saturate only, as theirs. A badge has no svg tier.)
-    const bent = this.#settings.kind !== 'card' && this.#settings.kind !== 'badge'
+    // (Only button glass bends on the svg tier. A card, a badge and a field are tint, blur and saturate until webgl2 draws them, as theirs: GlassLayer has no SVG path.)
+    const bent = (this.#settings.kind ?? 'button') === 'button'
     const svg = this.#svgCapable && bent && this.#plain?.matches !== true && this.#allows('svg')
     this.#tier = this.#backdrop !== null && this.#drawn ? 'webgl2' : svg ? 'svg' : 'css'
     if (this.#tier === 'svg' && this.#rim === null) {
