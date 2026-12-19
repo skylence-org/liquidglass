@@ -90,5 +90,16 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   slider pictures in `packages/core/e2e/reference`, `slider-traces.json` (`release` and `key`, light, dpr 1) and
   `src/slider.json` (`slider-lens.test.ts`: `rest` and the last frame of `press`) come from it; `slider.spec.ts` compares.
 
+- `node dialog.mjs <theirs|ours> <out> [dpr] [light|dark]` records a dialog open over four quadrants of 400 × 300 (the 800 × 600
+  window; `ours` builds the page itself, the quadrants as a canvas backdrop of 800·dpr × 600·dpr, and opens it with a click
+  on a hidden button) and waits for every animation to end. It writes `<out>.png`, the page clipped to 100, 140, 600 × 380, and
+  `<out>.json`, the pane's box and the last uniforms its shader was given. `theirs` is `/dialog.html` of the harness (`HARNESS=`
+  for another origin: always set it, 5199 is taken by other lanes' pages); `QUERY=` is passed on to it: `?empty=1` (a 120 px
+  spacer for words and buttons; `h=` its height), `?alert=1`, `?bg=` (page colour, hex), `?dim=`, `?tint=`, `?blur=`,
+  `?inline=1`. The page needs their `glass-dialog.tsx`, `glass-card.tsx`, `glass-button.tsx`, `glass-counter.tsx` and the rest of
+  the kit it imports in `src/kit/` (copy them from their repository at ce60ac1) and `@ui-sdk/core` and `@ui-sdk/react` at
+  0.1.0-beta.13, the version that commit pins. The dialog pictures in `packages/core/e2e/reference` and `src/dialog.json`
+  (`dialog-look.test.ts`: light and dark at 1 and 2) come from it; `dialog.spec.ts` compares.
+
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.

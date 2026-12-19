@@ -21,6 +21,22 @@ export { GlassButton, type GlassButtonProps, type GlassButtonSize } from './butt
 export { GlassCard, type GlassCardProps } from './card.tsx'
 export { GlassCheckbox, type GlassCheckboxProps } from './checkbox.tsx'
 export { GlassCounter, type GlassCounterProps } from './counter.tsx'
+export { GlassDialogContent, type GlassDialogContentProps } from './dialog-content.tsx'
+export {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogIcon,
+  GlassDialogTitle,
+  GlassDialogTrigger,
+  type GlassDialogChange,
+  type GlassDialogCloseProps,
+  type GlassDialogFooterProps,
+  type GlassDialogProps,
+  type GlassDialogReason,
+  type GlassDialogTriggerProps,
+} from './dialog.tsx'
 export { Glass, type GlassProps } from './glass.tsx'
 export { GlassSlider, type GlassSliderProps } from './slider.tsx'
 export { GlassSwitch, type GlassSwitchProps } from './switch.tsx'

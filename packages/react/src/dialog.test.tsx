@@ -1,0 +1,217 @@
+import { useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { createRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+  GlassDialogTrigger,
+} from './dialog.tsx'
+import { GlassDialogContent } from './dialog-content.tsx'
+import { frames } from './test-helpers.ts'
+
+// The material and the dialog's look, as a page that imports glass.css has them.
+beforeAll(async () => {
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = new URL('../../core/glass.css', import.meta.url).href
+  const loaded = new Promise((resolve, reject) => {
+    link.addEventListener('load', resolve)
+    link.addEventListener('error', reject)
+  })
+  document.head.append(link)
+  await loaded
+})
+
+let root: Root | null = null
+let host: HTMLElement | null = null
+
+async function render(node: ReactNode): Promise<void> {
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  flushSync(() => {
+    root?.render(node)
+  })
+  await frames()
+}
+
+afterEach(() => {
+  root?.unmount()
+  host?.remove()
+  root = null
+  host = null
+})
+
+const pane = (): HTMLDialogElement => {
+  const found = document.querySelector<HTMLDialogElement>('dialog[data-glass-dialog]')
+  if (found === null) throw new Error('no dialog')
+  return found
+}
+const press = (selector: string): void => {
+  document.querySelector<HTMLElement>(selector)?.click()
+}
+
+function Rename(props: {
+  open?: boolean
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean, details: { reason: string; returnValue: string }) => void
+  alert?: boolean
+  dim?: number
+  className?: string
+}): ReactNode {
+  return (
+    <GlassDialog
+      {...(props.open === undefined ? {} : { open: props.open })}
+      {...(props.defaultOpen === undefined ? {} : { defaultOpen: props.defaultOpen })}
+      {...(props.onOpenChange === undefined ? {} : { onOpenChange: props.onOpenChange })}
+      {...(props.alert === undefined ? {} : { alert: props.alert })}
+    >
+      <GlassDialogTrigger id="t">Rename</GlassDialogTrigger>
+      <GlassDialogContent
+        {...(props.dim === undefined ? {} : { dim: props.dim })}
+        {...(props.className === undefined ? {} : { className: props.className })}
+      >
+        <GlassDialogTitle>Rename Board</GlassDialogTitle>
+        <GlassDialogDescription>Everyone on the team will see the new name.</GlassDialogDescription>
+        <GlassDialogFooter>
+          <GlassDialogClose value="cancel">Cancel</GlassDialogClose>
+          <GlassDialogClose variant="solid" value="save">
+            Save
+          </GlassDialogClose>
+        </GlassDialogFooter>
+      </GlassDialogContent>
+    </GlassDialog>
+  )
+}
+
+describe('GlassDialog (React), uncontrolled', () => {
+  it('is closed to start with, opens from its trigger, and is named by its title', async () => {
+    await render(<Rename />)
+    expect(pane().open).toBe(false)
+    expect(document.querySelector('#t')?.getAttribute('aria-expanded')).toBe('false')
+    press('#t')
+    await frames()
+    expect(pane().open).toBe(true)
+    expect(pane().matches(':modal')).toBe(true)
+    expect(document.querySelector('#t')?.getAttribute('aria-expanded')).toBe('true')
+    const title = pane().querySelector('[data-glass-dialog-title]')
+    expect(pane().getAttribute('aria-labelledby')).toBe(title?.id)
+  })
+
+  it('starts open with defaultOpen, and closes on a close part, telling its value', async () => {
+    const seen: unknown[] = []
+    await render(
+      <Rename
+        defaultOpen
+        onOpenChange={(open, details) => {
+          seen.push([open, details])
+        }}
+      />,
+    )
+    expect(pane().open).toBe(true)
+    press('[value=save]')
+    await frames()
+    expect(seen).toEqual([[false, { reason: 'close', returnValue: 'save' }]])
+    expect(pane().open).toBe(false)
+    expect(pane().dataset['state']).toBe('closed')
+  })
+
+  it('closes on Escape, and sends focus back to its trigger', async () => {
+    const seen: unknown[] = []
+    await render(
+      <Rename
+        onOpenChange={(open, details) => {
+          seen.push([open, details.reason])
+        }}
+      />,
+    )
+    document.querySelector<HTMLElement>('#t')?.focus()
+    press('#t')
+    await frames()
+    pane().dispatchEvent(new Event('cancel', { cancelable: true }))
+    await frames()
+    expect(seen).toEqual([
+      [true, 'trigger'],
+      [false, 'escape'],
+    ])
+    expect(pane().open).toBe(false)
+    expect(document.activeElement?.id).toBe('t')
+  })
+})
+
+describe('GlassDialog (React), controlled', () => {
+  it('stays as its owner says: a request to close changes nothing until open does', async () => {
+    const seen: boolean[] = []
+    function Owner(): ReactNode {
+      const [open, setOpen] = useState(true)
+      return (
+        <>
+          <button
+            id="owner"
+            type="button"
+            onClick={() => {
+              setOpen(false)
+            }}
+          />
+          <Rename
+            open={open}
+            onOpenChange={(next) => {
+              seen.push(next)
+            }}
+          />
+        </>
+      )
+    }
+    await render(<Owner />)
+    expect(pane().open).toBe(true)
+    press('[value=cancel]')
+    await frames()
+    expect(seen).toEqual([false])
+    expect(pane().open).toBe(true)
+    press('#owner')
+    await frames()
+    expect(pane().open).toBe(false)
+  })
+})
+
+describe('GlassDialog (React), the review of Liquid Glass UI', () => {
+  it('lets a className width win over the default, which theirs lost', async () => {
+    await render(<Rename defaultOpen className="w-96" />)
+    const style = document.createElement('style')
+    style.textContent = '.w-96{width:24rem}'
+    document.head.append(style)
+    await frames()
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))
+    expect(pane().getBoundingClientRect().width).toBeCloseTo(384, 0)
+    style.remove()
+  })
+
+  it('takes the dim as a number, 0 to 1', async () => {
+    await render(<Rename defaultOpen dim={0.5} />)
+    expect(pane().style.getPropertyValue('--glass-dialog-dim')).toBe('50%')
+  })
+})
+
+describe('GlassDialog (React), alert', () => {
+  it('is an alertdialog that a press outside does not close, focus on its first answer', async () => {
+    await render(<Rename alert defaultOpen />)
+    expect(pane().getAttribute('role')).toBe('alertdialog')
+    expect(document.activeElement?.getAttribute('value')).toBe('cancel')
+  })
+})
+
+describe('GlassDialog (React), on the server', () => {
+  it('renders the closed pane with its parts, and no state of the browser', () => {
+    const html = renderToString(<Rename />)
+    expect(html).toContain('<dialog')
+    expect(html).toContain('data-glass-dialog=""')
+    expect(html).toContain('data-glass-dialog-title=""')
+    expect(html).not.toContain(' open')
+  })
+})

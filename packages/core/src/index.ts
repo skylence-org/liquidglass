@@ -29,6 +29,8 @@ export {
 } from './accordion-options.ts'
 export { createAccordion } from './accordion.ts'
 export { createCounter, type GlassCounter, type GlassCounterOptions } from './counter.ts'
+export { createDialog, type GlassDialog, type GlassDialogOptions } from './dialog.ts'
+export { createOverlay, type Dismissal, type Overlay, type OverlayOptions, type OverlayReason } from './overlay.ts'
 
 // What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
 provide({ acquire, release, fit, loopOf, parseRadius, surfaces })

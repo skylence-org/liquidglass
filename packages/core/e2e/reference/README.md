@@ -60,3 +60,11 @@ press`), light and dark, at 1 and 2 device px per CSS px; at 2, light: `checkbox
 holds the Lens block of every frame of their `toggle`, `CHECKED=1 toggle` (`untoggle`) and `key` (Space) traces, as the
 switch's. `src/checkbox.json` holds the blocks `checkbox-look.test.ts` compares (rest, checked, pressed; light and dark; 1
 and 2; round, small and large). `checkbox.spec.ts` compares ours with all of them.
+
+Their Dialog, the harness's `/dialog.html`, open over four quadrants of 400 × 300 and taken with `tools/reference/dialog.mjs theirs`
+(`HARNESS=http://localhost:<port>`): `dialog-light.png` and `dialog-dark.png` (the Rename Board dialog, page white and black,
+`QUERY=` empty and `?bg=000000`), `dialog-alert-light.png` (`?alert=1`), `dialog-empty-light.png` and `dialog-empty-dark.png` (`?empty=1`, a
+120 px spacer), and at 2 device px per CSS px `dialog-light@2x.png`, `dialog-dark@2x.png` and `dialog-empty-light@2x.png`. Each is the
+page clipped to 100, 140, 600 × 380 once every animation has ended. `src/dialog.json` holds the uniforms their shader was given
+for the empty pane (448 × 159), light and dark, at 1 and 2. `dialog.spec.ts` compares ours with all of them: at 1 the largest
+difference is 4 of 255, on the one row where the quadrants meet and the frost is sharpest, at 2 it is 1.
