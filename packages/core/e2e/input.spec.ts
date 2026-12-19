@@ -116,7 +116,7 @@ function page({
   backdrop?: boolean
 } = {}): string {
   return `<canvas id="scene" style="position:absolute;left:0;top:0;width:400px;height:400px"></canvas>
-<div style="position:absolute;left:40px;top:160px"><div id="field">${before}<input aria-label="Email" placeholder="Email" ${attrs}>${after}<button type="button" data-glass-clear aria-label="Clear">${CROSS}</button></div></div>
+<div style="position:absolute;left:40px;top:160px"><div id="field" data-glass-field data-glass-size="${size}">${before}<input aria-label="Email" placeholder="Email" ${attrs}>${after}<button type="button" data-glass-clear aria-label="Clear">${CROSS}</button></div></div>
 <script type="module">
   import { createInput } from '/core.mjs'
   const scene = document.getElementById('scene')
@@ -141,7 +141,8 @@ async function open(
   await serve(p, page(rest), scheme === 'dark' ? '1c1c1e' : 'ffffff')
   await p.waitForFunction(() => document.querySelector<HTMLElement>('#field')?.dataset['glassTier'] === 'webgl2')
   await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
-  await p.clock.runFor(500)
+  // Past the glass's compaction (it draws once more, into a fresh buffer, 500 ms after its last draw).
+  await p.clock.runFor(1500)
 }
 
 /** How far a picture of the page around the field is from theirs: the largest and the mean difference of a channel. */
