@@ -133,4 +133,5 @@ toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could no
 ```
 
 Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`none`, `single`, `multiple`), `loop`, `disabled`, `backdrop` and the glass options (`refraction`, `bevel`, `tint`, `material`, `live`, `interactive`, `pull`, `tier`); an item takes `value` (needed for a selection) and `reveal` (a word that opens beside its icon). `className` and `style` go to the body, everything else to the element, `ref` included. The roles and states render on the server; the tab stop and the glass are added after hydration.
+
 All ten render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
