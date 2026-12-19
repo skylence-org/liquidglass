@@ -316,6 +316,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'createButtonGroup',
     'createCheckbox',
     'createCounter',
+    'createDateReel',
     'createDialog',
     'createGlass',
     'createInput',

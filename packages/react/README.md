@@ -205,4 +205,14 @@ Props: `layers` (`items` known up front, or an async `search(query, signal)`; a 
 
 Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `start`, `end`, `clearable` (default true), `clearLabel` (default `Clear`), `shake`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `className` and `style` (the field: give it the width, 18rem by default), `inputClassName`. The clear button carries `data-glass-drop`, where the droplet of Liquid Glass UI will plug in (not ported yet). `<GlassInputError>` goes right after the field, in the same parent: `match` (a validity flag, `true` for an error of your own with `aria-invalid`, or any), `hideAfter`, `onShownChange`; it takes no room. Both are made after hydration, as the others are.
 
+`<GlassDateReel>` is Liquid Glass UI's GlassDateReel: reels of the date and the time that turn through one flat band (drag, flick, tap, wheel, keys), after their numbers. Not glass, so it draws no canvas and is the same with WebGL2 off. Every reel is a number input over it (a spinbutton), so the arrow keys, Page Up and Down, Home and End, typing, focus, forms and screen readers are the browser's; the group takes `aria-label` or `aria-labelledby`. The reels are made in the browser, after hydration, so the markup of the server is one empty group whatever the date and the language of the page (their review 34: a server in December and a browser in April, or a browser in another language, no longer disagree). The value is an ISO string.
+
+```tsx
+<GlassDateReel aria-label="Send at" defaultValue="2026-12-10T09:00" />
+<GlassDateReel aria-label="Born" mode="date" min="1900-01-01" max="2026-12-31" value={born} onValueChange={setBorn} />
+<GlassDateReel aria-label="Alarm" mode="time" minuteStep={5} hourCycle={24} name="alarm" />
+```
+
+Props: `mode` (`datetime`, `date`, `time`), `value` (controlled) or `defaultValue`, `onValueChange` (once a reel has come to rest on a new entry, and at once on a key; a value you pass in does not run it), `min`, `max`, `hourCycle`, `locale`, `minuteStep`, `intro`, `disabled`, `readOnly`, `name` (a hidden input carries the ISO value into a form) and `form`. A controlled picker shows what `value` says: if the parent does not follow what the user turned, the reels turn back. The reels are made again when one of the settings changes (an uncontrolled picker keeps its value); a `value` that changes while a reel still glides leaves that glide alone (their review 10: it snapped back and lost the flick). `className`, `style`, `ref` and the rest go to the outer `div`. The unavailable dates, `required` and the controller of their version are not here (see the core README).
+
 Every component renders the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
