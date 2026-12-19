@@ -8,7 +8,7 @@
 // ours: createTabs from packages/core/dist (npm run build first).
 // sequence: rest | press (held on the selected tab until the lens rests) | travel (a click on the last
 //           tab, then 1.5 s) | key (ArrowRight on the focused selected tab, then 1.5 s) | hold (a press on
-//           the last tab, held 400 ms).
+//           the last tab, held 400 ms) | settle (the same, held 1.9 s, until it is still).
 // Environment: VALUE (the selected tab's value, default week), LABELS (comma list), SIZE (sm | md | lg),
 //              ORIENTATION (vertical), BG (page colour, hex), BLANK=1 (labels are empty boxes 8 px wide for each
 //              letter: no text, so the pictures do not depend on a font).
@@ -161,6 +161,12 @@ if (sequence === 'press') {
   await frame(3)
   await page.mouse.down()
   await frame(25)
+} else if (sequence === 'settle') {
+  // The hold, left to settle: the glass is still while it is pictured.
+  await page.mouse.move(...centre(last))
+  await frame(3)
+  await page.mouse.down()
+  await frame(120)
 } else if (sequence === 'key') {
   await page.keyboard.press('Tab')
   await frame(3)

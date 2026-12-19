@@ -75,7 +75,11 @@ export type Setup = {
 /** Serves the tabs at 40, 40 and opens the page on a stopped clock. */
 export async function open(p: Page, setup: Setup = {}): Promise<void> {
   const { scheme = 'light', labels = ['Day', 'Week', 'Month'], disabled, value = 'week', size = 'md' } = setup
-  await p.clock.install()
+  // A clock that is stopped between the steps, and starts on a frame (1_700_000_000_000 is a multiple of 16): a clock that
+  // runs on in real time moves the hold's 100 ms timer among the frames by the time a pointer call takes, and the
+  // lens appears a frame earlier or later than in the recording of theirs (tabs-reference.spec.ts).
+  await p.clock.install({ time: 1_700_000_000_000 })
+  await p.clock.pauseAt(1_700_000_000_096)
   await p.addInitScript(record)
   await p.route(`${ORIGIN}/glass.css`, (route) =>
     route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
