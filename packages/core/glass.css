@@ -2462,6 +2462,20 @@
     user-select: none;
   }
 
+  /* In forced colours the system paints over the highlight's background: a ring says where focus is. */
+  @media (forced-colors: active) {
+    :where(
+      [data-glass-menu-item][data-highlighted],
+      [data-glass-menu-checkbox-item][data-highlighted],
+      [data-glass-menu-radio-item][data-highlighted],
+      [data-glass-menu-sub-trigger][data-highlighted],
+      [data-glass-select-option]:focus
+    ) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   /*
    * Switch (createSwitch, GlassSwitch): Liquid Glass UI's Switch, a track of 137 x 60 units of
    * 1/60 of its height. Before its glass draws, and wherever it cannot (the css tier), a plain

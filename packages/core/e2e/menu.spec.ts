@@ -126,6 +126,23 @@ test.describe('menu: opening and moving', () => {
     expect(await focused(p)).toBe('copy')
   })
 
+  test('in forced colours the focused item has a ring: its highlight is a background the system paints over', async ({
+    page: p,
+  }) => {
+    await p.emulateMedia({ forcedColors: 'active' })
+    await serve(p)
+    test.skip(!(await p.evaluate(() => matchMedia('(forced-colors: active)').matches)), 'No forced colours here.')
+    const ring = (id: string): Promise<string> =>
+      p.evaluate((s) => getComputedStyle(document.querySelector(s) as Element).outlineStyle, id)
+    await p.focus('#trigger')
+    await p.keyboard.press('ArrowDown')
+    expect(await focused(p)).toBe('copy')
+    expect(await ring('#copy')).toBe('solid')
+    await p.keyboard.press('ArrowDown')
+    expect(await ring('#copy')).toBe('none')
+    expect(await ring('#cut')).toBe('solid')
+  })
+
   test('typing a word goes to the item that starts with it', async ({ page: p }) => {
     await serve(p)
     await p.focus('#trigger')

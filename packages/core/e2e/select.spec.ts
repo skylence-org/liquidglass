@@ -234,6 +234,18 @@ test.describe('select: keys', () => {
     expect(await focusedText(p)).toBe('Admin')
   })
 
+  test('in forced colours the focused option has a ring: its highlight is a background the system paints over', async ({
+    page: p,
+  }) => {
+    await p.emulateMedia({ forcedColors: 'active' })
+    await serve(p)
+    test.skip(!(await p.evaluate(() => matchMedia('(forced-colors: active)').matches)), 'No forced colours here.')
+    await p.focus(trigger)
+    await p.keyboard.press('ArrowDown')
+    expect(await focusedText(p)).toBe('Admin')
+    expect(await p.evaluate(() => getComputedStyle(document.activeElement as Element).outlineStyle)).toBe('solid')
+  })
+
   test('typing in the list finds an option; Escape and a press outside close without choosing', async ({ page: p }) => {
     await serve(p)
     await p.focus(trigger)
