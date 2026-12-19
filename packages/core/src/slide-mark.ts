@@ -3,7 +3,23 @@
  * Copyright (c) 2026 Bilal Abdullah Gürşen; full notice in switch-shader.ts.
  */
 
-import type { GlassSlideToConfirmOptions } from './slide-options.ts'
+import { geometryOf, type Geometry } from './slide-motion.ts'
+import type { GlassSlideToConfirmOptions, Parts } from './slide-options.ts'
+
+/** The track as the page lays it out now; the copy of the label on the fill is as wide as the thumb's travel. */
+export function measure(element: HTMLElement, parts: Parts): Geometry {
+  const h = element.offsetHeight
+  const d = parts.thumb.offsetWidth
+  const geo = geometryOf(
+    element.offsetWidth,
+    h,
+    d,
+    Math.max(0, -parts.bed.offsetTop),
+    Math.max(0, (h - d) / 2 - parts.fill.offsetTop),
+  )
+  parts.copy.style.width = `${geo.width - h}px`
+  return geo
+}
 
 /** Marks the element a slide to confirm (its size, colours and state for glass.css), and returns what puts it back as it was. */
 export function mark(element: HTMLElement, options: GlassSlideToConfirmOptions): () => void {

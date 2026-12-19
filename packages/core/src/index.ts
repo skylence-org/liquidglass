@@ -46,8 +46,8 @@ export {
   type GlassSlideToConfirm,
   type GlassSlideToConfirmOptions,
   type SlideSize,
-  type SlideState,
 } from './slide.ts'
+export type { SlideState } from './slide-motion.ts'
 
 // What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
 provide({ acquire, release, fit, loopOf, parseRadius, surfaces })

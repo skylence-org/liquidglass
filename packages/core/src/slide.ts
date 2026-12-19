@@ -20,6 +20,7 @@ import {
   DEFAULTS,
   HINT_EVERY,
   NUDGE_BY,
+  showStatus,
   statusOf,
   writeText,
   type GlassSlideToConfirmOptions,
@@ -27,11 +28,10 @@ import {
 } from './slide-options.ts'
 import { frameOf } from './slide-shape.ts'
 import { Shimmer } from './slide-shimmer.ts'
-import { mark, update } from './slide-mark.ts'
+import { mark, measure, update } from './slide-mark.ts'
 import { SlideWriter } from './slide-write.ts'
 
 export type { GlassSlideToConfirmOptions, SlideSize } from './slide-options.ts'
-export type { SlideState } from './slide-motion.ts'
 
 export type GlassSlideToConfirm = {
   /** The tier drawing the thumb right now: `webgl2` once its glass has drawn, else `css`. */
@@ -86,6 +86,7 @@ class SlideView implements GlassSlideToConfirm {
   #status = ''
   /** Whether the thumb has been touched since (the idle nudge stops for good). */
   #nudged = false
+  #after: ReturnType<typeof setTimeout> | undefined
 
   constructor(element: HTMLElement, options: GlassSlideToConfirmOptions) {
     const win = element.ownerDocument.defaultView
@@ -170,6 +171,7 @@ class SlideView implements GlassSlideToConfirm {
     this.#io.disconnect()
     this.#ro.disconnect()
     clearInterval(this.#nudge)
+    clearTimeout(this.#after)
     this.#element.replaceChildren(...this.#original)
     this.#restore()
   }
@@ -200,13 +202,7 @@ class SlideView implements GlassSlideToConfirm {
   }
 
   #measure(): void {
-    const { bed, fill, thumb, copy } = this.#parts
-    const el = this.#element
-    const margin = Math.max(0, -bed.offsetTop)
-    const h = el.offsetHeight
-    const d = thumb.offsetWidth
-    this.#geo = geometryOf(el.offsetWidth, h, d, margin, Math.max(0, (h - d) / 2 - fill.offsetTop))
-    copy.style.width = `${this.#geo.width - h}px`
+    this.#geo = measure(this.#element, this.#parts)
     if (this.#slide.arrived && this.#gesture.said.input === 'none')
       this.#slide.x.x = this.#slide.tail.x = this.#geo.travel
   }
@@ -237,6 +233,8 @@ class SlideView implements GlassSlideToConfirm {
     const still = this.#loop.still
     const drive = this.#drive()
     const stepped = stepSlide(this.#slide, this.#geo, drive, dt, still)
+    // Space or Enter held all the way: the thumb is at the end, and let go there.
+    if (stepped.held) this.#commit()
     if (stepped.arrived) void this.#run()
     this.#writer.write(frameOf(this.#slide, this.#geo, drive.input, false, drive.fill), false)
     this.#shimmer.sync()
@@ -256,6 +254,16 @@ class SlideView implements GlassSlideToConfirm {
     }
   }
 
+  /** A success opens the track again after `resetAfter` ms, if it is asked to. */
+  #reset(state: SlideState): void {
+    clearTimeout(this.#after)
+    const ms = this.#options.resetAfter ?? DEFAULTS.resetAfter
+    if (state !== 'success' || ms <= 0) return
+    this.#after = setTimeout(() => {
+      if (this.#alive) this.#toIdle(false)
+    }, ms)
+  }
+
   #toIdle(failed: boolean): void {
     this.#setState('idle', failed)
     // The track opens first; the thumb waits at the end and then goes home as it is.
@@ -273,7 +281,7 @@ class SlideView implements GlassSlideToConfirm {
     const changed = failed !== this.#failed
     this.#failed = failed
     const el = this.#element
-    const { input, live, statusText } = this.#parts
+    const { input } = this.#parts
     el.dataset['state'] = state
     if (failed) el.dataset['failed'] = ''
     else delete el.dataset['failed']
@@ -282,13 +290,11 @@ class SlideView implements GlassSlideToConfirm {
     // The last status stays written while the track opens again, so it leaves with the track's edge.
     if (text !== '' && text !== this.#status) {
       this.#status = text
-      const swap = el.ownerDocument.createElement('span')
-      swap.textContent = text
-      if (this.#touched) swap.dataset['glassIn'] = ''
-      statusText.replaceChildren(swap)
+      showStatus(this.#parts, text, this.#touched)
     }
-    live.textContent = text === '' && failed ? (this.#options.errorLabel ?? '') : text
+    this.#parts.live.textContent = text === '' && failed ? (this.#options.errorLabel ?? '') : text
     if (changed) this.#paint()
+    this.#reset(state)
     this.#loop.request(this.#tick)
   }
 }

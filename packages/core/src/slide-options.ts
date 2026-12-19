@@ -213,6 +213,14 @@ export function writeText(parts: Parts, text: string, shimmer: boolean): void {
   parts.input.setAttribute('aria-label', text)
 }
 
+/** Writes the status beside the thumb; once the slide has been used it rises from a soft blur. */
+export function showStatus(parts: Parts, text: string, animate: boolean): void {
+  const swap = parts.statusText.ownerDocument.createElement('span')
+  swap.textContent = text
+  if (animate) swap.dataset['glassIn'] = ''
+  parts.statusText.replaceChildren(swap)
+}
+
 /** What the instruction and the status read in this state. */
 export const statusOf = (state: SlideState, o: GlassSlideToConfirmOptions): string =>
   state === 'pending' ? (o.pendingLabel ?? '') : state === 'success' ? (o.successLabel ?? '') : ''
