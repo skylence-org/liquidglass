@@ -188,6 +188,23 @@ Props: `variant`, `label`, `count`, `max`, `hideZero`, `speed`, `tint`, `dotColo
 
 Props: `layers` (`items` known up front, or an async `search(query, signal)`; a rejected or replaced search never lists its items), `label`, `placeholder`, `name`, `disabled`, `onAction`, `query`/`defaultQuery`/`onQueryChange` and `layer`/`defaultLayer`/`onLayerChange` (controlled or not), `layersAfter` (ms at rest before the layers come out, 2000), `arrive`, `empty`, `limit` (50), `tempo` (`'quick'`), `material`, `tint`, `blur`, `optics`, `backdrop` and `tier`. Arrow keys move through the results, Enter chooses, Tab or the right arrow completes the best match, Backspace on an empty field leaves the layer and Escape closes. The width comes from CSS you give it (a class or a style wins). Without WebGL2 the field is a frosted bar on a CSS transition.
 
+`<GlassInput>` is Liquid Glass UI's GlassInput, a real `<input>` in a pill of glass. Use it controlled (`value` with `onChange`) or not (`defaultValue`). Props other than those below go to the input.
+
+```tsx
+<GlassInput
+  type="email"
+  name="email"
+  required
+  placeholder="Email"
+  start={<MailIcon />}
+  clearLabel="Effacer"
+  backdrop={photoRef}
+/>
+<GlassInputError match="valueMissing">Enter your email.</GlassInputError>
+```
+
+Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `start`, `end`, `clearable` (default true), `clearLabel` (default `Clear`), `shake`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `className` and `style` (the field: give it the width, 18rem by default), `inputClassName`. The clear button carries `data-glass-drop`, where the droplet of Liquid Glass UI will plug in (not ported yet). `<GlassInputError>` goes right after the field, in the same parent: `match` (a validity flag, `true` for an error of your own with `aria-invalid`, or any), `hideAfter`, `onShownChange`; it takes no room. Both are made after hydration, as the others are.
+
 `<GlassDateReel>` is Liquid Glass UI's GlassDateReel: reels of the date and the time that turn through one flat band (drag, flick, tap, wheel, keys), after their numbers. Not glass, so it draws no canvas and is the same with WebGL2 off. Every reel is a number input over it (a spinbutton), so the arrow keys, Page Up and Down, Home and End, typing, focus, forms and screen readers are the browser's; the group takes `aria-label` or `aria-labelledby`. The reels are made in the browser, after hydration, so the markup of the server is one empty group whatever the date and the language of the page (their review 34: a server in December and a browser in April, or a browser in another language, no longer disagree). The value is an ISO string.
 
 ```tsx

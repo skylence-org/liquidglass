@@ -12,7 +12,7 @@
  */
 
 import type { GlassOptics } from './card.ts'
-import type { Line } from './card-look.ts'
+import { backSkipOf, type Line } from './card-look.ts'
 import type { Drop } from './droplets.ts'
 import type { LookInput, Put, Rgb, Room } from './look.ts'
 import { resolveRgba, type Rgba } from './styles.ts'
@@ -152,6 +152,8 @@ export function putField(input: LookInput, field: FieldLook, put: Put, unit: num
   const edge = outline?.color ?? color
   put('uFrost', clamp(field.tint))
   put('uFrostBlur', Math.max(0, field.blur) / unit)
+  // (Frosted all over: its picture of the backdrop is read as many mip levels lower as the frost allows, card-look.ts.)
+  put('uBackSkip', backSkipOf(input))
   put('uColor', color[0], color[1], color[2])
   put('uBorder', color[0], color[1], color[2])
   put('uBorderWidth', 0)
