@@ -158,8 +158,8 @@ function count(): void {
   }
 }
 
-/** The most glass passes (one per glass drawn) a frame of a press on one field may take: set from the table of a run. */
-const MAX_FIELD_PASSES = 99
+/** The most glass passes a frame of a press on one field may take: each of the fourteen glasses once at most. */
+const MAX_FIELD_PASSES = 14
 
 const COUNTED = [
   'drawArrays',
@@ -906,11 +906,12 @@ test('twelve glasses and two fields: the glass does the same work as alone, and 
   for (const what of ['glass passes', 'back pictures', 'around pictures', 'late hand-offs'])
     expect([what, sum(moving, what) * 12]).toEqual([what, sum(without.moving, what) * 14])
   expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
-  // The shader's uniforms are set where a glass differs from the one drawn before it: a field's look
-  // differs from a button's by its optics, so each pass of a field sets them (18 calls a pass in the run
-  // that set this bound, 24 allowed), and the buttons' own passes set what they did alone.
+  // The shader's uniforms are set where a glass differs from the one drawn before it. Field glass is button
+  // glass with the field's own values put over it (field-look.ts putField), so a field drawn after another
+  // field sets the values it takes over twice (11 more calls than after a button): 36 calls a pass in the run
+  // that set this bound, 40 allowed. The buttons' own passes set what they did alone.
   const fieldPasses = sum(moving, 'glass passes') - sum(without.moving, 'glass passes')
-  expect(sum(moving, 'uniform calls') - sum(without.moving, 'uniform calls')).toBeLessThanOrEqual(24 * fieldPasses)
+  expect(sum(moving, 'uniform calls') - sum(without.moving, 'uniform calls')).toBeLessThanOrEqual(40 * fieldPasses)
   // A field is glass, not a control: it never takes a control pass, and a press on it draws it
   // (and the glasses its light reaches) once a frame at most.
   expect(sum(pressed, 'control passes')).toBe(0)
