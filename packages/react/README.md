@@ -172,7 +172,7 @@ Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`non
 
 Props: `variant`, `label`, `count`, `max`, `hideZero`, `speed`, `tint`, `dotColor`, `announce`, `tier`, `color` (`--glass-badge-color`); `className`, `style` and everything else go to the `<span>`, `ref` included. A change of props moves the same glass; only `tier` makes another.
 
-`<GlassSearch>` is Liquid Glass UI's GlassSearch: a 48 px pill of glass over a native `<input>` (an ARIA 1.2 combobox), with its layers as droplets that bud out of the field while it is open and a list of results that the field grows over, on a spring.
+`<GlassSearch>` is Liquid Glass UI's GlassSearch: a 48 px pill of glass over a native `<input>` (an ARIA 1.2 combobox), with its layers as droplets that bud out of the empty field once it has been waited on (focus or the pointer) and a list of results that the field grows over, on a spring.
 
 ```tsx
 <GlassSearch
