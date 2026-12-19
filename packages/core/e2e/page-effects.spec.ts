@@ -324,6 +324,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'createOverlay',
     'createSlider',
     'createSwitch',
+    'createTabs',
     'createToaster',
     'detectGlassTier',
     'displacementAt',

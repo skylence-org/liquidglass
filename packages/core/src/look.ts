@@ -15,6 +15,7 @@ import type { Box } from './mapping.ts'
 import { BADGE_DESIGN_HEIGHT, putBadge, putBadgeLight, putBadgeMirror } from './badge-look.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
 import { putField, type FieldLook } from './field-look.ts'
+import { putLens, type LensGlass } from './lens-look.ts'
 import {
   aroundHeight,
   aroundWidth,
@@ -78,6 +79,8 @@ export type LookInput = {
   field?: FieldLook | undefined
   /** Badge glass (createGlass's `kind: 'badge'`, badge-look.ts): their badge's own lens. Left out: button glass. */
   badge?: boolean | undefined
+  /** A lens (lens-look.ts): its numbers override these. */
+  lens?: LensGlass | undefined
 }
 
 const DESIGN_HEIGHT = 120
@@ -158,7 +161,13 @@ export function writeLook(input: LookInput, put: Put): void {
   material(input, put, unit, Math.max(pill ? bevel : Math.min(bevel, (corner / unit) * 1.2), 2), pressed)
   light(input, put, unit, pressed)
   mirror(input, put, unit, dx, dy)
+  putKind(input, put, unit)
+}
+
+/** What field glass and a lens change of the numbers above: their own. */
+function putKind(input: LookInput, put: Put, unit: number): void {
   if (input.field !== undefined) putField(input, input.field, put, unit)
+  if (input.lens !== undefined) putLens(input.lens, input, put)
 }
 
 /** Whether the glass on this surface is light (white) or dark (black) glass: what text on it should follow. */

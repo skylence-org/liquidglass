@@ -12,23 +12,13 @@ import { FRAGMENT } from './glass-shader.ts'
 import { backSkipOf } from './card-look.ts'
 import { FrostPass } from './frost.ts'
 import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } from './look.ts'
-import type { Box } from './mapping.ts'
-import { differs, Kept, made, makeTexture, Sources, type Picture, type Pictures, type Uploaded } from './pictures.ts'
-import { BLIT } from './shaders.ts'
+import { PicturePass } from './picture-pass.ts'
+import { Kept, makeTexture, Sources, type Pictures, type Uploaded } from './pictures.ts'
+import type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
 import { fit, handOff, Queue, surfaceOf, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
 
-/** What a glass can refract: an image or a canvas on the page, or an ImageData (taken as a picture of the viewport). */
-export type BackdropSource = HTMLImageElement | HTMLCanvasElement | ImageData
-
-/** A part of the page to picture: where it lies in the backdrop (texture coordinates) and its size in CSS px. */
-export type Region = { window: Box; visible: Box; width: number; height: number }
-
-/** A glass's frame: what lies under its canvas, what surrounds it, its look (tinted: neither; a card: no surroundings). */
-export type RenderJob = { back?: Region | undefined; around?: Region | undefined; look: LookInput; whole?: boolean }
-
-/** 'failed': the GPU would not take the backdrop (larger than it can hold, out of memory). 'pending': half of a large backdrop is in. */
-export type RenderResult = 'drawn' | 'tainted' | 'failed' | 'lost' | 'pending'
+export type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
 
 export class Renderer {
   readonly #surface: Surface
@@ -36,11 +26,13 @@ export class Renderer {
   readonly #queue = new Queue()
   /** The canvases drawn into so far: a glass's first frame sends every uniform it has, changed or not. */
   #seen = new WeakSet<HTMLCanvasElement>()
-  #blit: Program | null = null
+  /** The canvas each lens's front picture is read from: forgotten with the lens. */
+  readonly #fronts = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
   #glass: Program | null = null
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
   readonly #frost: FrostPass
+  readonly #pictures: PicturePass
   readonly controls: Controls
   /** The glass whose frost was last drawn in a pass of its own (FrostPass): its picture stays while there is one. */
   readonly #frosted = new Set<HTMLCanvasElement>()
@@ -64,6 +56,13 @@ export class Renderer {
     this.#gl = gl
     this.#sources = new Sources(gl, doc)
     this.#frost = new FrostPass(gl)
+    this.#pictures = new PicturePass(gl, {
+      use: (p) => this.#use(p),
+      bind: (unit, texture) => {
+        this.#bind(unit, texture)
+      },
+      pass: this.#draw,
+    })
     this.#kept = new Kept(gl, win, this.#rest, this.#idle)
     surface.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
@@ -98,7 +97,7 @@ export class Renderer {
 
   /** Draws one glass into its canvas: from the backdrop, or (tinted glass) from its look alone. */
   draw(target: HTMLCanvasElement, source: BackdropSource | null, job: RenderJob): RenderResult {
-    if (this.#lost || this.#blit === null || this.#glass === null) return 'lost'
+    if (this.#lost || this.#glass === null) return 'lost'
     const width = deviceWidth(job.look)
     const height = deviceHeight(job.look)
     this.#gl.bindVertexArray(this.#quad)
@@ -110,40 +109,36 @@ export class Renderer {
       return uploaded
     }
     const kept = this.#kept.of(target, job.look)
-    let back = this.#blank
-    let around = this.#blank
+    let back: WebGLTexture | null | undefined = this.#blank
+    let around: WebGLTexture | null | undefined = this.#blank
+    let front: WebGLTexture | null | undefined = this.#blank
     if (uploaded !== null && job.back !== undefined) {
+      const { dpr } = job.look
       // Glass frosted all over reads its backdrop that many halvings smaller (BACK_SKIP).
       const skip = 2 ** backSkipOf(job.look)
       const [bw, bh] =
         skip === 1 ? [width, height] : [Math.max(2, Math.ceil(width / skip)), Math.max(2, Math.ceil(height / skip))]
-      kept.back = this.#picture(kept.back, uploaded, job.back, bw, bh, job.look.dpr / skip)
-      if (kept.back === null) {
+      back = this.#take(kept, 'back', uploaded, job.back, [bw, bh], dpr / skip)
+      const near = job.around
+      if (near !== undefined) {
+        const size: [number, number] = [Math.round(near.width * AROUND_SCALE), Math.round(near.height * AROUND_SCALE)]
+        around = this.#take(kept, 'around', uploaded, near, size, AROUND_SCALE)
+      }
+      const lens = job.front
+      if (lens !== undefined) {
+        const painted = this.#sources.upload(lens.source, lens.source, true)
+        if (typeof painted === 'string') return painted === 'pending' ? painted : 'failed'
+        this.#fronts.set(target, lens.source)
+        front = this.#take(kept, 'front', painted, lens.region, [width, height], dpr)
+      }
+      if (back === undefined || around === undefined || front === undefined) {
         this.#kept.free(target)
         return 'failed'
       }
-      back = kept.back.texture
-      const { around: region } = job
-      if (region !== undefined) {
-        const aw = Math.round(region.width * AROUND_SCALE)
-        kept.around = this.#picture(
-          kept.around,
-          uploaded,
-          region,
-          aw,
-          Math.round(region.height * AROUND_SCALE),
-          AROUND_SCALE,
-        )
-        if (kept.around === null) {
-          this.#kept.free(target)
-          return 'failed'
-        }
-        around = kept.around.texture
-      }
     }
-    if (!this.#queue.open) return this.#glassPass(target, job.look, back, around)
+    if (!this.#queue.open) return this.#glassPass(target, job.look, back, around, front)
     // Within a frame (open): drawn at its end, with the frame's other glass (Queue).
-    this.#queue.add(target, job.look, back, around)
+    this.#queue.add(target, job.look, back, around, front)
     return 'drawn'
   }
 
@@ -162,8 +157,9 @@ export class Renderer {
     look: LookInput,
     back: WebGLTexture | null,
     around: WebGLTexture | null,
+    front: WebGLTexture | null,
   ): void => {
-    if (!this.#lost) this.#glassPass(target, look, back, around)
+    if (!this.#lost) this.#glassPass(target, look, back, around, front)
   }
 
   /** Every glass rests: the surface lets go of its drawing buffer, and grows again on the next draw; the frost's picture goes. */
@@ -178,7 +174,13 @@ export class Renderer {
   readonly #rest = (target: HTMLCanvasElement, look: LookInput, pictures: Pictures): void => {
     if (this.#lost || !target.isConnected) return
     target.width = 0
-    this.#glassPass(target, look, pictures.back?.texture ?? this.#blank, pictures.around?.texture ?? this.#blank)
+    this.#glassPass(
+      target,
+      look,
+      pictures.back?.texture ?? this.#blank,
+      pictures.around?.texture ?? this.#blank,
+      pictures.front?.texture ?? this.#blank,
+    )
   }
 
   #glassPass(
@@ -186,6 +188,7 @@ export class Renderer {
     look: LookInput,
     back: WebGLTexture | null,
     around: WebGLTexture | null,
+    front: WebGLTexture | null,
   ): RenderResult {
     const width = deviceWidth(look)
     const height = deviceHeight(look)
@@ -196,7 +199,8 @@ export class Renderer {
     this.#seen.add(target)
     writeLook(look, glass.put)
     if (back !== null) this.#bind(0, back)
-    if (this.#blank !== null) this.#bind(1, this.#blank)
+    const covered = front ?? this.#blank
+    if (covered !== null) this.#bind(1, covered)
     if (around !== null) this.#bind(2, around)
     const frost = this.#blank === null ? null : this.#frost.draw(look, glass, width, height, this.#blank, this.#draw)
     if (frost !== null) {
@@ -212,6 +216,9 @@ export class Renderer {
     this.#queue.drop(target)
     this.#kept.free(target)
     this.#sources.forget(target)
+    const front = this.#fronts.get(target)
+    if (front !== undefined) this.#sources.forget(front)
+    this.#fronts.delete(target)
     if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
   }
 
@@ -224,7 +231,7 @@ export class Renderer {
 
   #setup(): void {
     const gl = this.#gl
-    this.#blit = program(gl, BLIT)
+    this.#pictures.reset()
     this.#glass = program(gl, FRAGMENT)
     // (The context's objects went with it: nothing to delete.)
     this.#kept.reset()
@@ -241,43 +248,18 @@ export class Renderer {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   }
 
-  /**
-   * A glass's picture of a region of the backdrop (scale: its pixels per CSS px), mipmapped and
-   * exactly this size, which the shader assumes: the one it has, drawn again only if it showed
-   * something else, or a new one (null where the GPU makes none).
-   */
-  #picture(
-    kept: Picture | null,
+  /** The picture of `region` that `kept` keeps under `key`: its texture, or undefined where the GPU makes none. */
+  #take(
+    kept: Pictures,
+    key: keyof Pictures,
     source: Uploaded,
     region: Region,
-    width: number,
-    height: number,
+    [width, height]: [number, number],
     scale: number,
-  ): Picture | null {
-    const gl = this.#gl
-    const picture = kept ?? made(gl)
-    if (picture === null) return null
-    if (picture.width !== width || picture.height !== height) {
-      gl.bindTexture(gl.TEXTURE_2D, picture.texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-      picture.width = width
-      picture.height = height
-      picture.shows[0] = Number.NaN
-    }
-    if (!differs(picture.shows, source.version, scale, region)) return picture
-    const { put } = this.#use(this.#blit!)
-    const { window: w, visible: v } = region
-    put('source', 0)
-    put('size', width, height)
-    put('scale', scale)
-    put('regionSize', region.width, region.height)
-    put('window', w.x, w.y, w.width, w.height)
-    put('visible', v.x, v.y, v.width, v.height)
-    this.#bind(0, source.texture)
-    this.#pass(picture.framebuffer, width, height)
-    this.#bind(0, picture.texture)
-    gl.generateMipmap(gl.TEXTURE_2D)
-    return picture
+  ): WebGLTexture | undefined {
+    const picture = this.#pictures.take(kept[key], source, region, width, height, scale)
+    kept[key] = picture
+    return picture?.texture
   }
 
   #use(p: Program): Program {

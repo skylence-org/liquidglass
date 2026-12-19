@@ -24,14 +24,16 @@ export function roomOf(height: number): Room {
 
 /** The room around card glass: it casts no shadow, so it keeps no more below it than above. */
 export const CARD_ROOM: Room = { x: ROOM_X, top: ROOM_TOP, bottom: ROOM_TOP }
+const NO_ROOM: Room = { x: 0, top: 0, bottom: 0 }
 
 /** The canvas's room around this glass: at rest, or as its pose has it. */
 export function roomFor(input: LookInput): Room {
   return input.pose?.room ?? restRoom(input)
 }
 
-/** The room of glass at rest: a badge's own, a card's, or a button's. */
+/** The room of glass at rest: none around a lens, a badge's own, a card's, or a button's. */
 function restRoom(input: LookInput): Room {
+  if (input.lens !== undefined) return NO_ROOM
   if (input.badge === true) return badgeRoomOf(input.height)
   return input.card === undefined ? roomOf(input.height) : CARD_ROOM
 }

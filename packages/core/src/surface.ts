@@ -57,10 +57,17 @@ type Pass = {
   look: LookInput | null
   back: WebGLTexture | null
   around: WebGLTexture | null
+  front: WebGLTexture | null
 }
 
 /** Draws one glass waiting in a Queue. */
-type Draw = (target: HTMLCanvasElement, look: LookInput, back: WebGLTexture | null, around: WebGLTexture | null) => void
+type Draw = (
+  target: HTMLCanvasElement,
+  look: LookInput,
+  back: WebGLTexture | null,
+  around: WebGLTexture | null,
+  front: WebGLTexture | null,
+) => void
 
 /**
  * The glass of a frame (frames.ts), from `begin` until `end`: each glass's pictures are drawn as it
@@ -83,13 +90,20 @@ export class Queue {
     this.#count = 0
   }
 
-  add(target: HTMLCanvasElement, look: LookInput, back: WebGLTexture | null, around: WebGLTexture | null): void {
+  add(
+    target: HTMLCanvasElement,
+    look: LookInput,
+    back: WebGLTexture | null,
+    around: WebGLTexture | null,
+    front: WebGLTexture | null,
+  ): void {
     let pass = this.#passes[this.#count]
-    if (pass === undefined) this.#passes.push((pass = { target, look, back, around }))
+    if (pass === undefined) this.#passes.push((pass = { target, look, back, around, front }))
     pass.target = target
     pass.look = look
     pass.back = back
     pass.around = around
+    pass.front = front
     this.#count++
   }
 
@@ -105,7 +119,7 @@ export class Queue {
     for (let i = 0; i < count; i++) {
       const pass = this.#passes[i]
       if (pass === undefined || pass.target === null || pass.look === null) continue
-      draw(pass.target, pass.look, pass.back, pass.around)
+      draw(pass.target, pass.look, pass.back, pass.around, pass.front)
       pass.target = null
       pass.look = null
     }

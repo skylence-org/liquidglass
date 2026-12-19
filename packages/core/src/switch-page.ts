@@ -130,7 +130,7 @@ const onWindow =
  * Tells `changed` when the canvas comes on screen or leaves it (true, false), and when the page's
  * theme switches (null). Returns what stops it.
  */
-export function watchScreen(canvas: HTMLCanvasElement, changed: (visible: boolean | null) => void): () => void {
+export function watchScreen(canvas: Element, changed: (visible: boolean | null) => void): () => void {
   const root = canvas.ownerDocument.documentElement
   const seen = new IntersectionObserver((entries) => {
     for (const entry of entries) changed(entry.isIntersecting)

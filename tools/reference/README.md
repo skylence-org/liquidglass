@@ -121,3 +121,5 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
 
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.
+
+- `node tabs.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for tabs: `theirs` is `/tabs.html` (their GlassTabs alone at 40, 40; `?value=`, `?labels=`, `?size=`, `?orientation=vertical`, `?theme=dark`, `?bg=`, `?blank=1`), `ours` is `createTabs`. Sequences: `rest`, `press` (held on the selected tab until the lens rests), `travel` (a click on the last tab, then 1.5 s), `key` (ArrowRight on the focused selected tab), `hold` (a press on the last tab for 25 frames) and `settle` (the same, for 120). `BLANK=1` makes the labels empty boxes, `VALUE=`, `LABELS=`, `SIZE=`, `ORIENTATION=` and `BG=` set it up. The tabs pictures in `packages/core/e2e/reference` and `tabs-traces.json` come from it; `src/tabs.json` holds the five frames `tabs-lens.test.ts` compares.

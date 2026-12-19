@@ -2946,6 +2946,153 @@
     color: #a12d39;
   }
 
+  /* Tabs (createTabs): Liquid Glass UI's GlassTabs, a track of options whose selected one is a pill that
+     the glass slides as a lens once it can. Until then, and where it cannot, the pill jumps to the
+     chosen tab. The track and the pill take their colours from the properties below. */
+  :where([data-glass-tabs]) {
+    --glass-tabs-track: rgb(0 0 0 / 0.05);
+    --glass-tabs-highlight: #fff;
+    --glass-tabs-ink: #171717;
+    --glass-tabs-dim: #737373;
+    --glass-tabs-ring: #3291ff;
+    --glass-tabs-height: 32px;
+    --glass-tabs-pad: 14px;
+    --glass-tabs-font: 13px;
+    --glass-tabs-gap: 6px;
+    --glass-tabs-corner: 20px;
+
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    padding: 4px;
+    border-radius: 9999px;
+    background: var(--glass-tabs-track);
+  }
+
+  :where([data-glass-tabs][data-glass-size='sm']) {
+    --glass-tabs-height: 28px;
+    --glass-tabs-pad: 12px;
+    --glass-tabs-font: 12px;
+    --glass-tabs-corner: 18px;
+  }
+
+  :where([data-glass-tabs][data-glass-size='lg']) {
+    --glass-tabs-height: 40px;
+    --glass-tabs-pad: 16px;
+    --glass-tabs-font: 14px;
+    --glass-tabs-gap: 8px;
+    --glass-tabs-corner: 24px;
+  }
+
+  :where([data-glass-tabs]) {
+    touch-action: pan-y;
+  }
+
+  :where([data-glass-tabs][data-orientation='vertical']) {
+    touch-action: pan-x;
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: var(--glass-tabs-corner);
+  }
+
+  :where([data-glass-tabs]) > :where([role='tab']) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--glass-tabs-gap);
+    box-sizing: border-box;
+    height: var(--glass-tabs-height);
+    margin: 0;
+    padding: 0 var(--glass-tabs-pad);
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--glass-tabs-dim);
+    font: inherit;
+    font-size: var(--glass-tabs-font);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.2s;
+  }
+
+  :where([data-glass-tabs]) > :where([role='tab'][aria-selected='false']:hover) {
+    color: var(--glass-tabs-ink);
+  }
+
+  :where([data-glass-tabs]) > :where([role='tab'][aria-selected='true']) {
+    background: var(--glass-tabs-highlight);
+    color: var(--glass-tabs-ink);
+  }
+
+  /* While the lens is out (data-glass-moving) it is the highlight: the flat one hides, and the selected label
+     reads as an unselected one (data-glass-traveling), so that it reads under the clear glass. */
+  :where([data-glass-tabs][data-glass-moving]) > :where([role='tab'][aria-selected='true']) {
+    background: transparent;
+  }
+
+  :where([data-glass-tabs][data-glass-traveling]) > :where([role='tab'][aria-selected='true']) {
+    color: var(--glass-tabs-dim);
+  }
+
+  /* An outline, not a box-shadow: forced colours take every box-shadow away. */
+  :where([data-glass-tabs]) > :where([role='tab']:focus-visible) {
+    outline: 2px solid var(--glass-tabs-ring);
+  }
+
+  :where([data-glass-tabs]) > :where([role='tab']:disabled, [role='tab'][aria-disabled='true']) {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  :where([data-glass-tabs]) > :where([role='tab']) :where(svg) {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+  }
+
+  :where([data-glass-tabs][data-glass-size='sm']) > :where([role='tab']) :where(svg) {
+    width: 14px;
+    height: 14px;
+  }
+
+  :where([data-glass-tabs]) > :where(canvas) {
+    position: absolute;
+    z-index: 30;
+    max-width: none;
+    pointer-events: none;
+  }
+
+  /* (On the tabs themselves too: their glass takes the nearest data-theme, their own included.) */
+  :where(.dark, [data-theme='dark']) :where([data-glass-tabs]),
+  :where([data-glass-tabs]:is(.dark, [data-theme='dark'])) {
+    --glass-tabs-track: rgb(255 255 255 / 0.08);
+    --glass-tabs-highlight: #404040;
+    --glass-tabs-ink: #fff;
+    --glass-tabs-dim: #a3a3a3;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-tabs]),
+  :where([data-glass-tabs]:is(.light, [data-theme='light'])) {
+    --glass-tabs-track: rgb(0 0 0 / 0.05);
+    --glass-tabs-highlight: #fff;
+    --glass-tabs-ink: #171717;
+    --glass-tabs-dim: #737373;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-tabs]) > :where([role='tab']) {
+      transition: none;
+    }
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {
