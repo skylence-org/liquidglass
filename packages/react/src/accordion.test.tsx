@@ -273,6 +273,21 @@ describe('keyboard', () => {
     expect(opened()).toEqual([])
     expect(document.activeElement).toBe(trigger('Two'))
   })
+
+  it('the arrows pass over an open pill: its label is hidden while its card shows', async () => {
+    await render(<Pills />)
+    trigger('Two').click()
+    // The label of an open pill goes 150 ms in (glass.css).
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400)
+    })
+    expect(getComputedStyle(trigger('Two')).visibility).toBe('hidden')
+    trigger('One').focus()
+    key(trigger('One'), 'ArrowDown')
+    expect(document.activeElement).toBe(trigger('Three'))
+    key(trigger('Three'), 'ArrowUp')
+    expect(document.activeElement).toBe(trigger('One'))
+  })
 })
 
 describe('up, down and close', () => {

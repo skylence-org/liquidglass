@@ -222,7 +222,7 @@ class AccordionView implements GlassAccordion {
     }
     if (!target.matches('[data-glass-accordion-trigger]')) return
     const triggers = this.#items()
-      .filter((item) => !this.#disabled(item))
+      .filter((item) => !this.#disabled(item) && !(this.#variant === 'pills' && has(item, 'open')))
       .map((item) => part(item, 'trigger'))
       .filter((t) => t !== null)
     const to = jump(event.key, triggers.indexOf(target), triggers.length)
