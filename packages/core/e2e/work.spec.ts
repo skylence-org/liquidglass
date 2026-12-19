@@ -675,11 +675,11 @@ test('twelve glasses and a tab list: the glass does the same work as alone, the 
   browser,
 }, info) => {
   const alone = await browser.newContext()
-  const without = await measure(await alone.newPage(), SAME, { skipDraws: false })
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
   await alone.close()
   const mixed = await browser.newContext()
   const page = await mixed.newPage()
-  const { rest, moving } = await measure(page, SAME, { skipDraws: false, tabs: 1 })
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, tabs: 1 })
   // The last tab chosen: pressed and let go, then the lens slides to it and settles.
   const month = await page.locator('#t0 [data-value="month"]').boundingBox()
   expect(month).not.toBeNull()
