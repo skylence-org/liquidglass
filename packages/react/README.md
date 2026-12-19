@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>` and a `<GlassCheckbox>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>` and a `<GlassToaster>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -88,6 +88,36 @@ Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` 
 
 Props: `value`, `follow` (the drum turns the way the value went; without it always onward, like a counter), `locales`, `format`; the drums are made again when `follow`, `locales` or `format` change (by what they say, not by the object); `className`, `style`, `ref` and the rest go to the outer span.
 
+`<GlassAccordion>` is Liquid Glass UI's GlassAccordion: pills that each grow into a card, or (`variant="tiles"`) a block of tiles that part to let one open. Use it controlled (`value` with `onValueChange`) or not (`defaultValue`); `multiple` and `collapsible` as in core. Each trigger is a `<button>` in an `<h3>`.
+
+```tsx
+<GlassAccordion backdrop={scene}>
+  <GlassAccordionPrevious />
+  <GlassAccordionNext />
+  <GlassAccordionList>
+    <GlassAccordionItem value="salah">
+      <GlassAccordionTrigger>Salah</GlassAccordionTrigger>
+      <GlassAccordionContent>Five prayers a day.</GlassAccordionContent>
+    </GlassAccordionItem>
+  </GlassAccordionList>
+  <GlassAccordionClose />
+</GlassAccordion>
+```
+
+Parts: `GlassAccordionList` (pills), `GlassAccordionItem` (`value`, `disabled`; without a `value` it gets an id, so the up and down buttons still reach it), `GlassAccordionTrigger`, `GlassAccordionContent`, and the up, down and close buttons `GlassAccordionPrevious`, `GlassAccordionNext` and `GlassAccordionClose` (glass buttons that show while a card is open; place them with classes). Props of `GlassAccordion`: `variant`, `multiple`, `collapsible`, `value`, `defaultValue`, `onValueChange`, `bounce`, `tempo`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`; `className` and `style` go to the accordion's root.
+
+`<GlassToaster />` is the stack of toasts, mounted once near the root, and `toast()` shows one from anywhere. It renders nothing in place: the stack stands in the top layer.
+
+```tsx
+;<GlassToaster side="bottom" align="center" labels={{ close: 'Fermer' }} />
+
+toast('Event created')
+toast.success({ title: 'Changes saved', description: 'Friday at 10:00' })
+toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
+```
+
+`toast()` returns the toast's id (`toast.update(id, …)`, `toast.dismiss(id)`); one asked for before a toaster has mounted is shown when it does. Props are `createToaster`'s: `side`, `align`, `offset`, `maxVisible`, `duration`, `title`, `labels`, `shortcut`, `tint`, `blur`, `optics`, `backdrop`, `tier`. The list is controlled with `expanded` and `onExpandedChange`, or uncontrolled (`defaultExpanded`). Changing a prop keeps the toasts that are showing. Toasts are plain text (a title, a description and an action); a toast of your own markup is not supported yet.
+
 `<GlassButtonGroup>` is Liquid Glass UI's GlassButtonGroup: `<GlassButtonGroupItem>` buttons joined in one glass body, with `<GlassButtonGroupSeparator />` and `<GlassButtonGroupText>` between them, and a group inside a group for a frame of bodies. Use the selection controlled (`value` with `onValueChange`, an array of item `value`s) or not (`defaultValue`); a controlled group shows what you pass, even when it refuses a change.
 
 ```tsx
@@ -103,4 +133,4 @@ Props: `value`, `follow` (the drum turns the way the value went; without it alwa
 ```
 
 Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`none`, `single`, `multiple`), `loop`, `disabled`, `backdrop` and the glass options (`refraction`, `bevel`, `tint`, `material`, `live`, `interactive`, `pull`, `tier`); an item takes `value` (needed for a selection) and `reveal` (a word that opens beside its icon). `className` and `style` go to the body, everything else to the element, `ref` included. The roles and states render on the server; the tab stop and the glass are added after hydration.
-All eight render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+All ten render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

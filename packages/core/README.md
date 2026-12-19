@@ -153,6 +153,47 @@ remember.tier // 'css' | 'webgl2'
 
 The input is the checkbox and covers the box, so a click, Space, labels, forms, `disabled` (a disabled fieldset too) and `change` events are the browser's, and setting `checked` from a script fills or empties the box. Their Checkbox has no indeterminate state and neither does this one. Options: `size` (`sm` 18, `md` 22, `lg` 28 px), `shape` (`rounded` or `circle`), `color` (the box while checked), `swell` (default 1.18), `tier`. Restyle the css tier with `--glass-checkbox-size`, `--glass-checkbox-well`, `--glass-checkbox-edge`, `--glass-checkbox-color` and `--glass-checkbox-mark`. Memory (computed from the frame, not a GPU-process measurement): at rest a checkbox holds one canvas, 180 design units wide and 260 high, 9 KB at dpr 1 and 36 KB at dpr 2 for `md` (it scales with the square of `sm` 18, `lg` 28 px); held, its box layer and the mipmapped texture made from it are there too, about 30 KB and 120 KB for `md`. The shared surface the glass is drawn on grows to this frame only if no glass is larger (it only grows, and lets go of its drawing buffer when every glass rests, as the switch's does). No context of its own.
 
+An accordion, as Liquid Glass UI's GlassAccordion: `createAccordion(root, options)` makes glass pills that each grow into a card (`variant: 'pills'`, the default), or a block of glass tiles that part to let one open (`variant: 'tiles'`). The behaviour is the WAI-ARIA accordion's on native elements: a `<button>` in a heading opens the region it controls (so Enter, Space and `disabled` are the browser's), the arrow keys, Home and End move between the buttons, Escape hands a pill's card back, and `aria-expanded`, `aria-controls` and `aria-labelledby` are written. Each item gets card glass (`createGlass`, `kind: 'card'`, the accordion's own tint, frost and optics): over a `backdrop` it draws on the webgl2 tier in the shared context, and without one, or without WebGL2, `glass.css` is the whole look (the css tier, a tint and a frost, in light and dark). The size of a pill or a tile while it moves is written on the engine's frame, so the glass draws at the size its item has on that frame; at rest the item gives its size back to CSS. Under reduced motion nothing moves.
+
+```html
+<div id="faq">
+  <div data-glass-accordion-item data-value="hours">
+    <h3 data-glass-accordion-heading>
+      <button type="button" data-glass-accordion-trigger>When does the fast begin?</button>
+    </h3>
+    <div data-glass-accordion-panel><div data-glass-accordion-content>From dawn until sunset.</div></div>
+  </div>
+</div>
+```
+
+```ts
+const faq = createAccordion(document.getElementById('faq'), {
+  variant: 'tiles',
+  multiple: true,
+  onValueChange: (open) => {},
+})
+faq.value // the open items: [] here, ['hours'] once it is opened
+faq.setValue([]) // as a controlled accordion is answered
+faq.step(1) // the item below the open one, without closing the card
+```
+
+Pills add a `<div data-glass-accordion-clip>` inside each item around the heading and the panel (it cuts what the pill shows to its shape); the panel's first child holds the content. Options: `variant`, `multiple`, `collapsible` (default true: `false` keeps one open), `value` (controlled: the accordion only asks, through `onValueChange`, and you answer with `setValue`) or `defaultValue`, `tempo: 'quick'` (a pill grows in 300 ms and shrinks in 250, Emil Kowalski's budget), `bounce` (tiles, default true), `tint` (0.6), `blur` (10.25 px), `optics`, `backdrop`, `live`, `tier`. An item without `data-value` is named by its place, so the steps still reach it (theirs dropped it: review 21). Pills grow over 450 ms on cubic-bezier(0.645, 0.045, 0.355, 1); tiles part on a spring of stiffness 300 and damping 20 (11% past its size at about 240 ms, settled by 650 ms), whose numbers are the ones their source records from Skiper UI's Bouncy accordion. Memory (page bookkeeping, not a GPU-process measurement): no context, program or texture of its own; on the webgl2 tier each item is one card glass with a canvas of its size plus a margin, which for three closed tiles of 500 × 40 CSS px is 124 KB each at dpr 1 and 495 KB each at dpr 2 (the card's pictures are given back at rest, as the card's are).
+
+A stack of toasts, after Liquid Glass UI's GlassToast: notices that arrive over the page, each a card of glass (their tint, frost and line) that frosts whatever lies behind it. `createToaster` puts the stack in the top layer at a corner or an edge of the screen and returns what drives it.
+
+```ts
+const toaster = createToaster({ side: 'top', align: 'end' })
+toaster.show('Event created')
+toaster.show({ title: 'Message archived', type: 'success', action: { label: 'Undo', onAction: restore } })
+toaster.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
+toaster.dismiss() // every toast
+toaster.destroy()
+```
+
+Behaviour: toasts beyond `maxVisible` (3) wait for room; each goes after `duration` (5000 ms, `0` or `loading`: it stays), and the timers wait while the pointer or the keyboard's focus is on the stack. Several toasts are a pile, the newest in front and the others 10 px past it and 5% smaller; pressing the pile, or tabbing into it, opens it into a list under a header with a `Show less` and a `Clear` button (`expanded` and `onExpandedChange` make that yours). A toast is swiped away towards the edge it stands on or the side it is aligned to. Each toast is a live region: `role="alert"` for `error` and `warning`, `role="status"` for the rest. F6 moves the focus into the stack, Escape folds the list or dismisses the toast the focus is in. `labels` (`close`, `less`, `clear`, `region`) put every word the stack says in the page's language. `configure(settings)` changes a stack that is up; glass options (`tint`, `blur`, `optics`, `backdrop`, `tier`) reach the toasts that arrive after.
+
+The toast's glass is the css tier, backdrop-filter over whatever is behind it, and it draws as webgl2 only when you pass a `backdrop`. The page does not lean towards an arriving toast: that needs the page picture. Draw cost: a toast without a backdrop has no canvas and no GPU memory; with one, each toast owns a canvas the size of the toast plus its shadow room, as every card does. Styles are `data-glass-toaster` and `data-glass-toast` in `glass.css`.
+
 A button group, as Liquid Glass UI's GlassButtonGroup: buttons joined in one body of glass (the same glass a `GlassButton` has: it swells under a hover, grows under a press and follows a held pointer), with a separator, text or a nested group between them. The items are plain buttons with no glass of their own. Needs a `backdrop` for the webgl2 tier; `glass.css` draws the body without one.
 
 ```html

@@ -1,5 +1,22 @@
 'use client'
 
+export { GlassAccordion, type GlassAccordionProps } from './accordion.tsx'
+export {
+  GlassAccordionClose,
+  GlassAccordionNext,
+  GlassAccordionPrevious,
+  type GlassAccordionControlProps,
+} from './accordion-controls.tsx'
+export {
+  GlassAccordionContent,
+  GlassAccordionItem,
+  GlassAccordionList,
+  GlassAccordionTrigger,
+  type GlassAccordionContentProps,
+  type GlassAccordionItemProps,
+  type GlassAccordionListProps,
+  type GlassAccordionTriggerProps,
+} from './accordion-items.tsx'
 export {
   GlassButtonGroup,
   GlassButtonGroupItem,
@@ -14,6 +31,7 @@ export { GlassCard, type GlassCardProps } from './card.tsx'
 export { GlassCheckbox, type GlassCheckboxProps } from './checkbox.tsx'
 export { GlassCounter, type GlassCounterProps } from './counter.tsx'
 export { Glass, type GlassProps } from './glass.tsx'
+export { GlassToaster, toast, type GlassToasterProps } from './toast.tsx'
 export { GlassSlider, type GlassSliderProps } from './slider.tsx'
 export { GlassSwitch, type GlassSwitchProps } from './switch.tsx'
 export { useGlass, type UseGlassOptions } from './use-glass.ts'

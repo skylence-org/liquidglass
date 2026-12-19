@@ -1,0 +1,140 @@
+import {
+  createToaster,
+  type GlassToaster as Toaster,
+  type GlassToasterOptions,
+  type GlassToastOptions,
+  type PromiseMessages,
+  type ToastType,
+} from '@skylence-ai/liquidglass'
+import { useEffect, useRef, type ReactElement } from 'react'
+
+/** What a toaster takes: `createToaster`'s options, but where it stands is the `container` and the glass is yours to give. */
+export type GlassToasterProps = Omit<GlassToasterOptions, 'container' | 'expanded'> & {
+  /** Whether the stack is an open list. Given, it is yours (controlled): it follows this and asks through `onExpandedChange`. */
+  expanded?: boolean | undefined
+  /** Whether it starts open (uncontrolled). */
+  defaultExpanded?: boolean | undefined
+  /** Where the stack goes in the document (default `document.body`). Read once, as the toaster mounts. */
+  container?: HTMLElement | undefined
+}
+
+/** The toasters on the page, newest last: `toast()` shows in the last one, and what was asked before any stood waits for it. */
+const toasters: Toaster[] = []
+const waiting: (() => void)[] = []
+
+function current(): Toaster | undefined {
+  return toasters.at(-1)
+}
+
+/** Runs now where a toaster stands, else when one mounts (a toast asked for before the first render is shown, not lost). */
+function later(run: (toaster: Toaster) => void): void {
+  const toaster = current()
+  if (toaster === undefined)
+    waiting.push(() => {
+      const ready = current()
+      if (ready !== undefined) run(ready)
+    })
+  else run(toaster)
+}
+
+/** Shows a toast in the page's toaster: a title, or the toast's options. Returns its id, once it is shown; before a toaster has mounted it waits for one. */
+function show(content: string | GlassToastOptions): string | undefined {
+  const id = current()?.show(content)
+  if (id === undefined)
+    later((toaster) => {
+      toaster.show(content)
+    })
+  return id
+}
+
+function typed(type: ToastType): (content: string | GlassToastOptions) => string | undefined {
+  return (content) => show({ ...(typeof content === 'string' ? { title: content } : content), type })
+}
+
+/** The `toast` function: a title or options shows a toast, and its methods set the type, update, dismiss and follow a promise. */
+export type ToastFunction = {
+  (content: string | GlassToastOptions): string | undefined
+  success(content: string | GlassToastOptions): string | undefined
+  info(content: string | GlassToastOptions): string | undefined
+  warning(content: string | GlassToastOptions): string | undefined
+  error(content: string | GlassToastOptions): string | undefined
+  loading(content: string | GlassToastOptions): string | undefined
+  update(id: string, patch: Omit<GlassToastOptions, 'id'>): void
+  dismiss(id?: string): void
+  promise<T>(promise: Promise<T>, messages: PromiseMessages<T>): Promise<T>
+}
+
+/**
+ * Shows a toast from anywhere, in the `<GlassToaster />` that is mounted (the last one, if there
+ * are several). `toast('Saved')`, `toast.success('Saved')`. Returns the toast's id, or
+ * `undefined` when no toaster is mounted yet: the toast then waits and is shown as one mounts.
+ */
+export const toast: ToastFunction = Object.assign(show, {
+  success: typed('success'),
+  info: typed('info'),
+  warning: typed('warning'),
+  error: typed('error'),
+  loading: typed('loading'),
+  update: (id: string, patch: Omit<GlassToastOptions, 'id'>): void => {
+    later((toaster) => {
+      toaster.update(id, patch)
+    })
+  },
+  dismiss: (id?: string): void => {
+    current()?.dismiss(id)
+  },
+  promise: <T,>(promise: Promise<T>, messages: PromiseMessages<T>): Promise<T> => {
+    // (Before a toaster has mounted, its loading toast waits for one; the promise is the caller's either way.)
+    later((toaster) => {
+      void toaster.promise(promise, messages)
+    })
+    return promise
+  },
+})
+
+/**
+ * A stack of glass toasts at one corner or edge of the screen. Mount it once, near the root of the
+ * app; `toast()` then shows a toast from anywhere. It renders nothing itself: the stack stands in
+ * the top layer (`container`, `document.body` by default). A toast is card glass over whatever
+ * lies behind it: the css tier, or webgl2 where you pass a `backdrop`. Its look before the glass
+ * draws, and where it cannot, comes from `glass.css` (`data-glass-toast`). The stack opens into a
+ * list when it is pressed or focused (`expanded` makes it yours), timers wait while the pointer or
+ * the focus is on it, a toast is swiped away towards its edge, and each is a live region (`status`,
+ * or `alert` for an error or a warning). `labels` puts the words in the page's language.
+ */
+export function GlassToaster({
+  expanded,
+  defaultExpanded,
+  container,
+  ...options
+}: GlassToasterProps): ReactElement | null {
+  const toaster = useRef<Toaster | null>(null)
+  // What the stack is told as it changes, kept where the one toaster of this mount can read it.
+  const latest = useRef({ options, expanded })
+  latest.current = { options, expanded }
+  useEffect(() => {
+    const made = createToaster({
+      ...latest.current.options,
+      ...(container === undefined ? {} : { container }),
+      ...(latest.current.expanded === undefined ? {} : { expanded: latest.current.expanded }),
+      onExpandedChange: (open) => {
+        latest.current.options.onExpandedChange?.(open)
+      },
+    })
+    if (defaultExpanded === true && latest.current.expanded === undefined) made.setExpanded(true)
+    toaster.current = made
+    toasters.push(made)
+    for (const ready of waiting.splice(0)) ready()
+    return () => {
+      toasters.splice(toasters.indexOf(made), 1)
+      toaster.current = null
+      made.destroy()
+    }
+    // (Once per mount: a change of the other props reaches the toaster below, and the toasts stay.)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [container])
+  useEffect(() => {
+    toaster.current?.configure({ ...options, ...(expanded === undefined ? {} : { expanded }) })
+  })
+  return null
+}
