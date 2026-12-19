@@ -10,7 +10,7 @@ export type UseGlassOptions = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?:
   backdrop?: RefObject<BackdropSource | null> | BackdropSource | null | undefined
 }
 
-function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
+export function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined
   return 'current' in backdrop ? (backdrop.current ?? undefined) : backdrop
 }

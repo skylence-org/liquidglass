@@ -9,6 +9,7 @@ import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room }
 import { onPage, textureWindow, type Box, type Size } from './mapping.ts'
 import type { StyleCache } from './styles.ts'
 import type { Pressable } from './interaction.ts'
+import type { Shadow } from './shadow-look.ts'
 import { Renderer, type BackdropSource, type Region } from './webgl.ts'
 
 /** What the webgl2 tier of one glass is given (backdrop.ts, attachBackdrop). */
@@ -21,6 +22,8 @@ export type BackdropOptions = {
   live: boolean
   /** Swell under a hover and a press, and light up under a press (motion.ts). */
   interactive: boolean
+  /** A drop shadow tuned smaller or larger than the kit's own; undefined: its own. */
+  shadow: Shadow | undefined
   /** With `interactive`: follow a pointer that holds the glass, stretched (pull.ts). */
   pull: boolean
   /** Card glass (card.ts); null: button glass. */

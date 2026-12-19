@@ -60,3 +60,11 @@ press`), light and dark, at 1 and 2 device px per CSS px; at 2, light: `checkbox
 holds the Lens block of every frame of their `toggle`, `CHECKED=1 toggle` (`untoggle`) and `key` (Space) traces, as the
 switch's. `src/checkbox.json` holds the blocks `checkbox-look.test.ts` compares (rest, checked, pressed; light and dark; 1
 and 2; round, small and large). `checkbox.spec.ts` compares ours with all of them.
+
+Their GlassButtonGroup, the harness's `/button-group.html` (three icons and a separator at 80, 160; md: 32 px items in a 4 px
+padded pill), taken with `tools/reference/button-group.mjs theirs` on Playwright's clock: `group-rest-light.png`,
+`group-rest-dark.png` (page #1c1c1e), `group-rest-light@2x.png`, `group-press-light.png` and `group-press-dark.png` (hovered 1.5 s,
+held on the first icon 2.5 s), `group-focus-light.png` (a Tab), `group-drag-light.png` (pressed and dragged 40 px right, held 208 ms),
+`group-vertical-light.png` (`ORIENT=vertical`), `group-sm-light.png` and `group-lg-light@2x.png` (`SIZE=`), and
+`group-tinted-light.png` and `group-tinted-dark.png` (`MATERIAL=tinted FILL=#3b82f6`). `button-group-glass.spec.ts` compares ours
+with them: identical where they were taken (max 0) but the dark rim (max 8), the vertical stack (3) and the large one at 2x (6).

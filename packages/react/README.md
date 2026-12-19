@@ -128,4 +128,20 @@ toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could no
 
 Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `onAction`, `onActionError`, `pendingLabel`, `successLabel`, `errorLabel`, `resetAfter`, `resetKey`, `icon` (the idle icon), `refraction`, `bevel`, `tint`, `material`, `backdrop`, `pull`, `tier`; the rest (`type`, `form`, `disabled`, `className`, `style`, `ref`) goes to the button, and a `style` leaves its padding alone. It renders the same markup on the server and the client, and keeps no state of its own: the glass package's `createActionButton` holds it, so the button reads the same with React or without. No droplet and no page sweep yet (see the core README).
 
-All ten render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+`<GlassButtonGroup>` is Liquid Glass UI's GlassButtonGroup: `<GlassButtonGroupItem>` buttons joined in one glass body, with `<GlassButtonGroupSeparator />` and `<GlassButtonGroupText>` between them, and a group inside a group for a frame of bodies. Use the selection controlled (`value` with `onValueChange`, an array of item `value`s) or not (`defaultValue`); a controlled group shows what you pass, even when it refuses a change.
+
+```tsx
+<GlassButtonGroup selection="single" value={align} onValueChange={setAlign} aria-label="Alignment" backdrop={hero}>
+  <GlassButtonGroupItem value="left" aria-label="Left">
+    <LeftIcon />
+  </GlassButtonGroupItem>
+  <GlassButtonGroupSeparator />
+  <GlassButtonGroupItem value="right" reveal="Right" aria-label="Right">
+    <RightIcon />
+  </GlassButtonGroupItem>
+</GlassButtonGroup>
+```
+
+Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`none`, `single`, `multiple`), `loop`, `disabled`, `backdrop` and the glass options (`refraction`, `bevel`, `tint`, `material`, `live`, `interactive`, `pull`, `tier`); an item takes `value` (needed for a selection) and `reveal` (a word that opens beside its icon). `className` and `style` go to the body, everything else to the element, `ref` included. The roles and states render on the server; the tab stop and the glass are added after hydration.
+
+All eleven render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
