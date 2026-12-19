@@ -93,7 +93,7 @@ class BackdropGlass {
           motion: new Motion(),
           pull: options.pull ? new Pull() : null,
           wake: this.#wake,
-          surface: options.card !== null,
+          surface: options.card !== null || options.field !== null,
           // A hover may bring tinted glass a colour of its own.
           ...(source === null ? { hovered: this.#repainted } : {}),
         }
@@ -273,6 +273,7 @@ class BackdropGlass {
     let tinted: LookInput['tinted']
     let recoloured = false
     const card = this.#options.card?.of(surface, this.#win)
+    const field = this.#options.field?.of(this.#win)
     if (this.#tinted === null) {
       const tone = card?.tone ?? toneOf(surface)
       if (element.dataset['glassTone'] !== tone) element.dataset['glassTone'] = tone
@@ -285,13 +286,13 @@ class BackdropGlass {
     let relit = false
     if (this.#pressable !== null) {
       const box = { x: left, y: top, width, height }
-      ;({ pose, relit } = pressedPose(this.#pressable, this.#loop.cursor, box, surface))
+      ;({ pose, relit } = pressedPose(this.#pressable, this.#loop.cursor, box, surface, field))
     }
     if (this.#tinted?.unpaintable === true) return { look: null, left, top, relit, recoloured }
     const { refraction, tint } = this.#options
     const radius = this.#styles.radius(width, height)
     const dpr = this.#win.devicePixelRatio
-    const look = { width, height, dpr, radius, surface, refraction, tint, tinted, pose, card: card?.card }
+    const look = { width, height, dpr, radius, surface, refraction, tint, tinted, pose, card: card?.card, field }
     return { look, left, top, relit, recoloured }
   }
 }

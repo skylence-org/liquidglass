@@ -1,5 +1,6 @@
 import { attachBackdrop } from './backdrop.ts'
 import { CardGlass, type GlassOptics } from './card.ts'
+import { FieldGlass, type FieldOptics } from './field-look.ts'
 import { drawsSvgBackdrop, RimFilter, shapeOf } from './svg.ts'
 import { PLAIN_QUERY, type GlassTier } from './tier.ts'
 import type { BackdropSource } from './webgl.ts'
@@ -29,13 +30,21 @@ export type GlassOptions = {
    * a white line just inside its rim), and no rim light or drop shadow of its own: give the element
    * `data-glass-card` for the card's CSS look and shadow. A card is a surface: it takes the light
    * under a press, as theirs does, and nothing else (`interactive`, `pull`, `refraction` and
-   * `bevel` do not apply to it).
+   * `bevel` do not apply to it). Or `field`, the glass of a text field (their GlassInput and
+   * GlassSearch): button glass under a `tint` and a frost of `blur`, tuned by `fieldOptics`, that
+   * holds still under the pointer as a card does (a field is a surface) and lights under a press.
    */
   kind?: GlassKind
-  /** Card glass: its frost in CSS px, as CSS `blur()`. Default 3; 0 shows the backdrop sharp. */
+  /** Card and field glass: its frost in CSS px, as CSS `blur()`. Default 3 on a card, 0 on a field; 0 shows the backdrop sharp. */
   blur?: number
   /** Card glass: fine-tuning of its glass (lines, frost, bend, saturation), merged over its own. */
   optics?: GlassOptics
+  /**
+   * Field glass (`kind: 'field'`): fine-tuning of the glass of a text field, as Liquid Glass UI's
+   * GlassOptics tunes it for GlassInput and GlassSearch: lines, saturation, the rim light, the
+   * inner shading, the drop shadow. Every value is a multiple of the kit's own.
+   */
+  fieldOptics?: FieldOptics
   /**
    * The glass's material, as Liquid Glass UI's: `clear` (the default) bends and tints the backdrop.
    * `tinted` is glass in the element's own CSS background colour (your class or style colours it,
@@ -81,7 +90,7 @@ export type GlassOptions = {
 }
 
 /** What the glass is: see `GlassOptions.kind`. */
-export type GlassKind = 'button' | 'card'
+export type GlassKind = 'button' | 'card' | 'field'
 
 /** What the glass is made of: see `GlassOptions.material`. */
 export type GlassMaterial = 'clear' | 'tinted'
@@ -181,14 +190,16 @@ class GlassView implements Glass {
     const wanted = (tinted || backdrop !== undefined) && this.#plain?.matches !== true && this.#allows('webgl2')
     if (wanted && this.#backdrop === null) {
       const card = this.#settings.kind === 'card'
+      const field = this.#settings.kind === 'field'
       this.#backdrop = attachBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
         refraction: this.#settings.ownRefraction,
         tint: this.#settings.tint,
         live: this.#settings.live === true,
-        // (A card is a surface: it takes the light under a press, and nothing else.)
-        interactive: card || this.#settings.interactive === true,
-        pull: !card && this.#settings.pull === true,
+        // (A card or a field is a surface: it takes the light under a press, and nothing else.)
+        interactive: card || field || this.#settings.interactive === true,
+        pull: !card && !field && this.#settings.pull === true,
         card: card ? new CardGlass(this.#settings.optics, this.#settings.tint, this.#settings.blur) : null,
+        field: field ? new FieldGlass(this.#settings.fieldOptics, this.#settings.blur) : null,
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()
@@ -208,7 +219,10 @@ class GlassView implements Glass {
     if (this.#destroyed) return
     // (A card has no bevel bend: until webgl2 draws it, it is tint, blur and saturate only, as theirs.)
     const svg =
-      this.#svgCapable && this.#settings.kind !== 'card' && this.#plain?.matches !== true && this.#allows('svg')
+      this.#svgCapable &&
+      (this.#settings.kind ?? 'button') === 'button' &&
+      this.#plain?.matches !== true &&
+      this.#allows('svg')
     this.#tier = this.#backdrop !== null && this.#drawn ? 'webgl2' : svg ? 'svg' : 'css'
     if (this.#tier === 'svg' && this.#rim === null) {
       this.#rim = new RimFilter(this.#element.ownerDocument, this.#settings.refraction)
