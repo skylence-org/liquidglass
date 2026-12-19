@@ -84,6 +84,13 @@ export { createInputError, type GlassInputError, type GlassInputErrorOptions } f
 export { createTabs, type GlassTabs, type GlassTabsOptions, type TabsOrientation, type TabsSize } from './tabs.ts'
 export { createDateReel, type GlassDateReel, type GlassDateReelOptions } from './date-reel.ts'
 export type { DateReelMode } from './date-reel-value.ts'
+export {
+  createSlideToConfirm,
+  type GlassSlideToConfirm,
+  type GlassSlideToConfirmOptions,
+  type SlideSize,
+} from './slide.ts'
+export type { SlideState } from './slide-motion.ts'
 
 // What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
 provide({ acquire, release, fit, loopOf, parseRadius, surfaces })

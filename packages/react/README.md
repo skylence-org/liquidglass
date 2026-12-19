@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>`, a `<GlassDialog>`, a `<GlassSearch>` and `<GlassTabs>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>`, a `<GlassDialog>`, a `<GlassSearch>`, `<GlassTabs>` and a `<GlassSlideToConfirm>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -78,6 +78,14 @@ Props: `size` (`sm`, `md`, `lg`, `xl`: an 8 to 26 px track, default `md`), `colo
 ```
 
 Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` or `circle`), `color`, `swell`, `tier`, `onCheckedChange`; `className` and `style` go to the box, everything else to the `<input>`, `ref` included.
+
+`<GlassSlideToConfirm>` is Liquid Glass UI's slide to confirm: drag the thumb to the end to run `onConfirm` (a promise keeps the track pending), let go early and it springs back. Its text is the instruction and the slider's name; a native range input inside it takes focus and the keys (arrows in tenths, Home, End, a held Space or Enter). `pendingLabel`, `successLabel`, `errorLabel`, `threshold`, `resetAfter`, `hint`, `shimmer`, `icon`, `size`, `color`, `ink`, `fill` and `disabled` are the options of `createSlideToConfirm`; the latest `onConfirm` and `onConfirmError` are called, without making the glass again. Until it is on the page the instruction is its text. The thumb is glass where WebGL2 draws, with the memory and the painter chunk the core README states, and `glass.css`'s white disc where not.
+
+```tsx
+<GlassSlideToConfirm onConfirm={send} pendingLabel="Sending" successLabel="Sent">
+  Slide to send $240
+</GlassSlideToConfirm>
+```
 
 `<GlassTabs>` is Liquid Glass UI's GlassTabs: a tab list whose selected tab is a pill that slides to the chosen one as a lens of clear glass. Its behaviour is the WAI-ARIA tabs pattern's (a tab list, one tab stop, arrows, Home and End, panels the tabs control). Use it controlled (`value` with `onValueChange`) or not (`defaultValue`); `name` submits the value with a form. Panels are its children, one `<GlassTabPanel value>` for each tab.
 

@@ -27,6 +27,7 @@ import {
   roomX,
 } from './look-room.ts'
 import { putShadow, type Shadow } from './shadow-look.ts'
+import { putSlide, type SlideLook } from './slide-look.ts'
 import { putTinted } from './tinted.ts'
 
 export {
@@ -81,6 +82,8 @@ export type LookInput = {
   badge?: boolean | undefined
   /** A lens (lens-look.ts): its numbers override these. */
   lens?: LensGlass | undefined
+  /** A slide to confirm's thumb (slide-look.ts): written over this look. Left out: button glass. */
+  slide?: SlideLook | undefined
 }
 
 const DESIGN_HEIGHT = 120
@@ -164,10 +167,11 @@ export function writeLook(input: LookInput, put: Put): void {
   putKind(input, put, unit)
 }
 
-/** What field glass and a lens change of the numbers above: their own. */
+/** What field glass, a lens and a slide's thumb change of the numbers above: their own. */
 function putKind(input: LookInput, put: Put, unit: number): void {
   if (input.field !== undefined) putField(input, input.field, put, unit)
   if (input.lens !== undefined) putLens(input.lens, input, put)
+  if (input.slide !== undefined) putSlide(input, input.slide, put)
 }
 
 /** Whether the glass on this surface is light (white) or dark (black) glass: what text on it should follow. */

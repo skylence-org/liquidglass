@@ -63,6 +63,13 @@ export async function mountEffects(page: Page, snapshot = false): Promise<void> 
   await serve('/page-picture/index.mjs', 'packages/core/dist/page-picture/index.mjs', 'text/javascript')
   await serve('/page-effects/index.mjs', 'packages/core/dist/page-effects/index.mjs', 'text/javascript')
   await serve('/glass.css', 'packages/core/glass.css', 'text/css')
+  // (The page picture's painter is a chunk of its own, shared with the core: dom-snapshot-<hash>.mjs.)
+  await page.route(`${ORIGIN}/dom-snapshot-*.mjs`, (route) =>
+    route.fulfill({
+      path: `packages/core/dist/${new URL(route.request().url()).pathname.slice(1)}`,
+      contentType: 'text/javascript',
+    }),
+  )
   await page.route(`${ORIGIN}/`, (route) =>
     route.fulfill({
       contentType: 'text/html',
