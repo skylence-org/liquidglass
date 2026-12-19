@@ -61,12 +61,15 @@ class Picker implements ReelHost {
   watchers: (() => void)[] = []
   /** The attributes the picker put on the element: the ones it takes off. */
   added: string[] = []
+  /** What the element held before the reels: put back when they go. */
+  readonly found: Node[]
 
   constructor(
     readonly element: HTMLElement,
     readonly options: GlassDateReelOptions,
   ) {
     this.win = element.ownerDocument.defaultView ?? window
+    this.found = [...element.childNodes]
     this.mode = options.mode ?? 'datetime'
     this.step = options.minuteStep ?? 1
     this.min = parseValue(this.mode, options.min)
@@ -227,7 +230,7 @@ class Picker implements ReelHost {
     this.stop.abort()
     this.win.cancelAnimationFrame(this.raf)
     for (const undo of this.watchers) undo()
-    this.element.replaceChildren()
+    this.element.replaceChildren(...this.found)
     for (const name of ['data-dragging', 'data-intro', 'data-disabled', ...this.added])
       this.element.removeAttribute(name)
   }
@@ -236,7 +239,7 @@ class Picker implements ReelHost {
 /**
  * Makes the picker of the element: reels of the date and the time that turn through a band, each with
  * an input over it for the keyboard, typing and assistive technology. The element is the group (give it
- * an `aria-label`, or `aria-labelledby`); what it holds is replaced.
+ * an `aria-label`, or `aria-labelledby`); what it holds is replaced, and put back by `destroy`.
  */
 export function createDateReel(element: HTMLElement, options: GlassDateReelOptions = {}): GlassDateReel {
   const picker = new Picker(element, options)

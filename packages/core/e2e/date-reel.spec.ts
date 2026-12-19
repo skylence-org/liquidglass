@@ -28,6 +28,7 @@ async function serve(
 <script type="module">
   import { createDateReel } from '/core.mjs'
   window.said = []
+  window.createDateReel = createDateReel
   window.reel = createDateReel(document.querySelector('#reel'), { ...${options}, onValueChange: (v) => window.said.push(v) })
   window.ready = true
 </script></body></html>`,
@@ -170,4 +171,21 @@ test('a key settles a reel on the spring they measured: omega 17.5, zeta 1.04, o
   expect(Math.min(...Array.from({ length: 17 }, (_, ms) => worst(ms / 1000)))).toBeLessThan(0.03)
   expect(off.every((v, i) => i === 0 || v <= (off[i - 1] ?? 0) + 1e-9)).toBe(true)
   expect(await p.evaluate(nearest, 'month')).toEqual({ text: 'Mar', y: 0 })
+})
+
+test('destroy puts back what the element held', async ({ page: p }) => {
+  await serve(p)
+  const seen = await p.evaluate(() => {
+    const { createDateReel } = window as unknown as {
+      createDateReel: (element: HTMLElement, options: object) => { destroy(): void }
+    }
+    const host = document.createElement('div')
+    host.innerHTML = '<input type="datetime-local" name="when">'
+    document.body.append(host)
+    const reel = createDateReel(host, { intro: false })
+    const replaced = host.querySelector('input[type="datetime-local"]') === null
+    reel.destroy()
+    return { replaced, after: host.innerHTML }
+  })
+  expect(seen).toEqual({ replaced: true, after: '<input type="datetime-local" name="when">' })
 })
