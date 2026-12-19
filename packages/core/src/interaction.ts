@@ -31,6 +31,8 @@ export type Pressable = {
   hovered?: () => void
   /** A surface (card glass): it takes the light under a press, and answers nothing else. */
   surface?: boolean
+  /** Badge glass, a surface that also leans its rim towards the mouse (pose.ts). */
+  badge?: boolean
 }
 
 /** Glass that a hover or a press leaves alone. */

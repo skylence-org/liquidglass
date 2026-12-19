@@ -24,6 +24,8 @@ export type BackdropOptions = {
   pull: boolean
   /** Card glass (card.ts); null: button glass. */
   card: CardGlass | null
+  /** Badge glass (badge-look.ts): a surface that leans to the mouse, with a lens of its own. */
+  badge: boolean
   /** Told whether the glass shows the backdrop, whenever that changes. */
   onDrawn(drawn: boolean): void
 }
