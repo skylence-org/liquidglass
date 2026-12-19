@@ -1,0 +1,120 @@
+/*!
+ * Ported from Liquid Glass UI's GlassSlideToConfirm and engine (github.com/bilalgursen/liquid-glass,
+ * ce60ac1). MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen; full notice in glass-shader.ts.
+ */
+
+/** What a frame of a slide's glass thumb is drawn from, and its look on that frame (slide-look.ts). */
+
+import { pressOn, type Pressable } from './interaction.ts'
+import type { Cursor } from './pose.ts'
+import type { LookInput, Rgb } from './look.ts'
+import { clamp, lerp, type Motion } from './motion.ts'
+import { poseOf } from './pose.ts'
+import { HALO } from './slide-flash.ts'
+import { slideHeight } from './slide-look.ts'
+import { SWELL, type Geometry, type Slide, type SlideState } from './slide-motion.ts'
+import { OVERFLOW, type Frame } from './slide-shape.ts'
+import { resolveRgba } from './styles.ts'
+
+export type Room = { x: number; top: number; bottom: number }
+
+/** What a frame of the glass is drawn from. */
+export type GlassFrame = {
+  slide: Slide
+  geo: Geometry
+  frame: Frame
+  state: SlideState
+  input: 'none' | 'drag' | 'hold' | 'keys'
+  fill: boolean
+  /** The track beneath the thumb has changed since the last frame: its picture is painted again. */
+  repaint: boolean
+}
+
+/** The colours the thumb is drawn in: its own, the fill's (a success takes it) and the surface's. */
+export type Colours = { color: Rgb; fill: Rgb; surface: Rgb }
+
+/** The room the canvas keeps beyond that, once the slide has ended: for the success light, which fades over some 70 px. */
+const SPILL = 72
+
+/** The room the canvas keeps around the track: for the swollen thumb, its shadow, and (after a success) its light. */
+export function roomOf(d: number, state: SlideState): Room {
+  const spill = state === 'idle' ? 0 : SPILL
+  return {
+    x: Math.round(d * 0.75 + 12) + OVERFLOW + spill,
+    top: Math.round(d * 0.3 + 6) + spill,
+    bottom: Math.round(d * 1.1 + 8) + spill,
+  }
+}
+
+const rgbOf = (value: string, doc: Document): Rgb => {
+  const [r, g, b] = resolveRgba(value, doc)
+  return [r, g, b]
+}
+
+/** The colour of the nearest ancestor that paints one, else the page's own (the surface the track sits on). */
+function surfaceOf(element: Element | null, doc: Document): Rgb {
+  for (let at = element; at !== null; at = at.parentElement) {
+    const [r, g, b, a] = resolveRgba(getComputedStyle(at).backgroundColor, doc)
+    if (a > 0.01) return [r, g, b]
+  }
+  return getComputedStyle(doc.documentElement).colorScheme.includes('dark') ? [0, 0, 0] : [1, 1, 1]
+}
+
+/** The thumb's colours as the page has them now. */
+export function coloursOf(root: HTMLElement, disc: HTMLElement, done: HTMLElement): Colours {
+  const doc = root.ownerDocument
+  return {
+    color: rgbOf(getComputedStyle(disc).backgroundColor, doc),
+    fill: rgbOf(getComputedStyle(done).backgroundColor, doc),
+    surface: surfaceOf(root.parentElement, doc),
+  }
+}
+
+/** What a look is made from besides the frame. */
+export type Making = {
+  g: GlassFrame
+  room: Room
+  dpr: number
+  /** The track's box on screen. */
+  box: DOMRect
+  colours: Colours
+  cursor: Cursor
+  motion: Motion
+  pressable: Pressable
+  glow: readonly [number, number, number, number] | undefined
+}
+
+/** The look of the thumb on this frame, and whether the light under a press has just come on. */
+export function lookOf(m: Making): { look: LookInput; relit: boolean } {
+  const { geo, frame, slide } = m.g
+  const { room, motion, colours, glow } = m
+  const d = geo.d
+  const swell = (d / 2) * (1 + SWELL * clamp(slide.press.x, -0.12, 1.15))
+  const half: [number, number] = [swell * frame.stretch[0], swell * frame.stretch[1]]
+  const cx = room.x + geo.pad + frame.shown + d / 2
+  const cy = room.top + geo.height / 2
+  const centre = { x: m.box.left + cx - room.x, y: m.box.top + cy - room.top }
+  const press = pressOn(m.pressable, centre)
+  const relit = press !== null && !motion.light.press && Math.abs(press.dx) <= half[0] && Math.abs(press.dy) <= half[1]
+  if (relit) motion.lightAt(press.dx, press.dy)
+  const tall = slideHeight(d)
+  const body = { half, room, stretch: [1, 1] as const, pulled: undefined }
+  const toCursor = { dx: m.cursor.x - centre.x, dy: m.cursor.y - centre.y, mix: m.cursor.mix }
+  const pose = {
+    ...poseOf(motion, body, colours.surface, toCursor),
+    press: clamp(slide.press.x),
+    glow,
+    room: { x: room.x, top: room.top, bottom: geo.height + room.top + room.bottom - tall - room.top },
+  }
+  const mix = clamp(frame.dissolve)
+  const colour: Rgb = [
+    lerp(colours.color[0], colours.fill[0], mix),
+    lerp(colours.color[1], colours.fill[1], mix),
+    lerp(colours.color[2], colours.fill[2], mix),
+  ]
+  const thumb = { cx, cy, color: colour, halo: glow === undefined ? 0 : HALO }
+  return {
+    look: { width: geo.width, height: tall, dpr: m.dpr, radius: 999, surface: colours.surface, pose, slide: thumb },
+    relit,
+  }
+}

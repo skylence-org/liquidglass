@@ -50,6 +50,19 @@ down on the thumb for 1.2 s (`press`), `slider-dragged-*.png` dragged 60 px and 
 Lens block of every frame of their `release` (a drag let go) and `key` (Page Up) traces. `slider.spec.ts` compares ours with
 both.
 
+Their GlassSlideToConfirm, the harness's `/slide.html` (md: a 48 px track 320 px long, its thumb 40 px, `shimmer` and `hint` off,
+labels `Slide to send $240`, `Sending`, `Sent`, the page's top left 420 × 160 px with the track at 40, 40), taken with
+`tools/reference/slide.mjs theirs` on Playwright's clock with the CSS animations off (`[data-glass-in]` and
+`[data-glass-spin]`) and 500 ms of real time before the picture, because the thumb's colour is a CSS transition: `slide-rest-*.png`,
+`slide-hover-*.png`, `slide-focus-*.png` (Tab), `slide-press-*.png` (held for 480 ms), `slide-drag-*.png` (120 px right
+over 12 frames, held 800 ms), `slide-release-*.png` (the drag let go, 1 s) and `slide-success-*.png` (dragged to the end,
+3.2 s), light and dark at 1 device px per CSS px, and `rest`, `press`, `drag` and `success` at 2 (`@2x`); at 1, light:
+`slide-bare-success-light.png` (`FILL=0`), `slide-xl-press-light.png` and `slide-sm-success-light.png` (`SIZE=`), and at 1,
+dark: `slide-bare-press-dark.png`. `slide-traces.json` holds the shader's uniforms on every frame of their `drag`, `release`
+and `key` (Tab, then Enter held 3.2 s) traces (light, 1 device px per CSS px): the members that change, and the first block
+whole. A `success` picture is compared settled only: their React state commits on a frame that varies by one from run to run.
+`slide-glass.spec.ts` compares ours with all of it.
+
 Their Checkbox, the harness's `/checkbox.html` (md: a 22 px box, its canvas 40 × 57 px at 40, 40), taken with
 `tools/reference/checkbox.mjs theirs` the same way: `checkbox-off-*.png` and `checkbox-on-*.png` at rest (`rest`, `CHECKED=1
 rest`), `checkbox-pressed-*.png` and `checkbox-pressed-on-*.png` held down on the box for 1.2 s (`press`, `CHECKED=1

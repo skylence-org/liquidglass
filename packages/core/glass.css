@@ -4139,9 +4139,366 @@
     }
   }
 
+  /*
+   * Slide to confirm (createSlideToConfirm, GlassSlideToConfirm): Liquid Glass UI's
+   * GlassSlideToConfirm. A track as wide as its element, a thumb dragged to the end to confirm. Its
+   * parts are built by the script (`data-glass-slide`); the sizes, colours and layout are here, and
+   * the script writes only what moves (the thumb's place, the fill's outline, the marks' opacity).
+   * The unseen range input in it takes focus and the keys.
+   */
+  :where([data-glass-slide-confirm]) {
+    --glass-slide-color: #3291ff;
+    --glass-slide-ink: #fff;
+    --glass-slide-height: 48px;
+    --glass-slide-thumb: 40px;
+    --glass-slide-text: 14px;
+    --glass-slide-leading: 1.4286;
+    --glass-slide-icon: 18px;
+    --glass-slide-bed: rgb(0 0 0 / 0.06);
+    --glass-slide-label: #525252;
+    --glass-slide-dim: #a3a3a3;
+    --glass-slide-lit: #000;
+    --glass-slide-strong: #171717;
+    --glass-slide-bare-ink: #171717;
+
+    position: relative;
+    isolation: isolate;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--glass-slide-height);
+    border-radius: 9999px;
+    color: var(--glass-slide-label);
+    font-size: var(--glass-slide-text);
+    line-height: var(--glass-slide-leading);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-glass-slide-confirm][data-glass-size='sm']) {
+    --glass-slide-height: 40px;
+    --glass-slide-thumb: 32px;
+    --glass-slide-text: 13px;
+    --glass-slide-leading: 1.5;
+    --glass-slide-icon: 16px;
+  }
+
+  :where([data-glass-slide-confirm][data-glass-size='lg']) {
+    --glass-slide-height: 56px;
+    --glass-slide-thumb: 48px;
+    --glass-slide-text: 15px;
+    --glass-slide-leading: 1.5;
+    --glass-slide-icon: 20px;
+  }
+
+  :where([data-glass-slide-confirm][data-glass-size='xl']) {
+    --glass-slide-height: 96px;
+    --glass-slide-thumb: 88px;
+    --glass-slide-text: 20px;
+    --glass-slide-leading: 1.5;
+    --glass-slide-icon: 32px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-slide-confirm]) {
+      --glass-slide-bed: rgb(255 255 255 / 0.1);
+      --glass-slide-label: #d4d4d4;
+      --glass-slide-dim: #737373;
+      --glass-slide-lit: #fff;
+      --glass-slide-strong: #fff;
+      --glass-slide-bare-ink: #fff;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-slide-confirm]),
+  :where([data-glass-slide-confirm]:is(.dark, [data-theme='dark'])) {
+    --glass-slide-bed: rgb(255 255 255 / 0.1);
+    --glass-slide-label: #d4d4d4;
+    --glass-slide-dim: #737373;
+    --glass-slide-lit: #fff;
+    --glass-slide-strong: #fff;
+    --glass-slide-bare-ink: #fff;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-slide-confirm]),
+  :where([data-glass-slide-confirm]:is(.light, [data-theme='light'])) {
+    --glass-slide-bed: rgb(0 0 0 / 0.06);
+    --glass-slide-label: #525252;
+    --glass-slide-dim: #a3a3a3;
+    --glass-slide-lit: #000;
+    --glass-slide-strong: #171717;
+    --glass-slide-bare-ink: #171717;
+  }
+
+  :where([data-glass-slide-confirm]:not([data-state='idle'])) {
+    cursor: default;
+  }
+
+  :where([data-glass-slide-confirm][data-disabled]) {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  :where([data-glass-slide-confirm]:has(> input:focus-visible)) {
+    /* A ring and its gap, as box shadows: an outline is not part of the picture the glass thumb reads. */
+    box-shadow:
+      0 0 0 2px var(--glass-slide-gap, #fff),
+      0 0 0 4px var(--glass-slide-ring, #3291ff);
+  }
+
+  :where([data-glass-slide-confirm]) > :where(input) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    appearance: none;
+    pointer-events: none;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='track']) {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    right: 0;
+  }
+  /* Boxes 8 px taller on both sides than the track leave the swell room; clipped to the track at rest. */
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='bed']) {
+    position: absolute;
+    inset: -8px 0;
+    border-radius: 9999px;
+    background: var(--glass-slide-bed);
+    clip-path: inset(8px 0 round 999px);
+  }
+
+  /* The success disc is rounded, not clipped: a clip-path leaves a dark seam on its edge. */
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='done']) {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: var(--glass-slide-color);
+    opacity: 0;
+  }
+
+  /* (The text's own box takes no part: the swapped span is the status's flex item, as it is on theirs.) */
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='status-text']) {
+    display: contents;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='status']) {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-right: 12px;
+    color: var(--glass-slide-strong);
+    opacity: 0;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='label'], [data-glass-slide='copy']) {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding-inline: 8px;
+    box-sizing: border-box;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='label']) {
+    inset-block: 0;
+    right: 0;
+    left: var(--glass-slide-height);
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='words']) {
+    position: relative;
+  }
+
+  /* The label dim, and over it the same label lit, under a mask shaped like the band of light. */
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='dim']) {
+    color: var(--glass-slide-dim);
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='band']) {
+    position: absolute;
+    inset: 0;
+    color: var(--glass-slide-lit);
+    transform: translateX(-75%);
+    mask: linear-gradient(90deg, #0000, #000, #0000) center / calc(var(--glass-slide-letters, 1) * 4px) 100% no-repeat;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='lit']) {
+    position: absolute;
+    inset: 0;
+    transform: translateX(75%);
+  }
+
+  /* The fill the thumb pulls behind it, with its own copy of the label. */
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='fill']) {
+    position: absolute;
+    top: -4px;
+    left: 4px;
+    width: var(--glass-slide-thumb);
+    height: calc(var(--glass-slide-thumb) + 16px);
+    overflow: hidden;
+    border-radius: 9999px;
+    background: var(--glass-slide-color);
+    color: var(--glass-slide-ink);
+    clip-path: inset(8px 0 round 999px);
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='copy']) {
+    top: 4px;
+    left: calc(var(--glass-slide-height) - 4px);
+    height: var(--glass-slide-height);
+  }
+
+  /* The thumb: a white disc with a dark icon (the glass draws it, once it can). */
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='thumb']) {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--glass-slide-thumb);
+    height: var(--glass-slide-thumb);
+    color: #171717;
+    transition: color 150ms;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='disc']) {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.14),
+      0 3px 8px rgb(0 0 0 / 0.12);
+  }
+
+  /* Drawn, the glass is the thumb: it sits under the thumb's icon and over the track, and the flat disc goes. */
+  :where([data-glass-slide-confirm]) > :where([data-glass-canvas]) {
+    position: absolute;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  :where([data-glass-slide-confirm][data-glass-moving]) :where([data-glass-slide='disc']) {
+    opacity: 0;
+  }
+
+  /* While the glass is clear the icon is written in the fill's text colour (on a bare track: dark on a light page, white on a dark one). */
+  :where([data-glass-slide-confirm]:not([data-bare])[data-glass-traveling]) :where([data-glass-slide='thumb']) {
+    color: var(--glass-slide-ink);
+  }
+
+  :where([data-glass-slide-confirm][data-bare][data-glass-traveling]) :where([data-glass-slide='thumb']) {
+    color: var(--glass-slide-bare-ink);
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='mark'], [data-glass-slide='glyph']) {
+    display: flex;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='mark']) {
+    position: relative;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='thumb'] svg) {
+    flex-shrink: 0;
+    width: var(--glass-slide-icon);
+    height: var(--glass-slide-icon);
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='spinner'], [data-glass-slide='check']) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='check']) {
+    color: var(--glass-slide-ink);
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='live']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* A status that is swapped rises from a soft blur; a spinner turns. */
+  @keyframes glass-slide-in {
+    from {
+      opacity: 0;
+      filter: blur(3px);
+      transform: translateY(4px);
+    }
+  }
+
+  @keyframes glass-slide-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @keyframes glass-slide-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes glass-slide-breathe {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-in]) {
+    animation: glass-slide-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  :where([data-glass-slide-confirm]) :where([data-glass-spin]) {
+    animation: glass-slide-spin 0.8s linear infinite;
+  }
+
+  /* Reduced motion keeps what is not movement: no band of light, a swap fades, the spinner breathes. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-slide-confirm]) :where([data-glass-slide='dim']) {
+      color: inherit;
+    }
+
+    :where([data-glass-slide-confirm]) :where([data-glass-slide='band']) {
+      display: none;
+    }
+
+    :where([data-glass-slide-confirm]) :where([data-glass-in]) {
+      animation: glass-slide-fade 0.15s ease-out both;
+    }
+
+    :where([data-glass-slide-confirm]) :where([data-glass-spin]) {
+      animation: glass-slide-breathe 1.6s ease-in-out infinite;
+    }
+  }
+
   /* In forced colours a focused button shows the system's own focus colour. */
   @media (forced-colors: active) {
-    :where([data-glass-button]:focus-visible) {
+    :where([data-glass-button]:focus-visible, [data-glass-slide-confirm]:has(> input:focus-visible)) {
       outline: 2px solid Highlight;
       outline-offset: 2px;
     }
@@ -4181,6 +4538,27 @@
     :where([data-glass-slider]:has(> input:focus-visible)) {
       outline: 2px solid Highlight;
       outline-offset: 4px;
+    }
+
+    /* A slide to confirm in system colours: its track and thumb outlined, the fill in Highlight. */
+    :where([data-glass-slide-confirm]) :where([data-glass-slide='bed']) {
+      background: Canvas;
+      outline: 1px solid CanvasText;
+    }
+
+    :where([data-glass-slide-confirm]) :where([data-glass-slide='fill'], [data-glass-slide='done']) {
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    :where([data-glass-slide-confirm]) :where([data-glass-slide='disc']) {
+      background: Canvas;
+      outline: 2px solid CanvasText;
+      box-shadow: none;
+    }
+
+    :where([data-glass-slide-confirm]:has(> input:focus-visible)) {
+      outline: 2px solid Highlight;
     }
 
     /* A checkbox in system colours: its edge in the text colour, checked in Highlight. */
