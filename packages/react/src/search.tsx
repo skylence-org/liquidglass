@@ -76,10 +76,37 @@ export type GlassSearchProps = Omit<
  * otherwise). Where the glass cannot draw it, `glass.css` gives it a frosted look with round buttons.
  */
 export function GlassSearch(props: GlassSearchProps): ReactElement {
-  const { layers, label, placeholder, name, disabled = false, onAction, layersAfter = 2000, arrive = false } = props
-  const { empty = 'No results', limit = 50, material, tint = 0.74, blur = 3.5, optics, tempo, backdrop, tier } = props
-  const { query, defaultQuery = '', onQueryChange, layer, defaultLayer = null, onLayerChange } = props
-  const { ref, onFocus, onBlur, onPointerEnter, onPointerLeave, ...rest } = props
+  const {
+    layers,
+    label,
+    placeholder,
+    name,
+    disabled = false,
+    onAction,
+    layersAfter = 2000,
+    arrive = false,
+    empty = 'No results',
+    limit = 50,
+    material,
+    tint = 0.74,
+    blur = 3.5,
+    optics,
+    tempo,
+    backdrop,
+    tier,
+    query,
+    defaultQuery = '',
+    onQueryChange,
+    layer,
+    defaultLayer = null,
+    onLayerChange,
+    ref,
+    onFocus,
+    onBlur,
+    onPointerEnter,
+    onPointerLeave,
+    ...rest
+  } = props
   const id = useId()
   const s = useSearchState({
     layers,
