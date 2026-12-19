@@ -35,8 +35,8 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   its track, knob and lens, its springs, drag and flick, its cursor light and the light under a
   press, the uniforms it gives the shader, and its sizes and colours.
 - packages/core/src/page-picture/dom-snapshot.ts: its dom-snapshot.ts, which paints a page into a
-  2D canvas, copied (as of its commit eb6f25e) and formatted, with two liquidglass patches marked in the file: outer
-  box-shadows drawn from blurred sprites, and the root of the walk always visited.
+  2D canvas, copied as of its commit eb6f25e and formatted, with two liquidglass patches marked in
+  the file: outer box-shadows drawn from blurred sprites, and the root of the walk always visited.
 - packages/core/src/page-effects/ (lean-math.ts, lean-shader.ts, lean-pass.ts, lean-picture.ts,
   lean-run.ts and lean.ts): its glass-gather.ts (src/components/liquid-glass/glass-gather.ts):
   the page that leans in towards a point and ripples (gatherPage, leanPage, canGather, GATHER),

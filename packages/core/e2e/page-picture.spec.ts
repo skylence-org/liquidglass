@@ -392,11 +392,14 @@ test.describe('dom-snapshot, an inline box that wraps', () => {
       ]
       for (const [i, line] of lines.entries()) {
         const mid = Math.round((line.left + line.right) / 2)
-        // Every line has its own fill, top border and bottom border.
+        // Every line has its own fill, top border and bottom border, and nothing of the box stands
+        // outside the column (each line's stretch is cut to the line).
         probes.push(
           { what: 'fill of line ' + i, x: mid, y: midY(line), color: GREEN },
           { what: 'top border of line ' + i, x: mid, y: Math.round(line.top) + 1, color: BLUE },
           { what: 'bottom border of line ' + i, x: mid, y: Math.round(line.bottom) - 2, color: BLUE },
+          { what: 'left of the column, line ' + i, x: Math.round(column.left) - 6, y: midY(line), color: WHITE },
+          { what: 'right of the column, line ' + i, x: Math.round(column.right) + 6, y: midY(line), color: WHITE },
         )
         // The ends of the box are closed; where a line breaks it is open, unless each line is a whole box.
         const start = rtl ? edgeRight(line) : edgeLeft(line)

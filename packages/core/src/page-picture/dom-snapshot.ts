@@ -1,5 +1,5 @@
 // dom-snapshot : paints a DOM subtree into a Canvas2D context at its on-screen position.
-// Copied from Liquid Glass UI (see NOTICE) as of its commit eb6f25e and formatted, with two liquidglass patches marked
+// Copied from Liquid Glass UI (see NOTICE) and formatted, with two liquidglass patches marked
 // below: outer box-shadows drawn from blurred sprites (paintShadows), and the root of the walk
 // always visited (walk). And one line below: not type-checked, because it is not written for our
 // strict options (noUncheckedIndexedAccess) and every package that reaches it through the page
@@ -18,7 +18,7 @@
 // can never become a WebGL texture. Used by `material="clear"` glass, by GlassBadge and,
 // through `drawAround`, for what every rim mirrors of the page around it.
 //
-// COPY THIS FILE VERBATIM. MIT : https://github.com/bilalgursen/liquid-glass
+// COPY THIS FILE VERBATIM (as of its commit eb6f25e). MIT : https://github.com/bilalgursen/liquid-glass
 
 type Box = { x: number; y: number; w: number; h: number }
 type Drawable = HTMLImageElement | HTMLCanvasElement | HTMLVideoElement
