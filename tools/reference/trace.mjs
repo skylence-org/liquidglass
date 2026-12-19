@@ -144,7 +144,7 @@ const snap = async (label) =>
         t: performance.now(),
         label,
         draws: window.__glass.draws,
-        translate: host?.style.translate ?? '',
+        scale: host?.style.scale ?? '',
         bend: host?.style.getPropertyValue('--glass-bend') ?? '',
         translate: host?.style.translate ?? '',
         canvas: canvas ? canvas.getAttribute('style') : null,
