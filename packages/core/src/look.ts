@@ -13,6 +13,7 @@
 import type { Pose } from './pose.ts'
 import type { Box } from './mapping.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
+import { putField, type FieldLook } from './field-look.ts'
 import { putTinted } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
@@ -47,6 +48,8 @@ export type LookInput = {
   pose?: Pose | undefined
   /** Card glass (createGlass's `kind: 'card'`, card.ts). Left out: button glass. */
   card?: CardLook | undefined
+  /** Field glass (createGlass's `kind: 'field'`, field-look.ts). Left out: button glass. */
+  field?: FieldLook | undefined
 }
 
 /** Where the canvas lies around the glass, in CSS px: room for the shadow below. */
@@ -132,7 +135,7 @@ const PRESSED_BEVEL = 62
  * nothing on the way (no object, no array), as it runs for every glass on every frame drawn.
  */
 export function writeLook(input: LookInput, put: Put): void {
-  const unit = Math.max(input.height, 1) / DESIGN_HEIGHT
+  const unit = Math.max(input.field?.restHeight ?? input.height, 1) / DESIGN_HEIGHT
   // The samplers, by texture unit.
   put('uBack', 0)
   put('uFront', 1)
@@ -153,7 +156,10 @@ export function writeLook(input: LookInput, put: Put): void {
   const corner = pill ? 999 : input.radius * (hy / (input.height / 2))
   const bevel = lerp(BEVEL, PRESSED_BEVEL, pressed)
   const radius = Math.max(0, Math.min(corner, dx - 0.5, dy - 0.5) / unit)
-  const band = pill || input.tinted !== undefined ? 0 : bevel * 0.35 * Math.max(0.05, input.card?.bendDepth ?? 1)
+  const band =
+    pill || input.tinted !== undefined || input.field !== undefined
+      ? 0
+      : bevel * 0.35 * Math.max(0.05, input.card?.bendDepth ?? 1)
   const field = Math.min(Math.max(radius, band), Math.max(0, (Math.min(dx, dy) - 0.5) / unit))
   const { dpr } = input
   const pulled = pose?.pulled
@@ -175,6 +181,7 @@ export function writeLook(input: LookInput, put: Put): void {
   material(input, put, unit, Math.max(pill ? bevel : Math.min(bevel, (corner / unit) * 1.2), 2), pressed)
   light(input, put, unit, pressed)
   mirror(input, put, unit, dx, dy)
+  if (input.field !== undefined) putField(input, input.field, put, unit)
 }
 
 /** Whether the glass on this surface is light (white) or dark (black) glass: what text on it should follow. */
