@@ -76,7 +76,13 @@ test("a failed submit brings the pill in on their spring, and the message is the
     transform: 'translateY(0px) scale(1)',
     filter: 'blur(0px)',
   })
-  expect(shown.pills[0]?.easing).toMatch(/^linear\(0 0%, 0\.0168 /u)
+  // Their spring as a linear() curve: from 0, slow at first, to 1 (WebKit writes each point to two places).
+  const easing = shown.pills[0]?.easing ?? ''
+  const curve = [...easing.matchAll(/(-?[\d.]+) [\d.]+%/gu)].map((m) => Number(m[1]))
+  expect(easing).toMatch(/^linear\(/u)
+  expect(curve[0]).toBe(0)
+  expect(Math.abs((curve[1] ?? 1) - 0.0168)).toBeLessThan(0.006)
+  expect(curve.at(-1)).toBe(1)
   expect(shown.pills[0]?.duration).toBeGreaterThan(300)
   expect(shown.pills[0]?.duration).toBeLessThan(900)
   expect(shown.hidden).toBe(false)
@@ -84,11 +90,31 @@ test("a failed submit brings the pill in on their spring, and the message is the
   expect(await p.evaluate(() => (window as unknown as { shownLog: boolean[] }).shownLog)).toEqual([true])
 })
 
+/** Presses Send and waits until the input has heard its `invalid` (Firefox can send it after the click has resolved). */
+async function submit(p: Page): Promise<void> {
+  const heard = p.locator('input').evaluate(
+    (e) =>
+      new Promise<void>((resolve) => {
+        e.addEventListener(
+          'invalid',
+          () => {
+            resolve()
+          },
+          { once: true },
+        )
+      }),
+  )
+  await p.locator('#submit').click()
+  await heard
+}
+
 test('it goes up and out of a blur after hideAfter (2000 ms), in 300 ms, and the message stays', async ({
   page: p,
 }) => {
   await p.clock.install()
   await open(p)
+  // The page's clock stands still from here: the 2000 ms are counted in its time alone.
+  await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
   await p.locator('#submit').click()
   await p.clock.runFor(1990)
   expect((await probe(p)).pills).toHaveLength(1)
@@ -101,10 +127,16 @@ test('it goes up and out of a blur after hideAfter (2000 ms), in 300 ms, and the
     filter: 'blur(12px)',
   })
   expect(leaving.pills[0]?.duration).toBe(300)
-  expect(leaving.pills[0]?.easing).toBe('cubic-bezier(0, 0, 0.58, 1)')
+  // (WebKit writes the same curve by its keyword.)
+  expect(['cubic-bezier(0, 0, 0.58, 1)', 'ease-out']).toContain(leaving.pills[0]?.easing)
   expect(await p.evaluate(() => (window as unknown as { shownLog: boolean[] }).shownLog)).toEqual([true, false])
   // The message stays while the value is wrong.
   expect(leaving.hidden).toBe(false)
+  // The way out is the browser's own animation, on the document's timeline, which the page's stopped clock does
+  // not move: it is played to its end, and the pill goes with it.
+  await p.evaluate(() => {
+    for (const a of document.getAnimations()) a.finish()
+  })
   await expect.poll(async () => (await probe(p)).pills.length, { timeout: 3000 }).toBe(0)
 })
 
@@ -118,27 +150,32 @@ test('hideAfter: 0 keeps the pill while the value is wrong, and a right value ta
   expect(await probe(p)).toMatchObject({ hidden: true, describedby: null })
 })
 
-test('a second failed submit replaces the pill, but the same submit sending invalid twice does not', async ({
-  page: p,
-}) => {
+test('the same submit sending invalid twice brings one pill', async ({ page: p }) => {
   await open(p, { options: 'hideAfter: 0' })
   await p.locator('#submit').click()
   await p.locator('input').evaluate((e) => {
     e.dispatchEvent(new Event('invalid'))
   })
   expect((await probe(p)).pills).toHaveLength(1)
+})
+
+test('a second failed submit replaces the pill', async ({ page: p, browserName }) => {
+  // (Measured: Firefox sends no invalid for a second submit of the same value, not within 30 s; a changed value it does.)
+  test.skip(browserName === 'firefox', 'Firefox sends no second invalid for an unchanged value.')
+  await open(p, { options: 'hideAfter: 0' })
+  await submit(p)
+  expect((await probe(p)).pills).toHaveLength(1)
   await p.waitForTimeout(200)
-  await p.locator('#submit').click()
-  const two = await probe(p)
-  expect(two.pills).toHaveLength(2)
+  await submit(p)
+  expect((await probe(p)).pills).toHaveLength(2)
 })
 
 test('match picks the message for what is wrong: valueMissing shows, typeMismatch does not', async ({ page: p }) => {
   await open(p, { attrs: 'required type="email"', options: "match: 'typeMismatch'" })
-  await p.locator('#submit').click()
+  await submit(p)
   expect((await probe(p)).pills).toHaveLength(0)
   await p.locator('input').fill('not an email')
-  await p.locator('#submit').click()
+  await submit(p)
   expect((await probe(p)).pills).toHaveLength(1)
 })
 

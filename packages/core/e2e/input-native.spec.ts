@@ -189,8 +189,8 @@ test('a failed submit shakes the field, and so does aria-invalid coming on', asy
   expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(0)
   await p.locator('#submit').click()
   expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(1)
-  await p.waitForTimeout(400)
-  expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(0)
+  // Its 200 ms are the browser's own time, which a busy machine stretches: it ends, however long that takes.
+  await expect.poll(() => field(p).evaluate((e) => e.getAnimations().length)).toBe(0)
   await p.locator('input').evaluate((e) => {
     e.setAttribute('aria-invalid', 'true')
   })
