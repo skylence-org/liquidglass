@@ -83,6 +83,16 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   click, then 1.5 s), `key` (Space on the focused box, then 1.5 s) and `set` (`checked` flipped by a script, then 1.5 s);
   `CHECKED=1`, `SIZE=`, `SHAPE=` and `COLOR=` (a CSS colour, as written: `#ff0000`) set it up. The checkbox pictures in
   `packages/core/e2e/reference`, `checkbox-traces.json` and `src/checkbox.json` come from it.
+- `node badge.mjs <theirs|ours> <still|flow|move|trace|hover|frames> <out> [dpr] [light|dark]` does the same for a badge:
+  `theirs` is `/badge.html` (their GlassBadge over four coloured squares, a 64 × 22 badge at 80, 160; `?plain` leaves the
+  squares out, `?text=`, `?tint=`, `?speed=`, `?dot`, `?w=`, `?bg=`, `?color=`, `?ink=`), `ours` is `createBadge` from
+  `packages/core/dist` over a page of one colour. The harness needs their `glass-badge.tsx`, `glass-layer.tsx`, `engine.ts` and
+  the files they import in `src/kit/`, and `npm i` there (vite, react, tailwind); port 5243 here, since 5199 is another lane's
+  (`vite --port`). Sequences: `still` (reduced motion) and `flow` (`SPEED=0` for the picture where the flow begins): a picture,
+  `move` (1 s of flow), `trace` and `hover` (the x of the first text on each of 150 frames, with the mouse moved onto the
+  parent at frame 40 for `hover`) as JSON, `frames` (40 pictures of 16 ms in a folder). `TEXT=`, `SPEED=`, `TINT=`,
+  `WIDTH=`, `BG=` and `MOUSE=` (for `dump.mjs`) set it up. The badge pictures and `badge-traces.json` in
+  `packages/core/e2e/reference` and `src/badge.json` come from it.
 
 - `node button-group.mjs <theirs|ours> <out.png> [rest|press|focus|reveal|drag] [dpr] [light|dark]` takes the 420 × 420 picture of a
   button group on Playwright's clock: `theirs` is `/button-group.html`, `ours` is `createButtonGroup` over the same scene and the same
@@ -113,3 +123,5 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
 
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.
+
+- `node tabs.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for tabs: `theirs` is `/tabs.html` (their GlassTabs alone at 40, 40; `?value=`, `?labels=`, `?size=`, `?orientation=vertical`, `?theme=dark`, `?bg=`, `?blank=1`), `ours` is `createTabs`. Sequences: `rest`, `press` (held on the selected tab until the lens rests), `travel` (a click on the last tab, then 1.5 s), `key` (ArrowRight on the focused selected tab), `hold` (a press on the last tab for 25 frames) and `settle` (the same, for 120). `BLANK=1` makes the labels empty boxes, `VALUE=`, `LABELS=`, `SIZE=`, `ORIENTATION=` and `BG=` set it up. The tabs pictures in `packages/core/e2e/reference` and `tabs-traces.json` come from it; `src/tabs.json` holds the five frames `tabs-lens.test.ts` compares.

@@ -19,6 +19,9 @@ createGlass(button, { backdrop: heroImage, interactive: true })
 
 // A card, as Liquid Glass UI's GlassCard: a frosted face, the rim pulling the backdrop in.
 createGlass(card, { backdrop: heroImage, kind: 'card' })
+// A search field, as Liquid Glass UI's GlassSearch: a pill that lets its layers out as droplets
+// (children marked data-glass-drop) while the host has data-glass-apart.
+createGlass(field, { backdrop: heroImage, kind: 'field', restHeight: 48, optics: SEARCH_OPTICS, tint: 0.74, blur: 3.5 })
 
 // Glass in the button's own background colour, needing no backdrop; held and dragged, it follows
 // the pointer a little way, stretches along the pull and swings back.
@@ -153,6 +156,51 @@ remember.tier // 'css' | 'webgl2'
 
 The input is the checkbox and covers the box, so a click, Space, labels, forms, `disabled` (a disabled fieldset too) and `change` events are the browser's, and setting `checked` from a script fills or empties the box. Their Checkbox has no indeterminate state and neither does this one. Options: `size` (`sm` 18, `md` 22, `lg` 28 px), `shape` (`rounded` or `circle`), `color` (the box while checked), `swell` (default 1.18), `tier`. Restyle the css tier with `--glass-checkbox-size`, `--glass-checkbox-well`, `--glass-checkbox-edge`, `--glass-checkbox-color` and `--glass-checkbox-mark`. Memory (computed from the frame, not a GPU-process measurement): at rest a checkbox holds one canvas, 180 design units wide and 260 high, 9 KB at dpr 1 and 36 KB at dpr 2 for `md` (it scales with the square of `sm` 18, `lg` 28 px); held, its box layer and the mipmapped texture made from it are there too, about 30 KB and 120 KB for `md`. The shared surface the glass is drawn on grows to this frame only if no glass is larger (it only grows, and lets go of its drawing buffer when every glass rests, as the switch's does). No context of its own.
 
+A text field, as Liquid Glass UI's GlassInput: a native `<input>` in a pill of clear glass that frosts and bends what lies behind it, leans its light to the pointer, holds still under a press (it only lights where it lands), and shakes when its value fails a check.
+
+```html
+<div data-glass-input>
+  <span data-glass-start>https://</span>
+  <input name="site" placeholder="example.com" />
+  <button type="button" data-glass-clear data-glass-drop aria-label="Clear"><svg>…</svg></button>
+</div>
+<div data-glass-error>Enter a web address.</div>
+```
+
+```ts
+const field = createInput(element, { size: 'md', backdrop: photo })
+field.tier // 'css' | 'webgl2'
+field.clear() // as the clear button does
+createInputError(document.querySelector('[data-glass-error]'), { match: 'valueMissing' })
+```
+
+The input is the field: typing, focus, `name`, `type`, `required`, `disabled` (a disabled fieldset too), `readonly`, autofill, forms and `input` events are the browser's, and a value set from a script shows or hides the clear button. `[data-glass-start]` and `[data-glass-end]` are laid out beside the text (an icon, `https://`); pressing them focuses the field. The clear button is out only while there is text and the field takes input; the page gives it its label (`aria-label`). It carries `data-glass-drop`, which is where the droplet Liquid Glass UI makes of it plugs in once that is ported (not in this release); until then the button is a plain button. The field is 18rem wide unless a class or style of yours says otherwise, and `sm` 32, `md` 40 or `lg` 48 px high. Options: `size`, `backdrop`, `live`, `tier`, `tint` (default 0.74), `blur` (3.5), `optics` (a `GlassOptics`, merged over theirs: the field glass Search is drawn with) and `shake` (default true: a failed submit, or `aria-invalid` coming on, shakes the field, or the nearest `[data-glass-shake]` around it with its label and message; not under reduced motion). Without WebGL2, or a `backdrop`, it is the css tier: a 1px edge, a frosted white (dark: grey) face, a small shadow, and a focus ring (`#3291ff`, 2px; theirs has none) on the field while the text has the focus. `createInputError(anchor, { match, hideAfter, onShownChange })` is their GlassInputError: the message in `anchor` stays in the page for screen readers (the input is described by it) while the value is wrong, and a pill rises in under the field on their spring, goes up and out of a blur after `hideAfter` (default 2000 ms), and comes in anew on every failed submit; it takes no room, so `onShownChange` is how what lies below it makes room. Memory (computed from the frame, not a GPU-process measurement, and not counting the textures the frost pass and the backdrop upload keep): one canvas per field, 288 px wide, `md` 390 × 125 px, 190 KB at dpr 1 and 762 KB at dpr 2 (`sm` 374 × 104: 152 and 608 KB; `lg` 408 × 148: 236 and 944 KB); the surface all glass shares grows to the largest of these frames only if no glass is larger. No context of its own.
+
+Tabs, as Liquid Glass UI's GlassTabs: a track of tabs whose selected one is a pill that slides to the chosen tab as a lens of clear glass, bending and magnifying the labels it passes, and settles back into the flat pill. The behaviour is the WAI-ARIA tabs pattern's, which theirs (a radio group) is not. The lens needs no backdrop and no snapshot of the page: the tabs paint their own track and labels into a canvas, which the glass reads. It draws in the shared context, and until it does, and where it cannot (no WebGL2, reduced transparency, more contrast, forced colours, reduced motion), `glass.css` draws the track and a pill that jumps to the chosen tab, from the same elements.
+
+```html
+<div id="range" data-glass-tabs aria-label="Range">
+  <button type="button" role="tab" data-value="day" aria-controls="day-panel">Day</button>
+  <button type="button" role="tab" data-value="week" aria-controls="week-panel">Week</button>
+  <button type="button" role="tab" data-value="month" aria-controls="month-panel">Month</button>
+</div>
+<div id="day-panel">…</div>
+<div id="week-panel">…</div>
+<div id="month-panel">…</div>
+```
+
+```ts
+const tabs = createTabs(document.querySelector('#range'), {
+  value: 'week',
+  onValueChange: (value) => console.log(value),
+})
+tabs.value // 'week'
+tabs.select('day') // does not call onValueChange
+tabs.tier // 'css' | 'webgl2'
+```
+
+The element gets `data-glass-tabs` (glass.css's mark, unless it has it) and `role="tablist"`, and the tabs `aria-selected`, ids and a roving `tabindex` (one tab stop); a tab's `aria-controls` names its panel, which gets `role="tabpanel"`, `aria-labelledby`, `tabindex="0"` and `hidden` unless selected. Arrow keys (up and down when `orientation` is `vertical`, reversed in right-to-left text), Home and End move focus and wrap, skipping disabled tabs; with `activation: 'manual'` Enter or Space selects the focused tab instead of focus alone. Controlled: pass `controlled: true` and move the selection yourself with `select` (a tab chosen only calls `onValueChange`). A `name` adds a hidden input that holds the value for a form. Options: `value`, `controlled`, `onValueChange`, `orientation`, `activation`, `name`, `size` (`sm` 28, `md` 32, `lg` 40 px tabs), `tier`. Restyle the css tier with `--glass-tabs-track`, `--glass-tabs-highlight`, `--glass-tabs-ink`, `--glass-tabs-dim`, `--glass-tabs-ring`, `--glass-tabs-height`, `--glass-tabs-pad`, `--glass-tabs-font`, `--glass-tabs-gap` and `--glass-tabs-corner`; the lens takes its colour from the selected tab's background. A press opens the lens where it lands; a press held on another tab (or dragged) has glass appear under it, a drag moves it, and letting go chooses the tab it is over. A tab that cannot be chosen opens no lens. Differences from theirs: tablist, tab and tabpanel in place of their radiogroup (their lens accepts both); the surroundings the rim mirrors are the colour the tabs sit on, in place of a picture of the page (so the pill is not seen reflecting a page behind it); a disabled tab takes no press. Memory (computed from the frame, not a GPU-process measurement): none at rest, as every canvas of the tabs is emptied to no size and its textures are freed when the lens goes in; while it is out, for `md` tabs with `Day`, `Week` and `Month` (a picture 228 × 99 CSS px, the list plus 16 px each side and the room the lens swells into): the lens's canvas, the painted track and labels and the same labels again in the selected colour (three canvases of 90 KB at dpr 1, 361 KB at dpr 2), the two painted pictures again as mipmapped textures (about 120 KB each at dpr 1, 480 KB at dpr 2) and the picture of the surroundings at a fifth of a pixel per CSS px (about 20 KB at most), so about 0.5 MB at dpr 1 and 2.1 MB at dpr 2. The shared surface grows to this frame only if no glass is larger. No context of its own.
+
 An action button, as Liquid Glass UI's GlassActionButton: a button that runs one action and shows where it is. Pressed, it goes pending (the label changes letter by letter, a spinner takes the icon's place, `aria-busy` and `aria-disabled` are set and a second press does nothing, not even a form submit); when the action resolves it shows a drawn check, and the glass answers with a pulse: light at its centre, a swell, and the content stretching with the glass (`--glass-bend` on the element). It takes the button glass as it is (`createGlass`, interactive), so it needs a backdrop for the full glass and falls back to the button's look from `glass.css` without WebGL2; there the pulse is a CSS swell (the Web Animations API, none under reduced motion).
 
 ```html
@@ -200,6 +248,19 @@ faq.step(1) // the item below the open one, without closing the card
 ```
 
 Pills add a `<div data-glass-accordion-clip>` inside each item around the heading and the panel (it cuts what the pill shows to its shape); the panel's first child holds the content. Options: `variant`, `multiple`, `collapsible` (default true: `false` keeps one open), `value` (controlled: the accordion only asks, through `onValueChange`, and you answer with `setValue`) or `defaultValue`, `tempo: 'quick'` (a pill grows in 300 ms and shrinks in 250, Emil Kowalski's budget), `bounce` (tiles, default true), `tint` (0.6), `blur` (10.25 px), `optics`, `backdrop`, `live`, `tier`. An item without `data-value` is named by its place, so the steps still reach it (theirs dropped it: review 21). Pills grow over 450 ms on cubic-bezier(0.645, 0.045, 0.355, 1); tiles part on a spring of stiffness 300 and damping 20 (11% past its size at about 240 ms, settled by 650 ms), whose numbers are the ones their source records from Skiper UI's Bouncy accordion. Memory (page bookkeeping, not a GPU-process measurement): no context, program or texture of its own; on the webgl2 tier each item is one card glass with a canvas of its size plus a margin, which for three closed tiles of 500 × 40 CSS px is 124 KB each at dpr 1 and 495 KB each at dpr 2 (the card's pictures are given back at rest, as the card's are).
+A badge, as Liquid Glass UI's GlassBadge: a pill of glass over its own colour with a label that flows through it, a count, or a dot. It is the button's lens (the same shader and pass), so it needs no backdrop of its own and nothing of the page behind it: the glass bends a small picture the badge paints itself, its colour with the text on it. It falls back to a plain pill from `glass.css` with the label flowing as a CSS marquee (still and centred under reduced motion).
+
+```html
+<span data-glass-badge style="--glass-badge-color: #ef4444"></span>
+```
+
+```ts
+const unread = createBadge(element, { count: 120, announce: true, ariaLabel: '120 unread messages' })
+unread.update({ count: 3 })
+unread.tier // 'css' | 'webgl2'
+```
+
+Options: `variant` (`label`, `count` or `dot`; a `count` makes it a count, else a `label` makes it a label, else it is a dot), `label`, `count`, `max` (default 99: over it "99+"), `hideZero` (a count of 0 hides the badge with the `hidden` attribute and takes its glass off), `speed` (loops per second, 0.4), `tint` (how much of the colour covers the picture, 0.82), `dotColor`, `ariaLabel`, `announce` (a live region), `tier`. The colour is `--glass-badge-color` (default #3291ff) and the text's is `color`; the glass paints the badge, so a `background` of yours is not read. The text is always in the page, as text for assistive technology; a dot with no name is hidden from it. A label flows only while the glass draws it, the badge is on screen and motion is not reduced, and flows faster while the pointer is over its parent. The pointer leans its rim light, as theirs does. Memory (computed from the frame, not a GPU-process measurement): a `64 × 22` badge holds its picture, a 76 × 56 px canvas (17 KB at dpr 1, 68 KB at dpr 2), and, while it draws, the glass's canvas of the same size and the mipmapped texture made from the picture (about 23 KB and 91 KB): about 57 KB at dpr 1 and 227 KB at dpr 2 in all while it flows, and the picture alone once the glass rests. The shared surface the glass is drawn on grows to this frame only if no glass is larger. No context of its own: a page of badges makes one.
 
 A stack of toasts, after Liquid Glass UI's GlassToast: notices that arrive over the page, each a card of glass (their tint, frost and line) that frosts whatever lies behind it. `createToaster` puts the stack in the top layer at a corner or an edge of the screen and returns what drives it.
 
@@ -214,7 +275,7 @@ toaster.destroy()
 
 Behaviour: toasts beyond `maxVisible` (3) wait for room; each goes after `duration` (5000 ms, `0` or `loading`: it stays), and the timers wait while the pointer or the keyboard's focus is on the stack. Several toasts are a pile, the newest in front and the others 10 px past it and 5% smaller; pressing the pile, or tabbing into it, opens it into a list under a header with a `Show less` and a `Clear` button (`expanded` and `onExpandedChange` make that yours). A toast is swiped away towards the edge it stands on or the side it is aligned to. Each toast is a live region: `role="alert"` for `error` and `warning`, `role="status"` for the rest. F6 moves the focus into the stack, Escape folds the list or dismisses the toast the focus is in. `labels` (`close`, `less`, `clear`, `region`) put every word the stack says in the page's language. `configure(settings)` changes a stack that is up; glass options (`tint`, `blur`, `optics`, `backdrop`, `tier`) reach the toasts that arrive after.
 
-The toast's glass is the css tier, backdrop-filter over whatever is behind it, and it draws as webgl2 only when you pass a `backdrop`. The page does not lean towards an arriving toast: that needs the page picture. Draw cost: a toast without a backdrop has no canvas and no GPU memory; with one, each toast owns a canvas the size of the toast plus its shadow room, as every card does. Styles are `data-glass-toaster` and `data-glass-toast` in `glass.css`.
+The toast's glass is the css tier, backdrop-filter over whatever is behind it, and it draws as webgl2 only when you pass a `backdrop`. `gather` (default `true`; `false` leaves the page still): as a toast arrives the page leans in towards where it will stand and ripples as it lets go (`gatherPage` of `@skylence-ai/liquidglass/page-effects`, as in Liquid Glass UI's GlassToast). The toast comes up once the page is half way in (228 ms), and the lean begins 48 ms after the toast is shown, for the newest toast and only if it is still there, so toasts that are shown and taken away at once make the page lean for nobody; a toast that goes ends its lean, and a pile leans once for each arrival. The page effects are a module of their own that `createToaster` loads when it is made, so the core bundle holds none of it; a toast shown before the module is in, without WebGL2, on a hidden page or under reduced motion comes up at once and the page stays still. GPU memory: while a lean runs it holds one texture of the picture of the page around the toast and one overlay canvas of the same size (the field, at most 966 × 966 CSS px at the default span of 420, times the device scale up to 2, so about 4 MB each at scale 1 and 15 MB at scale 2: from reading the code, not measured in bytes), both given back when the lean ends or its toast goes (measured: no texture is left, `packages/core/e2e/page-effects.spec.ts`). Draw cost: a toast without a backdrop has no canvas and no GPU memory; with one, each toast owns a canvas the size of the toast plus its shadow room, as every card does. Styles are `data-glass-toaster` and `data-glass-toast` in `glass.css`.
 
 A dialog, as Liquid Glass UI's GlassDialog: a pane of card glass frosted further (tint 0.6, blur 10.25, 38 px corners) that rises over a dim in the middle of the page, laid out as the Alerts page of Apple's Human Interface Guidelines. It is a native `<dialog>`, so the top layer, the inert page, `::backdrop`, focus return and the `close` event are the browser's; the core adds the held scroll, Escape and Command-Period as requests, and the press on the dim. It needs no new pass: the pane is the card pass with the dialog's values, drawn on the shared renderer (no second context), and only while the dialog is open. A closed dialog holds no canvas and does no work.
 
@@ -288,5 +349,25 @@ group.setValue(['right'])
 ```
 
 The group is a toolbar (`role="toolbar"`; a `radiogroup` when `selection` is `single`): one tab stop, and the arrow keys, Home and End move between the items (the keys of the other axis with `orientation: 'vertical'`, mirrored in a right-to-left page, wrapping unless `loop: false`). Items with a `disabled` attribute are skipped; `disabled: true` stops every item but keeps them reachable by the arrow keys. `selection` is `none` (actions), `single` (radios: one is picked, the arrow keys pick as they move, a click on the picked one keeps it) or `multiple` (toggle buttons with `aria-pressed`); an item's value is its `data-value`, else its `value` attribute, else its place, and `data-state` is `on` or `off`. Picking dispatches a bubbling `change` event and calls `onValueChange`. Give an item a word that opens beside its icon with `data-glass-reveal` and `<span data-glass-word><span>Back</span></span>` in it (it opens under a hover or focus, 320 ms; the neighbours move aside and their glass follows). A group that holds other groups is only their frame, with no glass of its own, and each group inside has a body. Sizes: `data-glass-size="sm|md|lg"`. Options: `orientation`, `selection`, `value`, `loop`, `disabled`, `onValueChange` and `createGlass`'s `refraction`, `bevel`, `tint`, `material`, `backdrop`, `live`, `interactive` (default true), `pull` (default true), `tier`. Not ported: their GlassSwap (the animation of an item's text changing). Memory (computed from the frame, not a GPU-process measurement): the body is one button glass, so a group holds one canvas, 8 px wider than the group on each side, 10 above it and 0.8 of its height plus 4 below: 204 × 90 px, 73 KB at dpr 1 and 294 KB at dpr 2 for three `md` icons and a separator (188 × 42 px). It adds no program, no pass and no context of its own to the shared renderer: a group is counted as any other glass (work.spec.ts), and the items cost nothing.
+
+A date and time picker of wheels, as Liquid Glass UI's GlassDateReel: `createDateReel(element, options)` turns the date and the time into reels that run through one flat band, and every reel is a number input the keyboard, typing, focus and assistive technology use (a spinbutton: Arrow Up and Down, Page Up and Down, Home and End, a typed number, a focus ring), so the picker is a group of spinbuttons named Month, Day, Year, Hour, Minute and AM/PM, read out as the entry (`aria-valuetext`: "Dec"). Drag a reel, flick it and it glides on and lands on an entry; drag it past its first or last entry (the year) and it stretches and comes back; tap above or below the band and that entry turns in; the wheel turns it too. The month, the day, the hour and the minute go round; the year and AM/PM end. The value is an ISO string (`"2026-12-10T09:00"`, `"2026-12-10"` for `mode: 'date'`, `"09:00"` for `mode: 'time'`), and the day stays inside its month. Not glass: the band is a flat fill and there is no renderer, no canvas and no picture of the page, so it holds no GPU memory and is the same with WebGL2 off. The drum, the drag, the flick and the settle are their numbers, measured on Arc UI's Date reel (`DATE_REEL` in date-reel-model.ts: 20° a row, a radius of 3.36 rows, a spring of ω 17.5 and ζ 1.04, a rubber band of 3 rows). Under reduced motion a reel is simply there.
+
+```html
+<div id="when" aria-label="Send at"></div>
+```
+
+```ts
+const when = createDateReel(document.getElementById('when'), {
+  value: '2026-12-10T09:00',
+  min: '2026-01-01T00:00',
+  minuteStep: 5,
+  name: 'when', // a hidden input of this name holds the ISO value, for a form
+  onValueChange: (value) => console.log(value), // once a reel has come to rest on a new entry, and at once on a key
+})
+when.setValue('2027-03-04T17:30') // the reels turn to it on a softer spring; onValueChange does not run
+when.value // '2027-03-04T17:30' (null while none was given or chosen)
+```
+
+Options: `mode` (`datetime`, `date`, `time`), `value`, `onValueChange`, `min` and `max` (ISO; they also bound the year reel, by default 100 years back and 20 ahead), `hourCycle` (12 or 24, default the locale's), `locale` (month names, AM/PM and the order of the reels; default the page's `<html lang>`, followed while the picker is on the page), `minuteStep` (1, 5, 10, 15, 30), `intro` (the reels turn in, one after another, the first time half of the picker is seen), `disabled`, `readOnly`, `name` and `form`. The element is the group (`role="group"`: give it `aria-label` or `aria-labelledby`) and what it holds is replaced; `destroy()` puts it back. The names of the reels are English, and the unavailable dates, `required` and the controller of their version (it needs UI SDK's Date Input) are not here: the reels are native inputs and a hidden input carries the value. `glass.css` lays it out (`data-glass-date-reel`; `--glass-date-reel-band`, `--glass-date-reel-ink`, `--glass-date-reel-faint` and `--glass-date-reel-focus` restyle it).
 
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.

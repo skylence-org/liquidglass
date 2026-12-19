@@ -18,6 +18,7 @@ export {
   type GlassAccordionTriggerProps,
 } from './accordion-items.tsx'
 export { GlassActionButton, type GlassActionButtonProps } from './action-button.tsx'
+export { GlassBadge, type GlassBadgeProps } from './badge.tsx'
 export {
   GlassButtonGroup,
   GlassButtonGroupItem,
@@ -31,6 +32,7 @@ export { GlassButton, type GlassButtonProps, type GlassButtonSize } from './butt
 export { GlassCard, type GlassCardProps } from './card.tsx'
 export { GlassCheckbox, type GlassCheckboxProps } from './checkbox.tsx'
 export { GlassCounter, type GlassCounterProps } from './counter.tsx'
+export { GlassDateReel, type GlassDateReelProps } from './date-reel.tsx'
 export { GlassDialogContent, type GlassDialogContentProps } from './dialog-content.tsx'
 export {
   GlassDropdownMenu,
@@ -103,8 +105,12 @@ export {
 } from './dialog.tsx'
 export { Glass, type GlassProps } from './glass.tsx'
 export { GlassToaster, toast, type GlassToasterProps } from './toast.tsx'
+export { GlassSearch, type GlassSearchItem, type GlassSearchLayer, type GlassSearchProps } from './search.tsx'
+export { GlassInputError, type GlassInputErrorProps } from './input-error.tsx'
+export { GlassInput, type GlassInputProps } from './input.tsx'
 export { GlassSelect, type GlassSelectGroup, type GlassSelectOption, type GlassSelectProps } from './select.tsx'
 export { GlassSlider, type GlassSliderProps } from './slider.tsx'
 export { GlassSwitch, type GlassSwitchProps } from './switch.tsx'
+export { GlassTabPanel, GlassTabs, type GlassTabOption, type GlassTabPanelProps, type GlassTabsProps } from './tabs.tsx'
 export { useGlass, type UseGlassOptions } from './use-glass.ts'
 export { useSweepNavigate, type SweepNavigateOptions } from './use-sweep-navigate.ts'

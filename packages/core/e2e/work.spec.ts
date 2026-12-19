@@ -158,6 +158,9 @@ function count(): void {
   }
 }
 
+/** The most glass passes a frame of a press on one field may take: each of the fourteen glasses once at most. */
+const MAX_FIELD_PASSES = 14
+
 const COUNTED = [
   'drawArrays',
   'glass passes',
@@ -242,12 +245,18 @@ async function measure(
     checkboxes = 0,
     groups = 0,
     dialog = false,
+    badges = 0,
+    fields = 0,
+    tabs = 0,
     popover = false,
   }: {
     skipDraws: boolean
     switches?: number
     sliders?: number
     checkboxes?: number
+    tabs?: number
+    fields?: number
+    badges?: number
     dialog?: boolean
     popover?: boolean
     groups?: number
@@ -262,6 +271,9 @@ async function measure(
   if (checkboxes > 0) await addCheckboxes(page, checkboxes)
   if (groups > 0) await addGroups(page, groups)
   if (dialog) await addDialog(page)
+  if (badges > 0) await addBadges(page, badges)
+  if (fields > 0) await addFields(page, fields)
+  if (tabs > 0) await addTabs(page, tabs)
   if (popover) await addPopover(page)
   await run(page, 500)
   await take(page)
@@ -372,6 +384,72 @@ async function addDialog(page: Page): Promise<void> {
     if (scene === null) throw new Error('no scene')
     w.dialog = w.lg.createDialog(element, { backdrop: scene })
   })
+}
+
+/** Puts `n` badges (createBadge, a label) in a row below the checkboxes, b0 first, and waits until each has drawn. */
+async function addBadges(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('span')
+      element.id = `b${i}`
+      element.style.cssText = `position:absolute;left:${40 + i * 100}px;top:540px`
+      document.body.append(element)
+      w.lg.createBadge(element, { label: 'New' })
+    }
+  }, n)
+  // A badge flows once the browser has told it it is on screen, which is in real time, not the page's:
+  // an observer of ours, made after theirs, is told in the same turn.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const seen = new IntersectionObserver(() => {
+          seen.disconnect()
+          resolve()
+        })
+        seen.observe(document.querySelector('#b0') ?? document.body)
+      }),
+  )
+  await run(page, 700)
+  expect(await page.locator('[data-glass-badge][data-glass-tier="webgl2"]').count()).toBe(n)
+}
+
+/** Puts `n` text fields (createInput, 288 px, over the page's backdrop) in a row below the checkboxes, f0 first, and waits until each has drawn. */
+async function addFields(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    const scene = document.querySelector<HTMLCanvasElement>('#scene')
+    if (scene === null) throw new Error('no scene')
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('div')
+      element.id = `f${i}`
+      element.style.cssText = `position:absolute;left:${40 + i * 320}px;top:550px`
+      element.append(Object.assign(document.createElement('input'), { ariaLabel: 'Email' }))
+      document.body.append(element)
+      w.lg.createInput(element, { backdrop: scene })
+    }
+  }, n)
+  await run(page, 700)
+  expect(await page.locator('[data-glass-input][data-glass-tier="webgl2"]').count()).toBe(n)
+}
+
+/** Puts `n` tab lists (createTabs, three tabs) in a row below the sliders, t0 first. They draw nothing until the lens is out. */
+async function addTabs(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('div')
+      element.id = `t${i}`
+      element.dataset['glassTabs'] = ''
+      element.style.cssText = `position:absolute;left:${40 + i * 260}px;top:560px`
+      element.innerHTML = ['Day', 'Week', 'Month']
+        .map((l) => `<button type="button" role="tab" data-value="${l.toLowerCase()}">${l}</button>`)
+        .join('')
+      document.body.append(element)
+      w.lg.createTabs(element, { value: 'week' })
+    }
+  }, n)
+  await run(page, 700)
 }
 
 /** Makes a popover (createPopover, over the page's backdrop) against a button of its own, on a page that has none open. */
@@ -675,6 +753,45 @@ test('twelve glasses, four switches and four checkboxes: the glass does the same
   expect(sum(checked, 'texImage2D') - sum(checked, 'back pictures')).toBeLessThanOrEqual(sum(checked, 'control passes'))
 })
 
+test('twelve glasses and two badges, still: the badges draw nothing at rest and the glass does its work as alone', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext({ reducedMotion: 'reduce' })
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext({ reducedMotion: 'reduce' })
+  const { rest, moving } = await measure(await mixed.newPage(), SAME, { skipDraws: true, badges: 2 })
+  const body = [table('at rest', rest), table('hover and press of one glass', moving)].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and two badges, still\n${body}\n`)
+  await info.attach('twelve glasses and two badges, still', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  // At rest: nothing at all.
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  for (const what of ['around pictures', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  // A mouse that moves leans each badge's rim light, as theirs does: one pass a frame at most each, and
+  // each pass is made with the badge's own picture (the back picture) and nothing else.
+  const passes = sum(moving, 'glass passes') - sum(without.moving, 'glass passes')
+  expect(passes).toBeLessThanOrEqual(2 * moving.length)
+  expect(sum(moving, 'back pictures') - sum(without.moving, 'back pictures')).toBeLessThanOrEqual(passes)
+})
+
+test('twelve glasses and two flowing badges: each badge one glass pass a frame at most, no picture of the page', async ({
+  browser,
+}, info) => {
+  const mixed = await browser.newContext()
+  const { rest } = await measure(await mixed.newPage(), SAME, { skipDraws: true, badges: 2 })
+  const body = table('at rest, the badges flowing', rest)
+  console.log(`\n[${info.project.name}] twelve glasses and two flowing badges\n${body}\n`)
+  await info.attach('twelve glasses and two flowing badges', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  expect(Math.max(...rest.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(2)
+  // They do flow: a pass most frames, with the badge's own picture and nothing else.
+  expect(sum(rest, 'glass passes')).toBeGreaterThan(rest.length)
+  expect(sum(rest, 'back pictures')).toBeLessThanOrEqual(sum(rest, 'glass passes'))
+  for (const what of ['around pictures', 'late hand-offs']) expect(sum(rest, what)).toBe(0)
+})
+
 test('twelve glasses and two sliders: the glass does the same work as alone, and a slider one pass a frame at most', async ({
   browser,
 }, info) => {
@@ -843,4 +960,93 @@ test('twelve glasses and two button groups: the glass does the same work as alon
   // A group is one glass: no pass of a control's, and each of the fourteen glasses once a frame at most.
   expect(sum(pressed, 'control passes')).toBe(0)
   expect(Math.max(...pressed.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(14)
+})
+
+test('twelve glasses and two fields: the glass does the same work as alone, and a field is glass work only', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, fields: 2 })
+  // f0 pressed (its text takes the focus) and let go: it holds still and lights where the press lands.
+  await page.mouse.move(180, 570)
+  await run(page, 320)
+  await page.mouse.down()
+  await run(page, 320)
+  await page.mouse.up()
+  await run(page, 1200)
+  const pressed = await take(page)
+  await expect(page.locator('#f0 input')).toBeFocused()
+  const body = [
+    table('at rest', rest),
+    table('hover and press of one glass', moving),
+    table('hover, press and release of one field', pressed),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and two fields\n${body}\n`)
+  await info.attach('twelve glasses and two fields', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  // A field is a glass like the twelve: the work of the page is the work of each glass, 14 glasses
+  // where there were 12, and no more per glass than alone.
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'late hand-offs'])
+    expect([what, sum(moving, what) * 12]).toEqual([what, sum(without.moving, what) * 14])
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
+  // The shader's uniforms are set where a glass differs from the one drawn before it. Field glass is button
+  // glass with the field's own values put over it (field-look.ts putField), so a field drawn after another
+  // field sets the values it takes over twice (11 more calls than after a button): 36 calls a pass in the run
+  // that set this bound, 40 allowed. The buttons' own passes set what they did alone.
+  const fieldPasses = sum(moving, 'glass passes') - sum(without.moving, 'glass passes')
+  expect(sum(moving, 'uniform calls') - sum(without.moving, 'uniform calls')).toBeLessThanOrEqual(40 * fieldPasses)
+  // A field is glass, not a control: it never takes a control pass, and a press on it draws it
+  // (and the glasses its light reaches) once a frame at most.
+  expect(sum(pressed, 'control passes')).toBe(0)
+  expect(Math.max(...pressed.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(MAX_FIELD_PASSES)
+})
+
+test('twelve glasses and a tab list: the glass does the same work as alone, the tabs draw only while their lens is out', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, tabs: 1 })
+  // The last tab chosen: pressed and let go, then the lens slides to it and settles.
+  const month = await page.locator('#t0 [data-value="month"]').boundingBox()
+  expect(month).not.toBeNull()
+  const [mx, my] = [(month?.x ?? 0) + (month?.width ?? 0) / 2, (month?.y ?? 0) + (month?.height ?? 0) / 2]
+  await page.mouse.move(mx, my)
+  await run(page, 64)
+  await take(page)
+  await page.mouse.down()
+  await run(page, 32)
+  await page.mouse.up()
+  await run(page, 1500)
+  const chosen = await take(page)
+  expect(await page.locator('#t0 [aria-selected="true"]').getAttribute('data-value')).toBe('month')
+  // Settled: the lens is in again, and nothing is drawn or counted.
+  await run(page, 1000)
+  const after = await take(page)
+  const body = [
+    table('at rest', rest),
+    table('hover and press of one glass', moving),
+    table('one tab chosen', chosen),
+    table('and then at rest', after),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and a tab list\n${body}\n`)
+  await info.attach('twelve glasses and a tab list', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'uniform calls', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes') + sum(moving, 'control passes'))
+  // The lens is one pass of the glass shader a frame, copied to its canvas once.
+  expect(sum(chosen, 'glass passes')).toBeGreaterThan(10)
+  // (At most one a frame of the page: the lens, and the glasses lit by the cursor on its way.)
+  expect(sum(chosen, 'drawImage')).toBeGreaterThanOrEqual(sum(chosen, 'glass passes'))
+  for (const what of COUNTED) expect(sum(after, what)).toBe(0)
 })

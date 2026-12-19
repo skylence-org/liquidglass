@@ -296,30 +296,52 @@ test('the entries show the API and nothing else', async ({ page }) => {
     const w = window as unknown as EffectsWindow
     return [Object.keys(w.lg).toSorted(), Object.keys(w.fx).toSorted()]
   })
-  // What the page effects draw with is not an export of core: the twenty-two names of the API and no other.
+  // What the page effects draw with is not an export of core: the names of the API (and what the bindings
+  // need of a control's model) and no other.
   expect(core).toEqual([
     'MENU_SELECT',
+    'RemoteAnswers',
+    'SEARCH',
+    'SEARCH_DROPLETS',
+    'SEARCH_HEIGHT',
+    'SEARCH_OPTICS',
+    'SEARCH_QUICK',
+    'badgeAttributes',
+    'badgeHidden',
+    'badgeText',
+    'completionOf',
+    'countText',
     'createAccordion',
     'createActionButton',
+    'createBadge',
     'createButtonGroup',
     'createCheckbox',
     'createCounter',
+    'createDateReel',
     'createDialog',
     'createDropdownMenu',
     'createGlass',
+    'createInput',
+    'createInputError',
     'createMenu',
     'createOverlay',
     'createPopover',
     'createSelect',
     'createSlider',
     'createSwitch',
+    'createTabs',
     'createToaster',
     'detectGlassTier',
     'displacementAt',
+    'dropletsFit',
+    'fold',
     'insideDistance',
     'listenSelect',
     'neighbourOf',
     'redrawBackdrop',
+    'rowsOf',
+    'settle',
+    'variantOf',
   ])
   expect(effects).toEqual([
     'GATHER',
@@ -701,4 +723,67 @@ test('a lean ended before its picture is in leaves the lean before as it was', a
   expect(result).toEqual([false, true])
   await frames(page, 3)
   expect(await darkness(page, 495, 300)).toBeGreaterThan(200)
+})
+
+test('a toast gathers the page as it arrives, waits for it, and the GPU is given back when the lean ends or the toast goes', async ({
+  page,
+}) => {
+  await mountEffects(page)
+  await page.evaluate(() => {
+    const w = window as unknown as EffectsWindow & { live: number }
+    w.live = 0
+    // A context exists once something asks for the renderer: the lean does.
+    w.fx.canGather()
+    const gl = w.gl
+    if (gl === undefined) throw new Error('no context')
+    const make = gl.createTexture.bind(gl)
+    const drop = gl.deleteTexture.bind(gl)
+    gl.createTexture = () => {
+      w.live++
+      return make()
+    }
+    gl.deleteTexture = (texture) => {
+      if (texture !== null) w.live--
+      drop(texture)
+    }
+  })
+  // The toaster loads the page effects by itself (a module of their own): given a moment to arrive.
+  await page.evaluate(async () => {
+    const w = window as unknown as EffectsWindow & { toaster: ReturnType<EffectsWindow['lg']['createToaster']> }
+    w.toaster = w.lg.createToaster({ side: 'top', align: 'end' })
+    await new Promise<void>((resolve) => {
+      setTimeout(() => {
+        resolve()
+      }, 300)
+    })
+  })
+  const toastShown = (): Promise<boolean> =>
+    page.evaluate(() => {
+      const w = window as unknown as { toaster: { show: (title: string) => string } }
+      w.toaster.show('Arrives')
+      // (The one before is on its way out for a moment: the newest is the last.)
+      return [...document.querySelectorAll<HTMLElement>('[data-glass-toast]')].at(-1)?.dataset['entering'] !== undefined
+    })
+  const live = (): Promise<number> => page.evaluate(() => (window as unknown as { live: number }).live)
+  // It waits for the page: not up yet as it is shown.
+  expect(await toastShown()).toBe(true)
+  await page.waitForSelector('canvas[data-page-lean]', { state: 'attached' })
+  await page.waitForSelector('[data-glass-toast]:not([data-entering])')
+  expect(await live()).toBeGreaterThan(0)
+  // The lean lets go by itself, and gives back what it made.
+  await page.waitForSelector('canvas[data-page-lean]', { state: 'detached', timeout: 8000 })
+  expect(await live()).toBe(0)
+  // A toast that goes while the page leans for it ends the lean at once.
+  await page.evaluate(() => {
+    ;(window as unknown as { toaster: { dismiss: () => void } }).toaster.dismiss()
+  })
+  expect(await toastShown()).toBe(true)
+  await page.waitForSelector('canvas[data-page-lean]', { state: 'attached' })
+  await page.evaluate(() => {
+    ;(window as unknown as { toaster: { dismiss: () => void } }).toaster.dismiss()
+  })
+  expect(await fields(page)).toBe(0)
+  expect(await live()).toBe(0)
+  // Still one WebGL2 context: the lean draws with the glass's renderer.
+  expect(await page.evaluate(() => (window as unknown as EffectsWindow).contexts)).toBe(1)
 })
