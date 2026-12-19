@@ -82,6 +82,12 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   joined body on the button glass, its sizes and shadow, and the icon-to-word reveal and its timing.
   The toolbar and selection behaviour follows what that file takes from UI SDK's Toolbar and the
   toggle group of Zag.js (both MIT); no code of either is copied.
+- packages/core/src/dialog.ts, dialog-look.ts and dialog.json, the dialog section of
+  packages/core/glass.css and packages/react/src/dialog.tsx, dialog-content.tsx: its GlassDialog
+  (src/components/liquid-glass/glass-dialog.tsx, over its GlassCard): the pane's glass values, the
+  dim, the layout of the Alerts page, the spring in and the quick way out, and the uniforms it gives
+  the shader, recorded from its GL calls. packages/core/src/overlay.ts is our own, after the
+  behaviour of native dialogs and Zag.js (MIT).
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>` and a `<GlassActionButton>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>` and a `<GlassDialog>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -144,4 +144,22 @@ Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `onAction`, `o
 
 Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`none`, `single`, `multiple`), `loop`, `disabled`, `backdrop` and the glass options (`refraction`, `bevel`, `tint`, `material`, `live`, `interactive`, `pull`, `tier`); an item takes `value` (needed for a selection) and `reveal` (a word that opens beside its icon). `className` and `style` go to the body, everything else to the element, `ref` included. The roles and states render on the server; the tab stop and the glass are added after hydration.
 
-All eleven render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+`<GlassDialog>` is Liquid Glass UI's GlassDialog on a native `<dialog>`. Parts: `GlassDialogTrigger` (a `GlassButton`, or `asChild` for your own), `GlassDialogContent`, `GlassDialogIcon`, `GlassDialogTitle`, `GlassDialogDescription`, `GlassDialogFooter` and `GlassDialogClose`. Use it uncontrolled (`defaultOpen`) or controlled (`open` with `onOpenChange(open, { reason, returnValue })`; a request to close changes nothing until you set `open`).
+
+```tsx
+<GlassDialog open={open} onOpenChange={setOpen}>
+  <GlassDialogTrigger>Rename</GlassDialogTrigger>
+  <GlassDialogContent backdrop={pictureOfThePage}>
+    <GlassDialogTitle>Rename Board</GlassDialogTitle>
+    <GlassDialogDescription>Everyone on the team will see the new name.</GlassDialogDescription>
+    <GlassDialogFooter>
+      <GlassDialogClose>Cancel</GlassDialogClose>
+      <GlassDialogClose variant="solid">Save</GlassDialogClose>
+    </GlassDialogFooter>
+  </GlassDialogContent>
+</GlassDialog>
+```
+
+`GlassDialog` takes `alert` and `modal` (`true`, `false` or `'trap-focus'`). `GlassDialogContent` takes `dim` (a number, 0 to 1), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `inline`, `closeOnEscape`, `closeOnOutsidePress`, and your `className`, whose width wins over the default; beside the page (`modal={false}`) it is rendered in a portal on the body. `GlassDialogClose` takes `variant` (`quiet`, `solid`, `destructive`), `value` (the `returnValue`) and `action`, a function whose Promise keeps the dialog open, the button `data-pending`, until it settles.
+
+Every component renders the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

@@ -216,6 +216,31 @@ Behaviour: toasts beyond `maxVisible` (3) wait for room; each goes after `durati
 
 The toast's glass is the css tier, backdrop-filter over whatever is behind it, and it draws as webgl2 only when you pass a `backdrop`. The page does not lean towards an arriving toast: that needs the page picture. Draw cost: a toast without a backdrop has no canvas and no GPU memory; with one, each toast owns a canvas the size of the toast plus its shadow room, as every card does. Styles are `data-glass-toaster` and `data-glass-toast` in `glass.css`.
 
+A dialog, as Liquid Glass UI's GlassDialog: a pane of card glass frosted further (tint 0.6, blur 10.25, 38 px corners) that rises over a dim in the middle of the page, laid out as the Alerts page of Apple's Human Interface Guidelines. It is a native `<dialog>`, so the top layer, the inert page, `::backdrop`, focus return and the `close` event are the browser's; the core adds the held scroll, Escape and Command-Period as requests, and the press on the dim. It needs no new pass: the pane is the card pass with the dialog's values, drawn on the shared renderer (no second context), and only while the dialog is open. A closed dialog holds no canvas and does no work.
+
+```html
+<dialog id="rename">
+  <h2 data-glass-dialog-title>Rename Board</h2>
+  <p data-glass-dialog-description>Everyone on the team will see the new name.</p>
+  <div data-glass-dialog-footer>
+    <button data-glass-dialog-close value="cancel">Cancel</button>
+    <button data-glass-dialog-close data-variant="solid" value="save">Save</button>
+  </div>
+</dialog>
+```
+
+```ts
+const rename = createDialog(element, { backdrop: pictureOfThePage, onDismiss: ({ reason, returnValue }) => {} })
+rename.show() // showModal(); rename.close('save') closes it with a return value
+rename.tier // 'css' | 'webgl2'
+```
+
+Without a `backdrop` (over arbitrary page content) the pane is the css material from `glass.css`, the same frosted white or black at 60%; the webgl2 pass draws only from a backdrop you hand it, as a card does (a declared difference from theirs, which has the page behind it). With WebGL2 off it is the css material either way. Everything else is the same on both tiers. Options: `alert` (role `alertdialog`, 20rem wide, focus on the first `[data-glass-dialog-close]`, a press on the dim does not close it), `modal` (`true`, `false` for beside the page with no dim, `'trap-focus'` for a live page with Tab held inside), `inline` (inside the positioned box around it, with a dim of its own, for an app preview), `dim` (a number from 0 to 1, default 0.3), `tint`, `blur`, `optics`, `closeOnEscape`, `closeOnOutsidePress`, `ignore`, `portal`, `onDismiss`, `backdrop`, `live`, `tier`. The width is a `:where()` default, so a width of yours (a class, `--glass-dialog-width`) wins. The pane is not a scroll box; long content scrolls in an element of its own.
+
+Parts are found by attribute: `data-glass-dialog-title` and `-description` name and describe the dialog (`aria-labelledby` and `aria-describedby` are set from them), `-icon` sits over the title, `-footer` holds the answers (one or two side by side, three stacked with the main one on top, or `data-stack="true"` to stack two), and `-close` closes the dialog and reports its `value` (`data-variant` `solid` or `destructive`; add `data-glass-dialog-hold` and close it yourself, from a form or a request). Inside a `<form method="dialog">` a submit button closes it the browser's way and `onDismiss` hears reason `form`. `onDismiss(dismissal)` is a request: return `false` and it stays open, which is how a controlled component holds it. `show()` and `close()` never call it. Memory (computed from the pane, not a GPU-process measurement): while open, one canvas the size of the pane, 4 bytes a pixel and the dpr squared, about 285 KB at dpr 1 and 1.1 MB at dpr 2 for the 448 × 159 pane of the pictures; it is made when the dialog opens and removed when its exit ends. The backdrop picture is yours and is the same one the page's other glass uses.
+
+The overlay behind it is a module of its own, `createOverlay(element, options)`, for the popups built on the same ground (a popover, a menu, a sheet). It takes the element (a `<dialog>`, a `popover` element or any element) and returns `{ open, show(), hide(returnValue?), dismiss(reason, returnValue?), destroy() }`. A `<dialog>` opens with `showModal()` (`modal: true`, the default), `show()` (`false`, and `'trap-focus'`, which also holds Tab inside and leaves the page live); an element with `popover="manual"` with `showPopover()`; anything else is shown by its `hidden` attribute. It holds the scroll still while a modal is open (a count per document, the scrollbar's width kept so the page does not shift), sends focus back to what opened it, moves the element to `portal` while open and puts it back, and asks to close on Escape and on a press outside (`ignore` names elements that are not outside, such as the trigger). Only the topmost overlay answers either. The answers are `onDismiss({ reason, returnValue })` with `reason` one of `escape`, `outside`, `close` and `form`; returning `false` keeps it open, and `onHidden` runs after it has closed whoever closed it. `destroy()` lets go of every listener and the held scroll.
+
 A button group, as Liquid Glass UI's GlassButtonGroup: buttons joined in one body of glass (the same glass a `GlassButton` has: it swells under a hover, grows under a press and follows a held pointer), with a separator, text or a nested group between them. The items are plain buttons with no glass of their own. Needs a `backdrop` for the webgl2 tier; `glass.css` draws the body without one.
 
 ```html

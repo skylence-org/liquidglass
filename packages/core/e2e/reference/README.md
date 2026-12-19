@@ -68,3 +68,11 @@ held on the first icon 2.5 s), `group-focus-light.png` (a Tab), `group-drag-ligh
 `group-vertical-light.png` (`ORIENT=vertical`), `group-sm-light.png` and `group-lg-light@2x.png` (`SIZE=`), and
 `group-tinted-light.png` and `group-tinted-dark.png` (`MATERIAL=tinted FILL=#3b82f6`). `button-group-glass.spec.ts` compares ours
 with them: identical where they were taken (max 0) but the dark rim (max 8), the vertical stack (3) and the large one at 2x (6).
+
+Their Dialog, the harness's `/dialog.html`, open over four quadrants of 400 × 300 and taken with `tools/reference/dialog.mjs theirs`
+(`HARNESS=http://localhost:<port>`): `dialog-light.png` and `dialog-dark.png` (the Rename Board dialog, page white and black,
+`QUERY=` empty and `?bg=000000`), `dialog-alert-light.png` (`?alert=1`), `dialog-empty-light.png` and `dialog-empty-dark.png` (`?empty=1`, a
+120 px spacer), and at 2 device px per CSS px `dialog-light@2x.png`, `dialog-dark@2x.png` and `dialog-empty-light@2x.png`. Each is the
+page clipped to 100, 140, 600 × 380 once every animation has ended. `src/dialog.json` holds the uniforms their shader was given
+for the empty pane (448 × 159), light and dark, at 1 and 2. `dialog.spec.ts` compares ours with all of them: at 1 the largest
+difference is 4 of 255, on the one row where the quadrants meet and the frost is sharpest, at 2 it is 1.
