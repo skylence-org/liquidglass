@@ -36,8 +36,9 @@ export class FieldDriver {
     const apart = Object.hasOwn(host.dataset, 'glassApart')
     const moving = !still && this.#row.step(dt, apart)
     if (still) this.#row.rest(apart)
-    this.#glass.restHeight ??= host.offsetHeight
-    this.#shape = this.#row.shape(this.#glass.restHeight)
+    // Measured on the first frame the host has a height: a hidden host (display: none) has none yet.
+    if (this.#glass.restHeight === undefined && host.offsetHeight > 0) this.#glass.restHeight = host.offsetHeight
+    this.#shape = this.#row.shape(this.#glass.restHeight ?? host.offsetHeight)
     this.#rode = found.map((f) => f.el)
     for (const [i, f] of found.entries()) {
       const rides = this.#shape.rides[i]
