@@ -200,6 +200,24 @@ describe('GlassSlideToConfirm', () => {
     expect(slide().dataset['disabled']).toBe('')
   })
 
+  it('takes its colour and ink off again when the props go', async () => {
+    await render(
+      <GlassSlideToConfirm {...quiet} color="#ff0000" ink="#000000" onConfirm={() => 0}>
+        Slide to pay
+      </GlassSlideToConfirm>,
+    )
+    expect(slide().style.getPropertyValue('--glass-slide-color')).toBe('#ff0000')
+    root?.render(
+      <GlassSlideToConfirm {...quiet} onConfirm={() => 0}>
+        Slide to pay
+      </GlassSlideToConfirm>,
+    )
+    await vi.waitFor(() => {
+      expect(slide().style.getPropertyValue('--glass-slide-color')).toBe('')
+    })
+    expect(slide().style.getPropertyValue('--glass-slide-ink')).toBe('')
+  })
+
   it('does not start its shimmer over on every render', async () => {
     await render(
       <GlassSlideToConfirm {...quiet} onConfirm={() => 0}>

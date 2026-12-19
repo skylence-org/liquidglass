@@ -30,12 +30,25 @@ export function measure(element: HTMLElement, parts: Parts): Geometry {
   return geo
 }
 
+/** The colours the element's own style gave before it was marked: what a colour option left out goes back to. */
+const own = new WeakMap<HTMLElement, { color: string; ink: string }>()
+
+/** Sets a custom property, or takes it off for an empty value. */
+function colour(element: HTMLElement, name: string, value: string): void {
+  if (value === '') element.style.removeProperty(name)
+  else element.style.setProperty(name, value)
+}
+
 /** Marks the element a slide to confirm (its size, colours and state for glass.css), and returns what puts it back as it was. */
 export function mark(element: HTMLElement, options: GlassSlideToConfirmOptions): () => void {
   const { dataset } = element
   const hadMark = Object.hasOwn(dataset, 'glassSlideConfirm')
   const hadSize = Object.hasOwn(dataset, 'glassSize')
   const style = element.getAttribute('style')
+  own.set(element, {
+    color: element.style.getPropertyValue('--glass-slide-color'),
+    ink: element.style.getPropertyValue('--glass-slide-ink'),
+  })
   dataset['glassSlideConfirm'] = ''
   dataset['state'] = 'idle'
   update(element, options)
@@ -53,8 +66,9 @@ export function mark(element: HTMLElement, options: GlassSlideToConfirmOptions):
 export function update(element: HTMLElement, options: GlassSlideToConfirmOptions): void {
   const { dataset } = element
   dataset['glassSize'] = options.size ?? 'md'
-  if (options.color !== undefined) element.style.setProperty('--glass-slide-color', options.color)
-  if (options.ink !== undefined) element.style.setProperty('--glass-slide-ink', options.ink)
+  const base = own.get(element)
+  colour(element, '--glass-slide-color', options.color ?? base?.color ?? '')
+  colour(element, '--glass-slide-ink', options.ink ?? base?.ink ?? '')
   if (options.disabled === true) dataset['disabled'] = ''
   else delete dataset['disabled']
   if (options.fill === false) dataset['bare'] = ''
