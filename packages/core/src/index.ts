@@ -81,6 +81,7 @@ export {
 export { dropletsFit, SEARCH, SEARCH_DROPLETS, SEARCH_HEIGHT, SEARCH_OPTICS, SEARCH_QUICK } from './search.ts'
 export { createInput, type GlassInput, type GlassInputOptions, type InputSize } from './input.ts'
 export { createInputError, type GlassInputError, type GlassInputErrorOptions } from './input-error.ts'
+export { createTabs, type GlassTabs, type GlassTabsOptions, type TabsOrientation, type TabsSize } from './tabs.ts'
 export { createDateReel, type GlassDateReel, type GlassDateReelOptions } from './date-reel.ts'
 export type { DateReelMode } from './date-reel-value.ts'
 export {

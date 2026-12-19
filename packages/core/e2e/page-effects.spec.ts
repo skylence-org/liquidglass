@@ -325,6 +325,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'createSlideToConfirm',
     'createSlider',
     'createSwitch',
+    'createTabs',
     'createToaster',
     'detectGlassTier',
     'displacementAt',

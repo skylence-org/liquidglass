@@ -76,6 +76,14 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   (src/components/liquid-glass/controls/Checkbox.tsx, its useGlassCap) on the same renderer: its
   glass cap, box and check, their springs, sizes, shapes and colours, and the uniforms it gives
   the shader.
+- packages/core/src/tabs.ts, tabs-lens.ts, tabs-light.ts, tabs-hit.ts, tabs-session.ts,
+  tabs-pointer.ts, tabs-measure.ts, tabs-paint.ts, tabs-picture.ts, tabs-glass.ts and lens-look.ts,
+  the tabs section of packages/core/glass.css and packages/react/src/tabs.tsx: its GlassTabs and
+  GlassLens (src/components/liquid-glass/glass-tabs.tsx, glass-lens.tsx) and the lens's uniforms
+  from the engine's draw (engine.ts): the lens's springs, swell, optics and light, its press, hold
+  and drag, and the painting of the tabs the lens refracts; with the engine's GLOW_BRIEF light for
+  a lens that lands. The tabs' roles, keys and panels follow the WAI-ARIA tabs pattern instead of
+  their radio group.
 - packages/core/src/accordion.ts, accordion-motion.ts, accordion-options.ts, accordion-parts.ts,
   accordion-pills.ts and accordion-tiles.ts, the accordion section of packages/core/glass.css and
   packages/react/src/accordion*.tsx: its GlassAccordion (src/components/liquid-glass/glass-accordion.tsx):

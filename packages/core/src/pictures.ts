@@ -14,8 +14,8 @@ export type Picture = {
   shows: number[]
 }
 
-/** One glass's pictures: of what lies under it, and of what surrounds it. */
-export type Pictures = { back: Picture | null; around: Picture | null }
+/** One glass's pictures: of what lies under it, of what surrounds it, and (a lens) of what rides on it. */
+export type Pictures = { back: Picture | null; around: Picture | null; front: Picture | null }
 
 /** A new picture, with no storage yet (mipmapped unless said otherwise). */
 export function made(gl: WebGL2RenderingContext, mipmapped = true): Picture | null {
@@ -146,7 +146,7 @@ export class Kept {
         rested !== undefined && now - rested.at < rested.rest ? Math.min(2 * rested.rest, REST_MAX_MS) : REST_MS
       this.#glass.set(
         target,
-        (kept = { back: null, around: null, at: now, look: null, own: null, compacted: false, rest }),
+        (kept = { back: null, around: null, front: null, at: now, look: null, own: null, compacted: false, rest }),
       )
     }
     kept.at = now
@@ -161,7 +161,7 @@ export class Kept {
     if (kept === undefined) return
     this.#glass.delete(target)
     kept.own?.free()
-    for (const picture of [kept.back, kept.around]) {
+    for (const picture of [kept.back, kept.around, kept.front]) {
       if (picture === null) continue
       this.#gl.deleteTexture(picture.texture)
       this.#gl.deleteFramebuffer(picture.framebuffer)

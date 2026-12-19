@@ -15,6 +15,7 @@ import type { Box } from './mapping.ts'
 import { BADGE_DESIGN_HEIGHT, putBadge, putBadgeLight, putBadgeMirror } from './badge-look.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
 import { putField, type FieldLook } from './field-look.ts'
+import { putLens, type LensGlass } from './lens-look.ts'
 import {
   aroundHeight,
   aroundWidth,
@@ -79,6 +80,8 @@ export type LookInput = {
   field?: FieldLook | undefined
   /** Badge glass (createGlass's `kind: 'badge'`, badge-look.ts): their badge's own lens. Left out: button glass. */
   badge?: boolean | undefined
+  /** A lens (lens-look.ts): its numbers override these. */
+  lens?: LensGlass | undefined
   /** A slide to confirm's thumb (slide-look.ts): written over this look. Left out: button glass. */
   slide?: SlideLook | undefined
 }
@@ -164,9 +167,10 @@ export function writeLook(input: LookInput, put: Put): void {
   putKind(input, put, unit)
 }
 
-/** What field glass and a slide's thumb change of the numbers above: their own. */
+/** What field glass, a lens and a slide's thumb change of the numbers above: their own. */
 function putKind(input: LookInput, put: Put, unit: number): void {
   if (input.field !== undefined) putField(input, input.field, put, unit)
+  if (input.lens !== undefined) putLens(input.lens, input, put)
   if (input.slide !== undefined) putSlide(input, input.slide, put)
 }
 

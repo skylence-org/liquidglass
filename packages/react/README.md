@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>`, a `<GlassDialog>`, a `<GlassSearch>` and a `<GlassSlideToConfirm>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>`, a `<GlassDialog>`, a `<GlassSearch>`, `<GlassTabs>` and a `<GlassSlideToConfirm>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -86,6 +86,26 @@ Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` 
   Slide to send $240
 </GlassSlideToConfirm>
 ```
+
+`<GlassTabs>` is Liquid Glass UI's GlassTabs: a tab list whose selected tab is a pill that slides to the chosen one as a lens of clear glass. Its behaviour is the WAI-ARIA tabs pattern's (a tab list, one tab stop, arrows, Home and End, panels the tabs control). Use it controlled (`value` with `onValueChange`) or not (`defaultValue`); `name` submits the value with a form. Panels are its children, one `<GlassTabPanel value>` for each tab.
+
+```tsx
+<GlassTabs
+  aria-label="Range"
+  value={range}
+  onValueChange={setRange}
+  options={[
+    { value: 'day', label: 'Day' },
+    { value: 'week', label: 'Week' },
+    { value: 'month', label: 'Month', disabled: true },
+  ]}
+>
+  <GlassTabPanel value="day">…</GlassTabPanel>
+  <GlassTabPanel value="week">…</GlassTabPanel>
+</GlassTabs>
+```
+
+Props: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`), `orientation` (`horizontal` or `vertical`), `activation` (`automatic` or `manual`), `size` (`sm`, `md`, `lg`), `name`, `tier`, `onValueChange`; every other prop (`className`, `style`, `aria-label`) goes to the tab list. The tab list and its tabs are rendered with their roles and `aria-selected` on the server.
 
 `<GlassCounter>` is Liquid Glass UI's GlassCounter: a number whose digits roll to each new `value`, each on a drum of 0 to 9. Not glass, so it draws no canvas and is the same with WebGL2 off. The number is written with `Intl.NumberFormat` (`locales`, `format`), is on the page before any script has run, and is read out as one text (the drums are `aria-hidden`). Pass `locales` for the same text on the server and in the browser; a page prerendered in one language and hydrated in another does not report a hydration error, and says the browser's text.
 
