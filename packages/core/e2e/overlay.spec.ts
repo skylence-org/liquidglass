@@ -384,6 +384,26 @@ test.describe('overlay: the browser closes it', () => {
     expect((await log(p)).at(-1)).toEqual({ reason: 'form', returnValue: 'ok' })
   })
 
+  test("a form of another method that submits in it does not make the next close a form's", async ({ page: p }) => {
+    await open(p)
+    await p.evaluate(() => {
+      const form = document.createElement('form')
+      form.method = 'post'
+      form.id = 'post'
+      form.addEventListener('submit', (event) => {
+        event.preventDefault()
+      })
+      document.querySelector('#e')?.append(form)
+    })
+    await make(p, 'e', 'e')
+    await call(p, 'e', 'show')
+    await p.evaluate(() => {
+      ;(document.querySelector('#post') as HTMLFormElement).requestSubmit()
+      ;(document.querySelector('#e') as HTMLDialogElement).close('late')
+    })
+    await expect.poll(() => log(p)).toEqual([{ reason: 'browser', returnValue: 'late' }])
+  })
+
   test('is not left open when the element cannot be shown (not in the page), and shows once it is', async ({
     page: p,
   }) => {

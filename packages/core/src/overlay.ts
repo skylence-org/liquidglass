@@ -259,9 +259,11 @@ class OverlayView implements Overlay {
     if (this.#topmost && this.#options.closeOnEscape !== false) this.dismiss('escape')
   }
 
-  /** A form inside it submits (it closes the dialog if it is `method="dialog"`): the close that follows is its. */
-  readonly #submit = (): void => {
-    this.#submitted = true
+  /** A `method="dialog"` form inside it submits (that closes the dialog): the close that follows is its. */
+  readonly #submit = (event: SubmitEvent): void => {
+    const { target, submitter } = event
+    const method = submitter?.getAttribute('formmethod') ?? (target instanceof HTMLFormElement ? target.method : '')
+    this.#submitted = method.toLowerCase() === 'dialog'
   }
 
   /** The browser closed the dialog by itself: a dismissal after the fact, undone if `onDismiss` refuses. */
