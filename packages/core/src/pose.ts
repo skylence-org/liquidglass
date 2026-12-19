@@ -11,7 +11,7 @@
  */
 
 import { pressOn, type Pressable } from './interaction.ts'
-import { CARD_ROOM, drawnHalf, type Rgb, type Room } from './look.ts'
+import { CARD_ROOM, type Rgb, type Room } from './look.ts'
 import { clamp, HOVER_GROW, lerp, LIGHT, maxScale, PRESS_SCALE, smooth, tuneOf, type Motion } from './motion.ts'
 import { mostStretch, type Pulled } from './pull.ts'
 
@@ -41,6 +41,11 @@ export type Pose = {
   /** Where the rim light comes from (a unit vector) and how much the rim leans to it. */
   lightDir: readonly [number, number]
   lightMix: number
+}
+
+/** The body's half size as drawn: stretched by a pull. */
+export function drawnHalf(half: readonly [number, number], stretch?: readonly [number, number]): [number, number] {
+  return [half[0] * (stretch?.[0] ?? 1), half[1] * (stretch?.[1] ?? 1)]
 }
 
 /** The cursor light comes in (and goes) at this rate, per second. */

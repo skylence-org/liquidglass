@@ -13,6 +13,7 @@
 import type { Pose } from './pose.ts'
 import type { Box } from './mapping.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
+import { putLens, type LensGlass } from './lens-look.ts'
 import { putTinted } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
@@ -47,6 +48,8 @@ export type LookInput = {
   pose?: Pose | undefined
   /** Card glass (createGlass's `kind: 'card'`, card.ts). Left out: button glass. */
   card?: CardLook | undefined
+  /** A lens (lens-look.ts): its numbers override these. */
+  lens?: LensGlass | undefined
 }
 
 /** Where the canvas lies around the glass, in CSS px: room for the shadow below. */
@@ -80,11 +83,6 @@ const roomX = (input: LookInput): number => input.pose?.room.x ?? ROOM_X
 const roomTop = (input: LookInput): number => input.pose?.room.top ?? ROOM_TOP
 const roomBottom = (input: LookInput): number =>
   input.pose?.room.bottom ?? (input.card === undefined ? Math.round(input.height * 0.8 + 4) : ROOM_TOP)
-
-/** The body's half size as drawn: stretched by a pull. */
-export function drawnHalf(half: readonly [number, number], stretch?: readonly [number, number]): [number, number] {
-  return [half[0] * (stretch?.[0] ?? 1), half[1] * (stretch?.[1] ?? 1)]
-}
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
@@ -175,6 +173,7 @@ export function writeLook(input: LookInput, put: Put): void {
   material(input, put, unit, Math.max(pill ? bevel : Math.min(bevel, (corner / unit) * 1.2), 2), pressed)
   light(input, put, unit, pressed)
   mirror(input, put, unit, dx, dy)
+  if (input.lens !== undefined) putLens(input.lens, input, put)
 }
 
 /** Whether the glass on this surface is light (white) or dark (black) glass: what text on it should follow. */
