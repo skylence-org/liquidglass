@@ -1,4 +1,6 @@
 import './index.css'
+import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { GlassLayer } from './kit/glass-layer'
 
@@ -11,6 +13,24 @@ const q = (background: string) => <div style={{ width: 200, height: 200, backgro
 const material = params.get('material') === 'tinted' ? 'tinted' : 'clear'
 const fill = params.get('fill')
 const border = params.get('border')
+const hold = params.get('hold') === null ? undefined : Number(params.get('hold'))
+
+/** `window.__pulse()` changes the glass's `pulse` (GlassActionButton does it when its action succeeds), `?hold=` seconds of `pulseHold`. */
+function Glass() {
+  const [pulse, setPulse] = useState(0)
+  useEffect(() => {
+    ;(window as unknown as { __pulse: () => void }).__pulse = () => flushSync(() => setPulse((n) => n + 1))
+  }, [])
+  return (
+    <GlassLayer
+      material={material}
+      {...(params.get('tint') === null ? {} : { tint: Number(params.get('tint')) })}
+      pull={params.get('pull') !== '0'}
+      pulse={pulse}
+      {...(hold === undefined ? {} : { pulseHold: hold })}
+    />
+  )
+}
 
 createRoot(document.getElementById('root')!).render(
   <div style={{ position: 'relative', width: 400, height: 400 }}>
@@ -32,11 +52,7 @@ createRoot(document.getElementById('root')!).render(
         ...(border ? { border } : {}),
       }}
     >
-      <GlassLayer
-        material={material}
-        {...(params.get('tint') === null ? {} : { tint: Number(params.get('tint')) })}
-        pull={params.get('pull') !== '0'}
-      />
+      <Glass />
     </div>
   </div>,
 )

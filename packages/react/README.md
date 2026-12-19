@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>` and a `<GlassToaster>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>` and a `<GlassActionButton>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -118,6 +118,16 @@ toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could no
 
 `toast()` returns the toast's id (`toast.update(id, …)`, `toast.dismiss(id)`); one asked for before a toaster has mounted is shown when it does. Props are `createToaster`'s: `side`, `align`, `offset`, `maxVisible`, `duration`, `title`, `labels`, `shortcut`, `tint`, `blur`, `optics`, `backdrop`, `tier`. The list is controlled with `expanded` and `onExpandedChange`, or uncontrolled (`defaultExpanded`). Changing a prop keeps the toasts that are showing. Toasts are plain text (a title, a description and an action); a toast of your own markup is not supported yet.
 
+`<GlassActionButton>` is Liquid Glass UI's GlassActionButton, a real `<button>` that runs `onAction` and shows pending and success. `children` is the label (a string); give `pendingLabel` and `successLabel` to change it while it runs and when it is done. Return a promise from `onAction` to stay pending until it settles; a rejection returns the button to idle with `errorLabel` and calls `onActionError`. `resetKey` changes cut off an action still running (its result reaches nothing) and return the button to idle.
+
+```tsx
+<GlassActionButton pendingLabel="Saving" successLabel="Saved" onAction={() => save(form)}>
+  Save
+</GlassActionButton>
+```
+
+Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `onAction`, `onActionError`, `pendingLabel`, `successLabel`, `errorLabel`, `resetAfter`, `resetKey`, `icon` (the idle icon), `refraction`, `bevel`, `tint`, `material`, `backdrop`, `pull`, `tier`; the rest (`type`, `form`, `disabled`, `className`, `style`, `ref`) goes to the button, and a `style` leaves its padding alone. It renders the same markup on the server and the client, and keeps no state of its own: the glass package's `createActionButton` holds it, so the button reads the same with React or without. No droplet and no page sweep yet (see the core README).
+
 `<GlassButtonGroup>` is Liquid Glass UI's GlassButtonGroup: `<GlassButtonGroupItem>` buttons joined in one glass body, with `<GlassButtonGroupSeparator />` and `<GlassButtonGroupText>` between them, and a group inside a group for a frame of bodies. Use the selection controlled (`value` with `onValueChange`, an array of item `value`s) or not (`defaultValue`); a controlled group shows what you pass, even when it refuses a change.
 
 ```tsx
@@ -134,4 +144,4 @@ toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could no
 
 Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`none`, `single`, `multiple`), `loop`, `disabled`, `backdrop` and the glass options (`refraction`, `bevel`, `tint`, `material`, `live`, `interactive`, `pull`, `tier`); an item takes `value` (needed for a selection) and `reveal` (a word that opens beside its icon). `className` and `style` go to the body, everything else to the element, `ref` included. The roles and states render on the server; the tab stop and the glass are added after hydration.
 
-All ten render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+All eleven render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.

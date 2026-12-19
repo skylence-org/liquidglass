@@ -8,6 +8,7 @@ import { loopOf } from './frames.ts'
 import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room } from './look.ts'
 import { onPage, textureWindow, type Box, type Size } from './mapping.ts'
 import type { StyleCache } from './styles.ts'
+import type { Pressable } from './interaction.ts'
 import type { Shadow } from './shadow-look.ts'
 import { Renderer, type BackdropSource, type Region } from './webgl.ts'
 
@@ -29,6 +30,8 @@ export type BackdropOptions = {
   card: CardGlass | null
   /** Told whether the glass shows the backdrop, whenever that changes. */
   onDrawn(drawn: boolean): void
+  /** Given the glass that answers the pointer, or null where it does not (interactive glass only). */
+  onGlass(glass: Pressable | null): void
 }
 
 /**

@@ -48,6 +48,13 @@ export type {
   ToastType,
 } from './toast-types.ts'
 export type { ToastAlign, ToastSide } from './toast-model.ts'
+export {
+  createActionButton,
+  type GlassActionButton,
+  type GlassActionButtonOptions,
+  type GlassActionLive,
+  type GlassActionState,
+} from './action-button.ts'
 
 // What a page effect (page-effects/) draws with: put on the global object, not exported (internal.ts).
 provide({ acquire, release, fit, loopOf, parseRadius, surfaces })

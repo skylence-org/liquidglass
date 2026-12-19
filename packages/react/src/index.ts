@@ -17,6 +17,7 @@ export {
   type GlassAccordionListProps,
   type GlassAccordionTriggerProps,
 } from './accordion-items.tsx'
+export { GlassActionButton, type GlassActionButtonProps } from './action-button.tsx'
 export {
   GlassButtonGroup,
   GlassButtonGroupItem,
