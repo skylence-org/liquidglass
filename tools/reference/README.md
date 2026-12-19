@@ -90,5 +90,13 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   slider pictures in `packages/core/e2e/reference`, `slider-traces.json` (`release` and `key`, light, dpr 1) and
   `src/slider.json` (`slider-lens.test.ts`: `rest` and the last frame of `press`) come from it; `slider.spec.ts` compares.
 
+- `node slide.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for a slide to confirm: `theirs` is `/slide.html`
+  (their GlassSlideToConfirm alone at 40, 40, 320 px wide, `shimmer` and `hint` off), `ours` is `createSlideToConfirm` from
+  `packages/core/dist`. Sequences: `rest`, `hover`, `focus` (Tab), `key` (Tab, Enter held 3.2 s), `press`, `drag`, `release`
+  and `success`; `SIZE=`, `FILL=0`, `SETTLE=` (real ms before the picture, default 500), `NOCANVAS=1`, `ONLYCANVAS=1` and
+  `HIDESTATUS=1` set it up. It writes the shader's uniforms of every frame (`<out>.json`), the picture and the picture of the
+  track the lens read. The slide pictures in `packages/core/e2e/reference` and `slide-traces.json` come from it;
+  `slide-glass.spec.ts` compares. The harness page needs their `glass-slide-to-confirm.tsx` and what it imports in `src/kit/`.
+
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.

@@ -7,10 +7,12 @@
 // theirs: Liquid Glass UI's GlassSlideToConfirm from the harness (HARNESS=, default
 //         http://localhost:5199, its slide.html). ours: createSlideToConfirm from
 //         packages/core/dist (npm run build first).
-// sequence: rest | hover | focus (Tab) | key (Tab, Enter held, 1.6 s) | press (held on the thumb) | drag (held, moved 120 px right over 12 frames, then
-//           held still) | success (dragged to the end and let go, then 1.5 s) | release (held, moved
-//           120 px, let go, 1 s).
-// Environment: SIZE (sm | md | lg | xl), FILL=0 (a bare track).
+// sequence: rest | hover | focus (Tab) | key (Tab, Enter held, 3.2 s) | press (held on the thumb) | drag (held,
+//           moved 120 px right over 12 frames, then held still) | success (dragged to the end over 12 frames,
+//           then 3.2 s) | release (held, moved 120 px, let go, 1 s).
+// Environment: SIZE (sm | md | lg | xl), FILL=0 (a bare track), SETTLE (real ms before the picture, default
+//         500: the thumb's colour is a CSS transition, which runs on the real clock), NOCANVAS=1 (the
+//         glass's canvas hidden), ONLYCANVAS=1 (only the canvas, on a transparent page), HIDESTATUS=1.
 // Writes <out>.json (the frames), <out>.png (the page's top left 420 x 160) and <out>-back.png (the
 // picture of the track the lens last read, where the page gives one).
 import { writeFileSync } from 'node:fs'
