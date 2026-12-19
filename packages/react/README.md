@@ -106,8 +106,6 @@ Props: `value`, `follow` (the drum turns the way the value went; without it alwa
 
 Parts: `GlassAccordionList` (pills), `GlassAccordionItem` (`value`, `disabled`; without a `value` it gets an id, so the up and down buttons still reach it), `GlassAccordionTrigger`, `GlassAccordionContent`, and the up, down and close buttons `GlassAccordionPrevious`, `GlassAccordionNext` and `GlassAccordionClose` (glass buttons that show while a card is open; place them with classes). Props of `GlassAccordion`: `variant`, `multiple`, `collapsible`, `value`, `defaultValue`, `onValueChange`, `bounce`, `tempo`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`; `className` and `style` go to the accordion's root.
 
-All eight render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
-
 `<GlassDialog>` is Liquid Glass UI's GlassDialog on a native `<dialog>`. Parts: `GlassDialogTrigger` (a `GlassButton`, or `asChild` for your own), `GlassDialogContent`, `GlassDialogIcon`, `GlassDialogTitle`, `GlassDialogDescription`, `GlassDialogFooter` and `GlassDialogClose`. Use it uncontrolled (`defaultOpen`) or controlled (`open` with `onOpenChange(open, { reason, returnValue })`; a request to close changes nothing until you set `open`).
 
 ```tsx
