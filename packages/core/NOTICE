@@ -50,15 +50,38 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   (src/components/liquid-glass/controls/RangeSlider.tsx, with controls/glass/physics.ts and
   draw.ts): its track and fill, its thumb and lens, its springs and squash and stretch, its drag
   and the jump of a press beside the thumb, and its sizes.
-- packages/core/src/counter.ts and counter-drum.ts, and the counter section of
-  packages/core/glass.css: its GlassCounter (src/components/liquid-glass/glass-counter.tsx), the
-  drum in its follow mode; by its own account the look and timing of "Spinning counter" of Jakub
-  Antalik's Transitions.dev.
+- packages/core/src/counter.ts and counter-drum.ts, the counter section of packages/core/glass.css
+  and packages/react/src/counter.tsx: its GlassCounter (src/components/liquid-glass/glass-counter.tsx),
+  the drum, its follow mode and its formatting with Intl.NumberFormat; by its own account the look
+  and timing of "Spinning counter" of Jakub Antalik's Transitions.dev.
 - packages/core/src/checkbox.ts, checkbox-look.ts and checkbox-input.ts, the checkbox section of
   packages/core/glass.css and packages/react/src/checkbox.tsx: its Checkbox
   (src/components/liquid-glass/controls/Checkbox.tsx, its useGlassCap) on the same renderer: its
   glass cap, box and check, their springs, sizes, shapes and colours, and the uniforms it gives
   the shader.
+- packages/core/src/accordion.ts, accordion-motion.ts, accordion-options.ts, accordion-parts.ts,
+  accordion-pills.ts and accordion-tiles.ts, the accordion section of packages/core/glass.css and
+  packages/react/src/accordion*.tsx: its GlassAccordion (src/components/liquid-glass/glass-accordion.tsx):
+  the pills' tween and the tiles' spring and their numbers, the glass values, the sizes, the label and
+  content timings, and the focus rules. It credits Chánh Đại's Apple Accordion (chanhdai.com/components/apple-accordion,
+  MIT) for the pills' motion and Skiper UI's Bouncy accordion (skiper-ui.com/v1/skiper103) for the tiles'.
+- packages/core/src/toast-look.ts, the toast section of packages/core/glass.css and the stack's
+  numbers in packages/core/src/toast-model.ts: the look of its GlassToast
+  (src/components/liquid-glass/glass-toast.tsx): the glass's tint, frost, line and bend, the
+  10 px peek and 5% shrink of the pile, the 10 px gap of the list, the corner radius, the icons and the
+  leave transition. The queue, timers, swipe and live regions are written here; theirs come from a
+  behaviour library that is not included.
+- packages/core/src/action-button.ts, action-markup.ts and pulse.ts, the action button section of
+  packages/core/glass.css and packages/react/src/action-button.tsx: its GlassActionButton
+  (src/components/liquid-glass/glass-action-button.tsx, without its droplet and its page sweep) and
+  the `pulse` of its GlassLayer (glass-layer.tsx): the label's letters, the pending and success
+  timings, the drawn check, and the glass's swell, light at its centre and bend of the content.
+- packages/core/src/button-group.ts, button-group-dom.ts, button-group-reveal.ts and shadow-look.ts, the
+  button group section of packages/core/glass.css and packages/react/src/button-group.tsx and
+  use-button-group.ts: its GlassButtonGroup (src/components/liquid-glass/glass-button-group.tsx): the
+  joined body on the button glass, its sizes and shadow, and the icon-to-word reveal and its timing.
+  The toolbar and selection behaviour follows what that file takes from UI SDK's Toolbar and the
+  toggle group of Zag.js (both MIT); no code of either is copied.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

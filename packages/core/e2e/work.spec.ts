@@ -240,11 +240,13 @@ async function measure(
     switches = 0,
     sliders = 0,
     checkboxes = 0,
+    groups = 0,
   }: {
     skipDraws: boolean
     switches?: number
     sliders?: number
     checkboxes?: number
+    groups?: number
   },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
   if (skip) await skipDraws(page)
@@ -254,6 +256,7 @@ async function measure(
   if (switches > 0) await addSwitches(page, switches)
   if (sliders > 0) await addSliders(page, sliders)
   if (checkboxes > 0) await addCheckboxes(page, checkboxes)
+  if (groups > 0) await addGroups(page, groups)
   await run(page, 500)
   await take(page)
   await run(page, 1000)
@@ -323,6 +326,31 @@ async function addCheckboxes(page: Page, n: number): Promise<void> {
   // (COMPACT_MS), which then fell just after the first take, into the rest. Both must be over before it.
   await run(page, 700)
   expect(await page.locator('[data-glass-checkbox][data-glass-tier="webgl2"]').count()).toBe(n)
+}
+
+/** Puts `n` button groups (createButtonGroup, three items) in a row below the sliders, b0 first, over the scene, and waits until each has drawn. */
+async function addGroups(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    const backdrop = document.querySelector<HTMLCanvasElement>('#scene')
+    if (backdrop === null) throw new Error('missing scene')
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('div')
+      element.id = `b${i}`
+      element.style.cssText = `position:absolute;left:${40 + i * 200}px;top:540px`
+      for (const label of ['One', 'Two', 'Three']) {
+        const item = document.createElement('button')
+        item.type = 'button'
+        item.textContent = label
+        element.append(item)
+      }
+      element.dataset['glassButtonGroup'] = ''
+      document.body.append(element)
+      w.lg.createButtonGroup(element, { backdrop })
+    }
+  }, n)
+  await run(page, 700)
+  expect(await page.locator('[data-glass-button-group][data-glass-tier="webgl2"]').count()).toBe(n)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
@@ -647,4 +675,40 @@ test('twelve glasses and two sliders: the glass does the same work as alone, and
   // track is uploaded only when its fill moved.
   expect(Math.max(...dragged.map((f) => f['control passes'] ?? 0))).toBeLessThanOrEqual(2)
   expect(sum(dragged, 'texImage2D')).toBeLessThanOrEqual(sum(dragged, 'control passes'))
+})
+
+test('twelve glasses and two button groups: the glass does the same work as alone, and a group is one glass', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, groups: 2 })
+  // b0 hovered and pressed on its first item.
+  await page.mouse.move(60, 556)
+  await run(page, 320)
+  await page.mouse.down()
+  await run(page, 320)
+  const pressed = await take(page)
+  await page.mouse.up()
+  await page.mouse.move(700, 100)
+  await run(page, 2000)
+  const body = [
+    table('at rest', rest),
+    table('hover and press of one glass', moving),
+    table('hover and press of one group', pressed),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and two button groups\n${body}\n`)
+  await info.attach('twelve glasses and two button groups', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  // The work is each glass's own: fourteen glasses do 14 / 12 of what twelve do (a pass a frame under the
+  // cursor light, a back picture each), and nothing else.
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, (sum(without.moving, what) * 14) / 12])
+  // A group is one glass: no pass of a control's, and each of the fourteen glasses once a frame at most.
+  expect(sum(pressed, 'control passes')).toBe(0)
+  expect(Math.max(...pressed.map((f) => f['glass passes'] ?? 0))).toBeLessThanOrEqual(14)
 })

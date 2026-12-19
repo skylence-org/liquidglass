@@ -72,7 +72,7 @@ function useCounter(
   useEffect(() => {
     const node = counter.current
     const field = input.current
-    const drums = on && node !== null && field !== null ? createCounter(node) : null
+    const drums = on && node !== null && field !== null ? createCounter(node, { follow: true }) : null
     const update = (): void => {
       if (field !== null) drums?.set(field.value, field.valueAsNumber)
     }

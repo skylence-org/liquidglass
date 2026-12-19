@@ -263,6 +263,481 @@
   }
 
   /*
+   * Action button: a button for one async action, as GlassActionButton renders it (the markup of
+   * createActionButton): `<button data-glass data-glass-button data-glass-action-button
+   * data-glass-size="md">`. The label's box grows and shrinks with the text, the spacer holds the
+   * room of the droplet beside the label while it is apart (`data-glass-droplet="apart"`; merged,
+   * only the icon's slot is left), and the icon of the state shows in the corner: the arrow at rest,
+   * a spinner while it runs, a check that draws itself once it is done. What a swap shows
+   * (`data-glass-touched`, from the first press) rises from a soft blur, and a label changes letter by
+   * letter, at the quick tempo (250 ms on a strong ease-out). The droplet itself is not drawn
+   * here: until the layer that draws it is on the button, a thin divider marks where it is.
+   */
+  :where([data-glass-action-button]) {
+    --glass-drop: 2.5rem;
+    --glass-merged: 36px;
+    --glass-apart: 65px;
+    --glass-swap-time: 0.25s;
+    --glass-swap-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --glass-letter-time: 0.25s;
+    --glass-letter-ease: cubic-bezier(0.23, 1, 0.32, 1);
+
+    justify-content: flex-start;
+    gap: 0;
+    padding: 0 var(--glass-merged) 0 1.25rem;
+  }
+
+  :where([data-glass-action-button][data-glass-size='sm']) {
+    --glass-drop: 2rem;
+    --glass-merged: 30px;
+    --glass-apart: 52px;
+    padding: 0 var(--glass-merged) 0 1rem;
+  }
+
+  :where([data-glass-action-button][data-glass-size='lg']) {
+    --glass-drop: 3rem;
+    --glass-merged: 42px;
+    --glass-apart: 78px;
+    padding: 0 var(--glass-merged) 0 1.5rem;
+  }
+
+  /* Running or done, the button is not disabled: it says so with the cursor, not with a faded look. */
+  :where([data-glass-action-button][aria-disabled='true']:not(:disabled)) {
+    opacity: 1;
+    cursor: default;
+  }
+
+  /* The label's box is 16 px larger than the text on every side and fades out over its outer
+     8 px: a letter's blur has room, and is never cut off at a hard edge. Its width is set from
+     the text (createActionButton), and springs to fit the new one. */
+  :where([data-glass-action-button]) :where([data-glass-label]) {
+    position: relative;
+    box-sizing: content-box;
+    display: inline-flex;
+    margin: -16px;
+    padding: 16px;
+    overflow: hidden;
+    transition: width 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    scale: var(--glass-bend, 1);
+    -webkit-mask-image:
+      linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 8px), transparent),
+      linear-gradient(to bottom, transparent, #000 8px, #000 calc(100% - 8px), transparent);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 8px), transparent),
+      linear-gradient(to bottom, transparent, #000 8px, #000 calc(100% - 8px), transparent);
+    mask-composite: intersect;
+  }
+
+  :where([data-glass-action-button]) :where([data-glass-sizer]) {
+    position: absolute;
+    visibility: hidden;
+  }
+
+  /* Apart, the body keeps 1.625 times the droplet's height free at its end (droplet and gap);
+     merged, just the icon's slot. The difference is this spacer, which springs closed. */
+  :where([data-glass-action-button]) :where([data-glass-spacer]) {
+    flex-shrink: 0;
+    width: calc(var(--glass-apart) - var(--glass-merged));
+    transition: width 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :where([data-glass-action-button]:not([data-glass-droplet='apart'])) :where([data-glass-spacer]) {
+    width: 0;
+  }
+
+  :where([data-glass-action-button]) :where([data-glass-drop]) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--glass-drop);
+    height: var(--glass-drop);
+    pointer-events: none;
+    translate: 0;
+    scale: var(--glass-bend, 1);
+    transition: translate 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* Merged, the icon sits by the label as the icon of a button does: 3 px in from the droplet's centre. */
+  :where([data-glass-action-button]:not([data-glass-droplet='apart'])) :where([data-glass-drop]) {
+    translate: -3px;
+  }
+
+  :where([data-glass-action-button]) :where([data-glass-drop]) :where(svg) {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+  }
+
+  :where([data-glass-action-button][data-glass-size='sm']) :where([data-glass-drop]) :where(svg) {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  :where([data-glass-action-button][data-glass-size='lg']) :where([data-glass-drop]) :where(svg) {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* The icon of the state alone shows. */
+  :where([data-glass-action-button]) :where([data-glass-icon], [data-glass-spinner], [data-glass-check]) {
+    display: none;
+  }
+
+  :where([data-glass-action-button][data-state='idle']) :where([data-glass-icon]),
+  :where([data-glass-action-button][data-state='pending']) :where([data-glass-spinner]),
+  :where([data-glass-action-button][data-state='success']) :where([data-glass-check]) {
+    display: flex;
+  }
+
+  /* No state yet (not rendered by createActionButton, or before it has run): the arrow shows. */
+  :where([data-glass-action-button]:not([data-state])) :where([data-glass-icon]) {
+    display: flex;
+  }
+
+  /* Until the layer that draws the droplet is on the button: a thin divider where it will be. */
+  :where([data-glass-action-button][data-glass-droplet='apart'])::after,
+  :where([data-glass-action-button]:not([data-state]))::after {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    right: var(--glass-drop);
+    width: 1px;
+    background: currentcolor;
+    opacity: 0.2;
+    pointer-events: none;
+  }
+
+  /* What a swap shows rises from a soft blur, a check draws itself in, a spinner turns. */
+  @keyframes glass-in {
+    from {
+      opacity: 0;
+      filter: blur(3px);
+      transform: translateY(4px);
+    }
+  }
+
+  @keyframes glass-letter {
+    from {
+      opacity: 0;
+      filter: blur(10px) brightness(0);
+    }
+  }
+
+  @keyframes glass-draw {
+    from {
+      stroke-dashoffset: 25;
+    }
+  }
+
+  @keyframes glass-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @keyframes glass-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes glass-breathe {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  :where([data-glass-action-button]) :where([data-glass-spin]) {
+    animation: glass-spin 0.8s linear infinite;
+  }
+
+  :where([data-glass-action-button]) :where([data-glass-draw]) {
+    stroke-dasharray: 25;
+    animation: glass-draw 0.42s cubic-bezier(0.65, 0, 0.35, 1) 0.12s both;
+  }
+
+  :where([data-glass-action-button][data-glass-touched])
+    :where([data-glass-icon], [data-glass-spinner], [data-glass-check]) {
+    animation: glass-in var(--glass-swap-time) var(--glass-swap-ease) both;
+  }
+
+  :where([data-glass-action-button]) :where([data-glass-letter]) {
+    animation: glass-letter var(--glass-letter-time) var(--glass-letter-ease) both;
+    animation-delay: calc(var(--glass-c, 0) * 0.01s);
+  }
+
+  /* What a screen reader hears (the label at rest) and the live region that says what has happened. */
+  :where([data-glass-action-button]) :where([data-glass-name], [data-glass-status]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    border: 0;
+    clip-path: inset(50%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-action-button]) :where([data-glass-label], [data-glass-spacer], [data-glass-drop]) {
+      transition: none;
+    }
+
+    :where([data-glass-action-button]) :where([data-glass-draw]) {
+      animation: none;
+    }
+
+    :where([data-glass-action-button][data-glass-touched])
+      :where([data-glass-icon], [data-glass-spinner], [data-glass-check]),
+    :where([data-glass-action-button]) :where([data-glass-letter]) {
+      animation: glass-fade 0.15s ease-out both;
+    }
+
+    :where([data-glass-action-button]) :where([data-glass-spin]) {
+      animation: glass-breathe 1.6s ease-in-out infinite;
+    }
+  }
+
+  /*
+   * Button group: related buttons in one body of glass, as GlassButtonGroup renders it:
+   * `<div data-glass data-glass-button-group data-glass-size="md">` holding `<button>` items (and
+   * `<span data-glass-separator>`, `<span data-glass-text>`). Its body is a button's glass, a pill (stacked,
+   * with corners that sit concentric with its items'), and its items are plain buttons in it, 28, 32 or
+   * 40 px high (`sm`, `md`, `lg`). A group that holds other groups (`data-glass-button-group` inside one)
+   * has no body, only space between them. An item that is an icon opens into its word under the pointer
+   * or the keyboard's focus (`data-glass-reveal` and a `data-glass-word` holding the word): `--glass-open: 1`
+   * on the item or anything around it keeps the word shown. Items of a group in a disabled state
+   * (`aria-disabled`) look so and take no click.
+   */
+  :where([data-glass-button-group]) {
+    --glass-item-h: 2rem;
+    --glass-item-px: 14px;
+    --glass-item-gap: 0.5rem;
+    --glass-item-fs: 0.875rem;
+    --glass-item-icon: 1rem;
+    --glass-pad: 4px;
+    --glass-stack-radius: 20px;
+
+    box-sizing: border-box;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0;
+    margin: 0;
+    font-weight: 600;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  :where([data-glass-button-group][data-glass-size='sm']) {
+    --glass-item-h: 1.75rem;
+    --glass-item-px: 12px;
+    --glass-item-gap: 0.375rem;
+    --glass-item-fs: 13px;
+    --glass-item-icon: 0.875rem;
+    --glass-pad: 2px;
+    --glass-stack-radius: 16px;
+  }
+
+  :where([data-glass-button-group][data-glass-size='lg']) {
+    --glass-item-h: 2.5rem;
+    --glass-item-px: 18px;
+    --glass-item-fs: 15px;
+    --glass-item-icon: 18px;
+    --glass-stack-radius: 24px;
+  }
+
+  :where([data-glass-button-group][data-glass-orientation='vertical']) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* A group of groups: only space between them. */
+  :where([data-glass-button-group]:has([data-glass-button-group])) {
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  :where([data-glass][data-glass-button-group]) {
+    --glass-radius: 9999px;
+    --glass-clear: rgb(255 255 255 / 0.6);
+    --glass-blur: 12px;
+    --glass-saturate: 100%;
+    --glass-rim: transparent;
+    --glass-edge: transparent;
+    --glass-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+
+    padding: var(--glass-pad);
+    border: 1px solid rgb(0 0 0 / 0.1);
+    color: oklch(20.5% 0 0);
+  }
+
+  :where([data-glass][data-glass-button-group][data-glass-orientation='vertical']) {
+    --glass-radius: var(--glass-stack-radius);
+  }
+
+  /* Tinted: the group's own background colour, white unless you give it one. */
+  :where([data-glass][data-glass-button-group][data-glass-material='tinted']) {
+    border-width: 0;
+    background-color: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :where([data-glass][data-glass-button-group][data-glass-tier='webgl2']) {
+    border-color: transparent;
+  }
+
+  :where([data-glass][data-glass-button-group][data-glass-tone='light']) {
+    color: oklch(20.5% 0 0);
+  }
+
+  :where([data-glass][data-glass-button-group][data-glass-tone='dark']) {
+    color: #fff;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
+      --glass-clear: rgb(255 255 255 / 0.1);
+      border-color: rgb(255 255 255 / 0.15);
+      color: #fff;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
+    --glass-clear: rgb(255 255 255 / 0.1);
+    border-color: rgb(255 255 255 / 0.15);
+    color: #fff;
+  }
+
+  :where(.light, [data-theme='light'])
+    :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
+    --glass-clear: rgb(255 255 255 / 0.6);
+    border-color: rgb(0 0 0 / 0.1);
+    color: oklch(20.5% 0 0);
+  }
+
+  /* The items: plain buttons in the body's glass, with no fill of their own, under the pointer either. */
+  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item], [data-glass-text]) {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--glass-item-gap);
+    height: var(--glass-item-h);
+    min-width: var(--glass-item-h);
+    margin: 0;
+    padding: 0 var(--glass-item-px);
+    border: 0;
+    border-radius: 9999px;
+    background: none;
+    font: inherit;
+    font-size: var(--glass-item-fs);
+    line-height: calc(1.25 / 0.875);
+    color: inherit;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+  }
+
+  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]) {
+    cursor: pointer;
+  }
+
+  :where([data-glass-button-group]) :where(svg) {
+    flex-shrink: 0;
+    width: var(--glass-item-icon);
+    height: var(--glass-item-icon);
+  }
+
+  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]):where(:focus-visible) {
+    box-shadow: 0 0 0 2px #3291ff;
+  }
+
+  :where([data-glass-button-group])
+    :where(button, a[href], [data-glass-item]):where(:disabled, [aria-disabled='true']) {
+    pointer-events: none;
+    opacity: 0.4;
+  }
+
+  :where([data-glass-button-group]) :where([data-glass-text]) {
+    font-weight: 500;
+    opacity: 0.7;
+  }
+
+  /* A hairline between two items: half an item tall in a row, across the stack in a column. */
+  :where([data-glass-button-group]) :where([data-glass-separator]) {
+    flex-shrink: 0;
+    width: 1px;
+    height: calc(var(--glass-item-h) / 2);
+    margin: 0 2px;
+    background: currentcolor;
+    opacity: 0.2;
+  }
+
+  :where([data-glass-button-group][data-glass-orientation='vertical']) :where([data-glass-separator]) {
+    width: auto;
+    height: 1px;
+    margin: 2px 10px;
+  }
+
+  /* An icon that opens into its word: the word's width goes from 0 to its own as the item opens, and
+     the item takes its padding with it, over 320 ms that begin as gently as they end. The padding of an
+     item in the middle of a row lies between its neighbours', so the body grows with it. */
+  :where([data-glass-button-group]) :where([data-glass-reveal]) {
+    --glass-opened: max(var(--glass-open, 0), var(--glass-shown, 0));
+
+    gap: 0;
+    padding-inline: calc(var(--glass-item-px) * var(--glass-opened));
+    transition: padding-inline 320ms cubic-bezier(0.4, 0, 0.6, 1);
+  }
+
+  :where([data-glass-button-group]) :where([data-glass-reveal][data-glass-open], [data-glass-reveal]:focus-visible) {
+    --glass-shown: 1;
+  }
+
+  /* (Until the word is measured (--glass-word), its width is its own where open, and none where not.) */
+  :where([data-glass-button-group]) :where([data-glass-reveal]) :where([data-glass-word]) {
+    display: block;
+    overflow: hidden;
+    width: calc(var(--glass-word, 999px) * var(--glass-opened));
+    max-width: max-content;
+    opacity: var(--glass-opened);
+    transition:
+      width 320ms cubic-bezier(0.4, 0, 0.6, 1),
+      opacity 320ms cubic-bezier(0.4, 0, 0.6, 1);
+  }
+
+  :where([data-glass-button-group]) :where([data-glass-reveal]) :where([data-glass-word]) > :where(*) {
+    display: block;
+    box-sizing: border-box;
+    width: max-content;
+    padding-inline-start: var(--glass-item-gap);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-button-group]) :where([data-glass-reveal], [data-glass-reveal] [data-glass-word]) {
+      transition: none;
+    }
+  }
+
+  /* Forced colours drop the box-shadow ring: the item shows an outline in the system's focus colour. */
+  @media (forced-colors: active) {
+    :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]):where(:focus-visible) {
+      outline: 2px solid Highlight;
+    }
+  }
+
+  /*
    * Card: glass that holds content, as Liquid Glass UI's GlassCard renders it:
    * `<div data-glass data-glass-card>`, with createGlass's `kind: 'card'`. 28 px corners (yours
    * win), a 1 px clear border (white at 45% in the dark) and, until the webgl2 tier draws or where it
@@ -338,6 +813,321 @@
 
   :where([data-glass-card][data-glass-tone='dark']) {
     color: #fff;
+  }
+
+  /*
+   * Toast (createToaster, GlassToaster): a stack of card-glass notices fixed to one corner or edge of
+   * the screen, in the top layer where the browser has one. toast.ts writes where each toast stands
+   * (--glass-toast-shift, -scale, -order, -height), the stack's height (--glass-toaster-height) and
+   * what a swipe moves (--glass-toast-swipe-x / -y); everything here moves by CSS transition. Closed,
+   * the toasts behind the newest peek out under it; open (data-open) they stand in a list under a
+   * header of two buttons. The glass is the card's with the toast's own tint and frost (60%, 10.25 px;
+   * black on a dark page, a 79% white line); this is also its whole look on the css tier.
+   */
+  :where([data-glass-toaster]) {
+    --glass-toaster-offset: 16px;
+
+    position: fixed;
+    inset: auto;
+    z-index: 2147483000;
+    box-sizing: border-box;
+    width: min(22.5rem, calc(100vw - 2rem));
+    height: var(--glass-toaster-height, 0px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: transparent;
+    color: inherit;
+    contain: layout;
+    transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-glass-toaster][data-side='top']) {
+    top: calc(env(safe-area-inset-top, 0px) + var(--glass-toaster-offset));
+    --glass-toast-dir: 1;
+  }
+
+  :where([data-glass-toaster][data-side='bottom']) {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--glass-toaster-offset));
+    --glass-toast-dir: -1;
+  }
+
+  :where([data-glass-toaster][data-align='end']) {
+    inset-inline-end: calc(env(safe-area-inset-right, 0px) + var(--glass-toaster-offset));
+  }
+
+  :where([data-glass-toaster][data-align='start']) {
+    inset-inline-start: calc(env(safe-area-inset-left, 0px) + var(--glass-toaster-offset));
+  }
+
+  :where([data-glass-toaster][data-align='center']) {
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  :where([data-glass-toaster-list]) {
+    position: relative;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where([data-glass-toast]) {
+    --glass-radius: 22px;
+    --glass-card-tint: 60%;
+    --glass-card-tint-dark: 60%;
+    --glass-card-blur: 10.25px;
+    --glass-card-shadow: 0 10px 30px rgb(0 0 0 / 0.1);
+    --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+
+    position: absolute;
+    inset-inline: 0;
+    z-index: var(--glass-toast-order, 1);
+    height: var(--glass-toast-height, auto);
+    border: 0.5px solid rgb(0 0 0 / 0.08);
+    font-size: 14px;
+    line-height: 1.4;
+    list-style: none;
+    user-select: none;
+    touch-action: pan-y;
+    translate: var(--glass-toast-swipe-x, 0px)
+      calc(var(--glass-toast-shift, 0px) * var(--glass-toast-dir, 1) + var(--glass-toast-swipe-y, 0px));
+    scale: var(--glass-toast-scale, 1);
+    transition:
+      translate 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      scale 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.25s ease-out;
+  }
+
+  :where([data-glass-toaster][data-side='top'] [data-glass-toast]) {
+    top: 0;
+    transform-origin: 50% 100%;
+  }
+
+  :where([data-glass-toaster][data-side='bottom'] [data-glass-toast]) {
+    bottom: 0;
+    transform-origin: 50% 0;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-toast]) {
+      --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+      border-color: rgb(255 255 255 / 0.79);
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-toast]) {
+    --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+    border-color: rgb(255 255 255 / 0.79);
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-toast]) {
+    --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+    border-color: rgb(0 0 0 / 0.08);
+  }
+
+  /* It comes in from a little smaller and transparent, and goes where it stands, a little larger. */
+  :where([data-glass-toast][data-entering]) {
+    opacity: 0;
+    scale: calc(var(--glass-toast-scale, 1) * 0.8);
+  }
+
+  :where([data-glass-toast][data-ending]) {
+    opacity: 0;
+    scale: calc(var(--glass-toast-scale, 1) * 1.03);
+    filter: blur(10px);
+    pointer-events: none;
+    transition:
+      opacity 0.15s linear,
+      scale 0.15s linear,
+      filter 0.15s linear,
+      translate 0.2s ease-out;
+  }
+
+  /* A swipe sends it off the way it was thrown. */
+  :where([data-glass-toast][data-ending][style*='--glass-toast-exit']) {
+    translate: calc(var(--glass-toast-exit-x, 0) * 120%)
+      calc(var(--glass-toast-shift, 0px) * var(--glass-toast-dir, 1) + var(--glass-toast-exit-y, 0) * 120%);
+  }
+
+  :where([data-glass-toast][data-swiping]) {
+    cursor: grabbing;
+    transition: none;
+  }
+
+  /* Its body is as tall as its text, whatever height the pile gives the toast: the stack measures it. */
+  :where([data-glass-toast-body]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 12px 16px;
+    transition: opacity 0.2s;
+  }
+
+  /* A toast behind the newest says nothing until the pile opens into a list. */
+  :where([data-glass-toaster]:not([data-open]) [data-glass-toast]:not([data-front]) [data-glass-toast-body]),
+  :where([data-glass-toaster]:not([data-open]) [data-glass-toast]:not([data-front]) [data-glass-toast-close]) {
+    opacity: 0;
+  }
+
+  :where([data-glass-toast-text]) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  :where([data-glass-toast-title]) {
+    font-weight: 600;
+  }
+
+  :where([data-glass-toast-description]) {
+    opacity: 0.7;
+  }
+
+  :where([data-glass-toast-icon]) {
+    display: grid;
+    flex: none;
+    place-items: center;
+  }
+
+  :where(.glass-toast-svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  :where([data-glass-toast][data-type='loading'] .glass-toast-svg) {
+    animation: glass-toast-spin 0.9s linear infinite;
+  }
+
+  @keyframes glass-toast-spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  /* The action is a soft pill in the toast's own tone. */
+  :where([data-glass-toast-action]) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  :where([data-glass-toast-action]:hover) {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  /* The cross in the corner shows while the pointer or the focus is on the toast, and always where there is no pointer. */
+  :where([data-glass-toast-close]) {
+    position: absolute;
+    top: -6px;
+    inset-inline-start: -6px;
+    z-index: 1;
+    display: grid;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.12),
+      0 2px 6px rgb(0 0 0 / 0.12);
+    color: #525252;
+    opacity: 0;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  :where([data-glass-toast]:hover [data-glass-toast-close], [data-glass-toast]:focus-within [data-glass-toast-close]) {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    :where([data-glass-toast-close]) {
+      opacity: 1;
+    }
+  }
+
+  :where(.glass-toast-cross) {
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+  }
+
+  :where([data-glass-toast] button:focus-visible, [data-glass-toaster-head] button:focus-visible) {
+    outline: 2px solid #3291ff;
+    outline-offset: 2px;
+  }
+
+  /* The open list's header: its name, a button that folds it, one that clears it. */
+  :where([data-glass-toaster-head]) {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding-inline: 16px 6px;
+    transition: opacity 0.3s ease-out;
+  }
+
+  :where([data-glass-toaster-head][hidden]) {
+    display: flex;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :where([data-glass-toaster-title]) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
+    height: 28px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.9);
+    color: oklch(20.5% 0 0);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-toaster], [data-glass-toast], [data-glass-toast-body], [data-glass-toaster-head]) {
+      transition: none;
+    }
+
+    :where([data-glass-toast][data-ending]) {
+      filter: none;
+    }
   }
 
   /*
@@ -645,6 +1435,21 @@
     }
   }
 
+  /* The counter's text for a screen reader (GlassCounter, createCounter on an element of its own): the drums are for the eye, and the number is read out from this text. */
+  :where([data-glass-counter-field]) {
+    position: relative;
+    display: inline-block;
+  }
+
+  :where([data-glass-counter-text]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* A checkbox (createCheckbox): Liquid Glass UI's Checkbox, its glass cap drawn over the box once it
      can. Until then, and where it cannot, a plain box of the same size and colours: the recess with
      an edge, the accent and a white check while checked. The input covers the box and takes the
@@ -791,6 +1596,460 @@
       --glass-edge: var(--glass-contrast-edge);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
+    }
+  }
+
+  /*
+   * Accordion (createAccordion, GlassAccordion): Liquid Glass UI's GlassAccordion. Each item is card glass
+   * (createGlass, kind 'card') with the accordion's own values: a 60% tint (white, black in the dark), a
+   * 10.25px frost and a 1px line at 8%, 1.5 times as saturated, and a slight shadow under it. Before the
+   * glass draws, and wherever it cannot (the css tier), these rules are the whole look; drawn, the glass
+   * is, and only the shadow stays. --glass-accordion-tint and --glass-accordion-blur set the frost. The
+   * size of a pill or a tile while it moves is written by the script, on the frame the glass draws.
+   */
+  :where([data-glass-accordion]) {
+    --glass-accordion-tint: 60%;
+    --glass-accordion-blur: 10.25px;
+    --glass-accordion-fill: rgb(255 255 255 / var(--glass-accordion-tint));
+    --glass-accordion-ink: oklch(20.5% 0 0);
+    --glass-accordion-line: rgb(0 0 0 / 0.08);
+    --glass-accordion-focus: #3291ff;
+
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+    width: 100%;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-accordion]) {
+      --glass-accordion-fill: rgb(0 0 0 / var(--glass-accordion-tint));
+      --glass-accordion-ink: #fff;
+      --glass-accordion-line: rgb(255 255 255 / 0.08);
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-accordion]) {
+    --glass-accordion-fill: rgb(0 0 0 / var(--glass-accordion-tint));
+    --glass-accordion-ink: #fff;
+    --glass-accordion-line: rgb(255 255 255 / 0.08);
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-accordion]) {
+    --glass-accordion-fill: rgb(255 255 255 / var(--glass-accordion-tint));
+    --glass-accordion-ink: oklch(20.5% 0 0);
+    --glass-accordion-line: rgb(0 0 0 / 0.08);
+  }
+
+  /* An item: a pill or a tile. Its line is a ring (a shadow), so it takes no room. */
+  :where([data-glass-accordion-item]) {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    background-color: var(--glass-accordion-fill);
+    color: var(--glass-accordion-ink);
+    box-shadow: 0 0 0 1px var(--glass-accordion-line);
+    -webkit-backdrop-filter: blur(var(--glass-accordion-blur)) saturate(150%);
+    backdrop-filter: blur(var(--glass-accordion-blur)) saturate(150%);
+  }
+
+  /* A slight shadow, under the glass: an outer box-shadow never paints inside its own box. */
+  :where([data-glass-accordion-item])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+    pointer-events: none;
+  }
+
+  :where([data-glass-accordion-item][data-glass-tier='webgl2']) {
+    background-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :where([data-glass-accordion-item][data-glass-tone='light']) {
+    color: oklch(20.5% 0 0);
+  }
+
+  :where([data-glass-accordion-item][data-glass-tone='dark']) {
+    color: #fff;
+  }
+
+  :where([data-glass-accordion] h3) {
+    margin: 0;
+    font: inherit;
+  }
+
+  :where([data-glass-accordion-trigger]) {
+    appearance: none;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    outline: none;
+  }
+
+  :where([data-glass-accordion-trigger]:focus-visible) {
+    outline: 2px solid var(--glass-accordion-focus);
+  }
+
+  :where([data-glass-accordion-trigger][disabled]) {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  /* Pills: each as large as what it shows. Closed, its label, 56px tall; open, its content, a card up to 400px wide. */
+  :where([data-glass-variant='pills'] [data-glass-accordion-list]) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-item]) {
+    width: fit-content;
+    border-radius: 28px;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-clip]) {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-heading]) {
+    display: flex;
+    border-radius: inherit;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-item][data-open] [data-glass-accordion-heading]) {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+  }
+
+  /* The label gets out of the way at once (and out of the tab order as it has gone), and returns only after the card has mostly shrunk back, so it never spills over the card. */
+  :where([data-glass-variant='pills'] [data-glass-accordion-trigger]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    height: 56px;
+    padding-inline: 14px 32px;
+    border-radius: inherit;
+    transform-origin: left;
+    text-align: start;
+    font-size: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      opacity 300ms ease-out 200ms,
+      scale 300ms ease-out 200ms,
+      visibility 0s linear 0s;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-trigger]:focus-visible) {
+    outline-offset: -2px;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-icon]) {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    pointer-events: none;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-item][data-open] [data-glass-accordion-trigger]) {
+    visibility: hidden;
+    scale: 0.9;
+    opacity: 0;
+    transition:
+      opacity 150ms ease-out 0s,
+      scale 150ms ease-out 0s,
+      visibility 0s linear 150ms;
+  }
+
+  /* The card's content is sized by its own text, not by the pill it grows out of. It stays to be seen until the card has shrunk back (450ms). */
+  :where([data-glass-variant='pills'] [data-glass-accordion-panel]) {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: max-content;
+    max-width: min(25rem, 100cqw - 5rem);
+    border-radius: inherit;
+    outline: none;
+
+    /* Open, it is there at once (a card takes focus as it opens); closed, it stays to be seen until it has shrunk back. */
+    transition: visibility 0s;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-panel][data-closed]) {
+    transition-duration: 450ms;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-panel]:focus-visible) {
+    outline: 2px solid var(--glass-accordion-focus);
+    outline-offset: -2px;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-panel][data-open]) {
+    position: relative;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-panel][data-closed]:not([hidden='until-found'])) {
+    visibility: hidden;
+  }
+
+  /* The content leaves fast, and arrives once the card has room for it. */
+  :where([data-glass-variant='pills'] [data-glass-accordion-content]) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 28px;
+    font-size: 16px;
+    text-wrap: pretty;
+    transition:
+      opacity 400ms ease-out 150ms,
+      translate 400ms ease-out 150ms;
+  }
+
+  :where([data-glass-variant='pills'] [data-glass-accordion-panel][data-closed] [data-glass-accordion-content]) {
+    translate: 0 16px;
+    opacity: 0;
+    transition-delay: 0s;
+    transition-duration: 150ms;
+  }
+
+  @starting-style {
+    :where([data-glass-variant='pills'] [data-glass-accordion-panel][data-open] [data-glass-accordion-content]) {
+      translate: 0 16px;
+      opacity: 0;
+    }
+  }
+
+  /* The quick tempo: Emil Kowalski's budget. */
+  :where([data-glass-tempo='quick'][data-glass-variant='pills'] [data-glass-accordion-trigger]) {
+    transition:
+      opacity 150ms cubic-bezier(0.23, 1, 0.32, 1) 150ms,
+      scale 150ms cubic-bezier(0.23, 1, 0.32, 1) 150ms,
+      visibility 0s linear 0s;
+  }
+
+  :where([data-glass-tempo='quick'][data-glass-variant='pills'] [data-glass-accordion-panel][data-closed]) {
+    transition-duration: 250ms;
+  }
+
+  :where([data-glass-tempo='quick'][data-glass-variant='pills'] [data-glass-accordion-content]) {
+    transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+    transition-duration: 200ms;
+    transition-delay: 100ms;
+  }
+
+  :where(
+    [data-glass-tempo='quick'][data-glass-variant='pills']
+      [data-glass-accordion-panel][data-closed]
+      [data-glass-accordion-content]
+  ) {
+    transition-delay: 0s;
+    transition-duration: 120ms;
+  }
+
+  /* The up, down and close buttons show only while a card is open. */
+  :where([data-glass-accordion-control]) {
+    display: inline-flex;
+    flex-shrink: 0;
+    scale: 0.9;
+    opacity: 0;
+    transition:
+      opacity 150ms ease-out,
+      scale 150ms ease-out;
+  }
+
+  :where([data-glass-accordion-control][data-shown]) {
+    scale: 1;
+    opacity: 1;
+    transition-duration: 250ms, 150ms;
+  }
+
+  :where([data-glass-accordion-control] > [data-glass-button]) {
+    width: 36px;
+    height: 36px;
+    padding-inline: 0;
+  }
+
+  :where([data-glass-accordion-control] svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  :where([data-glass-accordion-control] [aria-disabled='true']) {
+    opacity: 0.4;
+  }
+
+  /*
+   * Tiles: a block of tiles that lie against each other and part to let one open. At rest, in CSS, so
+   * the first paint is right before any script runs: alone at an end of the block a tile's outer corners
+   * are round; open, all four are, it keeps 10px around it, and the tile above and the tile below round
+   * the corners that face it. Two closed tiles overlap by 1px, so their lines do not double.
+   */
+  :where([data-glass-variant='tiles']) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-item]) {
+    padding-inline: 24px;
+    border: 1px solid var(--glass-accordion-line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-item]:first-child) {
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-item]:last-child) {
+    border-bottom-left-radius: 18px;
+    border-bottom-right-radius: 18px;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-item][data-open]) {
+    margin-block: 10px;
+    border-radius: 18px;
+  }
+
+  :where([data-glass-variant='tiles'] [data-open] + [data-glass-accordion-item]) {
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-item]:has(+ [data-open])) {
+    border-bottom-left-radius: 18px;
+    border-bottom-right-radius: 18px;
+  }
+
+  :where([data-glass-variant='tiles'] [data-closed] + [data-glass-accordion-item][data-closed]) {
+    margin-top: -1px;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-item][data-glass-tier='webgl2']) {
+    border-color: transparent;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-trigger]) {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding-block: 10px;
+    border-radius: 8px;
+    text-align: start;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-trigger]:hover:not([disabled])) {
+    text-decoration: underline;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-trigger]:focus-visible) {
+    outline-offset: 2px;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-chevron]) {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-top: 4px;
+    opacity: 0.6;
+    pointer-events: none;
+    transition: transform 200ms;
+  }
+
+  :where(
+    [data-glass-variant='tiles'] [data-glass-accordion-trigger][aria-expanded='true'] [data-glass-accordion-chevron]
+  ) {
+    transform: rotate(180deg);
+  }
+
+  /* It stays to be seen until the spring has closed it: 0.7s covers the bounce, 0.4s when quick. */
+  :where([data-glass-variant='tiles'] [data-glass-accordion-panel]) {
+    overflow: hidden;
+    transition: visibility 0s;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-panel][data-closed]) {
+    transition-duration: 700ms;
+  }
+
+  :where([data-glass-tempo='quick'][data-glass-variant='tiles'] [data-glass-accordion-panel][data-closed]) {
+    transition-duration: 400ms;
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-panel][data-closed]:not([hidden='until-found'])) {
+    visibility: hidden;
+  }
+
+  /* The answer clears as it comes: 0.3s, from a 2px blur and nothing to sharp, and back as it goes. */
+  :where([data-glass-variant='tiles'] [data-glass-accordion-content]) {
+    padding-bottom: 10px;
+    font-size: 16px;
+    line-height: 1.625;
+    color: color-mix(in srgb, currentColor 70%, transparent);
+    transition:
+      opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  :where([data-glass-variant='tiles'] [data-glass-accordion-panel][data-closed] [data-glass-accordion-content]) {
+    opacity: 0;
+    filter: blur(2px);
+  }
+
+  @starting-style {
+    :where([data-glass-variant='tiles'] [data-glass-accordion-panel][data-open] [data-glass-accordion-content]) {
+      opacity: 0;
+      filter: blur(2px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-accordion] *) {
+      transition: none !important;
+    }
+
+    :where([data-glass-accordion-control]) {
+      scale: 1;
+    }
+
+    :where([data-glass-variant='pills'] [data-glass-accordion-panel][data-closed] [data-glass-accordion-content]) {
+      translate: 0 0;
+    }
+
+    :where([data-glass-variant='tiles'] [data-glass-accordion-panel][data-closed] [data-glass-accordion-content]) {
+      filter: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :where([data-glass-accordion-item]) {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+      box-shadow: none;
+    }
+
+    :where([data-glass-accordion-trigger]:focus-visible, [data-glass-accordion-panel]:focus-visible) {
+      outline-color: Highlight;
     }
   }
 

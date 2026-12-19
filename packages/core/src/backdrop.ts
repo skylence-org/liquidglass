@@ -70,6 +70,7 @@ class BackdropGlass {
   /** The CSS translate and scale last written on the glass. */
   #moved = ''
   #scaled = ''
+  #bent = ''
   readonly #around = new Around()
   /** Field glass: its droplets and its look (field.ts). */
   readonly #field: FieldDriver | null
@@ -102,6 +103,7 @@ class BackdropGlass {
           ...(source === null ? { hovered: this.#repainted } : {}),
         }
       : null
+    options.onGlass(this.#pressable)
     this.#watched = observe(element, source, this.#styles, this.#wake, this.#changed)
     this.#offs = this.#listen()
     this.#schedule()
@@ -184,7 +186,7 @@ class BackdropGlass {
     let moving = false
     if (this.#pressable !== null) {
       const stepped = stepGlass(this.#pressable, dt, still)
-      this.#transform(stepped.translate, stepped.scale)
+      this.#transform(stepped.translate, stepped.scale, stepped.bend)
       moving = stepped.moving
     }
     const fading = this.#tinted?.step(dt, still) === true
@@ -222,16 +224,15 @@ class BackdropGlass {
     pressable.motion.held = false
   }
 
-  /**
-   * Moves and scales the glass for a hover, a press or a pull ('' at rest), and does not hear that
-   * as a change of its style.
-   */
-  #transform(translate: string, scale: string): void {
-    if (translate === this.#moved && scale === this.#scaled) return
+  /** Moves and scales the glass (and bends its content, `--glass-bend`) for a hover, a press, a pull or a pulse ('' at rest), and does not hear that as a change of its style. */
+  #transform(translate: string, scale: string, bend = ''): void {
+    if (translate === this.#moved && scale === this.#scaled && bend === this.#bent) return
     if (translate !== this.#moved) this.#element.style.translate = translate
     if (scale !== this.#scaled) this.#element.style.scale = scale
+    if (bend !== this.#bent) this.#element.style.setProperty('--glass-bend', bend)
     this.#moved = translate
     this.#scaled = scale
+    this.#bent = bend
     this.#watched.quiet()
   }
 
@@ -297,7 +298,7 @@ class BackdropGlass {
     if (this.#tinted?.unpaintable === true) return { look: null, left, top, relit, recoloured }
     let shaped: LookInput['field']
     if (field !== undefined && pose !== undefined) ({ look: shaped, pose } = this.#field!.frame(field, pose, height))
-    const { refraction, tint } = this.#options
+    const { refraction, tint, shadow } = this.#options
     const radius = this.#styles.radius(width, height)
     const dpr = this.#win.devicePixelRatio
     const look = {
@@ -311,6 +312,7 @@ class BackdropGlass {
       tinted,
       pose,
       card: card?.card,
+      shadow,
       field: shaped,
     }
     return { look, left, top, relit, recoloured }

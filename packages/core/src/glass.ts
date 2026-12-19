@@ -1,8 +1,11 @@
 import { attachBackdrop } from './backdrop.ts'
+import type { Pressable } from './interaction.ts'
+import { PULSE, pulseGlass } from './pulse.ts'
 import { CardGlass, type GlassOptics } from './card.ts'
 import { FieldGlass } from './field-look.ts'
 import { drawsSvgBackdrop, RimFilter, shapeOf } from './svg.ts'
 import { PLAIN_QUERY, type GlassTier } from './tier.ts'
+import type { Shadow } from './shadow-look.ts'
 import type { BackdropSource } from './webgl.ts'
 
 export type GlassOptions = {
@@ -23,6 +26,12 @@ export type GlassOptions = {
    * card glass 0.85 on a light page and 0.62 on a dark one (yours applies to both).
    */
   tint?: number
+  /**
+   * Button glass: how far its drop shadow reaches (`offset`) and how soft it is (`softness`), as shares of
+   * its own (1 each). A glass several buttons tall (a stacked button group) has the shadow of one button.
+   * It sits below the glass, so the room the canvas keeps there is as it always was.
+   */
+  shadow?: Partial<Shadow>
   /**
    * What the glass is: `button` (the default), Liquid Glass UI's button glass, or `card`, its
    * card glass (GlassCard): the rim pulls the backdrop towards the centre, then a frost of `blur`
@@ -94,6 +103,16 @@ export type Glass = {
   readonly tier: GlassTier
   /** Takes the glass off: listeners, observers, the filter and the canvas go, and the element is left as it was. Safe to call twice. */
   destroy(): void
+  /**
+   * The glass answers once, as if hovered and pressed for `hold` seconds (default 0.16: a nod),
+   * lit as by a press at its centre, and lets go (Liquid Glass UI's GlassLayer `pulse`; the action
+   * button does it when its action succeeds). While it lasts the element carries `--glass-bend`
+   * (two numbers): put `scale: var(--glass-bend, 1)` on the content that should stretch with the
+   * glass. True when it played, false where it cannot (the glass is not drawn on the webgl2 tier,
+   * is not `interactive`, is disabled): the caller may answer in its own way. Under reduced motion
+   * it plays nothing and says true.
+   */
+  pulse(hold?: number): boolean
 }
 
 /** The glass on each element: one per element, so two callers never take each other's filter off. */
@@ -140,8 +159,9 @@ class GlassView implements Glass {
   readonly #unwatch: () => void
   #tier: GlassTier = 'css'
   #rim: RimFilter | null = null
-  #backdrop: (() => void) | null = null
+  #backdrop: ReturnType<typeof attachBackdrop> = null
   #drawn = false
+  #glass: Pressable | null = null
   #destroyed = false
 
   constructor(element: HTMLElement, settings: Settings) {
@@ -158,6 +178,10 @@ class GlassView implements Glass {
 
   get tier(): GlassTier {
     return this.#tier
+  }
+
+  pulse(hold = PULSE.hold): boolean {
+    return this.#backdrop !== null && this.#drawn && pulseGlass(this.#glass, hold)
   }
 
   destroy(): void {
@@ -188,6 +212,7 @@ class GlassView implements Glass {
       this.#backdrop = attachBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
         refraction: this.#settings.ownRefraction,
         tint: this.#settings.tint,
+        shadow: shadowOf(this.#settings.shadow),
         live: this.#settings.live === true,
         // (A card or a field is a surface: it takes the light under a press, and nothing else.)
         interactive: card || field || this.#settings.interactive === true,
@@ -199,6 +224,9 @@ class GlassView implements Glass {
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()
+        },
+        onGlass: (glass) => {
+          this.#glass = glass
         },
       })
     }
@@ -247,6 +275,11 @@ function watchShape(element: HTMLElement, draw: () => void): () => void {
     resize.disconnect()
     restyle.disconnect()
   }
+}
+
+/** The shadow tuning a caller gave, whole; undefined where none. */
+function shadowOf(shadow: Partial<Shadow> | undefined): Shadow | undefined {
+  return shadow === undefined ? undefined : { softness: shadow.softness ?? 1, offset: shadow.offset ?? 1 }
 }
 
 /** Marks the element as glass (and tinted glass as such) and returns what puts it back exactly as it was. */
