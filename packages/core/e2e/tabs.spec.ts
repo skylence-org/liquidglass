@@ -87,6 +87,24 @@ test.describe('tabs behaviour', () => {
     ])
   })
 
+  test('marks the list data-glass-tabs for glass.css itself, and takes off only a mark it put there', async ({
+    page,
+  }) => {
+    await open(page, TABS.replace(' data-glass-tabs', ''), MAKE())
+    const list = page.locator('#tabs')
+    await expect(list).toHaveAttribute('data-glass-tabs', '')
+    expect(await list.evaluate((e) => getComputedStyle(e).display)).toBe('inline-flex')
+    await page.evaluate(() => {
+      ;(window as unknown as { tabs: { destroy(): void } }).tabs.destroy()
+    })
+    await expect(list).not.toHaveAttribute('data-glass-tabs')
+    await open(page, TABS, MAKE())
+    await page.evaluate(() => {
+      ;(window as unknown as { tabs: { destroy(): void } }).tabs.destroy()
+    })
+    await expect(list).toHaveAttribute('data-glass-tabs', '')
+  })
+
   test('a value given selects it, and null selects none (the first tab is then the tab stop)', async ({ page }) => {
     await open(page, TABS, MAKE("value: 'month'"))
     expect(await selected(page)).toBe('month')

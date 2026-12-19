@@ -93,6 +93,8 @@ class TabsView implements GlassTabs {
   readonly #observer: MutationObserver
   readonly #hidden: HTMLInputElement | null
   readonly #plain: MediaQueryList | undefined
+  /** The element had no data-glass-tabs (glass.css's mark): it gets one, which destroy takes off. */
+  readonly #marked: boolean
   #glass: TabsGlass | null = null
   #drawn = false
   #value: string | null
@@ -113,6 +115,8 @@ class TabsView implements GlassTabs {
       this.#hidden.name = options.name
       element.append(this.#hidden)
     }
+    this.#marked = !Object.hasOwn(element.dataset, 'glassTabs')
+    if (this.#marked) element.dataset['glassTabs'] = ''
     if (options.size !== undefined) set(element, 'data-glass-size', options.size)
     element.addEventListener('click', this.#click)
     element.addEventListener('keydown', this.#key)
@@ -145,6 +149,7 @@ class TabsView implements GlassTabs {
     this.#plain?.removeEventListener('change', this.#update)
     this.#stop()
     delete this.#element.dataset['glassTier']
+    if (this.#marked) delete this.#element.dataset['glassTabs']
     this.#observer.disconnect()
     this.#element.removeEventListener('click', this.#click)
     this.#element.removeEventListener('keydown', this.#key)
