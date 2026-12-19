@@ -135,8 +135,11 @@ export function useMeasure(
     const el = host.current
     const inner = body.current
     if (el === null || inner === null) return NOTHING
+    // The host's own height rides a spring on every frame as it grows: the same sizes keep the render.
     const measure = (): void => {
-      setSize({ width: el.offsetWidth, bodyHeight: inner.offsetHeight })
+      const width = el.offsetWidth
+      const bodyHeight = inner.offsetHeight
+      setSize((was) => (was.width === width && was.bodyHeight === bodyHeight ? was : { width, bodyHeight }))
     }
     measure()
     const watch = new ResizeObserver(measure)
