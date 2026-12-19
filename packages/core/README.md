@@ -241,4 +241,22 @@ Parts are found by attribute: `data-glass-dialog-title` and `-description` name 
 
 The overlay behind it is a module of its own, `createOverlay(element, options)`, for the popups built on the same ground (a popover, a menu, a sheet). It takes the element (a `<dialog>`, a `popover` element or any element) and returns `{ open, show(), hide(returnValue?), dismiss(reason, returnValue?), destroy() }`. A `<dialog>` opens with `showModal()` (`modal: true`, the default), `show()` (`false`, and `'trap-focus'`, which also holds Tab inside and leaves the page live); an element with `popover="manual"` with `showPopover()`; anything else is shown by its `hidden` attribute. It holds the scroll still while a modal is open (a count per document, the scrollbar's width kept so the page does not shift), sends focus back to what opened it, moves the element to `portal` while open and puts it back, and asks to close on Escape and on a press outside (`ignore` names elements that are not outside, such as the trigger). Only the topmost overlay answers either. The answers are `onDismiss({ reason, returnValue })` with `reason` one of `escape`, `outside`, `close` and `form`; returning `false` keeps it open, and `onHidden` runs after it has closed whoever closed it. `destroy()` lets go of every listener and the held scroll.
 
+A button group, as Liquid Glass UI's GlassButtonGroup: buttons joined in one body of glass (the same glass a `GlassButton` has: it swells under a hover, grows under a press and follows a held pointer), with a separator, text or a nested group between them. The items are plain buttons with no glass of their own. Needs a `backdrop` for the webgl2 tier; `glass.css` draws the body without one.
+
+```html
+<div data-glass data-glass-button-group aria-label="Alignment">
+  <button type="button" aria-label="Left">L</button>
+  <span role="separator" data-glass-separator></span>
+  <button type="button" aria-label="Right">R</button>
+</div>
+```
+
+```ts
+const group = createButtonGroup(element, { backdrop: heroImage, selection: 'single', orientation: 'horizontal' })
+group.value // the picked values, ['left']
+group.setValue(['right'])
+```
+
+The group is a toolbar (`role="toolbar"`; a `radiogroup` when `selection` is `single`): one tab stop, and the arrow keys, Home and End move between the items (the keys of the other axis with `orientation: 'vertical'`, mirrored in a right-to-left page, wrapping unless `loop: false`). Items with a `disabled` attribute are skipped; `disabled: true` stops every item but keeps them reachable by the arrow keys. `selection` is `none` (actions), `single` (radios: one is picked, the arrow keys pick as they move, a click on the picked one keeps it) or `multiple` (toggle buttons with `aria-pressed`); an item's value is its `data-value`, else its `value` attribute, else its place, and `data-state` is `on` or `off`. Picking dispatches a bubbling `change` event and calls `onValueChange`. Give an item a word that opens beside its icon with `data-glass-reveal` and `<span data-glass-word><span>Back</span></span>` in it (it opens under a hover or focus, 320 ms; the neighbours move aside and their glass follows). A group that holds other groups is only their frame, with no glass of its own, and each group inside has a body. Sizes: `data-glass-size="sm|md|lg"`. Options: `orientation`, `selection`, `value`, `loop`, `disabled`, `onValueChange` and `createGlass`'s `refraction`, `bevel`, `tint`, `material`, `backdrop`, `live`, `interactive` (default true), `pull` (default true), `tier`. Not ported: their GlassSwap (the animation of an item's text changing). Memory (computed from the frame, not a GPU-process measurement): the body is one button glass, so a group holds one canvas, 8 px wider than the group on each side, 10 above it and 0.8 of its height plus 4 below: 204 × 90 px, 73 KB at dpr 1 and 294 KB at dpr 2 for three `md` icons and a separator (188 × 42 px). It adds no program, no pass and no context of its own to the shared renderer: a group is counted as any other glass (work.spec.ts), and the items cost nothing.
+
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.

@@ -13,6 +13,7 @@
 import type { Pose } from './pose.ts'
 import type { Box } from './mapping.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
+import { putShadow, type Shadow } from './shadow-look.ts'
 import { putTinted } from './tinted.ts'
 
 export type Uniform = number | readonly number[]
@@ -45,6 +46,8 @@ export type LookInput = {
   around?: Box | undefined
   /** Where interactive glass is on this frame of a hover, a press or a pull. Default: at rest. */
   pose?: Pose | undefined
+  /** A drop shadow tuned smaller or larger than button glass's own. Left out: its own. */
+  shadow?: Shadow | undefined
   /** Card glass (createGlass's `kind: 'card'`, card.ts). Left out: button glass. */
   card?: CardLook | undefined
 }
@@ -241,10 +244,7 @@ function light(input: LookInput, put: Put, unit: number, pressed: number): void 
   put('uTopBase', 0.02 * strength)
   put('uRimWidth', 1)
   put('uFresnel', 0.02)
-  put('uShadow', input.card === undefined ? 0.12 * lerp(0.55, 1, pressed) : 0)
-  put('uShadowSoft', 34 * lerp(0.6, 1, pressed))
-  put('uShadowOffset', 22 * lerp(0.5, 1, pressed))
-  put('uShadowFlush', 0)
+  putShadow(put, input.shadow, pressed, input.card !== undefined)
   put('uLightDir', input.pose?.lightDir[0] ?? 0, input.pose?.lightDir[1] ?? -1)
   put('uLightMix', input.pose?.lightMix ?? 0)
   if (glow === undefined) put('uGlow', 0, 0, 0, 0)

@@ -505,6 +505,239 @@
   }
 
   /*
+   * Button group: related buttons in one body of glass, as GlassButtonGroup renders it:
+   * `<div data-glass data-glass-button-group data-glass-size="md">` holding `<button>` items (and
+   * `<span data-glass-separator>`, `<span data-glass-text>`). Its body is a button's glass, a pill (stacked,
+   * with corners that sit concentric with its items'), and its items are plain buttons in it, 28, 32 or
+   * 40 px high (`sm`, `md`, `lg`). A group that holds other groups (`data-glass-button-group` inside one)
+   * has no body, only space between them. An item that is an icon opens into its word under the pointer
+   * or the keyboard's focus (`data-glass-reveal` and a `data-glass-word` holding the word): `--glass-open: 1`
+   * on the item or anything around it keeps the word shown. Items of a group in a disabled state
+   * (`aria-disabled`) look so and take no click.
+   */
+  :where([data-glass-button-group]) {
+    --glass-item-h: 2rem;
+    --glass-item-px: 14px;
+    --glass-item-gap: 0.5rem;
+    --glass-item-fs: 0.875rem;
+    --glass-item-icon: 1rem;
+    --glass-pad: 4px;
+    --glass-stack-radius: 20px;
+
+    box-sizing: border-box;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0;
+    margin: 0;
+    font-weight: 600;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  :where([data-glass-button-group][data-glass-size='sm']) {
+    --glass-item-h: 1.75rem;
+    --glass-item-px: 12px;
+    --glass-item-gap: 0.375rem;
+    --glass-item-fs: 13px;
+    --glass-item-icon: 0.875rem;
+    --glass-pad: 2px;
+    --glass-stack-radius: 16px;
+  }
+
+  :where([data-glass-button-group][data-glass-size='lg']) {
+    --glass-item-h: 2.5rem;
+    --glass-item-px: 18px;
+    --glass-item-fs: 15px;
+    --glass-item-icon: 18px;
+    --glass-stack-radius: 24px;
+  }
+
+  :where([data-glass-button-group][data-glass-orientation='vertical']) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* A group of groups: only space between them. */
+  :where([data-glass-button-group]:has([data-glass-button-group])) {
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  :where([data-glass][data-glass-button-group]) {
+    --glass-radius: 9999px;
+    --glass-clear: rgb(255 255 255 / 0.6);
+    --glass-blur: 12px;
+    --glass-saturate: 100%;
+    --glass-rim: transparent;
+    --glass-edge: transparent;
+    --glass-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+
+    padding: var(--glass-pad);
+    border: 1px solid rgb(0 0 0 / 0.1);
+    color: oklch(20.5% 0 0);
+  }
+
+  :where([data-glass][data-glass-button-group][data-glass-orientation='vertical']) {
+    --glass-radius: var(--glass-stack-radius);
+  }
+
+  /* Tinted: the group's own background colour, white unless you give it one. */
+  :where([data-glass][data-glass-button-group][data-glass-material='tinted']) {
+    border-width: 0;
+    background-color: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :where([data-glass][data-glass-button-group][data-glass-tier='webgl2']) {
+    border-color: transparent;
+  }
+
+  :where([data-glass][data-glass-button-group][data-glass-tone='light']) {
+    color: oklch(20.5% 0 0);
+  }
+
+  :where([data-glass][data-glass-button-group][data-glass-tone='dark']) {
+    color: #fff;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
+      --glass-clear: rgb(255 255 255 / 0.1);
+      border-color: rgb(255 255 255 / 0.15);
+      color: #fff;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
+    --glass-clear: rgb(255 255 255 / 0.1);
+    border-color: rgb(255 255 255 / 0.15);
+    color: #fff;
+  }
+
+  :where(.light, [data-theme='light'])
+    :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
+    --glass-clear: rgb(255 255 255 / 0.6);
+    border-color: rgb(0 0 0 / 0.1);
+    color: oklch(20.5% 0 0);
+  }
+
+  /* The items: plain buttons in the body's glass, with no fill of their own, under the pointer either. */
+  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item], [data-glass-text]) {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--glass-item-gap);
+    height: var(--glass-item-h);
+    min-width: var(--glass-item-h);
+    margin: 0;
+    padding: 0 var(--glass-item-px);
+    border: 0;
+    border-radius: 9999px;
+    background: none;
+    font: inherit;
+    font-size: var(--glass-item-fs);
+    line-height: calc(1.25 / 0.875);
+    color: inherit;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+  }
+
+  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]) {
+    cursor: pointer;
+  }
+
+  :where([data-glass-button-group]) :where(svg) {
+    flex-shrink: 0;
+    width: var(--glass-item-icon);
+    height: var(--glass-item-icon);
+  }
+
+  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]):where(:focus-visible) {
+    box-shadow: 0 0 0 2px #3291ff;
+  }
+
+  :where([data-glass-button-group])
+    :where(button, a[href], [data-glass-item]):where(:disabled, [aria-disabled='true']) {
+    pointer-events: none;
+    opacity: 0.4;
+  }
+
+  :where([data-glass-button-group]) :where([data-glass-text]) {
+    font-weight: 500;
+    opacity: 0.7;
+  }
+
+  /* A hairline between two items: half an item tall in a row, across the stack in a column. */
+  :where([data-glass-button-group]) :where([data-glass-separator]) {
+    flex-shrink: 0;
+    width: 1px;
+    height: calc(var(--glass-item-h) / 2);
+    margin: 0 2px;
+    background: currentcolor;
+    opacity: 0.2;
+  }
+
+  :where([data-glass-button-group][data-glass-orientation='vertical']) :where([data-glass-separator]) {
+    width: auto;
+    height: 1px;
+    margin: 2px 10px;
+  }
+
+  /* An icon that opens into its word: the word's width goes from 0 to its own as the item opens, and
+     the item takes its padding with it, over 320 ms that begin as gently as they end. The padding of an
+     item in the middle of a row lies between its neighbours', so the body grows with it. */
+  :where([data-glass-button-group]) :where([data-glass-reveal]) {
+    --glass-opened: max(var(--glass-open, 0), var(--glass-shown, 0));
+
+    gap: 0;
+    padding-inline: calc(var(--glass-item-px) * var(--glass-opened));
+    transition: padding-inline 320ms cubic-bezier(0.4, 0, 0.6, 1);
+  }
+
+  :where([data-glass-button-group]) :where([data-glass-reveal][data-glass-open], [data-glass-reveal]:focus-visible) {
+    --glass-shown: 1;
+  }
+
+  /* (Until the word is measured (--glass-word), its width is its own where open, and none where not.) */
+  :where([data-glass-button-group]) :where([data-glass-reveal]) :where([data-glass-word]) {
+    display: block;
+    overflow: hidden;
+    width: calc(var(--glass-word, 999px) * var(--glass-opened));
+    max-width: max-content;
+    opacity: var(--glass-opened);
+    transition:
+      width 320ms cubic-bezier(0.4, 0, 0.6, 1),
+      opacity 320ms cubic-bezier(0.4, 0, 0.6, 1);
+  }
+
+  :where([data-glass-button-group]) :where([data-glass-reveal]) :where([data-glass-word]) > :where(*) {
+    display: block;
+    box-sizing: border-box;
+    width: max-content;
+    padding-inline-start: var(--glass-item-gap);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-button-group]) :where([data-glass-reveal], [data-glass-reveal] [data-glass-word]) {
+      transition: none;
+    }
+  }
+
+  /* Forced colours drop the box-shadow ring: the item shows an outline in the system's focus colour. */
+  @media (forced-colors: active) {
+    :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]):where(:focus-visible) {
+      outline: 2px solid Highlight;
+    }
+  }
+
+  /*
    * Card: glass that holds content, as Liquid Glass UI's GlassCard renders it:
    * `<div data-glass data-glass-card>`, with createGlass's `kind: 'card'`. 28 px corners (yours
    * win), a 1 px clear border (white at 45% in the dark) and, until the webgl2 tier draws or where it
