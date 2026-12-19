@@ -13,7 +13,10 @@
  * and the selected pill from the same elements (the css tier).
  */
 
+import { acquire } from './canvas.ts'
+import { TabsGlass } from './tabs-glass.ts'
 import { moveTo, type TabsOrientation } from './tabs-keys.ts'
+import { PLAIN_QUERY } from './tier.ts'
 
 export type { TabsOrientation } from './tabs-keys.ts'
 
@@ -89,6 +92,9 @@ class TabsView implements GlassTabs {
   readonly #orientation: TabsOrientation
   readonly #observer: MutationObserver
   readonly #hidden: HTMLInputElement | null
+  readonly #plain: MediaQueryList | undefined
+  #glass: TabsGlass | null = null
+  #drawn = false
   #value: string | null
   #destroyed = false
 
@@ -110,12 +116,15 @@ class TabsView implements GlassTabs {
     if (options.size !== undefined) set(element, 'data-glass-size', options.size)
     element.addEventListener('click', this.#click)
     element.addEventListener('keydown', this.#key)
-    this.#observer = new MutationObserver(this.#apply)
+    this.#observer = new MutationObserver(this.#observed)
     this.#apply()
+    this.#plain = element.ownerDocument.defaultView?.matchMedia(PLAIN_QUERY)
+    this.#plain?.addEventListener('change', this.#update)
+    this.#update()
   }
 
   get tier(): 'css' | 'webgl2' {
-    return 'css'
+    return this.#drawn ? 'webgl2' : 'css'
   }
 
   get value(): string | null {
@@ -126,12 +135,16 @@ class TabsView implements GlassTabs {
     if (this.#destroyed) return
     this.#value = value
     this.#apply()
+    this.#glass?.sync(true)
   }
 
   destroy(): void {
     if (this.#destroyed) return
     this.#destroyed = true
     tabs.delete(this.#element)
+    this.#plain?.removeEventListener('change', this.#update)
+    this.#stop()
+    delete this.#element.dataset['glassTier']
     this.#observer.disconnect()
     this.#element.removeEventListener('click', this.#click)
     this.#element.removeEventListener('keydown', this.#key)
@@ -144,8 +157,41 @@ class TabsView implements GlassTabs {
     if (this.#options.controlled !== true) {
       this.#value = value
       this.#apply()
+      this.#glass?.sync(true)
     }
     this.#options.onValueChange?.(value)
+  }
+
+  /** The tabs changed under the observer: the lens follows without travelling. */
+  readonly #observed = (): void => {
+    this.#apply()
+    this.#glass?.sync(false)
+  }
+
+  /** Starts or stops the glass, as the tier allows (reduced transparency, more contrast and forced colours take it off). */
+  readonly #update = (): void => {
+    if (this.#destroyed) return
+    const wanted = this.#options.tier !== 'css' && this.#plain?.matches !== true
+    if (wanted && this.#glass === null) this.#start()
+    if (!wanted) this.#stop()
+    this.#element.dataset['glassTier'] = this.tier
+  }
+
+  #start(): void {
+    const doc = this.#element.ownerDocument
+    const win = doc.defaultView
+    const renderer = win === null ? null : acquire(doc, win)
+    if (renderer === null) return
+    this.#glass = new TabsGlass(this.#element, renderer, this.#orientation === 'vertical', (drawn) => {
+      this.#drawn = drawn
+      this.#element.dataset['glassTier'] = this.tier
+    })
+  }
+
+  #stop(): void {
+    this.#glass?.destroy()
+    this.#glass = null
+    this.#drawn = false
   }
 
   /** Writes what the pattern asks of the elements, from the value. Idempotent. */

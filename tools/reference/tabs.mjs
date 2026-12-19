@@ -10,7 +10,8 @@
 //           tab, then 1.5 s) | key (ArrowRight on the focused selected tab, then 1.5 s) | hold (a press on
 //           the last tab, held 400 ms).
 // Environment: VALUE (the selected tab's value, default week), LABELS (comma list), SIZE (sm | md | lg),
-//              ORIENTATION (vertical), BG (page colour, hex).
+//              ORIENTATION (vertical), BG (page colour, hex), BLANK=1 (labels are empty boxes 8 px wide for each
+//              letter: no text, so the pictures do not depend on a font).
 // Writes <out>.json (the frames: { t, values }) and <out>.png (the page, 420 x 220 from the top left).
 import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -23,6 +24,7 @@ const labels = (process.env.LABELS ?? 'Day,Week,Month').split(',')
 const value = process.env.VALUE ?? labels[1].toLowerCase()
 const size = process.env.SIZE ?? 'md'
 const orientation = process.env.ORIENTATION === 'vertical' ? 'vertical' : 'horizontal'
+const blank = process.env.BLANK === '1'
 
 const browser = await chromium.launch()
 const page = await browser.newPage({
@@ -93,6 +95,7 @@ if (who === 'theirs') {
     size,
     orientation,
     theme: scheme,
+    ...(blank ? { blank: '1' } : {}),
     ...(process.env.BG ? { bg: process.env.BG } : {}),
   })
   await page.goto(HARNESS + '/tabs.html?' + q)
@@ -109,7 +112,7 @@ if (who === 'theirs') {
       body: `<!doctype html><html><head><link rel="stylesheet" href="/glass.css"><style>html,body{margin:0;background:${process.env.BG ? '#' + process.env.BG : scheme === 'dark' ? '#09090b' : '#fff'}}</style></head><body>
 <div data-theme="${scheme}" style="position:absolute;left:40px;top:40px" class="${scheme}">
 <div id="tabs" data-glass-tabs data-glass-size="${size}" ${orientation === 'vertical' ? 'data-orientation="vertical"' : ''}>
-${labels.map((l) => `<button type="button" role="tab" data-value="${l.toLowerCase()}">${l}</button>`).join('')}
+${labels.map((l) => `<button type="button" role="tab" data-value="${l.toLowerCase()}">${blank ? `<span style="display:inline-block;width:${8 * l.length}px;height:1em"></span>` : l}</button>`).join('')}
 </div></div>
 <script type="module">
   import { createTabs } from '/core.mjs'

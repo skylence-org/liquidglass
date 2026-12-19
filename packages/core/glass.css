@@ -816,7 +816,12 @@
     --glass-tabs-corner: 24px;
   }
 
+  :where([data-glass-tabs]) {
+    touch-action: pan-y;
+  }
+
   :where([data-glass-tabs][data-orientation='vertical']) {
+    touch-action: pan-x;
     flex-direction: column;
     align-items: stretch;
     border-radius: var(--glass-tabs-corner);
@@ -844,9 +849,7 @@
     user-select: none;
     outline: none;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      color 0.2s,
-      background-color 0.2s;
+    transition: color 0.2s;
   }
 
   :where([data-glass-tabs]) > :where([role='tab'][aria-selected='false']:hover) {
@@ -856,6 +859,16 @@
   :where([data-glass-tabs]) > :where([role='tab'][aria-selected='true']) {
     background: var(--glass-tabs-highlight);
     color: var(--glass-tabs-ink);
+  }
+
+  /* While the lens is out (data-glass-moving) it is the highlight: the flat one hides, and the selected label
+     reads as an unselected one (data-glass-traveling), so that it reads under the clear glass. */
+  :where([data-glass-tabs][data-glass-moving]) > :where([role='tab'][aria-selected='true']) {
+    background: transparent;
+  }
+
+  :where([data-glass-tabs][data-glass-traveling]) > :where([role='tab'][aria-selected='true']) {
+    color: var(--glass-tabs-dim);
   }
 
   :where([data-glass-tabs]) > :where([role='tab']:focus-visible) {
