@@ -215,6 +215,32 @@ describe('GlassSlideToConfirm', () => {
     )
     expect(part('glyph').querySelector('b')?.textContent).toBe('$')
     expect(part('thumb').querySelector('[data-glass-slide="ink"]')).toBeNull()
+    // The icon is not part of the instruction.
+    expect(input().getAttribute('aria-label')).toBe('Slide')
+    expect(part('copy').textContent).toBe('Slide')
+  })
+
+  it('takes a custom icon on and off while mounted (React never removes what the glass moved)', async () => {
+    const plain = (
+      <GlassSlideToConfirm {...quiet} onConfirm={() => 0}>
+        Slide
+      </GlassSlideToConfirm>
+    )
+    await render(plain)
+    expect(part('thumb').querySelector('[data-glass-slide="ink"]')).not.toBeNull()
+    root?.render(
+      <GlassSlideToConfirm {...quiet} onConfirm={() => 0} icon={<b>$</b>}>
+        Slide
+      </GlassSlideToConfirm>,
+    )
+    await vi.waitFor(() => {
+      expect(part('glyph').querySelector('b')?.textContent).toBe('$')
+    })
+    root?.render(plain)
+    await vi.waitFor(() => {
+      expect(part('thumb').querySelector('[data-glass-slide="ink"]')).not.toBeNull()
+    })
+    expect(host?.querySelectorAll('[data-glass-slide-confirm]')).toHaveLength(1)
   })
 
   it('survives StrictMode: one slider, still working', async () => {

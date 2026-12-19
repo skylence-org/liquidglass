@@ -6,6 +6,15 @@
 import { geometryOf, type Geometry } from './slide-motion.ts'
 import type { GlassSlideToConfirmOptions, Parts } from './slide-options.ts'
 
+/** The instruction: the element's own text (not the icon, which is a child of it that the thumb takes). */
+export function textOf(element: HTMLElement, icon: Node | undefined): string {
+  return [...element.childNodes]
+    .filter((node) => node !== icon)
+    .map((node) => node.textContent ?? '')
+    .join('')
+    .trim()
+}
+
 /** The track as the page lays it out now; the copy of the label on the fill is as wide as the thumb's travel. */
 export function measure(element: HTMLElement, parts: Parts): Geometry {
   const h = element.offsetHeight

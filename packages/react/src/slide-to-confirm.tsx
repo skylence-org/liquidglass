@@ -2,13 +2,11 @@ import { createSlideToConfirm, type GlassSlideToConfirm as Slide, type SlideSize
 import {
   useEffect,
   useRef,
-  useState,
   type ComponentPropsWithoutRef,
   type ReactElement,
   type ReactNode,
   type RefObject,
 } from 'react'
-import { createPortal } from 'react-dom'
 
 export type GlassSlideToConfirmProps = Omit<ComponentPropsWithoutRef<'div'>, 'children' | 'onError' | 'color'> & {
   /** The instruction, written in the track and used as the slider's name: "Slide to send $240". */
@@ -54,13 +52,14 @@ function useSlide(
   element: RefObject<HTMLDivElement | null>,
   text: string,
   live: RefObject<Live>,
-  built: { size: SlideSize; tier: 'css' | 'webgl2' | undefined; icon: HTMLElement | null },
+  built: { size: SlideSize; tier: 'css' | 'webgl2' | undefined; custom: boolean },
   settable: Settable,
 ): void {
   const slide = useRef<Slide | null>(null)
-  const { size, tier, icon } = built
+  const { size, tier, custom } = built
   useEffect(() => {
     const node = element.current
+    const icon = custom ? (node?.querySelector<HTMLElement>(':scope > [data-glass-slide-icon]') ?? null) : null
     const made =
       node === null
         ? null
@@ -69,6 +68,7 @@ function useSlide(
             onConfirmError: (error) => live.current.onConfirmError?.(error),
             size,
             tier,
+            // (A custom icon is a child of the element that the glass moves into the thumb.)
             ...(icon === null ? {} : { icon }),
           })
     slide.current = made
@@ -76,7 +76,7 @@ function useSlide(
       made?.destroy()
       slide.current = null
     }
-  }, [element, live, size, tier, icon])
+  }, [element, live, size, tier, custom])
   useEffect(() => {
     slide.current?.set({ ...settable, text })
   })
@@ -128,17 +128,21 @@ export function GlassSlideToConfirm({
   // The latest callbacks, read when they are called: a new function each render rebuilds nothing.
   const live = useRef<Live>({ onConfirm, onConfirmError })
   live.current = { onConfirm, onConfirmError }
-  // A custom icon is rendered into a box of its own, which the glass puts in the thumb.
-  const [box] = useState<HTMLSpanElement | null>(() =>
-    typeof document === 'undefined' ? null : document.createElement('span'),
-  )
   const custom = icon !== undefined && icon !== null && icon !== false
   const { settable, props } = split(rest)
-  useSlide(element, children, live, { size, tier, icon: custom ? box : null }, settable)
+  useSlide(element, children, live, { size, tier, custom }, settable)
   return (
-    <div {...props} ref={element} data-glass-slide-confirm="" data-glass-size={size} suppressHydrationWarning>
+    // (Keyed by the icon: the glass moves the icon's box out of the element, so React must not remove it from there.)
+    <div
+      key={custom ? 'icon' : 'plain'}
+      {...props}
+      ref={element}
+      data-glass-slide-confirm=""
+      data-glass-size={size}
+      suppressHydrationWarning
+    >
       {children}
-      {custom && box !== null && createPortal(icon, box)}
+      {custom && <span data-glass-slide-icon="">{icon}</span>}
     </div>
   )
 }

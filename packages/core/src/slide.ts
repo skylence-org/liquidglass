@@ -28,7 +28,7 @@ import {
 } from './slide-options.ts'
 import { frameOf } from './slide-shape.ts'
 import { Shimmer } from './slide-shimmer.ts'
-import { mark, measure, update } from './slide-mark.ts'
+import { mark, measure, textOf, update } from './slide-mark.ts'
 import { SlideWriter } from './slide-write.ts'
 
 export type { GlassSlideToConfirmOptions, SlideSize } from './slide-options.ts'
@@ -93,7 +93,7 @@ class SlideView implements GlassSlideToConfirm {
     this.#element = element
     this.#loop = loopOf(win)
     this.#options = options
-    this.#text = (element.textContent ?? '').trim()
+    this.#text = textOf(element, options.icon)
     this.#original = [...element.childNodes]
     this.#restore = mark(element, options)
     this.#parts = buildParts(element, this.#text, options, this.#shimmers())

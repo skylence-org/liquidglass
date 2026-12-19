@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>` and a `<GlassToaster>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>` and a `<GlassSlideToConfirm>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -78,6 +78,14 @@ Props: `size` (`sm`, `md`, `lg`, `xl`: an 8 to 26 px track, default `md`), `colo
 ```
 
 Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` or `circle`), `color`, `swell`, `tier`, `onCheckedChange`; `className` and `style` go to the box, everything else to the `<input>`, `ref` included.
+
+`<GlassSlideToConfirm>` is Liquid Glass UI's slide to confirm: drag the thumb to the end to run `onConfirm` (a promise keeps the track pending), let go early and it springs back. Its text is the instruction and the slider's name; a native range input inside it takes focus and the keys (arrows in tenths, Home, End, a held Space or Enter). `pendingLabel`, `successLabel`, `errorLabel`, `threshold`, `resetAfter`, `hint`, `shimmer`, `icon`, `size`, `color`, `ink`, `fill` and `disabled` are the options of `createSlideToConfirm`; the latest `onConfirm` and `onConfirmError` are called, without making the glass again. Until it is on the page the instruction is its text.
+
+```tsx
+<GlassSlideToConfirm onConfirm={send} pendingLabel="Sending" successLabel="Sent">
+  Slide to send $240
+</GlassSlideToConfirm>
+```
 
 `<GlassCounter>` is Liquid Glass UI's GlassCounter: a number whose digits roll to each new `value`, each on a drum of 0 to 9. Not glass, so it draws no canvas and is the same with WebGL2 off. The number is written with `Intl.NumberFormat` (`locales`, `format`), is on the page before any script has run, and is read out as one text (the drums are `aria-hidden`). Pass `locales` for the same text on the server and in the browser; a page prerendered in one language and hydrated in another does not report a hydration error, and says the browser's text.
 

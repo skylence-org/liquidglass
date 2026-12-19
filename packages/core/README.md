@@ -193,5 +193,23 @@ toaster.destroy()
 Behaviour: toasts beyond `maxVisible` (3) wait for room; each goes after `duration` (5000 ms, `0` or `loading`: it stays), and the timers wait while the pointer or the keyboard's focus is on the stack. Several toasts are a pile, the newest in front and the others 10 px past it and 5% smaller; pressing the pile, or tabbing into it, opens it into a list under a header with a `Show less` and a `Clear` button (`expanded` and `onExpandedChange` make that yours). A toast is swiped away towards the edge it stands on or the side it is aligned to. Each toast is a live region: `role="alert"` for `error` and `warning`, `role="status"` for the rest. F6 moves the focus into the stack, Escape folds the list or dismisses the toast the focus is in. `labels` (`close`, `less`, `clear`, `region`) put every word the stack says in the page's language. `configure(settings)` changes a stack that is up; glass options (`tint`, `blur`, `optics`, `backdrop`, `tier`) reach the toasts that arrive after.
 
 The toast's glass is the css tier, backdrop-filter over whatever is behind it, and it draws as webgl2 only when you pass a `backdrop`. The page does not lean towards an arriving toast: that needs the page picture. Draw cost: a toast without a backdrop has no canvas and no GPU memory; with one, each toast owns a canvas the size of the toast plus its shadow room, as every card does. Styles are `data-glass-toaster` and `data-glass-toast` in `glass.css`.
+A slide to confirm, as Liquid Glass UI's GlassSlideToConfirm: a track with a thumb that is dragged to the end to run one deliberate action, and springs back when let go early. It is built into the element you give it (its text is the instruction), and `glass.css` draws it (the css tier: a white thumb, the track and the fill the thumb pulls behind it, in the springs and shapes of theirs). Its glass thumb (their lens over a picture of the track) is not in this release: `tier` stays `css`.
+
+```html
+<div id="send" style="width: 320px">Slide to send $240</div>
+```
+
+```ts
+const send = createSlideToConfirm(element, {
+  onConfirm: () => pay(), // a promise keeps the track pending until it settles
+  onConfirmError: (error) => report(error),
+  pendingLabel: 'Sending',
+  successLabel: 'Sent',
+  errorLabel: 'Try again',
+})
+send.state // 'idle' | 'pending' | 'success'
+```
+
+Behaviour is a native slider's: the markup holds an unseen `<input type="range">` that takes focus, the arrow keys (tenths of the way; Page Up and Down quarters), Home and End (the end confirms) and the accessibility tree; an assistive technology that adjusts it moves the thumb the same way. Holding Space or Enter glides the thumb to the end in 0.9 s and letting go early springs it back; with reduced motion the thumb steps along instead of gliding, so one tap never confirms (theirs does). The pointer picks the thumb up only (a press elsewhere on the track does nothing), a finger may pass the start (the thumb leans into the wall), the end confirms as it is reached with the finger still down, and letting go confirms past `threshold` (0.9 of the way) or, past half way, at 0.6 px per ms or faster (a flick). A cancelled touch springs back. `onConfirm` runs once; its failure sends the thumb home, shows `errorLabel` until the next slide and calls `onConfirmError`. `resetAfter` (ms) opens a success again. Options: `size` (`sm` 40, `md` 48, `lg` 56, `xl` 96 px), `color` and `ink` (the fill and the text on it), `fill: false` (a bare track), `icon` (a node for the thumb's chevron; it fades to the check instead of bending into it), `shimmer`, `hint`, `disabled`, `tier`; `set()` changes them (and `text`), `reset()` opens a success. Restyle with `--glass-slide-color`, `--glass-slide-ink` and the sizes in `glass.css`. The page pull (their `mirror`, the page around the track lighting the held thumb's rim) is not here: it needs the page picture.
 
 Any element with `data-glass` gets the material from the stylesheet alone, before any script runs. See the [repository](https://github.com/skylence-org/liquidglass) for the details. MIT; see NOTICE for the code ported from Liquid Glass UI and Glisse.

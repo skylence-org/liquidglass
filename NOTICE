@@ -75,6 +75,12 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   10 px peek and 5% shrink of the pile, the 10 px gap of the list, the corner radius, the icons and the
   leave transition. The queue, timers, swipe and live regions are written here; theirs come from a
   behaviour library that is not included.
+- packages/core/src/slide.ts, slide-motion.ts, slide-shape.ts, slide-options.ts, slide-input.ts, slide-write.ts, slide-shimmer.ts, slide-mark.ts, the slide to confirm section of
+  packages/core/glass.css and packages/react/src/slide-to-confirm.tsx: its GlassSlideToConfirm
+  (src/components/liquid-glass/glass-slide-to-confirm.tsx): its thumb's springs, drag, flick,
+  held-key glide and squash, the track's bell and the fill's bridge, the marks that turn the
+  chevron into a spinner and a check, the label's shimmer (motion-primitives' Text Shimmer at its
+  defaults) and its sizes.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
