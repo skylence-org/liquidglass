@@ -1,7 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>` and a `<GlassToaster>`.
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>` and a `<GlassActionButton>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>` and a `<GlassActionButton>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -129,4 +128,4 @@ toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could no
 
 Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `onAction`, `onActionError`, `pendingLabel`, `successLabel`, `errorLabel`, `resetAfter`, `resetKey`, `icon` (the idle icon), `refraction`, `bevel`, `tint`, `material`, `backdrop`, `pull`, `tier`; the rest (`type`, `form`, `disabled`, `className`, `style`, `ref`) goes to the button, and a `style` leaves its padding alone. It renders the same markup on the server and the client, and keeps no state of its own: the glass package's `createActionButton` holds it, so the button reads the same with React or without. No droplet and no page sweep yet (see the core README).
 
-All nine render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
+All ten render the same markup on the server and the client; the glass is added after hydration, and the package entry is marked `'use client'`. MIT.
