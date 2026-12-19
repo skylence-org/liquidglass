@@ -32,6 +32,18 @@ export { GlassCard, type GlassCardProps } from './card.tsx'
 export { GlassCheckbox, type GlassCheckboxProps } from './checkbox.tsx'
 export { GlassCounter, type GlassCounterProps } from './counter.tsx'
 export { GlassDialogContent, type GlassDialogContentProps } from './dialog-content.tsx'
+export {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+  type GlassDropdownMenuChange,
+  type GlassDropdownMenuContentProps,
+  type GlassDropdownMenuItemProps,
+  type GlassDropdownMenuProps,
+  type GlassDropdownMenuTriggerProps,
+} from './dropdown-menu.tsx'
 export { GlassMenuContent, type GlassMenuContentProps } from './menu-content.tsx'
 export {
   GlassMenuCheckboxItem,

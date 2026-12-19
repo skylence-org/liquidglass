@@ -322,3 +322,49 @@ test.describe('menu: tiers', () => {
     expect(['css', 'svg']).toContain(material.tier)
   })
 })
+
+const SHORT = `<button id="copy" data-glass-menu-item>Copy</button>
+<div data-glass-menu-separator></div>
+<button id="delete" data-glass-menu-item data-destructive>Delete</button>`
+
+type Rect = { x: number; y: number; width: number; height: number }
+
+const make = (p: Page, options: Record<string, unknown>): Promise<void> =>
+  p.evaluate((extra) => {
+    const w = window as unknown as MenuWindow
+    w.menu.destroy()
+    w.menu = w.lg.createDropdownMenu(document.querySelector('#content') as HTMLElement, {
+      trigger: document.querySelector('#trigger') as HTMLElement,
+      ...extra,
+    })
+  }, options)
+
+/** A box once its way in (a spring of scale and fade) has settled. */
+const rect = async (p: Page, selector: string): Promise<Rect> => {
+  await p.waitForFunction(() => document.getAnimations().length === 0)
+  return p.evaluate<Rect, string>((s) => {
+    const { x, y, width, height } = (document.querySelector(s) as HTMLElement).getBoundingClientRect()
+    return { x, y, width, height }
+  }, selector)
+}
+
+test.describe('dropdown menu', () => {
+  test('lies centred on its trigger, 12 px below it, as its own kind of popup', async ({ page: p }) => {
+    await serve(p, SHORT)
+    await make(p, {})
+    await p.click('#trigger')
+    expect(await attribute(p, '#content', 'data-glass-popup')).toBe('dropdown-menu')
+    const [t, c] = [await rect(p, '#trigger'), await rect(p, '#content')]
+    expect(c.x + c.width / 2).toBeCloseTo(t.x + t.width / 2, 0)
+    expect(c.y).toBeCloseTo(t.y + t.height + 12, 0)
+  })
+
+  test('lies over its trigger with over="center": centre on centre', async ({ page: p }) => {
+    await serve(p, SHORT)
+    await make(p, { over: 'center' })
+    await p.click('#trigger')
+    const [t, c] = [await rect(p, '#trigger'), await rect(p, '#content')]
+    expect(c.x + c.width / 2).toBeCloseTo(t.x + t.width / 2, 0)
+    expect(c.y + c.height / 2).toBeCloseTo(t.y + t.height / 2, 0)
+  })
+})

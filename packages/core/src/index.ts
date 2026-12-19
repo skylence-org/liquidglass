@@ -57,6 +57,7 @@ export {
 } from './action-button.ts'
 export { createDialog, type GlassDialog, type GlassDialogOptions } from './dialog.ts'
 export { createOverlay, type Dismissal, type Overlay, type OverlayOptions, type OverlayReason } from './overlay.ts'
+export { createDropdownMenu, type GlassDropdownMenu, type GlassDropdownMenuOptions } from './dropdown-menu.ts'
 export { createMenu, type GlassMenu, type GlassMenuOptions } from './menu.ts'
 export { listenSelect, MENU_SELECT, type ItemKind, type MenuSelection } from './menu-items.ts'
 export { createPopover, type GlassPopover, type GlassPopoverOptions } from './popover.ts'

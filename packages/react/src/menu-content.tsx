@@ -1,4 +1,5 @@
 import {
+  createDropdownMenu,
   createMenu,
   type Align,
   type BackdropSource,
@@ -85,7 +86,7 @@ function useSurface(element: { current: HTMLDivElement | null }, menu: MenuState
     const node = element.current
     const trigger = latest.current.menu.trigger.current
     const { over } = latest.current.menu
-    const make = createMenu
+    const make = dropdown ? createDropdownMenu : createMenu
     const made = node === null || trigger === null ? null : make(node, coreOptions(trigger, look, over, latest))
     controller.current = made
     if (latest.current.menu.open) made?.show(latest.current.menu.focus.current)
