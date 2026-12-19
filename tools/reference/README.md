@@ -126,6 +126,8 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   0.1.0-beta.13, the version that commit pins. The dialog pictures in `packages/core/e2e/reference` and `src/dialog.json`
   (`dialog-look.test.ts`: light and dark at 1 and 2) come from it; `dialog.spec.ts` compares.
 
+- `popover.mjs <theirs|ours> <out> [dpr] [light|dark]` takes their GlassPopover (`/popover.html` of the harness: `HARNESS=`, `QUERY=` with `?empty=1`, `?over=edge|center`, `?side=`, `?bg=`, `?x=` and `?y=` for where the trigger stands) or ours (`createPopover` from `packages/core/dist`, built first; `TRIGGER=w,h` is the size of the button it lies against, `TIER=css|svg` leaves out the backdrop) and writes `<out>.png`, the popover and its shadow room clipped to 180, 150, 440 × 300, and `<out>.json` with the pane's box and the uniforms its shader was last given. `popover-light.png` in `packages/core/e2e/reference` comes from it.
+
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.
 

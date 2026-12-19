@@ -15,10 +15,14 @@
  */
 
 import { focused, tabbables, wrapTab } from './focus.ts'
+import { listenForDim } from './overlay-dim.ts'
 import { holdScroll, releaseScroll } from './scroll-lock.ts'
 
-/** Why the visitor closed an overlay. `form`: the browser closed it (a `<form method="dialog">` submitted). */
-export type OverlayReason = 'escape' | 'outside' | 'close' | 'form'
+/**
+ * Why the visitor closed an overlay. `form`: a `<form method="dialog">` submitted. `browser`: the browser closed it
+ * by itself in another way (the page called `close()` on a dialog, or light-dismissed a `popover="auto"`).
+ */
+export type OverlayReason = 'escape' | 'outside' | 'close' | 'form' | 'browser'
 
 export type Dismissal = {
   reason: OverlayReason
@@ -79,7 +83,7 @@ class OverlayView implements Overlay {
   #opener: HTMLElement | null = null
   #home: Comment | null = null
   #held = false
-  #pressed = false
+  #submitted = false
   #offs: (() => void)[] = []
 
   constructor(element: HTMLElement, options: OverlayOptions) {
@@ -100,15 +104,17 @@ class OverlayView implements Overlay {
 
   show(): void {
     if (this.#open) return
-    const element = this.#element
-    this.#open = true
     this.#opener = focused(this.#doc)
     this.#moveIn()
-    if (element instanceof HTMLDialogElement) {
-      if (this.#modal === true) element.showModal()
-      else element.show()
-    } else if (element.hasAttribute('popover')) element.showPopover()
-    else element.hidden = false
+    try {
+      this.#present()
+    } catch (error) {
+      // (A disconnected element cannot be shown: leave it as it was, not open and moved.)
+      this.#moveOut()
+      throw error
+    }
+    this.#open = true
+    this.#submitted = false
     if (this.#modal === true) {
       holdScroll(this.#doc)
       this.#held = true
@@ -139,6 +145,16 @@ class OverlayView implements Overlay {
 
   destroy(): void {
     this.hide()
+  }
+
+  /** The browser's own way of showing the element. It throws when the element cannot be shown (not connected). */
+  #present(): void {
+    const element = this.#element
+    if (element instanceof HTMLDialogElement) {
+      if (this.#modal === true) element.showModal()
+      else element.show()
+    } else if (element.hasAttribute('popover')) element.showPopover()
+    else element.hidden = false
   }
 
   /** Everything that ends with being open: the listeners, the scroll, the stack and focus. */
@@ -208,10 +224,16 @@ class OverlayView implements Overlay {
     // A dialog the browser closes itself: Escape that the page did not answer, a form that submits.
     onElement('cancel', this.#cancel)
     onElement('close', this.#closed)
+    onElement('submit', this.#submit)
+    // A popover the browser light-dismisses (`popover="auto"`).
+    onElement('toggle', this.#toggled)
     if (this.#modal === true) {
       // The dim is the dialog's own backdrop: a press on it lands on the dialog, outside its box.
-      onElement('pointerdown', this.#dimDown)
-      onElement('click', this.#dimClick)
+      offs.push(
+        listenForDim(element, () => {
+          if (this.#topmost && this.#options.closeOnOutsidePress !== false) this.dismiss('outside')
+        }),
+      )
     } else onDoc('pointerdown', this.#pointerdown, true)
     if (this.#modal === 'trap-focus') onDoc('focusin', this.#focusin)
     return offs
@@ -237,14 +259,33 @@ class OverlayView implements Overlay {
     if (this.#topmost && this.#options.closeOnEscape !== false) this.dismiss('escape')
   }
 
+  /** A `method="dialog"` form inside it submits (that closes the dialog): the close that follows is its. */
+  readonly #submit = (event: SubmitEvent): void => {
+    const { target, submitter } = event
+    const method = submitter?.getAttribute('formmethod') ?? (target instanceof HTMLFormElement ? target.method : '')
+    this.#submitted = method.toLowerCase() === 'dialog'
+  }
+
   /** The browser closed the dialog by itself: a dismissal after the fact, undone if `onDismiss` refuses. */
   readonly #closed = (): void => {
     const element = this.#element
     if (!this.#open || !(element instanceof HTMLDialogElement) || element.open) return
-    const returnValue = element.returnValue
-    if (this.#options.onDismiss?.({ reason: 'form', returnValue }) === false) {
-      if (this.#modal === true) element.showModal()
-      else element.show()
+    this.#browserClosed(this.#submitted ? 'form' : 'browser', element.returnValue)
+    this.#submitted = false
+  }
+
+  /** The browser took a popover out of the top layer (light dismiss, or a `hidePopover()` of the page's). */
+  readonly #toggled = (event: Event): void => {
+    const element = this.#element
+    if (!this.#open || !element.hasAttribute('popover') || !('newState' in event) || event.newState !== 'closed') return
+    if (element.matches(':popover-open')) return
+    this.#browserClosed('browser', '')
+  }
+
+  /** It is already closed: report it, and open it again if `onDismiss` refuses; else let go of everything. */
+  #browserClosed(reason: OverlayReason, returnValue: string): void {
+    if (this.#options.onDismiss?.({ reason, returnValue }) === false) {
+      this.#present()
       return
     }
     this.#leave()
@@ -255,26 +296,5 @@ class OverlayView implements Overlay {
   readonly #pointerdown = (event: PointerEvent): void => {
     if (!this.#topmost || !this.#outside(event.target) || this.#options.closeOnOutsidePress === false) return
     this.dismiss('outside')
-  }
-
-  /** Whether a press lands on the dialog's backdrop: on the dialog, but not in its box. */
-  #onDim(event: MouseEvent): boolean {
-    if (event.target !== this.#element) return false
-    const box = this.#element.getBoundingClientRect()
-    return (
-      event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom
-    )
-  }
-
-  /** A press that starts on the dim and ends on it is outside; one that started inside the dialog and was dragged out is not. */
-  readonly #dimDown = (event: PointerEvent): void => {
-    this.#pressed = this.#onDim(event)
-  }
-
-  readonly #dimClick = (event: MouseEvent): void => {
-    const pressed = this.#pressed
-    this.#pressed = false
-    if (pressed && this.#onDim(event) && this.#topmost && this.#options.closeOnOutsidePress !== false)
-      this.dismiss('outside')
   }
 }

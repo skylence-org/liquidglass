@@ -22,6 +22,7 @@ const BODY = `
 </div>
 <dialog id="e" style="position:fixed;left:400px;top:400px;width:100px;height:50px;margin:0;padding:0"><button id="ea">EA</button></dialog>
 <dialog id="f" style="width:200px;height:100px"><form method="dialog"><button id="ok" value="ok">OK</button><button id="no" value="no">No</button></form></dialog>
+<div id="auto" popover="auto" style="position:fixed;left:50px;top:400px;width:100px;height:40px;margin:0"><button id="aa">AA</button></div>
 <div id="pop" popover="manual" style="position:fixed;left:50px;top:300px;width:100px;height:40px;margin:0"><button id="pa">PA</button></div>
 <div style="height:3000px"></div>
 <script type="module">
@@ -333,5 +334,97 @@ test.describe('overlay: beside the page', () => {
     await p.mouse.click(700, 100)
     expect((await log(p)).at(-1)).toEqual({ reason: 'outside', returnValue: '' })
     expect(await isOpen(p, 'p')).toBe(false)
+  })
+})
+
+// The Dialog review's deferred items: what createOverlay does when the browser, not the visitor's key or press, closes it.
+test.describe('overlay: the browser closes it', () => {
+  test('hears a popover="auto" the browser takes out of the top layer, and goes on answering Escape', async ({
+    page: p,
+  }) => {
+    await open(p)
+    await make(p, 'a', 'auto')
+    await call(p, 'a', 'show')
+    expect(await isOpen(p, 'a')).toBe(true)
+    await p.evaluate(() => {
+      ;(document.querySelector('#auto') as HTMLElement).hidePopover()
+    })
+    await expect.poll(() => isOpen(p, 'a')).toBe(false)
+    expect(await log(p)).toEqual([{ reason: 'browser', returnValue: '' }])
+    // It is not the topmost overlay of a ghost: the next one answers Escape.
+    await make(p, 'p', 'pop')
+    await call(p, 'p', 'show')
+    await p.keyboard.press('Escape')
+    expect((await log(p)).at(-1)).toEqual({ reason: 'escape', returnValue: '' })
+  })
+
+  test('opens a popover="auto" again when onDismiss refuses the browser\'s close', async ({ page: p }) => {
+    await open(p)
+    await make(p, 'a', 'auto', {}, true)
+    await call(p, 'a', 'show')
+    await p.evaluate(() => {
+      ;(document.querySelector('#auto') as HTMLElement).hidePopover()
+    })
+    await expect.poll(async () => (await log(p)).length).toBe(1)
+    expect(await p.evaluate(() => document.querySelector('#auto')?.matches(':popover-open'))).toBe(true)
+    expect(await isOpen(p, 'a')).toBe(true)
+  })
+
+  test('reports a dialog the page closes itself as the browser, and a form as a form', async ({ page: p }) => {
+    await open(p)
+    await make(p, 'f', 'f')
+    await call(p, 'f', 'show')
+    await p.evaluate(() => {
+      ;(document.querySelector('#f') as HTMLDialogElement).close('late')
+    })
+    await expect.poll(() => log(p)).toEqual([{ reason: 'browser', returnValue: 'late' }])
+    await call(p, 'f', 'show')
+    await p.click('#ok')
+    await expect.poll(async () => (await log(p)).length).toBe(2)
+    expect((await log(p)).at(-1)).toEqual({ reason: 'form', returnValue: 'ok' })
+  })
+
+  test("a form of another method that submits in it does not make the next close a form's", async ({ page: p }) => {
+    await open(p)
+    await p.evaluate(() => {
+      const form = document.createElement('form')
+      form.method = 'post'
+      form.id = 'post'
+      form.addEventListener('submit', (event) => {
+        event.preventDefault()
+      })
+      document.querySelector('#e')?.append(form)
+    })
+    await make(p, 'e', 'e')
+    await call(p, 'e', 'show')
+    await p.evaluate(() => {
+      ;(document.querySelector('#post') as HTMLFormElement).requestSubmit()
+      ;(document.querySelector('#e') as HTMLDialogElement).close('late')
+    })
+    await expect.poll(() => log(p)).toEqual([{ reason: 'browser', returnValue: 'late' }])
+  })
+
+  test('is not left open when the element cannot be shown (not in the page), and shows once it is', async ({
+    page: p,
+  }) => {
+    await open(p)
+    const thrown = await p.evaluate(() => {
+      const w = window as unknown as OverlayWindow
+      const loose = document.createElement('dialog')
+      const overlay = w.lg.createOverlay(loose)
+      let error = ''
+      try {
+        overlay.show()
+      } catch (e) {
+        error = (e as Error).name
+      }
+      const wedged = overlay.open
+      document.body.append(loose)
+      overlay.show()
+      const shown = overlay.open && loose.open
+      overlay.destroy()
+      return { error, wedged, shown }
+    })
+    expect(thrown).toEqual({ error: 'InvalidStateError', wedged: false, shown: true })
   })
 })

@@ -299,6 +299,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
   // What the page effects draw with is not an export of core: the names of the API (and what the bindings
   // need of a control's model) and no other.
   expect(core).toEqual([
+    'MENU_SELECT',
     'RemoteAnswers',
     'SEARCH',
     'SEARCH_DROPLETS',
@@ -318,10 +319,14 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'createCounter',
     'createDateReel',
     'createDialog',
+    'createDropdownMenu',
     'createGlass',
     'createInput',
     'createInputError',
+    'createMenu',
     'createOverlay',
+    'createPopover',
+    'createSelect',
     'createSlideToConfirm',
     'createSlider',
     'createSwitch',
@@ -332,6 +337,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'dropletsFit',
     'fold',
     'insideDistance',
+    'listenSelect',
     'neighbourOf',
     'redrawBackdrop',
     'rowsOf',
