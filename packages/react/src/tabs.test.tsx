@@ -38,11 +38,21 @@ async function render(node: ReactNode): Promise<HTMLElement> {
   return host
 }
 
-afterEach(() => {
+/**
+ * Takes the tabs off the page, and leaves the mouse where the clicks here put it no longer: the files after
+ * this one run in the same page, so glass they draw under it would take a hover nobody made. It waits in the
+ * page's top left corner, in the body's margin, where no test draws anything that answers the pointer.
+ */
+afterEach(async () => {
   root?.unmount()
   root = null
   host?.remove()
   host = null
+  const corner = document.createElement('div')
+  corner.style.cssText = 'position:fixed;left:0;top:0;width:4px;height:4px;z-index:2147483647'
+  document.body.append(corner)
+  await userEvent.hover(corner)
+  corner.remove()
 })
 
 function must<T>(value: T | null | undefined, what: string): T {
