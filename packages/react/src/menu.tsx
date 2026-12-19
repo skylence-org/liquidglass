@@ -1,4 +1,16 @@
-import { useId, useMemo, useRef, type ReactElement, type ReactNode } from 'react'
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 
 import { GlassButton, type GlassButtonProps } from './button.tsx'
 import { MenuContext, useMenu, type GlassMenuChange, type MenuFocus, type MenuState } from './menu-context.ts'
@@ -36,28 +48,44 @@ export type GlassMenuProps = {
 export function GlassMenu({ children, open, defaultOpen = false, onOpenChange, over }: GlassMenuProps): ReactElement {
   const state = useOpenState<GlassMenuChange>({ open, defaultOpen, onOpenChange })
   const id = useId()
-  const trigger = useRef<HTMLElement | null>(null)
+  const [trigger, setTrigger] = useState<HTMLElement | null>(null)
+  const triggerRef = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        return null
+      },
+      set current(node) {
+        setTrigger(node)
+      },
+    }),
+    [],
+  )
   const focus = useRef<MenuFocus>('content')
   const value = useMemo<MenuState>(
-    () => ({ open: state.open, id, trigger, focus, over, change: state.change, dismiss: state.dismiss }),
-    [state.open, id, over, state.change, state.dismiss],
+    () => ({ open: state.open, id, trigger, triggerRef, focus, over, change: state.change, dismiss: state.dismiss }),
+    [state.open, id, trigger, triggerRef, over, state.change, state.dismiss],
   )
   return <MenuContext value={value}>{children}</MenuContext>
 }
 
-export type GlassMenuTriggerProps = GlassButtonProps
+export type GlassMenuTriggerProps = GlassButtonProps & {
+  /** Put the trigger on the single child element (your own button) instead of a GlassButton. */
+  asChild?: boolean | undefined
+}
 
-/** The button the menu lies against: a GlassButton, with its props. The arrow keys open it on an item. */
-export function GlassMenuTrigger({ children, ref, ...props }: GlassMenuTriggerProps): ReactElement {
+/**
+ * The button the menu lies against: a GlassButton, with its props (`asChild` puts it on your own element). The arrow
+ * keys open it on an item.
+ */
+export function GlassMenuTrigger({ children, asChild = false, ref, ...props }: GlassMenuTriggerProps): ReactElement {
   const menu = useMenu()
+  const child = asChild ? Children.only(children) : null
+  const own = isValidElement<ComponentPropsWithRef<'button'>>(child) ? child : null
+  const trigger = useRefs(menu.triggerRef, own === null ? ref : own.props.ref)
+  const aria = { 'aria-haspopup': 'menu', 'aria-expanded': menu.open, 'aria-controls': menu.id } as const
+  if (own !== null) return cloneElement(own, { ...aria, ref: trigger })
   return (
-    <GlassButton
-      aria-haspopup="menu"
-      aria-expanded={menu.open}
-      aria-controls={menu.id}
-      {...props}
-      ref={useRefs(menu.trigger, ref)}
-    >
+    <GlassButton {...aria} {...props} ref={trigger}>
       {children}
     </GlassButton>
   )

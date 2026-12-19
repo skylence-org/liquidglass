@@ -81,10 +81,10 @@ function useSurface(element: { current: HTMLDivElement | null }, menu: MenuState
   })
   const { tint, blur, backdrop, live, tier, side, align, sideOffset, alignOffset, loop } = look
   const { closeOnEscape, closeOnOutsidePress } = look
+  const { trigger } = menu
   const optics = look.optics === undefined ? undefined : JSON.stringify(look.optics)
   useEffect(() => {
     const node = element.current
-    const trigger = latest.current.menu.trigger.current
     const { over } = latest.current.menu
     const make = dropdown ? createDropdownMenu : createMenu
     const made = node === null || trigger === null ? null : make(node, coreOptions(trigger, look, over, latest))
@@ -98,6 +98,7 @@ function useSurface(element: { current: HTMLDivElement | null }, menu: MenuState
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     element,
+    trigger,
     dropdown,
     menu.over,
     tint,

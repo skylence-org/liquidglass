@@ -209,6 +209,74 @@ describe('GlassMenu', () => {
   })
 })
 
+/** A menu whose trigger a button takes away and brings back. */
+function Toggled(): ReactNode {
+  const [mounted, setMounted] = useState(true)
+  return (
+    <>
+      <button
+        id="toggle"
+        type="button"
+        onClick={() => {
+          setMounted((was) => !was)
+        }}
+      >
+        toggle
+      </button>
+      <GlassMenu>
+        {mounted ? <GlassMenuTrigger className="small">Edit</GlassMenuTrigger> : null}
+        <GlassMenuContent>
+          <GlassMenuItem id="copy">Copy</GlassMenuItem>
+        </GlassMenuContent>
+      </GlassMenu>
+    </>
+  )
+}
+
+describe('GlassMenu: triggers', () => {
+  it('puts the trigger on your own element with asChild', async () => {
+    await render(
+      <GlassMenu>
+        <GlassMenuTrigger asChild>
+          <button type="button" id="mine">
+            mine
+          </button>
+        </GlassMenuTrigger>
+        <GlassMenuContent>
+          <GlassMenuItem id="copy">Copy</GlassMenuItem>
+        </GlassMenuContent>
+      </GlassMenu>,
+    )
+    get('#mine').click()
+    await frames(2)
+    expect(shown()).toBe(true)
+    expect(get('#mine').getAttribute('aria-expanded')).toBe('true')
+    expect(get('#mine').getAttribute('aria-haspopup')).toBe('menu')
+    key(get('#mine'), 'Escape')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await frames(2)
+    expect(shown()).toBe(false)
+  })
+
+  it('opens against a trigger that was taken away and mounted again, and takes its class over the size', async () => {
+    const style = document.createElement('style')
+    style.textContent = '.small { height: 32px; padding: 0 8px; }'
+    document.head.append(style)
+    await render(<Toggled />)
+    expect(trigger().getBoundingClientRect().height).toBe(32)
+    get('#toggle').click()
+    await frames(2)
+    get('#toggle').click()
+    await frames(2)
+    trigger().click()
+    await frames(2)
+    await Promise.all(document.getAnimations().map((animation) => animation.finished))
+    expect(shown()).toBe(true)
+    expect(content().getBoundingClientRect().top).toBeCloseTo(trigger().getBoundingClientRect().bottom + 8, 0)
+    style.remove()
+  })
+})
+
 describe('GlassMenu: checkboxes, radios and submenus', () => {
   it('a checkbox flips on its own (uncontrolled) and keeps the menu open', async () => {
     const seen: boolean[] = []

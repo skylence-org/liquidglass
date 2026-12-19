@@ -242,12 +242,14 @@ async function measure(
     checkboxes = 0,
     groups = 0,
     dialog = false,
+    popover = false,
   }: {
     skipDraws: boolean
     switches?: number
     sliders?: number
     checkboxes?: number
     dialog?: boolean
+    popover?: boolean
     groups?: number
   },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
@@ -260,6 +262,7 @@ async function measure(
   if (checkboxes > 0) await addCheckboxes(page, checkboxes)
   if (groups > 0) await addGroups(page, groups)
   if (dialog) await addDialog(page)
+  if (popover) await addPopover(page)
   await run(page, 500)
   await take(page)
   await run(page, 1000)
@@ -368,6 +371,23 @@ async function addDialog(page: Page): Promise<void> {
     const scene = document.querySelector<HTMLCanvasElement>('#scene')
     if (scene === null) throw new Error('no scene')
     w.dialog = w.lg.createDialog(element, { backdrop: scene })
+  })
+}
+
+/** Makes a popover (createPopover, over the page's backdrop) against a button of its own, on a page that has none open. */
+async function addPopover(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow & { popover: { show(): void; close(): void } }
+    const trigger = document.createElement('button')
+    trigger.id = 'popover-trigger'
+    trigger.style.cssText = 'position:fixed;left:40px;top:40px;width:120px;height:40px'
+    const element = document.createElement('div')
+    element.id = 'popover'
+    element.innerHTML = '<h2 data-glass-popover-title>Remind me</h2><p data-glass-popover-description>Pick a time.</p>'
+    document.body.append(trigger, element)
+    const scene = document.querySelector<HTMLCanvasElement>('#scene')
+    if (scene === null) throw new Error('no scene')
+    w.popover = w.lg.createPopover(element, { trigger, backdrop: scene })
   })
 }
 
@@ -735,6 +755,52 @@ test('twelve glasses and a dialog: shut, it costs nothing; open, it draws and th
   ].join('\n\n')
   console.log(`\n[${info.project.name}] twelve glasses and a dialog\n${body}\n`)
   await info.attach('twelve glasses and a dialog', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'uniform calls', 'late hand-offs'])
+    expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
+  // Open and still: no work at all, as a card's.
+  for (const what of COUNTED) expect([what, sum(open, what)]).toEqual([what, 0])
+})
+
+test('twelve glasses and a popover: shut, it costs nothing; open, it draws and then rests; shut, it lets go of its canvas', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, popover: true })
+  expect(await page.locator('#popover canvas').count()).toBe(0)
+  await page.evaluate(() => {
+    ;(window as unknown as { popover: { show(): void } }).popover.show()
+  })
+  // The page's clock stands still: it is moved on for the glass's first frames, and the browser's own animations (the
+  // spring) are waited for in real time.
+  await run(page, 200)
+  await page.waitForFunction(() => document.getAnimations().length === 0, null, { polling: 100, timeout: 20000 })
+  await run(page, 500)
+  expect(await page.locator('#popover[data-glass-tier="webgl2"]').count()).toBe(1)
+  expect(await page.locator('#popover canvas').count()).toBe(1)
+  await run(page, 1000)
+  await take(page)
+  await run(page, 1000)
+  const open = await take(page)
+  await page.evaluate(() => {
+    ;(window as unknown as { popover: { close(): void } }).popover.close()
+  })
+  await page.waitForFunction(() => document.querySelector('#popover canvas') === null, null, {
+    polling: 100,
+    timeout: 20000,
+  })
+  const body = [
+    table('at rest, popover shut', rest),
+    table('hover and press of one glass, popover shut', moving),
+    table('at rest, popover open', open),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and a popover\n${body}\n`)
+  await info.attach('twelve glasses and a popover', { body, contentType: 'text/markdown' })
   await mixed.close()
   for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
   for (const what of ['glass passes', 'back pictures', 'around pictures', 'uniform calls', 'late hand-offs'])

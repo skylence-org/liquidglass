@@ -169,6 +169,18 @@ test.describe('select: the list', () => {
     expect(sizes.popupScrolls).toBe(false)
   })
 
+  test('the wheel scrolls a long list the moment it is open', async ({ page: p }) => {
+    const many = Array.from({ length: 40 }, (_, index) => `<option value="${index}">Option ${index}</option>`).join('')
+    await serve(p, many)
+    await p.click(trigger)
+    const box = await p.locator('[data-glass-select-list]').boundingBox()
+    await p.mouse.move((box?.x ?? 0) + 20, (box?.y ?? 0) + 40)
+    await p.mouse.wheel(0, 240)
+    await expect
+      .poll(() => p.evaluate(() => (document.querySelector('[data-glass-select-list]') as HTMLElement).scrollTop))
+      .toBeGreaterThan(100)
+  })
+
   test('a press on an option chooses it: input then change, once each, the list shuts and focus returns', async ({
     page: p,
   }) => {

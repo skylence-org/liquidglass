@@ -12,7 +12,10 @@ export type MenuFocus = 'first' | 'last' | 'content'
 export type MenuState = {
   open: boolean
   id: string
-  trigger: RefObject<HTMLElement | null>
+  /** The trigger's element, once it is mounted (it may be mounted again later, and the menu follows it). */
+  trigger: HTMLElement | null
+  /** What the trigger's ref is set through. */
+  triggerRef: RefObject<HTMLElement | null>
   /** Where focus goes when the trigger opens it (a key opens it on an item). */
   focus: RefObject<MenuFocus>
   /** The dropdown menu's `over`. */

@@ -4,12 +4,13 @@ import {
   isValidElement,
   useId,
   useMemo,
-  useRef,
+  useState,
   type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from 'react'
 
 import { GlassButton, type GlassButtonProps } from './button.tsx'
@@ -45,10 +46,21 @@ export type GlassPopoverProps = {
 export function GlassPopover({ children, open, defaultOpen = false, onOpenChange }: GlassPopoverProps): ReactElement {
   const state = useOpenState<GlassPopoverChange>({ open, defaultOpen, onOpenChange })
   const id = useId()
-  const trigger = useRef<HTMLElement | null>(null)
+  const [trigger, setTrigger] = useState<HTMLElement | null>(null)
+  const triggerRef = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        return null
+      },
+      set current(node) {
+        setTrigger(node)
+      },
+    }),
+    [],
+  )
   const value = useMemo<PopoverState>(
-    () => ({ open: state.open, id, trigger, change: state.change, dismiss: state.dismiss }),
-    [state.open, id, state.change, state.dismiss],
+    () => ({ open: state.open, id, trigger, triggerRef, change: state.change, dismiss: state.dismiss }),
+    [state.open, id, trigger, triggerRef, state.change, state.dismiss],
   )
   return <PopoverContext value={value}>{children}</PopoverContext>
 }
@@ -68,7 +80,7 @@ export function GlassPopoverTrigger({
   const popover = usePopover()
   const child = asChild ? Children.only(children) : null
   const own = isValidElement<ComponentPropsWithRef<'button'>>(child) ? child : null
-  const trigger = useRefs(popover.trigger, own === null ? ref : own.props.ref)
+  const trigger = useRefs(popover.triggerRef, own === null ? ref : own.props.ref)
   const aria = { 'aria-haspopup': 'dialog', 'aria-expanded': popover.open, 'aria-controls': popover.id } as const
   if (own !== null) return cloneElement(own, { ...aria, ref: trigger })
   return (

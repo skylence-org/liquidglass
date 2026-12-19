@@ -88,6 +88,13 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   dim, the layout of the Alerts page, the spring in and the quick way out, and the uniforms it gives
   the shader, recorded from its GL calls. packages/core/src/overlay.ts is our own, after the
   behaviour of native dialogs and Zag.js (MIT).
+- packages/core/src/popover.ts, popup.ts, position.ts, menu.ts, menu-items.ts, menu-nav.ts, dropdown-menu.ts and select.ts,
+  the popup section of packages/core/glass.css and packages/react/src/popover*.tsx, menu*.tsx, dropdown-menu.tsx and select.tsx:
+  its GlassPopover, GlassMenu, GlassDropdownMenu and GlassSelect (src/components/liquid-glass/glass-popover.tsx,
+  glass-menu.tsx, glass-dropdown-menu.tsx, glass-select.tsx): the pane's glass values (those of its GlassPopup card), the
+  radii, the 40 px rows and their highlight, the popover's layout and the placement its menus and select take. The
+  keyboard and ARIA follow native elements and Zag.js (MIT); no code of Zag.js or UI SDK is copied. packages/core/src/overlay.ts
+  and position.ts are our own.
 MIT License, Copyright (c) 2026 Bilal Abdullah Gürşen:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

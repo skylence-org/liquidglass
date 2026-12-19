@@ -76,3 +76,5 @@ Their Dialog, the harness's `/dialog.html`, open over four quadrants of 400 × 3
 page clipped to 100, 140, 600 × 380 once every animation has ended. `src/dialog.json` holds the uniforms their shader was given
 for the empty pane (448 × 159), light and dark, at 1 and 2. `dialog.spec.ts` compares ours with all of them: at 1 the largest
 difference is 4 of 255, on the one row where the quadrants meet and the frost is sharpest, at 2 it is 1.
+
+`popover-light.png` is Liquid Glass UI's GlassPopover (`?empty=1`, a 120 px spacer in a 288 × 152 pane, over four quadrants of 400 × 300 in an 800 × 600 window at 1 device px), clipped to 180, 150, 440 × 300 once every animation has ended, from `tools/reference/popover.mjs theirs`. `popover.spec.ts` compares ours with it on the css, svg and webgl2 tiers: their popup is not the card pass (it has a glow of 0.22 and a neck), so the pictures differ by 5.81 of 255 on average on css and svg (203 at most) and by 1.78 on webgl2 (29 at most), and the spec keeps those as ceilings.

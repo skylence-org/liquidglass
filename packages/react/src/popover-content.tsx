@@ -79,12 +79,12 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
   useLayoutEffect(() => {
     latest.current = { popover }
   })
+  const { trigger } = popover
   const { tint, blur, backdrop, live, tier, side, align, sideOffset, alignOffset, over } = look
   const { closeOnEscape, closeOnOutsidePress } = look
   const optics = look.optics === undefined ? undefined : JSON.stringify(look.optics)
   useEffect(() => {
     const node = element.current
-    const trigger = latest.current.popover.trigger.current
     const made = node === null || trigger === null ? null : createPopover(node, coreOptions(trigger, look, latest))
     controller.current = made
     if (latest.current.popover.open) made?.show()
@@ -96,6 +96,7 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     element,
+    trigger,
     tint,
     blur,
     optics,

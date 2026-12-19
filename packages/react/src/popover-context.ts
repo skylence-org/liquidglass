@@ -9,7 +9,10 @@ export type GlassPopoverChange = { reason: GlassPopoverReason }
 export type PopoverState = {
   open: boolean
   id: string
-  trigger: RefObject<HTMLElement | null>
+  /** The trigger's element, once it is mounted (it may be mounted again later, and the popover follows it). */
+  trigger: HTMLElement | null
+  /** What the trigger's ref is set through. */
+  triggerRef: RefObject<HTMLElement | null>
   /** The trigger asks to open or close it, or the owner does. */
   change: (open: boolean, details: GlassPopoverChange) => void
   /** The visitor asked to close it; false keeps it open (the owner of a controlled popover closes it). */

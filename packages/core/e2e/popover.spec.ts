@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { expect, test, type Page } from '@playwright/test'
 
 // createPopover (popover.ts, on popup.ts and position.ts): what it does with native elements on a plain page, over four
@@ -310,3 +312,114 @@ test.describe('popover: the glass', () => {
     expect(await p.evaluate(() => document.querySelector('#trigger')?.getAttributeNames())).toEqual(['id', 'style'])
   })
 })
+
+/** Their picture's scene: four quadrants, a hidden trigger where theirs stood, the words they carry. */
+const picture = (tier: string): string =>
+  `<!doctype html><html><head><link rel="stylesheet" href="/glass.css"></head>
+<body style="margin:0;background:#fff;font-family:ui-sans-serif,system-ui,sans-serif;line-height:1.5">
+<canvas id="scene" style="position:absolute;left:0;top:0;width:800px;height:600px"></canvas>
+<button id="trigger" style="position:absolute;left:300px;top:200px;width:120px;height:48px;padding:0;border:0;opacity:0"></button>
+<div id="content"><div style="height:120px"></div></div>
+<script type="module">
+import * as lg from '/core.mjs'
+const scene = document.querySelector('#scene')
+const dpr = window.devicePixelRatio
+scene.width = 800 * dpr
+scene.height = 600 * dpr
+const ctx = scene.getContext('2d')
+ctx.scale(dpr, dpr)
+for (const [x, y, colour] of [[0, 0, '#ff0000'], [400, 0, '#00ff00'], [0, 300, '#0000ff'], [400, 300, '#ffff00']]) {
+  ctx.fillStyle = colour
+  ctx.fillRect(x, y, 400, 300)
+}
+const options = { trigger: document.querySelector('#trigger'), over: 'edge', side: 'bottom', sideOffset: 0 }
+if ('${tier}' === 'webgl2') options.backdrop = scene
+else options.tier = '${tier}'
+lg.createPopover(document.querySelector('#content'), options)
+document.body.dataset.ready = ''
+</script></body></html>`
+
+/** Per channel over the picture, leaving out the words (the reference was set in a Mac's font): the largest and the mean. */
+async function against(p: Page, tier: string): Promise<{ pane: Rect; max: number; mean: number }> {
+  await p.route(`${ORIGIN}/glass.css`, (route) =>
+    route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
+  )
+  await p.route(`${ORIGIN}/core.mjs`, (route) =>
+    route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
+  )
+  await p.route(`${ORIGIN}/`, (route) => route.fulfill({ contentType: 'text/html', body: picture(tier) }))
+  await p.goto(`${ORIGIN}/`)
+  await p.waitForSelector('body[data-ready]', { state: 'attached' })
+  await p.click('#trigger', { force: true })
+  const pane = await box(p, '#content')
+  await p.waitForTimeout(500)
+  const words = await p.evaluate(() =>
+    [...document.querySelectorAll('#content > *')].map((e) => {
+      const r = e.getBoundingClientRect()
+      return [r.x - 180 - 2, r.y - 150 - 2, r.width + 4, r.height + 4]
+    }),
+  )
+  const shot = await p.screenshot({ clip: { x: 180, y: 150, width: 440, height: 300 } })
+  const expected = readFileSync(new URL('reference/popover-light.png', import.meta.url))
+  const result = await p.evaluate(
+    async ([a, b, masked]) => {
+      // Runs in the page: it can take nothing from this module.
+      // oxlint-disable-next-line unicorn/consistent-function-scoping
+      const decode = async (base64: string): Promise<Uint8ClampedArray> => {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.codePointAt(0) ?? 0)
+        const bitmap = await createImageBitmap(new Blob([bytes]))
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+        const context = canvas.getContext('2d')
+        if (context === null) throw new Error('no 2d context')
+        context.drawImage(bitmap, 0, 0)
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data
+      }
+      const [x, y] = await Promise.all([decode(a as string), decode(b as string)])
+      const rects = masked as number[][]
+      let max = 0
+      let sum = 0
+      let count = 0
+      for (let i = 0; i < x.length; i += 4) {
+        const px = (i / 4) % 440
+        const py = Math.floor(i / 4 / 440)
+        if (rects.some(([rx = 0, ry = 0, rw = 0, rh = 0]) => px >= rx && px < rx + rw && py >= ry && py < ry + rh))
+          continue
+        for (let c = 0; c < 3; c += 1) {
+          const d = Math.abs((x[i + c] ?? 0) - (y[i + c] ?? 0))
+          max = Math.max(max, d)
+          sum += d
+          count += 1
+        }
+      }
+      return { max, mean: sum / count }
+    },
+    [shot.toString('base64'), expected.toString('base64'), words],
+  )
+  return { pane, ...result }
+}
+
+// Against Liquid Glass UI's own GlassPopover (reference/README.md): the picture recorded from their harness with
+// tools/reference/popover.mjs over four quadrants of 400 x 300 in an 800 x 600 window, a 288 x 152 pane. Theirs is not the card
+// pass (its own canvas, a glow of 0.22, the pane drawn 8 px low): the difference is measured and kept as a ceiling.
+test.describe('popover: against theirs', () => {
+  test.use({ viewport: { width: 800, height: 600 } })
+
+  for (const tier of ['css', 'svg', 'webgl2'] as const) {
+    test(`the ${tier} tier: the same pane, and the pictures differ by no more than they were measured to`, async ({
+      page: p,
+    }) => {
+      const { pane, max, mean } = await against(p, tier)
+      console.log(`popover against theirs, ${tier}: mean ${mean.toFixed(2)}, max ${max}`)
+      expect([Math.round(pane.width), Math.round(pane.height)]).toEqual([288, 152])
+      expect(mean).toBeLessThan(CEILING[tier].mean)
+      expect(max).toBeLessThan(CEILING[tier].max)
+    })
+  }
+})
+
+/** How far ours may be from theirs, measured (reference/README.md): css and svg 5.81 mean and 203 largest, webgl2 1.78 and 29. */
+const CEILING = {
+  css: { mean: 6.5, max: 210 },
+  svg: { mean: 6.5, max: 210 },
+  webgl2: { mean: 2.5, max: 35 },
+}
