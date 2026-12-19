@@ -113,6 +113,10 @@ for (const dpr of [1, 2] as const) {
         test.use({ deviceScaleFactor: dpr })
         test(`field glass looks as Liquid Glass UI's does: ${name}`, async ({ page: p, browserName }) => {
           test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
+          // Every frame on the way to their picture is drawn (64 for apart, 38 for press), in software on CI. At dpr 2
+          // that took 13 to 17 s (apart) and 8 to 10 s (press) on PR runs, and about 2.5 times as long on merge-queue
+          // runners (31 s and 23 s: other animated pictures there took 3 times as long too). The frames are theirs to set.
+          if (dpr === 2 && state !== 'rest') test.setTimeout(90_000)
           await stopped(p, page(background))
           if (state === 'apart') {
             await p.evaluate(() => {
