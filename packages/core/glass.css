@@ -903,7 +903,7 @@
     color: #fff;
   }
 
-  :where([data-glass-clip]) {
+  :where([data-glass-search]) :where([data-glass-clip]) {
     position: absolute;
     inset-inline: 0;
     top: 0;
@@ -917,7 +917,7 @@
     transition: none;
   }
 
-  :where([data-glass-row]) {
+  :where([data-glass-search]) :where([data-glass-row]) {
     display: flex;
     box-sizing: border-box;
     height: 48px;
@@ -928,14 +928,14 @@
     transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  :where([data-glass-lens]) {
+  :where([data-glass-search]) :where([data-glass-lens]) {
     width: 18px;
     height: 18px;
     flex: none;
     opacity: 0.6;
   }
 
-  :where([data-glass-chosen], [data-glass-pick]) {
+  :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]) {
     display: inline-flex;
     height: 28px;
     flex: none;
@@ -954,29 +954,29 @@
     user-select: none;
   }
 
-  :where([data-glass-chosen], [data-glass-pick]):hover {
+  :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]):hover {
     background: color-mix(in srgb, currentColor 15%, transparent);
   }
 
-  :where([data-glass-chosen], [data-glass-pick], [data-glass-drop]):focus-visible {
+  :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick], [data-glass-drop]):focus-visible {
     outline: 2px solid #3291ff;
     outline-offset: 2px;
   }
 
-  :where([data-glass-chosen], [data-glass-pick]) svg {
+  :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]) svg {
     width: 14px;
     height: 14px;
     flex: none;
   }
 
-  :where([data-glass-room]) {
+  :where([data-glass-search]) :where([data-glass-room]) {
     position: relative;
     height: 100%;
     min-width: 0;
     flex: 1;
   }
 
-  :where([data-glass-room] > input) {
+  :where([data-glass-search]) :where([data-glass-room] > input) {
     width: 100%;
     height: 100%;
     padding: 0;
@@ -988,11 +988,11 @@
     outline: none;
   }
 
-  :where([data-glass-room] > input)::placeholder {
+  :where([data-glass-search]) :where([data-glass-room] > input)::placeholder {
     color: transparent;
   }
 
-  :where([data-glass-placeholder], [data-glass-completion]) {
+  :where([data-glass-search]) :where([data-glass-placeholder], [data-glass-completion]) {
     position: absolute;
     inset: 0;
     display: flex;
@@ -1002,21 +1002,21 @@
     pointer-events: none;
   }
 
-  :where([data-glass-placeholder]) {
+  :where([data-glass-search]) :where([data-glass-placeholder]) {
     color: color-mix(in srgb, currentColor 50%, transparent);
   }
 
-  :where([data-glass-placeholder][data-glass-flowing]) {
+  :where([data-glass-search]) :where([data-glass-placeholder][data-glass-flowing]) {
     -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
     mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   }
 
-  :where([data-glass-sizer]) {
+  :where([data-glass-search]) :where([data-glass-sizer]) {
     position: absolute;
     visibility: hidden;
   }
 
-  :where([data-glass-marquee]) {
+  :where([data-glass-search]) :where([data-glass-marquee]) {
     display: flex;
     width: max-content;
     animation: glass-marquee var(--glass-marquee-duration, 10s) linear infinite;
@@ -1028,49 +1028,49 @@
     }
   }
 
-  :where([data-glass-completion]) {
+  :where([data-glass-search]) :where([data-glass-completion]) {
     font-weight: 500;
   }
 
-  :where([data-glass-typed]) {
+  :where([data-glass-search]) :where([data-glass-typed]) {
     visibility: hidden;
   }
 
-  :where([data-glass-rest]) {
+  :where([data-glass-search]) :where([data-glass-rest]) {
     border-radius: 5px;
     background: color-mix(in srgb, currentColor 15%, transparent);
   }
 
-  :where([data-glass-from]) {
+  :where([data-glass-search]) :where([data-glass-from]) {
     overflow: hidden;
     font-weight: 400;
     opacity: 0.5;
     text-overflow: ellipsis;
   }
 
-  :where([data-glass-from])::before {
+  :where([data-glass-search]) :where([data-glass-from])::before {
     content: ' \2014 ';
   }
 
-  :where([data-glass-best]) {
+  :where([data-glass-search]) :where([data-glass-best]) {
     display: grid;
     width: 24px;
     flex: none;
     place-items: center;
   }
 
-  :where([data-glass-best]) svg {
+  :where([data-glass-search]) :where([data-glass-best]) svg {
     width: 20px;
     height: 20px;
   }
 
-  :where([data-glass-rule]) {
+  :where([data-glass-search]) :where([data-glass-rule]) {
     height: 1px;
     margin-inline: 16px;
     background: color-mix(in srgb, currentColor 10%, transparent);
   }
 
-  :where([data-glass-chips]) {
+  :where([data-glass-search]) :where([data-glass-chips]) {
     display: flex;
     gap: 6px;
     overflow-x: auto;
@@ -1078,22 +1078,22 @@
     scrollbar-width: none;
   }
 
-  :where([data-glass-list]) {
+  :where([data-glass-search]) :where([data-glass-list]) {
     max-height: min(20rem, 60vh);
     overflow-y: auto;
     overscroll-behavior: contain;
     outline: none;
   }
 
-  :where([data-glass-list][data-filled]) {
+  :where([data-glass-search]) :where([data-glass-list][data-filled]) {
     padding: 6px;
   }
 
-  :where([data-glass-leaving]) {
+  :where([data-glass-search]) :where([data-glass-leaving]) {
     overflow: hidden;
   }
 
-  :where([data-glass-item]) {
+  :where([data-glass-search]) :where([data-glass-item]) {
     display: flex;
     min-height: 44px;
     box-sizing: border-box;
@@ -1105,63 +1105,63 @@
     user-select: none;
   }
 
-  :where([data-glass-item][data-highlighted]) {
+  :where([data-glass-search]) :where([data-glass-item][data-highlighted]) {
     background: color-mix(in srgb, currentColor 10%, transparent);
   }
 
-  :where([data-glass-item][data-disabled]) {
+  :where([data-glass-search]) :where([data-glass-item][data-disabled]) {
     opacity: 0.4;
     cursor: not-allowed;
   }
 
-  :where([data-glass-icon]) {
+  :where([data-glass-search]) :where([data-glass-icon]) {
     display: grid;
     flex: none;
     place-items: center;
   }
 
-  :where([data-glass-item] > [data-glass-icon]) {
+  :where([data-glass-search]) :where([data-glass-item] > [data-glass-icon]) {
     width: 28px;
     height: 28px;
   }
 
-  :where([data-glass-icon]) svg {
+  :where([data-glass-search]) :where([data-glass-icon]) svg {
     width: 20px;
     height: 20px;
   }
 
-  :where([data-glass-item] > [data-glass-text]) {
+  :where([data-glass-search]) :where([data-glass-item] > [data-glass-text]) {
     min-width: 0;
     flex: 1;
   }
 
-  :where([data-glass-label], [data-glass-description]) {
+  :where([data-glass-search]) :where([data-glass-label], [data-glass-description]) {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  :where([data-glass-label]) {
+  :where([data-glass-search]) :where([data-glass-label]) {
     font-size: 15px;
     font-weight: 500;
     line-height: 20px;
   }
 
-  :where([data-glass-description]) {
+  :where([data-glass-search]) :where([data-glass-description]) {
     font-size: 12px;
     line-height: 16px;
     opacity: 0.6;
   }
 
-  :where([data-glass-layer-name]) {
+  :where([data-glass-search]) :where([data-glass-layer-name]) {
     flex: none;
     padding-inline-end: 4px;
     font-size: 12px;
     opacity: 0.5;
   }
 
-  :where([data-glass-empty]) {
+  :where([data-glass-search]) :where([data-glass-empty]) {
     padding: 24px 16px;
     font-size: 14px;
     opacity: 0.6;
@@ -1169,7 +1169,7 @@
   }
 
   /* The layers' droplets: 48 px, each at its place along the field's end. The glass tells each where it is. */
-  :where([data-glass-drop]) {
+  :where([data-glass-search]) :where([data-glass-drop]) {
     --glass-focus: clamp(0, (var(--glass-drop-out, 1) - 0.7) / 0.29, 1);
 
     position: absolute;
@@ -1190,13 +1190,13 @@
   }
 
   /* Its icon rides with the droplet and comes into focus as it lands: it fades up, grows from its centre and clears. */
-  :where([data-glass-drop] > [data-glass-icon]) {
+  :where([data-glass-search]) :where([data-glass-drop] > [data-glass-icon]) {
     opacity: var(--glass-focus);
     scale: calc(0.4 + 0.6 * var(--glass-focus));
     filter: blur(calc((1 - var(--glass-focus)) * 7px));
   }
 
-  :where([data-glass-fallback]) {
+  :where([data-glass-search]) :where([data-glass-fallback]) {
     position: absolute;
     inset: 0;
     z-index: -1;
@@ -1208,13 +1208,13 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :where([data-glass-fallback]) {
+    :where([data-glass-search]) :where([data-glass-fallback]) {
       border-color: rgb(255 255 255 / 0.15);
       background: rgb(23 23 23 / 0.7);
     }
   }
 
-  :where(.dark, [data-theme='dark']) :where([data-glass-fallback]) {
+  :where(.dark, [data-theme='dark']) :where([data-glass-search]) :where([data-glass-fallback]) {
     border-color: rgb(255 255 255 / 0.15);
     background: rgb(23 23 23 / 0.7);
   }
@@ -1238,7 +1238,7 @@
   }
 
   /* Out of sight, kept for a screen reader. */
-  :where([data-glass-sr]) {
+  :where([data-glass-search]) :where([data-glass-sr]) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1275,7 +1275,7 @@
       transition: none;
     }
 
-    :where([data-glass-marquee]) {
+    :where([data-glass-search]) :where([data-glass-marquee]) {
       animation: none;
     }
   }
