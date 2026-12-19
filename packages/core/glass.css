@@ -341,6 +341,321 @@
   }
 
   /*
+   * Toast (createToaster, GlassToaster): a stack of card-glass notices fixed to one corner or edge of
+   * the screen, in the top layer where the browser has one. toast.ts writes where each toast stands
+   * (--glass-toast-shift, -scale, -order, -height), the stack's height (--glass-toaster-height) and
+   * what a swipe moves (--glass-toast-swipe-x / -y); everything here moves by CSS transition. Closed,
+   * the toasts behind the newest peek out under it; open (data-open) they stand in a list under a
+   * header of two buttons. The glass is the card's with the toast's own tint and frost (60%, 10.25 px;
+   * black on a dark page, a 79% white line); this is also its whole look on the css tier.
+   */
+  :where([data-glass-toaster]) {
+    --glass-toaster-offset: 16px;
+
+    position: fixed;
+    inset: auto;
+    z-index: 2147483000;
+    box-sizing: border-box;
+    width: min(22.5rem, calc(100vw - 2rem));
+    height: var(--glass-toaster-height, 0px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: transparent;
+    color: inherit;
+    contain: layout;
+    transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-glass-toaster][data-side='top']) {
+    top: calc(env(safe-area-inset-top, 0px) + var(--glass-toaster-offset));
+    --glass-toast-dir: 1;
+  }
+
+  :where([data-glass-toaster][data-side='bottom']) {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--glass-toaster-offset));
+    --glass-toast-dir: -1;
+  }
+
+  :where([data-glass-toaster][data-align='end']) {
+    inset-inline-end: calc(env(safe-area-inset-right, 0px) + var(--glass-toaster-offset));
+  }
+
+  :where([data-glass-toaster][data-align='start']) {
+    inset-inline-start: calc(env(safe-area-inset-left, 0px) + var(--glass-toaster-offset));
+  }
+
+  :where([data-glass-toaster][data-align='center']) {
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  :where([data-glass-toaster-list]) {
+    position: relative;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where([data-glass-toast]) {
+    --glass-radius: 22px;
+    --glass-card-tint: 60%;
+    --glass-card-tint-dark: 60%;
+    --glass-card-blur: 10.25px;
+    --glass-card-shadow: 0 10px 30px rgb(0 0 0 / 0.1);
+    --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+
+    position: absolute;
+    inset-inline: 0;
+    z-index: var(--glass-toast-order, 1);
+    height: var(--glass-toast-height, auto);
+    border: 0.5px solid rgb(0 0 0 / 0.08);
+    font-size: 14px;
+    line-height: 1.4;
+    list-style: none;
+    user-select: none;
+    touch-action: pan-y;
+    translate: var(--glass-toast-swipe-x, 0px)
+      calc(var(--glass-toast-shift, 0px) * var(--glass-toast-dir, 1) + var(--glass-toast-swipe-y, 0px));
+    scale: var(--glass-toast-scale, 1);
+    transition:
+      translate 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      scale 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.25s ease-out;
+  }
+
+  :where([data-glass-toaster][data-side='top'] [data-glass-toast]) {
+    top: 0;
+    transform-origin: 50% 100%;
+  }
+
+  :where([data-glass-toaster][data-side='bottom'] [data-glass-toast]) {
+    bottom: 0;
+    transform-origin: 50% 0;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-toast]) {
+      --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+      border-color: rgb(255 255 255 / 0.79);
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-toast]) {
+    --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+    border-color: rgb(255 255 255 / 0.79);
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-toast]) {
+    --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+    border-color: rgb(0 0 0 / 0.08);
+  }
+
+  /* It comes in from a little smaller and transparent, and goes where it stands, a little larger. */
+  :where([data-glass-toast][data-entering]) {
+    opacity: 0;
+    scale: calc(var(--glass-toast-scale, 1) * 0.8);
+  }
+
+  :where([data-glass-toast][data-ending]) {
+    opacity: 0;
+    scale: calc(var(--glass-toast-scale, 1) * 1.03);
+    filter: blur(10px);
+    pointer-events: none;
+    transition:
+      opacity 0.15s linear,
+      scale 0.15s linear,
+      filter 0.15s linear,
+      translate 0.2s ease-out;
+  }
+
+  /* A swipe sends it off the way it was thrown. */
+  :where([data-glass-toast][data-ending][style*='--glass-toast-exit']) {
+    translate: calc(var(--glass-toast-exit-x, 0) * 120%)
+      calc(var(--glass-toast-shift, 0px) * var(--glass-toast-dir, 1) + var(--glass-toast-exit-y, 0) * 120%);
+  }
+
+  :where([data-glass-toast][data-swiping]) {
+    cursor: grabbing;
+    transition: none;
+  }
+
+  /* Its body is as tall as its text, whatever height the pile gives the toast: the stack measures it. */
+  :where([data-glass-toast-body]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 12px 16px;
+    transition: opacity 0.2s;
+  }
+
+  /* A toast behind the newest says nothing until the pile opens into a list. */
+  :where([data-glass-toaster]:not([data-open]) [data-glass-toast]:not([data-front]) [data-glass-toast-body]),
+  :where([data-glass-toaster]:not([data-open]) [data-glass-toast]:not([data-front]) [data-glass-toast-close]) {
+    opacity: 0;
+  }
+
+  :where([data-glass-toast-text]) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  :where([data-glass-toast-title]) {
+    font-weight: 600;
+  }
+
+  :where([data-glass-toast-description]) {
+    opacity: 0.7;
+  }
+
+  :where([data-glass-toast-icon]) {
+    display: grid;
+    flex: none;
+    place-items: center;
+  }
+
+  :where(.glass-toast-svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  :where([data-glass-toast][data-type='loading'] .glass-toast-svg) {
+    animation: glass-toast-spin 0.9s linear infinite;
+  }
+
+  @keyframes glass-toast-spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  /* The action is a soft pill in the toast's own tone. */
+  :where([data-glass-toast-action]) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  :where([data-glass-toast-action]:hover) {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  /* The cross in the corner shows while the pointer or the focus is on the toast, and always where there is no pointer. */
+  :where([data-glass-toast-close]) {
+    position: absolute;
+    top: -6px;
+    inset-inline-start: -6px;
+    z-index: 1;
+    display: grid;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.12),
+      0 2px 6px rgb(0 0 0 / 0.12);
+    color: #525252;
+    opacity: 0;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  :where([data-glass-toast]:hover [data-glass-toast-close], [data-glass-toast]:focus-within [data-glass-toast-close]) {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    :where([data-glass-toast-close]) {
+      opacity: 1;
+    }
+  }
+
+  :where(.glass-toast-cross) {
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+  }
+
+  :where([data-glass-toast] button:focus-visible, [data-glass-toaster-head] button:focus-visible) {
+    outline: 2px solid #3291ff;
+    outline-offset: 2px;
+  }
+
+  /* The open list's header: its name, a button that folds it, one that clears it. */
+  :where([data-glass-toaster-head]) {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding-inline: 16px 6px;
+    transition: opacity 0.3s ease-out;
+  }
+
+  :where([data-glass-toaster-head][hidden]) {
+    display: flex;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :where([data-glass-toaster-title]) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
+    height: 28px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.9);
+    color: oklch(20.5% 0 0);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-toaster], [data-glass-toast], [data-glass-toast-body], [data-glass-toaster-head]) {
+      transition: none;
+    }
+
+    :where([data-glass-toast][data-ending]) {
+      filter: none;
+    }
+  }
+
+  /*
    * Switch (createSwitch, GlassSwitch): Liquid Glass UI's Switch, a track of 137 x 60 units of
    * 1/60 of its height. Before its glass draws, and wherever it cannot (the css tier), a plain
    * switch of the same size and colours: the track, a white knob, the accent while on. The input
