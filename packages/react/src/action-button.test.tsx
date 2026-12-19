@@ -399,7 +399,7 @@ describe('GlassActionButton', () => {
     } finally {
       by.stop()
     }
-  })
+  }, 30000)
 
   it('takes the handle off on unmount: no listener, no marks, and a late result reaches nothing', async () => {
     const action = pending()
