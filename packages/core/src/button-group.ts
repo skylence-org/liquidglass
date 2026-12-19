@@ -113,12 +113,14 @@ class GroupView implements GlassButtonGroup {
 
   setValue(value: readonly string[]): void {
     if (this.#destroyed || !this.#owner) return
-    this.#picked = this.#fit(value)
+    const next = this.#fit(value)
+    if (next.length === this.#picked.length && next.every((v, i) => v === this.#picked[i])) return
+    this.#picked = next
     this.#sync()
   }
 
   setDisabled(disabled: boolean): void {
-    if (this.#destroyed) return
+    if (this.#destroyed || this.#disabled === disabled) return
     this.#disabled = disabled
     this.#sync()
   }
