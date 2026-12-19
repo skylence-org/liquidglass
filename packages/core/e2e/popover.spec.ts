@@ -282,18 +282,22 @@ test.describe('popover: the glass', () => {
 
   test('works with WebGL2 turned off, and holds no canvas shut', async ({ page: p }) => {
     await p.addInitScript(() => {
-      // It is applied with the canvas as `this` below.
-      // oxlint-disable-next-line typescript/unbound-method
-      const original = HTMLCanvasElement.prototype.getContext
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
-        if (args[0] === 'webgl2') return null
-        return (original as (...a: unknown[]) => unknown).apply(this, args)
-      } as typeof original
+      // (An OffscreenCanvas as well: the glass may draw on either.)
+      for (const proto of [HTMLCanvasElement.prototype, OffscreenCanvas.prototype] as const) {
+        // It is applied with the canvas as `this` below.
+        // oxlint-disable-next-line typescript/unbound-method
+        const original = proto.getContext as (this: unknown, ...args: unknown[]) => unknown
+        proto.getContext = function (this: unknown, ...args: unknown[]) {
+          if (args[0] === 'webgl2') return null
+          return original.apply(this, args)
+        } as typeof proto.getContext
+      }
     })
     await serve(p, { backdrop: true })
     await p.click('#trigger')
     expect(await isOpen(p)).toBe(true)
-    expect(await p.evaluate(() => (window as unknown as PopoverWindow).pop.tier)).not.toBe('webgl2')
+    // The glass learns there is no context when it first draws: the tier steps down then.
+    await expect.poll(() => p.evaluate(() => (window as unknown as PopoverWindow).pop.tier)).not.toBe('webgl2')
     await p.keyboard.press('Escape')
     await expect.poll(() => p.locator('#content canvas').count()).toBe(0)
   })
@@ -407,7 +411,9 @@ test.describe('popover: against theirs', () => {
   for (const tier of ['css', 'svg', 'webgl2'] as const) {
     test(`the ${tier} tier: the same pane, and the pictures differ by no more than they were measured to`, async ({
       page: p,
+      browserName,
     }) => {
+      test.skip(browserName !== 'chromium', 'The reference pictures were taken in Chromium.')
       const { pane, max, mean } = await against(p, tier)
       console.log(`popover against theirs, ${tier}: mean ${mean.toFixed(2)}, max ${max}`)
       expect([Math.round(pane.width), Math.round(pane.height)]).toEqual([288, 152])
