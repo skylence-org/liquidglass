@@ -81,6 +81,16 @@ export default defineConfig({
         files: ['packages/core/src/glass-shader.ts', 'packages/core/src/switch-shader.ts'],
         rules: { 'eslint/max-lines': 'off' },
       },
+      {
+        // look.ts writes every uniform of the glass shader, for each kind of glass (button, card, tinted, field).
+        files: ['packages/core/src/look.ts'],
+        rules: { 'eslint/max-lines': 'off' },
+      },
+      {
+        // The webgl2 tier of every kind of glass (button, card, tinted, field): one frame loop, so one file.
+        files: ['packages/core/src/backdrop.ts'],
+        rules: { 'eslint/max-lines': 'off', 'import/max-dependencies': 'off' },
+      },
     ],
   },
   // Packages import each other from source (the `@liquidglass/source` export condition), so tests and type

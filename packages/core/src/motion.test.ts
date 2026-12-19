@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import { FrameLoop, type Ticker } from './frames.ts'
-import { lookUniforms } from './look-uniforms.ts'
-import type { Rgb, Uniform } from './look.ts'
-import { Motion, stepSpring } from './motion.ts'
+import { lookUniforms, type Rgb, type Uniform } from './look.ts'
+import { HOVER_GROW, Motion, stepSpring } from './motion.ts'
+import { NOBODY } from './pulse.ts'
 import { framePose, scaleOf } from './pose.ts'
 import traces from './traces.json' with { type: 'json' }
 
@@ -18,7 +18,9 @@ type Trace = {
   surface: number[]
   pointer: { x: number; y: number }
   reduced: boolean
-  /** [frame, 'move' | 'down' | 'up']: before which frame the pointer did what. */
+  /** A pulse: the seconds it holds the glass swollen, and the host's CSS scale and --glass-bend (two numbers, or none) on each frame. */
+  hold?: number
+  host?: number[][]
   events: (number | string)[][]
   names: string[]
   frames: number[][][]
@@ -32,7 +34,7 @@ const TRACES: Record<string, Trace> = traces
  * pose is read. Where the loop asks for no frame, nothing is drawn and what was drawn last stands,
  * as on theirs.
  */
-function replay(trace: Trace): Record<string, Uniform>[] {
+function replay(trace: Trace): { uniforms: Record<string, Uniform>[]; host: number[][] } {
   const pending: ((now: number) => void)[] = []
   const loop = new FrameLoop(
     {
@@ -68,6 +70,14 @@ function replay(trace: Trace): Record<string, Uniform>[] {
   }
   loop.lean(tick)
   const frames = [drawn]
+  /** What the host carries on a frame (backdrop.ts) as --glass-bend: two numbers, or none. */
+  const hostOf = (): number[] =>
+    motion.pulse
+      .bendOf(width, height, motion.growX.x, motion.growY.x, HOVER_GROW)
+      .split(' ')
+      .filter(Boolean)
+      .map(Number)
+  const host = [hostOf()]
   for (let i = 1; i < trace.frames.length; i++) {
     for (const [at, kind] of trace.events) {
       if (at !== i) continue
@@ -77,6 +87,10 @@ function replay(trace: Trace): Record<string, Uniform>[] {
         loop.cursor.active = true
         loop.moved()
         motion.hovered = true
+      } else if (kind === 'pulse') {
+        // The glass answers once (Glass.pulse): swollen for `hold` seconds, and lit at its centre.
+        motion.pulse.start(trace.hold ?? 0, motion.hovered, motion.growX, motion.growY)
+        motion.flashAt(0, 0, { halfWidth: 0, halfHeight: 0, width, height }, NOBODY)
       } else if (kind === 'down') {
         motion.pressed = true
         const scale = motion.scale.x
@@ -92,8 +106,9 @@ function replay(trace: Trace): Record<string, Uniform>[] {
     }
     pending.shift()?.(1000 + 16 * i)
     frames.push(drawn)
+    host.push(hostOf())
   }
-  return frames
+  return { uniforms: frames, host }
 }
 
 function list(value: Uniform | undefined): number[] {
@@ -105,7 +120,7 @@ function list(value: Uniform | undefined): number[] {
  * box of the picture of the surroundings on the last frame, ours and theirs (when it changes).
  */
 function deviations(trace: Trace): { worst: Record<string, number>; around: [number[], number[] | undefined] } {
-  const ours = replay(trace)
+  const ours = replay(trace).uniforms
   const worst: Record<string, number> = {}
   for (const [i, frame] of trace.frames.entries()) {
     for (const [j, uniform] of trace.names.entries()) {
@@ -134,12 +149,32 @@ describe('interactive glass, frame by frame', () => {
     // Theirs keeps its picture of the surroundings while anything on the page moves, and takes a
     // new one once all is still; ours takes it on every frame. While the glass swells past the room
     // its canvas keeps, the box of that picture (uAroundBox) is the canvas's size a few frames ago in
-    // theirs (up to 8 px wider or taller in these traces), and the same in both once it rests.
+    // theirs (up to 8 px wider or taller in these traces, 10 under a pulse's swell), and the same in
+    // both once it rests.
     const { uAroundBox: box = 0, ...rest } = worst
-    expect(box).toBeLessThanOrEqual(8)
+    expect(box).toBeLessThanOrEqual(10)
     expect(around[0]).toEqual(around[1])
     expect(Object.entries(rest).filter(([, deviation]) => !(deviation < 1e-4))).toEqual([])
   })
+})
+
+/** The bends of a pulse trace, to the digits they are written with. */
+function bendsOf(bends: number[][]): string[][] {
+  return bends.map((bend) => bend.map((v) => v.toFixed(4)))
+}
+
+describe('a pulse, frame by frame', () => {
+  it.each(Object.keys(TRACES).filter((name) => name.startsWith('pulse')))(
+    "bends the content as Liquid Glass UI's GlassLayer does on every frame: %s",
+    (name) => {
+      const trace = TRACES[name] as Trace & { host: number[][] }
+      // `--glass-bend` on each frame: two numbers, or none.
+      expect(bendsOf(replay(trace).host)).toEqual(bendsOf(trace.host))
+      // The pulse reached the glass at all: the bend came and went, and the flash lit the centre.
+      expect(trace.host.some((bend) => bend.length === 2)).toBe(true)
+      expect(trace.names).toContain('uGlow')
+    },
+  )
 })
 
 describe('stepSpring', () => {

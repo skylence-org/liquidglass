@@ -13,6 +13,8 @@
 import type { Pose } from './pose.ts'
 import type { Box } from './mapping.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
+import { putField, type FieldLook } from './field-look.ts'
+import { putShadow, type Shadow } from './shadow-look.ts'
 import { putSlide, type SlideLook } from './slide-look.ts'
 import { putTinted } from './tinted.ts'
 
@@ -46,8 +48,12 @@ export type LookInput = {
   around?: Box | undefined
   /** Where interactive glass is on this frame of a hover, a press or a pull. Default: at rest. */
   pose?: Pose | undefined
+  /** A drop shadow tuned smaller or larger than button glass's own. Left out: its own. */
+  shadow?: Shadow | undefined
   /** Card glass (createGlass's `kind: 'card'`, card.ts). Left out: button glass. */
   card?: CardLook | undefined
+  /** Field glass (createGlass's `kind: 'field'`, field-look.ts). Left out: button glass. */
+  field?: FieldLook | undefined
   /** A slide to confirm's thumb (slide-look.ts): written over this look. Left out: button glass. */
   slide?: SlideLook | undefined
 }
@@ -117,6 +123,15 @@ export function aroundSize(input: LookInput): [number, number] {
   return [aroundWidth(input, reach), aroundHeight(input, reach)]
 }
 
+/** The glass shader's uniforms for one glass, by name (what writeLook gives). */
+export function lookUniforms(input: LookInput): Record<string, Uniform> {
+  const values: Record<string, Uniform> = {}
+  writeLook(input, (name, a, b, c, d) => {
+    values[name] = b === undefined ? a : [a, b, c, d].filter((v): v is number => v !== undefined)
+  })
+  return values
+}
+
 const BEVEL = DESIGN_HEIGHT * 0.42
 /** The bevel of glass pressed all the way. */
 const PRESSED_BEVEL = 62
@@ -126,7 +141,7 @@ const PRESSED_BEVEL = 62
  * nothing on the way (no object, no array), as it runs for every glass on every frame drawn.
  */
 export function writeLook(input: LookInput, put: Put): void {
-  const unit = Math.max(input.height, 1) / DESIGN_HEIGHT
+  const unit = Math.max(input.field?.restHeight ?? input.height, 1) / DESIGN_HEIGHT
   // The samplers, by texture unit.
   put('uBack', 0)
   put('uFront', 1)
@@ -147,7 +162,10 @@ export function writeLook(input: LookInput, put: Put): void {
   const corner = pill ? 999 : input.radius * (hy / (input.height / 2))
   const bevel = lerp(BEVEL, PRESSED_BEVEL, pressed)
   const radius = Math.max(0, Math.min(corner, dx - 0.5, dy - 0.5) / unit)
-  const band = pill || input.tinted !== undefined ? 0 : bevel * 0.35 * Math.max(0.05, input.card?.bendDepth ?? 1)
+  const band =
+    pill || input.tinted !== undefined || input.field !== undefined
+      ? 0
+      : bevel * 0.35 * Math.max(0.05, input.card?.bendDepth ?? 1)
   const field = Math.min(Math.max(radius, band), Math.max(0, (Math.min(dx, dy) - 0.5) / unit))
   const { dpr } = input
   const pulled = pose?.pulled
@@ -169,6 +187,7 @@ export function writeLook(input: LookInput, put: Put): void {
   material(input, put, unit, Math.max(pill ? bevel : Math.min(bevel, (corner / unit) * 1.2), 2), pressed)
   light(input, put, unit, pressed)
   mirror(input, put, unit, dx, dy)
+  if (input.field !== undefined) putField(input, input.field, put, unit)
   if (input.slide !== undefined) putSlide(input, input.slide, put)
 }
 
@@ -236,10 +255,7 @@ function light(input: LookInput, put: Put, unit: number, pressed: number): void 
   put('uTopBase', 0.02 * strength)
   put('uRimWidth', 1)
   put('uFresnel', 0.02)
-  put('uShadow', input.card === undefined ? 0.12 * lerp(0.55, 1, pressed) : 0)
-  put('uShadowSoft', 34 * lerp(0.6, 1, pressed))
-  put('uShadowOffset', 22 * lerp(0.5, 1, pressed))
-  put('uShadowFlush', 0)
+  putShadow(put, input.shadow, pressed, input.card !== undefined)
   put('uLightDir', input.pose?.lightDir[0] ?? 0, input.pose?.lightDir[1] ?? -1)
   put('uLightMix', input.pose?.lightMix ?? 0)
   if (glow === undefined) put('uGlow', 0, 0, 0, 0)

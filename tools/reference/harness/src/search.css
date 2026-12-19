@@ -1,0 +1,3 @@
+@import './index.css';
+/* Their kit is copied in untracked (tools/reference/README.md): Tailwind skips what git ignores, so it is named. */
+@source "./kit/";

@@ -4,6 +4,13 @@ import { loopOf } from './frames.ts'
 import { provide } from './internal.ts'
 import { fit, surfaces } from './surface.ts'
 
+export {
+  createButtonGroup,
+  type ButtonGroupOrientation,
+  type ButtonGroupSelection,
+  type GlassButtonGroup,
+  type GlassButtonGroupOptions,
+} from './button-group.ts'
 export type { GlassOptics } from './card.ts'
 export { createGlass, type Glass, type GlassKind, type GlassMaterial, type GlassOptions } from './glass.ts'
 export type { BackdropSource } from './webgl.ts'
@@ -41,6 +48,15 @@ export type {
   ToastType,
 } from './toast-types.ts'
 export type { ToastAlign, ToastSide } from './toast-model.ts'
+export {
+  createActionButton,
+  type GlassActionButton,
+  type GlassActionButtonOptions,
+  type GlassActionLive,
+  type GlassActionState,
+} from './action-button.ts'
+export { createDialog, type GlassDialog, type GlassDialogOptions } from './dialog.ts'
+export { createOverlay, type Dismissal, type Overlay, type OverlayOptions, type OverlayReason } from './overlay.ts'
 export {
   createSlideToConfirm,
   type GlassSlideToConfirm,

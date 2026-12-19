@@ -48,7 +48,8 @@
     "@skylence-ai/liquidglass": "0.5.0"
   },
   "peerDependencies": {
-    "react": ">=19"
+    "react": ">=19",
+    "react-dom": ">=19"
   },
   "engines": {
     "node": ">=20"
