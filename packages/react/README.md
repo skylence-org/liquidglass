@@ -112,7 +112,7 @@ Parts: `GlassAccordionList` (pills), `GlassAccordionItem` (`value`, `disabled`; 
 ;<GlassToaster side="bottom" align="center" labels={{ close: 'Fermer' }} />
 
 toast('Event created')
-toast.success('Changes saved', { description: 'Friday at 10:00' })
+toast.success({ title: 'Changes saved', description: 'Friday at 10:00' })
 toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
 ```
 
