@@ -92,6 +92,32 @@ export const toast: ToastFunction = Object.assign(show, {
   },
 })
 
+/** The toaster of an unmount, kept until a mount that follows at once has had its chance to take it back. */
+type Adrift = { made: Toaster; container: HTMLElement | undefined }
+
+/**
+ * StrictMode unmounts a component and mounts it again at once, in the same task. The toaster of the
+ * first mount stays for the second, and with it the toasts that effects asked for in between (they
+ * were shown in the first, and destroyed with it).
+ */
+function stand(adrift: { current: Adrift | null }, container: HTMLElement | undefined, make: () => Toaster): Toaster {
+  const back = adrift.current
+  adrift.current = null
+  if (back !== null && back.container === container) return back.made
+  back?.made.destroy()
+  return make()
+}
+
+/** Leaves a toaster adrift: away with the end of this task unless a mount takes it back. A toast asked for in between waits for a toaster. */
+function drift(adrift: { current: Adrift | null }, left: Adrift): void {
+  adrift.current = left
+  queueMicrotask(() => {
+    if (adrift.current !== left) return
+    adrift.current = null
+    left.made.destroy()
+  })
+}
+
 /**
  * A stack of glass toasts at one corner or edge of the screen. Mount it once, near the root of the
  * app; `toast()` then shows a toast from anywhere. It renders nothing itself: the stack stands in
@@ -109,26 +135,30 @@ export function GlassToaster({
   ...options
 }: GlassToasterProps): ReactElement | null {
   const toaster = useRef<Toaster | null>(null)
+  const adrift = useRef<Adrift | null>(null)
   // What the stack is told as it changes, kept where the one toaster of this mount can read it.
   const latest = useRef({ options, expanded })
   latest.current = { options, expanded }
   useEffect(() => {
-    const made = createToaster({
-      ...latest.current.options,
-      ...(container === undefined ? {} : { container }),
-      ...(latest.current.expanded === undefined ? {} : { expanded: latest.current.expanded }),
-      onExpandedChange: (open) => {
-        latest.current.options.onExpandedChange?.(open)
-      },
+    const made = stand(adrift, container, () => {
+      const created = createToaster({
+        ...latest.current.options,
+        ...(container === undefined ? {} : { container }),
+        ...(latest.current.expanded === undefined ? {} : { expanded: latest.current.expanded }),
+        onExpandedChange: (open) => {
+          latest.current.options.onExpandedChange?.(open)
+        },
+      })
+      if (defaultExpanded === true && latest.current.expanded === undefined) created.setExpanded(true)
+      return created
     })
-    if (defaultExpanded === true && latest.current.expanded === undefined) made.setExpanded(true)
     toaster.current = made
     toasters.push(made)
     for (const ready of waiting.splice(0)) ready()
     return () => {
       toasters.splice(toasters.indexOf(made), 1)
       toaster.current = null
-      made.destroy()
+      drift(adrift, { made, container })
     }
     // (Once per mount: a change of the other props reaches the toaster below, and the toasts stay.)
     // oxlint-disable-next-line react-hooks/exhaustive-deps

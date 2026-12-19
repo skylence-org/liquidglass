@@ -96,6 +96,12 @@ export default defineConfig({
         files: ['packages/core/src/backdrop.ts'],
         rules: { 'eslint/max-lines': 'off', 'import/max-dependencies': 'off' },
       },
+      {
+        // The toaster is one class (the queue, its timers, the stack, the page's lean for an arriving toast): the three lines
+        // the lean added take it past the limit it stood at.
+        files: ['packages/core/src/toast.ts'],
+        rules: { 'eslint/max-lines': 'off' },
+      },
     ],
   },
   // Packages import each other from source (the `@liquidglass/source` export condition), so tests and type
