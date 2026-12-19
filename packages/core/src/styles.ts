@@ -214,6 +214,7 @@ export function watchTheme(doc: Document, win: Window, changed: () => void): () 
 const GLASS_ATTRIBUTES = [
   'class',
   'style',
+  'data-glass-apart',
   'disabled',
   'aria-pressed',
   'aria-checked',

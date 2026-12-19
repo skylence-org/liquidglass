@@ -23,7 +23,7 @@ The switch page needs their controls too (`src/components/liquid-glass/controls/
 Pages: `/` is their Card, `/button.html` their button glass (`?w=`, `?h=`, `?r=` for size and corner
 radius, `?x=`, `?y=` for its place, `?bg=` for the page colour, `?pull=0` to leave out the pull of a
 held button, `?material=tinted&fill=<css colour>` for tinted glass in that background colour, and
-`?border=<css border>`). `/switch.html` is their Switch alone, its canvas's top left corner at 40, 40 (`?checked=1`,
+`?border=<css border>`). `/button-group.html` is their GlassButtonGroup (`glass-button-group.tsx` and `glass-popup.tsx` into `src/kit/`, and `npm i @ui-sdk/core@0.1.0-beta.13 @ui-sdk/react@0.1.0-beta.13`): three icon items with a separator, `?x=`, `?y=`, `?size=sm|md|lg`, `?orientation=vertical`, `?material=tinted&fill=`, `?words=1` (the first item has a word). `/switch.html` is their Switch alone, its canvas's top left corner at 40, 40 (`?checked=1`,
 `?theme=dark`, `?size=sm|md|lg`, `?color=`, `?n=` for that many in a grid of four across). On `/`, their 200 × 200 GlassCard at 100, 100, `?bg=`, `?material=tinted&fill=`,
 `?tint=` and `?blur=` do the same for the card. Their glass only sees content laid out in the page's
 flow, so the scene is four squares in flow.
@@ -55,7 +55,11 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   frames, the same in both pages), and the host's CSS `scale` and `translate` and its canvas's
   style. `theirs` is `/button.html`, `ours` is `createGlass(element, { backdrop, interactive: true })`
   from `packages/core/dist`. Sequences: `hover-press`, `double`, `reduced`, and `hover` and `press`,
-  which run until the springs rest, all with `?pull=0` for theirs; and `drag`, which presses, drags
+  which run until the springs rest, all with `?pull=0` for theirs; `pulse` and `pulse-hover` (at rest, and
+  under the mouse), which change the glass's `pulse` (`window.__pulse()` on `/button.html`, `glass.pulse(HOLD)`
+  for ours; `HOLD=` seconds, default 1.2) and record the host's `--glass-bend` too, the two sequences
+  `src/traces.json` takes its `pulse` and `pulse-hover` from (`fixture.mjs` keeps `hold` and the bends);
+  and `drag`, which presses, drags
   40 px right over 304 ms (`DRAG=dx,dy` for another way), holds for 208 ms and lets go for 800 ms,
   with the pull on in both (`pull: true` for ours). `R=` (corner radius) and `BG=` (page colour,
   hex) set the glass and the page; `FILL=` (a CSS colour) makes it tinted glass in that colour,
@@ -90,6 +94,10 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   `WIDTH=`, `BG=` and `MOUSE=` (for `dump.mjs`) set it up. The badge pictures and `badge-traces.json` in
   `packages/core/e2e/reference` and `src/badge.json` come from it.
 
+- `node button-group.mjs <theirs|ours> <out.png> [rest|press|focus|reveal|drag] [dpr] [light|dark]` takes the 420 × 420 picture of a
+  button group on Playwright's clock: `theirs` is `/button-group.html`, `ours` is `createButtonGroup` over the same scene and the same
+  three icons (group at 80, 160). `SIZE=`, `ORIENT=vertical`, `MATERIAL=tinted` with `FILL=`, `WORDS=1`, `X=`, `Y=` and `PRESS=x,y` set it up.
+  The `group-*.png` pictures in `packages/core/e2e/reference` come from `theirs`. (`px.mjs` also prints the box the pictures differ in.)
 - `node slider.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for a slider: `theirs` is `/slider.html`
   (their RangeSlider alone, no label or value, its canvas's top left corner at 40, 40, a `?w=` px track, default 320;
   `?value=`, `?min=`, `?max=`, `?step=`, `?theme=dark`, `?size=sm|md|lg|xl`, `?color=`, `?frost=`, `?scale=`, `?label=1`
@@ -99,6 +107,17 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   1.5 s) and `arrow` (focused, three ArrowRight, 1.5 s); `W=`, `VALUE=`, `SIZE=`, `COLOR=`, `FROST=`, `SCALE=` set it up. The
   slider pictures in `packages/core/e2e/reference`, `slider-traces.json` (`release` and `key`, light, dpr 1) and
   `src/slider.json` (`slider-lens.test.ts`: `rest` and the last frame of `press`) come from it; `slider.spec.ts` compares.
+
+- `node dialog.mjs <theirs|ours> <out> [dpr] [light|dark]` records a dialog open over four quadrants of 400 × 300 (the 800 × 600
+  window; `ours` builds the page itself, the quadrants as a canvas backdrop of 800·dpr × 600·dpr, and opens it with a click
+  on a hidden button) and waits for every animation to end. It writes `<out>.png`, the page clipped to 100, 140, 600 × 380, and
+  `<out>.json`, the pane's box and the last uniforms its shader was given. `theirs` is `/dialog.html` of the harness (`HARNESS=`
+  for another origin: always set it, 5199 is taken by other lanes' pages); `QUERY=` is passed on to it: `?empty=1` (a 120 px
+  spacer for words and buttons; `h=` its height), `?alert=1`, `?bg=` (page colour, hex), `?dim=`, `?tint=`, `?blur=`,
+  `?inline=1`. The page needs their `glass-dialog.tsx`, `glass-card.tsx`, `glass-button.tsx`, `glass-counter.tsx` and the rest of
+  the kit it imports in `src/kit/` (copy them from their repository at ce60ac1) and `@ui-sdk/core` and `@ui-sdk/react` at
+  0.1.0-beta.13, the version that commit pins. The dialog pictures in `packages/core/e2e/reference` and `src/dialog.json`
+  (`dialog-look.test.ts`: light and dark at 1 and 2) come from it; `dialog.spec.ts` compares.
 
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.

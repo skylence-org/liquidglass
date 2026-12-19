@@ -61,6 +61,22 @@ holds the Lens block of every frame of their `toggle`, `CHECKED=1 toggle` (`unto
 switch's. `src/checkbox.json` holds the blocks `checkbox-look.test.ts` compares (rest, checked, pressed; light and dark; 1
 and 2; round, small and large). `checkbox.spec.ts` compares ours with all of them.
 
+Their GlassButtonGroup, the harness's `/button-group.html` (three icons and a separator at 80, 160; md: 32 px items in a 4 px
+padded pill), taken with `tools/reference/button-group.mjs theirs` on Playwright's clock: `group-rest-light.png`,
+`group-rest-dark.png` (page #1c1c1e), `group-rest-light@2x.png`, `group-press-light.png` and `group-press-dark.png` (hovered 1.5 s,
+held on the first icon 2.5 s), `group-focus-light.png` (a Tab), `group-drag-light.png` (pressed and dragged 40 px right, held 208 ms),
+`group-vertical-light.png` (`ORIENT=vertical`), `group-sm-light.png` and `group-lg-light@2x.png` (`SIZE=`), and
+`group-tinted-light.png` and `group-tinted-dark.png` (`MATERIAL=tinted FILL=#3b82f6`). `button-group-glass.spec.ts` compares ours
+with them: identical where they were taken (max 0) but the dark rim (max 8), the vertical stack (3) and the large one at 2x (6).
+
+Their Dialog, the harness's `/dialog.html`, open over four quadrants of 400 × 300 and taken with `tools/reference/dialog.mjs theirs`
+(`HARNESS=http://localhost:<port>`): `dialog-light.png` and `dialog-dark.png` (the Rename Board dialog, page white and black,
+`QUERY=` empty and `?bg=000000`), `dialog-alert-light.png` (`?alert=1`), `dialog-empty-light.png` and `dialog-empty-dark.png` (`?empty=1`, a
+120 px spacer), and at 2 device px per CSS px `dialog-light@2x.png`, `dialog-dark@2x.png` and `dialog-empty-light@2x.png`. Each is the
+page clipped to 100, 140, 600 × 380 once every animation has ended. `src/dialog.json` holds the uniforms their shader was given
+for the empty pane (448 × 159), light and dark, at 1 and 2. `dialog.spec.ts` compares ours with all of them: at 1 the largest
+difference is 4 of 255, on the one row where the quadrants meet and the frost is sharpest, at 2 it is 1.
+
 Their GlassBadge, the harness's `/badge.html` (a 64 × 22 px badge at 80, 160 over a plain page, the page picture left out: ours
 has no picture of the page behind it), taken with `tools/reference/badge.mjs theirs`: `badge-still-light@2x.png` (reduced
 motion, `still`), `badge-flow-light@2x.png` and `badge-flow-dark.png` (the flow where it begins, `SPEED=0`, light at dpr 2 and a
