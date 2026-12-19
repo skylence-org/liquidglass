@@ -87,6 +87,14 @@ async function trace<T>(p: Page, frames: number, read: () => T): Promise<T[]> {
   return seen
 }
 
+/**
+ * Stops the clock: from here only `trace` moves it, one frame at a time. (Installed and not stopped,
+ * it also runs on in real time between the steps, and a slow engine on CI ends a motion in fewer.)
+ */
+async function pause(p: Page): Promise<void> {
+  await p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000))
+}
+
 test('pills: ARIA, press and keys, on every engine, with no WebGL2 at all', async ({ page: p }) => {
   await p.addInitScript(() => {
     Reflect.deleteProperty(window, 'OffscreenCanvas')
@@ -134,6 +142,7 @@ test('pills: ARIA, press and keys, on every engine, with no WebGL2 at all', asyn
 test('pills: a pill grows into its card over 450 ms and shrinks back over 450 on the frame', async ({ page: p }) => {
   await p.clock.install()
   await serve(p, PILLS)
+  await pause(p)
   const rest = await p.evaluate(box)
   expect(rest.h).toBe(56)
   await p.locator('#a [data-glass-accordion-trigger]').click()
@@ -167,6 +176,7 @@ test('pills: a pill grows into its card over 450 ms and shrinks back over 450 on
 test('pills, quick: grows in 300 ms and shrinks in 250', async ({ page: p }) => {
   await p.clock.install()
   await serve(p, PILLS, "{ tempo: 'quick' }")
+  await pause(p)
   await p.locator('#a [data-glass-accordion-trigger]').click()
   const grow = await trace(p, 30, styled)
   expect(grow.findIndex((s) => s === '')).toBeGreaterThanOrEqual(17)
@@ -182,6 +192,7 @@ test('tiles: the height is a spring that goes about 11% past its size and has se
 }) => {
   await p.clock.install()
   await serve(p, TILES, '{ variant: "tiles" }')
+  await pause(p)
   const content = await p.evaluate(
     () => document.querySelector<HTMLElement>('#b [data-glass-accordion-content]')?.offsetHeight ?? 0,
   )
@@ -211,6 +222,7 @@ test('tiles: the height is a spring that goes about 11% past its size and has se
 test('tiles without the bounce settle without going past their size', async ({ page: p }) => {
   await p.clock.install()
   await serve(p, TILES, '{ variant: "tiles", bounce: false }')
+  await pause(p)
   const content = await p.evaluate(
     () => document.querySelector<HTMLElement>('#b [data-glass-accordion-content]')?.offsetHeight ?? 0,
   )
@@ -273,14 +285,24 @@ test('glass draws nothing at rest, and only while a tile moves', async ({ page: 
   )
   await expect(p.locator('#a')).toHaveAttribute('data-glass-tier', 'webgl2', { timeout: 15_000 })
   const draws = (): Promise<number> => p.evaluate(() => (window as unknown as { draws: number }).draws)
-  await p.waitForTimeout(500)
-  const before = await draws()
-  await p.waitForTimeout(1000)
-  expect(await draws()).toBe(before)
+  /** Waits until a whole second passes without a draw, and returns the count. (Times out if the glass never rests.) */
+  const still = async (): Promise<number> => {
+    let last = -1
+    await expect
+      .poll(
+        async () => {
+          const was = last
+          last = await draws()
+          return last === was
+        },
+        { intervals: [1000], timeout: 20_000 },
+      )
+      .toBe(true)
+    return last
+  }
+  // At rest nothing draws: CI's software GL takes a while to get there, so this waits for it, not for a set time.
+  const before = await still()
   await p.locator('#b [data-glass-accordion-trigger]').click()
   await expect.poll(draws).toBeGreaterThan(before)
-  await p.waitForTimeout(1500)
-  const settled = await draws()
-  await p.waitForTimeout(1000)
-  expect(await draws()).toBe(settled)
+  await still()
 })
