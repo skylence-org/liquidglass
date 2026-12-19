@@ -11,6 +11,7 @@ import {
   release,
   type BackdropOptions,
 } from './canvas.ts'
+import { FieldDriver } from './field.ts'
 import { loopOf, type FrameLoop, type Ticker } from './frames.ts'
 import { interact, type Pressable } from './interaction.ts'
 import { roomFor, toneOf, type LookInput } from './look.ts'
@@ -71,6 +72,8 @@ class BackdropGlass {
   #scaled = ''
   #bent = ''
   readonly #around = new Around()
+  /** Field glass: its droplets and its look (field.ts). */
+  readonly #field: FieldDriver | null
 
   constructor(
     element: HTMLElement,
@@ -88,13 +91,16 @@ class BackdropGlass {
     this.#loop = loopOf(win)
     this.#styles = new StyleCache(element, source, win)
     this.#tinted = source === null ? new TintedColour() : null
+    this.#field = options.field === null ? null : new FieldDriver(options.field)
     this.#pressable = options.interactive
       ? {
           element,
           motion: new Motion(),
           pull: options.pull ? new Pull() : null,
           wake: this.#wake,
-          surface: options.card !== null,
+          surface: options.card !== null || this.#field !== null || options.badge,
+          badge: options.badge,
+          ...(this.#field === null ? {} : { leans: true }),
           // A hover may bring tinted glass a colour of its own.
           ...(source === null ? { hovered: this.#repainted } : {}),
         }
@@ -124,6 +130,7 @@ class BackdropGlass {
     if (this.#source !== null) offs.push(hearBackdrop(this.#win, this.#source, this.#wake, this.#changed))
     if (this.#pressable !== null) {
       offs.push(interact(this.#pressable, this.#loop))
+      // (A card's rim keeps still; a field's leans to the mouse, as theirs does.)
       if (this.#options.card === null) this.#loop.lean(this.#tick)
     }
     return offs
@@ -133,6 +140,7 @@ class BackdropGlass {
     this.#loop.remove(this.#tick)
     for (const off of this.#offs) off()
     this.#transform('', '')
+    this.#field?.release()
     delete this.#element.dataset['glassTone']
     this.#renderer.forget(this.#canvas)
     this.#canvas.remove()
@@ -185,6 +193,7 @@ class BackdropGlass {
       moving = stepped.moving
     }
     const fading = this.#tinted?.step(dt, still) === true
+    const budding = this.#field?.step(this.#element, dt, still) === true
     const live = this.#options.live && this.#source !== null
     if (live && this.#source !== null) {
       this.#renderer.invalidate(this.#source)
@@ -199,7 +208,7 @@ class BackdropGlass {
       this.#rest()
       return false
     }
-    return moving || fading || relit || recoloured || this.#around.held || (live && result === 'drawn')
+    return moving || fading || budding || relit || recoloured || this.#around.held || (live && result === 'drawn')
   }
 
   #show(drawn: boolean): void {
@@ -246,7 +255,8 @@ class BackdropGlass {
     if (natural !== null) {
       const regions = regionsOf(at, look, this.#styles, natural)
       if (regions === null) return { result: 'empty', relit, recoloured }
-      const around = look.card === undefined ? this.#around.of(regions.around, look, moving) : undefined
+      const around =
+        look.card === undefined && look.badge !== true ? this.#around.of(regions.around, look, moving) : undefined
       job = { back: regions.back, around, look, whole: this.#options.live }
     }
     place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
@@ -274,8 +284,9 @@ class BackdropGlass {
     let tinted: LookInput['tinted']
     let recoloured = false
     const card = this.#options.card?.of(surface, this.#win)
+    const field = this.#field?.of(surface, this.#win)
     if (this.#tinted === null) {
-      const tone = card?.tone ?? toneOf(surface)
+      const tone = card?.tone ?? field?.tone ?? toneOf(surface)
       if (element.dataset['glassTone'] !== tone) element.dataset['glassTone'] = tone
     } else ({ tinted, recoloured } = this.#tinted.frame(this.#styles, surface, this.#watched.quiet))
     const rect = element.getBoundingClientRect()
@@ -289,10 +300,27 @@ class BackdropGlass {
       ;({ pose, relit } = pressedPose(this.#pressable, this.#loop.cursor, box, surface))
     }
     if (this.#tinted?.unpaintable === true) return { look: null, left, top, relit, recoloured }
-    const { refraction, tint } = this.#options
+    let shaped: LookInput['field']
+    if (field !== undefined && pose !== undefined) ({ look: shaped, pose } = this.#field!.frame(field, pose, height))
+    const { refraction, tint, shadow } = this.#options
     const radius = this.#styles.radius(width, height)
     const dpr = this.#win.devicePixelRatio
-    const look = { width, height, dpr, radius, surface, refraction, tint, tinted, pose, card: card?.card }
+    const badge = this.#options.badge
+    const look = {
+      width,
+      height,
+      dpr,
+      radius,
+      surface,
+      refraction,
+      tint,
+      tinted,
+      pose,
+      card: card?.card,
+      shadow,
+      field: shaped,
+      badge,
+    }
     return { look, left, top, relit, recoloured }
   }
 }

@@ -26,7 +26,7 @@ function componentsOf(gl: WebGL2RenderingContext, type: number): number {
   return type === gl.FLOAT_VEC4 ? 4 : 0
 }
 
-/** The program's active uniforms, by name (an array by its own name: its first element). */
+/** The program's active uniforms, by name (an array by its own name: its first element, and each element as `name[i]`). */
 function slotsOf(gl: WebGL2RenderingContext, p: WebGLProgram): Map<string, Slot> {
   const slots = new Map<string, Slot>()
   const count = Number(gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS))
@@ -37,10 +37,17 @@ function slotsOf(gl: WebGL2RenderingContext, p: WebGLProgram): Map<string, Slot>
     const name = info.name.replace(/\[0\]$/u, '')
     const at = gl.getUniformLocation(p, name)
     if (at === null) continue
+    const int = info.type !== gl.FLOAT && components === 1
     // NaN: never set yet, so the first value is set whatever it is. (An array of numbers, kept and
     // given to the GPU each time: nothing is made to set it.)
-    const value = Array.from({ length: components }, () => Number.NaN)
-    slots.set(name, { at, int: info.type !== gl.FLOAT && components === 1, value })
+    const fresh = (): number[] => Array.from({ length: components }, () => Number.NaN)
+    slots.set(name, { at, int, value: fresh() })
+    // An array's elements one by one (uDrops[2]): each has a place of its own.
+    for (let k = 0; info.size > 1 && k < info.size; k++) {
+      const element = `${name}[${k}]`
+      const place = gl.getUniformLocation(p, element)
+      if (place !== null) slots.set(element, { at: place, int, value: fresh() })
+    }
   }
   return slots
 }

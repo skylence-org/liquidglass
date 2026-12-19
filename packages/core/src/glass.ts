@@ -2,8 +2,10 @@ import { attachBackdrop } from './backdrop.ts'
 import type { Pressable } from './interaction.ts'
 import { PULSE, pulseGlass } from './pulse.ts'
 import { CardGlass, type GlassOptics } from './card.ts'
+import { FieldGlass } from './field-look.ts'
 import { drawsSvgBackdrop, RimFilter, shapeOf } from './svg.ts'
 import { PLAIN_QUERY, type GlassTier } from './tier.ts'
+import type { Shadow } from './shadow-look.ts'
 import type { BackdropSource } from './webgl.ts'
 
 export type GlassOptions = {
@@ -25,18 +27,28 @@ export type GlassOptions = {
    */
   tint?: number
   /**
+   * Button glass: how far its drop shadow reaches (`offset`) and how soft it is (`softness`), as shares of
+   * its own (1 each). A glass several buttons tall (a stacked button group) has the shadow of one button.
+   * It sits below the glass, so the room the canvas keeps there is as it always was.
+   */
+  shadow?: Partial<Shadow>
+  /**
    * What the glass is: `button` (the default), Liquid Glass UI's button glass, or `card`, its
    * card glass (GlassCard): the rim pulls the backdrop towards the centre, then a frost of `blur`
    * px, 1.5 times as saturated, under an 85% white tint (62% of rgb(40 40 40) on a dark page, with
    * a white line just inside its rim), and no rim light or drop shadow of its own: give the element
    * `data-glass-card` for the card's CSS look and shadow. A card is a surface: it takes the light
    * under a press, as theirs does, and nothing else (`interactive`, `pull`, `refraction` and
-   * `bevel` do not apply to it).
+   * `bevel` do not apply to it). `badge` is the glass of their GlassBadge (createBadge draws it
+   * from a picture of its own): a pill that bends the picture the element paints under it, with a
+   * lens of its own; it takes no tint or frost of yours, and leans its rim towards the mouse.
    */
   kind?: GlassKind
-  /** Card glass: its frost in CSS px, as CSS `blur()`. Default 3; 0 shows the backdrop sharp. */
+  /** Card and field glass: its frost in CSS px, as CSS `blur()`. Default 3; 0 shows the backdrop sharp. */
   blur?: number
-  /** Card glass: fine-tuning of its glass (lines, frost, bend, saturation), merged over its own. */
+  /** Field glass: the height its shading is for (CSS px), however far the element grows. Default the element's own height when it is first drawn. */
+  restHeight?: number
+  /** Card and field glass: fine-tuning of its glass (lines, frost, bend, saturation), merged over its own. */
   optics?: GlassOptics
   /**
    * The glass's material, as Liquid Glass UI's: `clear` (the default) bends and tints the backdrop.
@@ -83,7 +95,7 @@ export type GlassOptions = {
 }
 
 /** What the glass is: see `GlassOptions.kind`. */
-export type GlassKind = 'button' | 'card'
+export type GlassKind = 'button' | 'card' | 'field' | 'badge'
 
 /** What the glass is made of: see `GlassOptions.material`. */
 export type GlassMaterial = 'clear' | 'tinted'
@@ -193,19 +205,24 @@ class GlassView implements Glass {
   /** Starts or stops the backdrop canvas, then picks the tier. */
   readonly #update = (): void => {
     if (this.#destroyed) return
-    const { backdrop } = this.#settings
+    const { backdrop, optics, tint, blur } = this.#settings
     const tinted = this.#settings.material === 'tinted'
     const wanted = (tinted || backdrop !== undefined) && this.#plain?.matches !== true && this.#allows('webgl2')
     if (wanted && this.#backdrop === null) {
       const card = this.#settings.kind === 'card'
+      const field = this.#settings.kind === 'field'
+      const badge = this.#settings.kind === 'badge'
       this.#backdrop = attachBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
         refraction: this.#settings.ownRefraction,
-        tint: this.#settings.tint,
+        tint,
+        shadow: shadowOf(this.#settings.shadow),
         live: this.#settings.live === true,
-        // (A card is a surface: it takes the light under a press, and nothing else.)
-        interactive: card || this.#settings.interactive === true,
-        pull: !card && this.#settings.pull === true,
-        card: card ? new CardGlass(this.#settings.optics, this.#settings.tint, this.#settings.blur) : null,
+        // (A card or a field is a surface: it takes the light under a press, and nothing else. A badge is one too, and leans to the mouse.)
+        interactive: card || field || badge || this.#settings.interactive === true,
+        pull: !card && !field && !badge && this.#settings.pull === true,
+        card: card ? new CardGlass(optics, tint, blur) : null,
+        field: field ? new FieldGlass(optics, tint, blur, this.#settings.restHeight) : null,
+        badge,
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()
@@ -226,9 +243,9 @@ class GlassView implements Glass {
   /** The tier is webgl2 once the backdrop has drawn, else svg where it can draw, else css. */
   #apply(): void {
     if (this.#destroyed) return
-    // (A card has no bevel bend: until webgl2 draws it, it is tint, blur and saturate only, as theirs.)
-    const svg =
-      this.#svgCapable && this.#settings.kind !== 'card' && this.#plain?.matches !== true && this.#allows('svg')
+    // (Only button glass bends on the svg tier. A card, a badge and a field are tint, blur and saturate until webgl2 draws them, as theirs: GlassLayer has no SVG path.)
+    const bent = (this.#settings.kind ?? 'button') === 'button'
+    const svg = this.#svgCapable && bent && this.#plain?.matches !== true && this.#allows('svg')
     this.#tier = this.#backdrop !== null && this.#drawn ? 'webgl2' : svg ? 'svg' : 'css'
     if (this.#tier === 'svg' && this.#rim === null) {
       this.#rim = new RimFilter(this.#element.ownerDocument, this.#settings.refraction)
@@ -260,6 +277,11 @@ function watchShape(element: HTMLElement, draw: () => void): () => void {
     resize.disconnect()
     restyle.disconnect()
   }
+}
+
+/** The shadow tuning a caller gave, whole; undefined where none. */
+function shadowOf(shadow: Partial<Shadow> | undefined): Shadow | undefined {
+  return shadow === undefined ? undefined : { softness: shadow.softness ?? 1, offset: shadow.offset ?? 1 }
 }
 
 /** Marks the element as glass (and tinted glass as such) and returns what puts it back exactly as it was. */

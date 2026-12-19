@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 import { GlassActionButton, type GlassActionButtonProps } from './action-button.tsx'
-import { frames } from './test-helpers.ts'
+import { byHand, frames } from './test-helpers.ts'
 
 // The material and the button's look, as a page that imports glass.css has them.
 beforeAll(async () => {
@@ -372,23 +372,34 @@ describe('GlassActionButton', () => {
   it('swells the drawn glass on a success: lit at its centre, and its content bends with it (webgl2 tier)', async () => {
     const action = pending()
     const look = { position: 'absolute', left: 20, top: 40, backgroundColor: '#3b82f6', color: '#fff' } as const
-    await render(make({ material: 'tinted', tier: 'webgl2', style: look, onAction: action.work, ...labels }))
-    await expect.poll(() => button().dataset['glassTier']).toBe('webgl2')
-    // Pending lights nothing.
-    button().click()
-    await frames(10)
-    expect(glow()).toBe(0)
-    action.resolve()
-    await expect.poll(glow).toBeGreaterThan(0)
-    // The light is at the centre of the glass.
-    expect(given['uGlow']?.slice(0, 2)).toEqual([0, 0])
-    await expect.poll(() => Number(button().style.scale)).toBeGreaterThan(1)
-    // The content stretches with it for as long as it lasts, and lets go.
-    await expect.poll(() => button().style.getPropertyValue('--glass-bend')).toMatch(/\d/u)
-    await expect.poll(() => button().style.getPropertyValue('--glass-bend'), { timeout: 8000 }).toBe('')
-    await expect.poll(() => button().style.scale, { timeout: 8000 }).toBe('')
-    await expect.poll(() => given['uGlow'], { timeout: 8000 }).toEqual([0, 0, 0, 0])
-  })
+    // The glass's frames run by hand from the start: on a slow page (software GL beside the glass of other
+    // files) a frame takes far longer than the 1/30 s a spring steps, and seconds of waiting are not its swell.
+    const by = byHand()
+    try {
+      host = document.createElement('div')
+      document.body.append(host)
+      root = createRoot(host)
+      rerender(make({ material: 'tinted', tier: 'webgl2', style: look, onAction: action.work, ...labels }))
+      await expect.poll(() => (by.step(), button().dataset['glassTier'])).toBe('webgl2')
+      // Pending lights nothing.
+      button().click()
+      by.step(10)
+      expect(glow()).toBe(0)
+      action.resolve()
+      await expect.poll(() => (by.step(1), glow())).toBeGreaterThan(0)
+      // The light is at the centre of the glass.
+      expect(given['uGlow']?.slice(0, 2)).toEqual([0, 0])
+      await expect.poll(() => (by.step(1), Number(button().style.scale))).toBeGreaterThan(1)
+      // The content stretches with it for as long as it lasts, and lets go: the glass rests within 3 s of frames.
+      await expect.poll(() => (by.step(1), button().style.getPropertyValue('--glass-bend'))).toMatch(/\d/u)
+      expect(by.step()).toBeLessThan(90)
+      expect(button().style.getPropertyValue('--glass-bend')).toBe('')
+      expect(button().style.scale).toBe('')
+      expect(given['uGlow']).toEqual([0, 0, 0, 0])
+    } finally {
+      by.stop()
+    }
+  }, 30000)
 
   it('takes the handle off on unmount: no listener, no marks, and a late result reaches nothing', async () => {
     const action = pending()

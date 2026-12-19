@@ -59,6 +59,8 @@ export type GlassToasterOptions = {
   labels?: ToastLabels
   /** The key that moves the focus into the stack (default `F6`), or `null` for none. */
   shortcut?: string | null
+  /** Whether the page leans in towards a toast as it arrives and ripples as it lets go (default `true`). `false` leaves the page still. Needs WebGL2 and no reduced motion; the page effects are loaded when the toaster is made, not with the core bundle. */
+  gather?: boolean
   /** The toasts' glass: tint cover (0 to 1, default 0.6), frost in px (default 10.25), fine-tuning, the picture under them (webgl2 tier) and the highest tier. Read as each toast arrives. */
   tint?: number
   blur?: number

@@ -46,6 +46,16 @@ export type GlassOptics = {
   bendCurve?: number
   /** A colour split along the bend (0: none). */
   dispersion?: number
+  /** Field glass (`kind: 'field'`): the shares of its light (1: as button glass has it), a drop shadow's strength, softness and distance (1: button glass's), and whether it begins at the very edge. */
+  inner?: number
+  reflection?: number
+  caustic?: number
+  rim?: number
+  mirror?: number
+  shadow?: number
+  shadowSoftness?: number
+  shadowOffset?: number
+  shadowFlush?: boolean
   /** Dark glass (on a dark page): its tint cover, tint colour and lines. Unset values follow the rest. */
   dark?: {
     tint?: number

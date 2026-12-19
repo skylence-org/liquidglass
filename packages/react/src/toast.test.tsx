@@ -1,11 +1,22 @@
-import { StrictMode, type ReactNode } from 'react'
+import { StrictMode, useEffect, useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import { GlassToaster, toast, type GlassToasterProps } from './toast.tsx'
 import { frames } from './test-helpers.ts'
+import { ARRIVE, LEAD, loadGather } from '../../core/src/toast-gather.ts'
+
+// The page effects, stood in for: whether the page can lean, and what asks it to, is the test's to say.
+type Point = { x: number; y: number }
+type Lean = { skip: (el: Element) => boolean; haze: number }
+const effects = vi.hoisted(() => ({
+  GATHER: { in: 360 },
+  canGather: vi.fn<() => boolean>(() => false),
+  gatherPage: vi.fn<(point: Point, options: Lean) => (() => void) | null>(() => null),
+}))
+vi.mock('../../core/src/page-effects/index.ts', () => effects)
 
 const STYLES = new URL('../../core/glass.css', import.meta.url).href
 
@@ -114,6 +125,48 @@ function swipe(toastEl: HTMLElement, dx: number, dy: number, ms = 400): void {
   toastEl.dispatchEvent(pointer('pointermove', x + dx / 2, y + dy / 2, ms / 2))
   toastEl.dispatchEvent(pointer('pointermove', x + dx, y + dy, ms))
   toastEl.dispatchEvent(pointer('pointerup', x + dx, y + dy, ms))
+}
+
+/** Asks for a toast from an effect, once: a ref keeps the second run of StrictMode from asking again. */
+function Asks({ title }: { title: string }): ReactNode {
+  const asked = useRef(false)
+  useEffect(() => {
+    if (asked.current) return
+    asked.current = true
+    toast(title)
+  }, [title])
+  return null
+}
+
+/** What the page was last asked to lean towards, and how. */
+function leanArgs(): { point: Point; options: Lean } {
+  const call = effects.gatherPage.mock.lastCall
+  if (call === undefined) throw new Error('the page was not asked to lean')
+  return { point: call[0], options: call[1] }
+}
+
+/** A page that asks for reduced motion. */
+function reduceMotion(): void {
+  const real = window.matchMedia.bind(window)
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    query.includes('prefers-reduced-motion')
+      ? ({
+          matches: true,
+          media: query,
+          onchange: null,
+          addEventListener: noop,
+          removeEventListener: noop,
+          dispatchEvent: () => false,
+        } as unknown as MediaQueryList)
+      : real(query),
+  )
+}
+
+/** A toaster with the page effects in, and the clock in the test's hands. */
+async function gathering(props: GlassToasterProps = {}): Promise<void> {
+  await mount(<Toaster {...props} />)
+  await loadGather()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 }
 
 /** Three toasts in a toaster. */
@@ -489,8 +542,23 @@ describe('mounting', () => {
     expect(standing()).toHaveLength(3)
     root?.unmount()
     root = null
+    await Promise.resolve()
     expect(document.querySelectorAll('[data-glass-toaster]')).toHaveLength(0)
     expect(toasts()).toHaveLength(0)
+  })
+
+  it('keeps a toast fired from an effect, as StrictMode unmounts and mounts the toaster (the simulated unmount took it)', async () => {
+    await mount(
+      <StrictMode>
+        <Asks title="Before" />
+        <Toaster />
+        <Asks title="After" />
+      </StrictMode>,
+    )
+    await frames()
+    expect(document.querySelectorAll('[data-glass-toaster]')).toHaveLength(1)
+    expect(standing().map((t) => text(t, 'title'))).toEqual(expect.arrayContaining(['Before', 'After']))
+    expect(standing()).toHaveLength(2)
   })
 
   it('keeps its toasts when the page re-renders it with other settings', async () => {
@@ -503,5 +571,153 @@ describe('mounting', () => {
     expect(region().dataset['side']).toBe('bottom')
     expect(region().dataset['align']).toBe('center')
     expect(region().style.getPropertyValue('--glass-toaster-offset')).toBe('24px')
+  })
+})
+
+describe('gather', () => {
+  beforeEach(() => {
+    effects.canGather.mockReset()
+    effects.canGather.mockReturnValue(true)
+    effects.gatherPage.mockReset()
+    effects.gatherPage.mockReturnValue(null)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('leans the page in towards a toast LEAD ms after it arrives, once, at the middle of its place', async () => {
+    await gathering()
+    toast('Arrives')
+    vi.advanceTimersByTime(LEAD - 1)
+    expect(effects.gatherPage).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(effects.gatherPage).toHaveBeenCalledTimes(1)
+    const { point, options } = leanArgs()
+    const box = region().getBoundingClientRect()
+    expect(point.x).toBeCloseTo(box.left + box.width / 2, 0)
+    expect(point.y).toBeCloseTo(box.top + front().offsetHeight / 2, 0)
+    expect(options.haze).toBe(ARRIVE.haze)
+    // What it arrives in is left out of the picture of the page.
+    expect(options.skip(region())).toBe(true)
+    expect(options.skip(document.body)).toBe(false)
+    vi.advanceTimersByTime(5000)
+    expect(effects.gatherPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('has the toast wait for the page: it comes up once the page is half way in', async () => {
+    await gathering()
+    toast('Waits')
+    expect(front().dataset['entering']).toBe('')
+    vi.advanceTimersByTime(LEAD + Math.round(effects.GATHER.in * ARRIVE.wait) - 1)
+    expect(front().dataset['entering']).toBe('')
+    vi.advanceTimersByTime(1)
+    expect(front().dataset['entering']).toBeUndefined()
+  })
+
+  it('does not lean the page for a toast that was only passing through (gone inside LEAD)', async () => {
+    await gathering()
+    toast('Passing')
+    vi.advanceTimersByTime(LEAD - 20)
+    toast.dismiss()
+    vi.advanceTimersByTime(5000)
+    expect(effects.gatherPage).not.toHaveBeenCalled()
+  })
+
+  it('leans once for each arrival, and not again for the toasts already there', async () => {
+    await gathering()
+    toast('One')
+    vi.advanceTimersByTime(LEAD)
+    expect(effects.gatherPage).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1000)
+    toast('Two')
+    vi.advanceTimersByTime(LEAD)
+    expect(effects.gatherPage).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(1000)
+    toast('Three')
+    vi.advanceTimersByTime(LEAD)
+    expect(effects.gatherPage).toHaveBeenCalledTimes(3)
+    vi.advanceTimersByTime(5000)
+    expect(effects.gatherPage).toHaveBeenCalledTimes(3)
+  })
+
+  it('meets only the newest of toasts that arrive together', async () => {
+    await gathering()
+    toast('One')
+    toast('Two')
+    toast('Three')
+    vi.advanceTimersByTime(5000)
+    expect(effects.gatherPage).toHaveBeenCalledTimes(1)
+    expect(standing()).toHaveLength(3)
+    expect(standing().every((t) => t.dataset['entering'] === undefined)).toBe(true)
+  })
+
+  it('ends the lean when its toast goes before the lean has played', async () => {
+    const end = vi.fn<() => void>()
+    effects.gatherPage.mockReturnValue(end)
+    await gathering()
+    toast('Short')
+    vi.advanceTimersByTime(LEAD)
+    expect(effects.gatherPage).toHaveBeenCalledTimes(1)
+    expect(end).not.toHaveBeenCalled()
+    toast.dismiss()
+    expect(end).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends the lean when the toaster goes', async () => {
+    const end = vi.fn<() => void>()
+    effects.gatherPage.mockReturnValue(end)
+    await gathering()
+    toast('Short')
+    vi.advanceTimersByTime(LEAD)
+    root?.unmount()
+    root = null
+    await Promise.resolve()
+    expect(end).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the page still with gather={false}, and the toast comes up at once', async () => {
+    await gathering({ gather: false })
+    toast('Still')
+    expect(front().dataset['entering']).toBeUndefined()
+    vi.advanceTimersByTime(5000)
+    expect(effects.gatherPage).not.toHaveBeenCalled()
+    expect(effects.canGather).not.toHaveBeenCalled()
+  })
+
+  it('shows the toast at once where the page cannot lean (no WebGL2, a hidden page)', async () => {
+    effects.canGather.mockReturnValue(false)
+    await gathering()
+    toast('Plain')
+    expect(front().dataset['entering']).toBeUndefined()
+    vi.advanceTimersByTime(5000)
+    expect(effects.gatherPage).not.toHaveBeenCalled()
+  })
+
+  it('shows the toast at once under reduced motion', async () => {
+    reduceMotion()
+    await gathering()
+    toast('Calm')
+    expect(front().dataset['entering']).toBeUndefined()
+    vi.advanceTimersByTime(5000)
+    expect(effects.gatherPage).not.toHaveBeenCalled()
+  })
+
+  it('comes up as before while the page effects have not loaded (a toast shown first)', async () => {
+    await mount(<Toaster />)
+    // (Loaded already by an earlier toaster of this file: stand in for a module that is not in.)
+    effects.canGather.mockReturnValue(false)
+    toast('First')
+    expect(front().dataset['entering']).toBeUndefined()
+  })
+
+  it('leans towards the bottom edge for a toast at the bottom', async () => {
+    await gathering({ side: 'bottom', align: 'center' })
+    toast('Down')
+    vi.advanceTimersByTime(LEAD)
+    const { point } = leanArgs()
+    const box = region().getBoundingClientRect()
+    expect(point.y).toBeCloseTo(box.bottom - front().offsetHeight / 2, 0)
+    expect(point.x).toBeCloseTo(box.left + box.width / 2, 0)
   })
 })

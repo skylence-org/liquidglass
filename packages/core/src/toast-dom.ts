@@ -1,6 +1,7 @@
 /** What a toaster builds on the page: its region, and each toast with its parts. */
 
 import { createGlass, type Glass } from './glass.ts'
+import type { Arrival } from './toast-gather.ts'
 import { TOAST_BLUR, TOAST_TINT, toastOptics } from './toast-look.ts'
 import { PausableTimer, type Place } from './toast-model.ts'
 import type { GlassToasterSettings, GlassToastOptions, ToastType } from './toast-types.ts'
@@ -16,6 +17,8 @@ export type Entry = {
   height: number
   state: 'queued' | 'shown' | 'leaving'
   watch: ResizeObserver | null
+  /** The page leaning in for it, until the toast goes. */
+  arrival: Arrival | null
 }
 
 /** The pieces of the stack's region. */
@@ -229,6 +232,7 @@ export function newEntry(id: string, options: GlassToastOptions, element: HTMLLI
     height: 0,
     state: 'queued',
     watch: null,
+    arrival: null,
   }
 }
 
@@ -260,6 +264,8 @@ export function watchHeight(win: Window & typeof globalThis, entry: Entry, onCha
 
 /** Takes a toast's observer, glass and element away. */
 export function discard(entry: Entry): void {
+  entry.arrival?.cancel()
+  entry.arrival = null
   entry.watch?.disconnect()
   entry.glass?.destroy()
   entry.element.remove()

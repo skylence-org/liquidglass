@@ -61,4 +61,31 @@ holds the Lens block of every frame of their `toggle`, `CHECKED=1 toggle` (`unto
 switch's. `src/checkbox.json` holds the blocks `checkbox-look.test.ts` compares (rest, checked, pressed; light and dark; 1
 and 2; round, small and large). `checkbox.spec.ts` compares ours with all of them.
 
+Their GlassButtonGroup, the harness's `/button-group.html` (three icons and a separator at 80, 160; md: 32 px items in a 4 px
+padded pill), taken with `tools/reference/button-group.mjs theirs` on Playwright's clock: `group-rest-light.png`,
+`group-rest-dark.png` (page #1c1c1e), `group-rest-light@2x.png`, `group-press-light.png` and `group-press-dark.png` (hovered 1.5 s,
+held on the first icon 2.5 s), `group-focus-light.png` (a Tab), `group-drag-light.png` (pressed and dragged 40 px right, held 208 ms),
+`group-vertical-light.png` (`ORIENT=vertical`), `group-sm-light.png` and `group-lg-light@2x.png` (`SIZE=`), and
+`group-tinted-light.png` and `group-tinted-dark.png` (`MATERIAL=tinted FILL=#3b82f6`). `button-group-glass.spec.ts` compares ours
+with them: identical where they were taken (max 0) but the dark rim (max 8), the vertical stack (3) and the large one at 2x (6).
+
+Their Dialog, the harness's `/dialog.html`, open over four quadrants of 400 × 300 and taken with `tools/reference/dialog.mjs theirs`
+(`HARNESS=http://localhost:<port>`): `dialog-light.png` and `dialog-dark.png` (the Rename Board dialog, page white and black,
+`QUERY=` empty and `?bg=000000`), `dialog-alert-light.png` (`?alert=1`), `dialog-empty-light.png` and `dialog-empty-dark.png` (`?empty=1`, a
+120 px spacer), and at 2 device px per CSS px `dialog-light@2x.png`, `dialog-dark@2x.png` and `dialog-empty-light@2x.png`. Each is the
+page clipped to 100, 140, 600 × 380 once every animation has ended. `src/dialog.json` holds the uniforms their shader was given
+for the empty pane (448 × 159), light and dark, at 1 and 2. `dialog.spec.ts` compares ours with all of them: at 1 the largest
+difference is 4 of 255, on the one row where the quadrants meet and the frost is sharpest, at 2 it is 1.
+
+Their GlassBadge, the harness's `/badge.html` (a 64 × 22 px badge at 80, 160 over a plain page, the page picture left out: ours
+has no picture of the page behind it), taken with `tools/reference/badge.mjs theirs`: `badge-still-light@2x.png` (reduced
+motion, `still`), `badge-flow-light@2x.png` and `badge-flow-dark.png` (the flow where it begins, `SPEED=0`, light at dpr 2 and a
+`BG=1c1c1e` page at dpr 1) and `badge-still-narrow-light@2x.png` (`WIDTH=40 TEXT=99+`, a count in a narrow badge). Their glass
+draws these as ours does, bar the page behind it; `badge.spec.ts` holds ours to 1 of 255 against each.
+`badge-traces.json` holds where the first "New" of their flowing row is drawn on each of 150 frames of 16 ms: at rest
+(`trace`) and with the mouse moved onto the badge's parent at frame 40 (`hover`). `src/badge.json` holds the uniforms their
+engine gives the shader for four badges (light at dpr 1 and 2, dark, narrow), which `badge-look.test.ts` compares.
+
+Their GlassSearch field, the harness's `/search.html` (a 320 × 48 px field at (40, 120) with three layers, its content hidden so only the glass draws, on the four-colour scene; recorded by `tools/reference/search.mjs theirs` with `BG=` and `BARE=1`): `search-rest-light.png` and `search-rest-dark.png` at rest, `search-apart-*.png` with the layers out (the 64th frame of their recording of it, which ends mid-motion), and `search-press-*.png` held down at (100, 144) for 0.6 s; each at 1 and 2 device px per CSS px (`@2x`). `src/search.json` holds their uniforms for the rest and apart frames, which `field-look.test.ts` and `droplets-trace.test.ts` compare. `search-glass.spec.ts` compares ours with all twelve pictures.
+
 Their GlassTabs with its GlassLens, the harness's `/tabs.html` (md, `Day`, `Week` and `Month` with the selected tab `Week`, its top left corner at 40, 40; `BLANK=1`: each label an empty box 8 px wide for each letter, so no font is in a picture), taken with `tools/reference/tabs.mjs theirs` on a stopped clock, 420 × 220 px from the page's corner: `tabs-pressed-light.png`, `tabs-pressed-dark.png` and their `@2x` (`press`, held on the selected tab for 1.9 s) and `tabs-held-light.png` (`settle`, held on `Month`, which glass appears under, for 1.9 s). `tabs-traces.json` holds the uniforms they gave the glass shader on every draw of `press` (light and dark), `hold` (25 frames), `travel` (a click on `Month`) and `key` (ArrowRight: no draw at all): what does not change as `constants`, the rest as one list a draw. `tabs-reference.spec.ts` compares ours with all of them, the picture within 1/255 but at the rim: the rim mirrors a picture of the page around the tabs, which they take of the DOM and which ours stands in for with the colour the tabs sit on (up to 18 of 255 apart in the rim, 8 in the light pictures).
