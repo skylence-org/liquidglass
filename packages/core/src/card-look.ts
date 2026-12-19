@@ -53,11 +53,15 @@ const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))
 /** Card glass that frosts: clear card glass (tinted glass frosts nothing). */
 const frostedCard = (input: LookInput): CardLook | undefined => (input.tinted === undefined ? input.card : undefined)
 
-/** How soft the frost is, in device px: what the back skip and the frost's own pass go by. */
+/**
+ * How soft the frost is, in device px: what the back skip and the frost's own pass go by. Clear card
+ * glass, and field glass (frosted all over, softened at its rim as the kit's own: frostEdge 1).
+ */
 function frostSoftness(input: LookInput): number {
-  const card = frostedCard(input)
-  if (card === undefined) return 0
-  return Math.max(0, card.blur) * Math.min(1, Math.max(0.05, card.frostEdge)) * input.dpr
+  if (input.tinted !== undefined) return 0
+  const { card, field } = input
+  if (card !== undefined) return Math.max(0, card.blur) * Math.min(1, Math.max(0.05, card.frostEdge)) * input.dpr
+  return field === undefined ? 0 : Math.max(0, field.blur) * input.dpr
 }
 
 /**
@@ -69,7 +73,7 @@ function frostSoftness(input: LookInput): number {
  */
 export function backSkipOf(input: LookInput): number {
   const card = frostedCard(input)
-  if (card === undefined || clamp01(card.frostMix) < 1) return 0
+  if (card !== undefined && clamp01(card.frostMix) < 1) return 0
   const soft = frostSoftness(input)
   return soft > 0 ? Math.min(Math.max(Math.floor(Math.log2(soft * 0.8) - 0.5), 0), 2) : 0
 }

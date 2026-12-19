@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { BudRow } from './droplets.ts'
 import { fieldOf, fieldRoom, type FieldLook } from './field-look.ts'
+import inputFixture from './field.json' with { type: 'json' }
+import { DEFAULTS, HEIGHTS, OPTICS, type InputSize } from './input-look.ts'
 import { lookUniforms, type Rgb, type Uniform } from './look.ts'
 import { SEARCH_OPTICS } from './search.ts'
 import fixture from './search.json' with { type: 'json' }
@@ -78,5 +80,39 @@ describe('field glass against theirs', () => {
   it('keeps the room theirs kept around the field: 60 beside it, 20 above, 80 below', () => {
     const { look } = fieldOf(SEARCH_OPTICS, 0.74, 3.5, WHITE, resolve)
     expect(fieldRoom({ ...look, restHeight: 48, pull: 0, drops: [], swing: 0 })).toEqual({ x: 60, top: 20, bottom: 80 })
+  })
+})
+
+// Glass of Liquid Glass UI's GlassInput (ce60ac1): a GlassLayer (clear, tint 0.74, blur 3.5, swell off) with
+// Search's optics, the same field glass as Search's. field.json holds what its engine sent to the shader at rest,
+// recorded from its WebGL calls (tools/reference/dump.mjs on harness/input.html).
+const PAGE = { light: [1, 1, 1], dark: [28 / 255, 28 / 255, 30 / 255] } as const
+type InputCase = (typeof inputFixture.cases)[keyof typeof inputFixture.cases]
+
+/** What our field glass gives GlassInput's glass, 288 px wide, as its host draws it at rest (field.ts frame). */
+function inputLook(c: InputCase): Record<string, Uniform> {
+  const height = HEIGHTS[c.size as InputSize]
+  const surface: Rgb = c.dark ? [...PAGE.dark] : [...PAGE.light]
+  const { look } = fieldOf(OPTICS, DEFAULTS.tint, DEFAULTS.blur, surface, resolve)
+  const field: FieldLook = { ...look, restHeight: height, pull: 0, drops: [], swing: 0 }
+  return lookUniforms({
+    width: 288,
+    height,
+    dpr: c.dpr,
+    radius: 9999,
+    surface,
+    tint: DEFAULTS.tint,
+    pose: { half: [144, height / 2], press: 0, room: fieldRoom(field), lightDir: [0, -1], lightMix: 0 },
+    field,
+  })
+}
+
+// Their engine's samplers: which texture unit each picture is on says nothing about the look.
+const SAMPLERS = new Set(['uBack', 'uFront', 'uAround', 'uFrostPic'])
+
+describe("GlassInput's field glass against theirs", () => {
+  it.each(Object.entries(inputFixture.cases))('gives the shader every uniform theirs gave it: %s', (_, c) => {
+    const theirs = Object.fromEntries(Object.entries(c.uniforms).filter(([name]) => !SAMPLERS.has(name)))
+    expect(differences(inputLook(c), theirs)).toEqual([])
   })
 })
