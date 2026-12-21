@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 import { GlassCounter } from './counter.tsx'
-import { frames } from './test-helpers.ts'
+import { frames, onClock } from './test-helpers.ts'
 
 const STYLES = new URL('../../core/glass.css', import.meta.url).href
 
@@ -83,22 +83,22 @@ const shown = (): string =>
 /** The text a screen reader gets. */
 const spoken = (): string | null => host?.querySelector('[data-glass-counter-text]')?.textContent ?? null
 
-/** The digits the one column shows, frame by frame, until it rests on `target`. */
-async function roll(target: string): Promise<string[]> {
+/**
+ * The digits the one column shows, until it rests on `target`: the drums turn on the clock `by` runs by hand, and
+ * the digit is read after every frame of it, so none is missed on a slow page.
+ */
+async function roll(by: ReturnType<typeof onClock>, target: string): Promise<string[]> {
   const digits: string[] = []
-  const began = performance.now()
-  while (performance.now() - began < 5000) {
-    // oxlint-disable-next-line no-await-in-loop
-    await frames()
+  await by.until(() => {
     const col = columns()[0]
-    if (col === undefined) break
+    if (col === undefined) throw new Error('no column')
     const digit = seen(col)
     digits.push(digit)
     const rests = [...col.querySelectorAll<HTMLElement>('[data-reel="digit"]')].every(
       (c) => c.style.transform === 'none',
     )
-    if (digit === target && rests) break
-  }
+    return digit === target && rests
+  })
   return digits
 }
 
@@ -127,9 +127,14 @@ describe('GlassCounter', () => {
 
   it('a new value rolls to it, and it is the text read out at once', async () => {
     await render(<GlassCounter value={20} locales="en-US" />)
-    again(<GlassCounter value={50} locales="en-US" />)
-    expect(spoken()).toBe('50')
-    await expect.poll(shown, { timeout: 4000 }).toBe('50')
+    const by = onClock()
+    try {
+      again(<GlassCounter value={50} locales="en-US" />)
+      expect(spoken()).toBe('50')
+      await by.until(() => shown() === '50')
+    } finally {
+      by.stop()
+    }
   })
 
   it('the same number said again leaves the drums as they are', async () => {
@@ -142,17 +147,27 @@ describe('GlassCounter', () => {
 
   it('as a counter it always turns onward: one down is nine numbers round', async () => {
     await render(<GlassCounter value={5} />)
-    again(<GlassCounter value={4} />)
-    const digits = await roll('4')
-    expect(digits).toContain('9')
-    expect(digits.at(-1)).toBe('4')
+    const by = onClock()
+    try {
+      again(<GlassCounter value={4} />)
+      const digits = await roll(by, '4')
+      expect(digits).toContain('9')
+      expect(digits.at(-1)).toBe('4')
+    } finally {
+      by.stop()
+    }
   })
 
   it('with follow it turns the way the value went: one down is one number', async () => {
     await render(<GlassCounter value={5} follow />)
-    again(<GlassCounter value={4} follow />)
-    const digits = await roll('4')
-    expect(new Set(digits)).toEqual(new Set(['5', '4']))
+    const by = onClock()
+    try {
+      again(<GlassCounter value={4} follow />)
+      const digits = await roll(by, '4')
+      expect(new Set(digits)).toEqual(new Set(['5', '4']))
+    } finally {
+      by.stop()
+    }
   })
 
   it('under reduced motion the new number is simply there', async () => {

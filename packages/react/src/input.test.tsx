@@ -282,8 +282,8 @@ describe('forms', () => {
     expect(out()).toBe(true)
     form.reset()
     expect(input().value).toBe('')
-    await frames()
-    expect(out()).toBe(false)
+    // The reset event reaches React a frame or more after it: waited for.
+    await expect.poll(out).toBe(false)
   })
 })
 

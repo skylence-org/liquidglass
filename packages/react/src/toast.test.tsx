@@ -325,14 +325,15 @@ describe('GlassToaster', () => {
   })
 
   it('keeps its time while the pointer is on the stack, and goes on when it leaves', async () => {
-    // (Long enough that the pointer gets there before the time is up: it waits for the toast's arrival to settle.)
+    // (The pointer is on the stack from the moment it is there, with no wait for the toast's arrival to settle (force): that
+    // wait is on the page's own pace, and a slow page let the time run out first. A real pointer still, so the stack is hit.)
     await mount(<Toaster duration={1500} />)
     toast('Waiting')
     await frames()
-    await userEvent.hover(front())
+    await userEvent.hover(front(), { force: true })
     await wait(2000)
     expect(standing()).toHaveLength(1)
-    await userEvent.unhover(front())
+    await userEvent.unhover(front(), { force: true })
     await vi.waitFor(
       () => {
         expect(standing()).toHaveLength(0)

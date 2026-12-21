@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import { GlassDateReel, type GlassDateReelProps } from './index.ts'
-import { frames } from './test-helpers.ts'
+import { frames, onClock } from './test-helpers.ts'
 
 // The picker's look, as a page that imports glass.css has it.
 beforeAll(async () => {
@@ -354,26 +354,32 @@ describe('GlassDateReel', () => {
       )
     }
     await render(<Page />)
-    const day = reel('day')
-    day.setPointerCapture = () => {}
-    day.dispatchEvent(pointer(300, 'pointerdown'))
-    for (const y of [296, 292, 288]) {
-      // Each move is a frame after the one before: the flick has a speed.
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      await frames(1)
-      day.dispatchEvent(pointer(y, 'pointermove'))
+    // The flick, its speed and its glide on a clock run by hand: its speed is the frames between the moves, not the
+    // pace of the page.
+    const by = onClock()
+    try {
+      const day = reel('day')
+      day.setPointerCapture = () => {}
+      day.dispatchEvent(pointer(300, 'pointerdown'))
+      for (const y of [296, 292, 288]) {
+        // Each move is a frame after the one before: the flick has a speed.
+        by.frame()
+        day.dispatchEvent(pointer(y, 'pointermove'))
+      }
+      day.dispatchEvent(pointer(288, 'pointerup'))
+      expect(said).toEqual([])
+      // The flick glides on: the month turns from outside while it does.
+      document.querySelector('button')?.click()
+      await by.until(() => shown('month') === 'Jan')
+      expect(input('day').getAttribute('aria-valuetext')).toBe('10')
+      await by.until(() => said.length > 0)
+      const last = String(said.at(-1))
+      expect(last.startsWith('2027-01-')).toBe(true)
+      expect(last.slice(8, 10)).not.toBe('10')
+      expect(Number(last.slice(8, 10))).toBeGreaterThan(10)
+    } finally {
+      by.stop()
     }
-    day.dispatchEvent(pointer(288, 'pointerup'))
-    expect(said).toEqual([])
-    // The flick glides on: the month turns from outside while it does.
-    document.querySelector('button')?.click()
-    await expect.poll(() => shown('month')).toBe('Jan')
-    expect(input('day').getAttribute('aria-valuetext')).toBe('10')
-    await expect.poll(() => said.length, { timeout: 8000 }).toBeGreaterThan(0)
-    const last = String(said.at(-1))
-    expect(last.startsWith('2027-01-')).toBe(true)
-    expect(last.slice(8, 10)).not.toBe('10')
-    expect(Number(last.slice(8, 10))).toBeGreaterThan(10)
   }, 15000)
 
   it('puts the element back as it was found when it goes', async () => {

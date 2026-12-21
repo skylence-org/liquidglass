@@ -15,7 +15,7 @@ import {
   GlassAccordionTrigger,
   type GlassAccordionProps,
 } from './index.ts'
-import { frames } from './test-helpers.ts'
+import { frames, onClock } from './test-helpers.ts'
 
 // The accordion's look, as a page that imports glass.css has it.
 beforeAll(async () => {
@@ -277,11 +277,8 @@ describe('keyboard', () => {
   it('the arrows pass over an open pill: its label is hidden while its card shows', async () => {
     await render(<Pills />)
     trigger('Two').click()
-    // The label of an open pill goes 150 ms in (glass.css).
-    await new Promise((resolve) => {
-      setTimeout(resolve, 400)
-    })
-    expect(getComputedStyle(trigger('Two')).visibility).toBe('hidden')
+    // The label of an open pill goes 150 ms in (glass.css): waited for, not guessed at.
+    await expect.poll(() => getComputedStyle(trigger('Two')).visibility).toBe('hidden')
     trigger('One').focus()
     key(trigger('One'), 'ArrowDown')
     expect(document.activeElement).toBe(trigger('Three'))
@@ -330,34 +327,46 @@ describe('up, down and close', () => {
 })
 
 describe('motion', () => {
+  // The springs run on frames of a clock run by hand: how many they take to rest does not depend on the page's pace.
   it('grows a pill into its card on the frame, writing its size until it rests', async () => {
     await render(<Pills />)
     const pill = item('One')
     const closed = pill.getBoundingClientRect()
-    trigger('One').click()
-    await frames(3)
-    // On its way: its size is written on it, between the label's and the card's.
-    expect(pill.style.width).toMatch(/px$/u)
-    const mid = pill.getBoundingClientRect()
-    expect(mid.width).toBeGreaterThan(closed.width)
-    await expect.poll(() => pill.style.width, { timeout: 3000 }).toBe('')
-    expect(pill.style.height).toBe('')
-    expect(pill.getBoundingClientRect().height).toBeGreaterThan(closed.height)
+    const by = onClock()
+    try {
+      trigger('One').click()
+      // On the frame: its size is written within three of them, as it was within three of the page's own.
+      await by.until(() => pill.style.width.endsWith('px'), 3)
+      // On its way: its size is written on it, between the label's and the card's.
+      expect(pill.style.width).toMatch(/px$/u)
+      const mid = pill.getBoundingClientRect()
+      expect(mid.width).toBeGreaterThan(closed.width)
+      await by.until(() => pill.style.width === '')
+      expect(pill.style.height).toBe('')
+      expect(pill.getBoundingClientRect().height).toBeGreaterThan(closed.height)
+    } finally {
+      by.stop()
+    }
   })
 
   it('parts the tiles on a spring: space and corners written, then given back to CSS', async () => {
     await render(<Tiles />)
     const tile = item('Two')
-    trigger('Two').click()
-    await frames(3)
-    expect(tile.style.marginTop).toMatch(/px$/u)
-    const panel = tile.querySelector<HTMLElement>('[data-glass-accordion-panel]')
-    expect(panel?.style.height).toMatch(/px$/u)
-    // The height is the last to rest: it is a spring that goes past its size and comes back.
-    await expect.poll(() => panel?.style.height, { timeout: 3000 }).toBe('')
-    expect(tile.style.marginTop).toBe('')
-    expect(getComputedStyle(tile).marginTop).toBe('10px')
-    expect(getComputedStyle(tile).borderTopLeftRadius).toBe('18px')
+    const by = onClock()
+    try {
+      trigger('Two').click()
+      await by.until(() => tile.style.marginTop.endsWith('px'))
+      expect(tile.style.marginTop).toMatch(/px$/u)
+      const panel = tile.querySelector<HTMLElement>('[data-glass-accordion-panel]')
+      expect(panel?.style.height).toMatch(/px$/u)
+      // The height is the last to rest: it is a spring that goes past its size and comes back.
+      await by.until(() => panel?.style.height === '')
+      expect(tile.style.marginTop).toBe('')
+      expect(getComputedStyle(tile).marginTop).toBe('10px')
+      expect(getComputedStyle(tile).borderTopLeftRadius).toBe('18px')
+    } finally {
+      by.stop()
+    }
   })
 })
 
