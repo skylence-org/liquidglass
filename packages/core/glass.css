@@ -1765,6 +1765,12 @@
     transition-duration: 0.2s;
   }
 
+  /* Inside a frame, the open dim takes the pointer, as theirs does: what lies under it (the button that opened the
+     dialog too) is neither hovered nor pressed. A press on it is a press outside the dialog. */
+  :where([data-glass-dialog-dim][data-glass-inline][data-state='open']) {
+    pointer-events: auto;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :where([data-glass-dialog]) {
       scale: 1;
