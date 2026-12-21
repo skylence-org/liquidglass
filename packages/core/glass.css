@@ -1073,6 +1073,12 @@
     height: 1px;
     margin-inline: 16px;
     background: color-mix(in srgb, currentColor 10%, transparent);
+    transition: opacity 200ms ease-out;
+  }
+
+  /* The line goes with the last letter: it fades, it does not wait for the glass to shut over the results. */
+  :where([data-glass-search]) :where([data-glass-rule][data-glass-fading]) {
+    opacity: 0;
   }
 
   :where([data-glass-search]) :where([data-glass-chips]) {
