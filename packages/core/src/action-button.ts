@@ -5,6 +5,7 @@
  */
 
 import { adopt, remember, type ActionParts } from './action-markup.ts'
+import { loadSweep, settle, turnOf, type GlassActionSweep } from './action-sweep.ts'
 import { createGlass, type Glass, type GlassOptions } from './glass.ts'
 
 /** Where the action is: at rest, running, or done. */
@@ -38,6 +39,13 @@ export type GlassActionLive = {
   errorLabel?: string | undefined
   /** Milliseconds after a success before the button goes back to idle. 0 (default) stays. */
   resetAfter?: number | undefined
+  /**
+   * Turns the page on a success: the page leans in towards the button while the action runs, then a band of colour
+   * crosses the screen and the success lands behind it, with whatever `change` did to the page. `true` is the band
+   * alone. Where no sweep can play (reduced motion, no WebGL, no view transitions) the button behaves as it does
+   * without it, and `change` is still called. One per app, not one per button.
+   */
+  sweep?: boolean | GlassActionSweep | undefined
 }
 
 export type GlassActionButtonOptions = Pick<
@@ -88,6 +96,7 @@ class ActionView implements GlassActionButton {
   readonly #forget: () => void
   readonly #restore: () => void
   readonly #sized: ResizeObserver | null
+  readonly #clear: boolean
   #state: GlassActionState = 'idle'
   #failed = false
   #touched = false
@@ -106,6 +115,8 @@ class ActionView implements GlassActionButton {
     this.#first = idle
     this.#restore = restore
     this.#live = { ...options, label: idle }
+    this.#clear = options.material !== 'tinted'
+    if (turnOf(options.sweep) !== null) void loadSweep()
     this.glass = createGlass(element, glassOptions(options))
     this.#forget = remember(element, options.size)
     this.#sized = this.#win === null ? null : new ResizeObserver(this.#measure)
@@ -125,6 +136,7 @@ class ActionView implements GlassActionButton {
 
   set(next: Partial<GlassActionLive>): void {
     Object.assign(this.#live, next)
+    if (turnOf(next.sweep) !== null) void loadSweep()
     const name = this.#element.querySelector('[data-glass-name]')
     if (name !== null) name.textContent = this.#idle()
     this.#write(this.#touched)
@@ -256,20 +268,19 @@ class ActionView implements GlassActionButton {
     })
     // A result that comes back after a reset, or after the button is gone, no longer reaches the button.
     const current = (): boolean => this.#alive && id === this.#run
-    work.then(
-      () => {
-        if (!current()) return
-        this.#move('success')
-        this.#swell()
-      },
-      (error: unknown) => {
-        if (current()) {
-          this.#failed = true
-          this.#move('idle')
-        }
-        this.#live.onActionError?.(error)
-      },
-    )
+    const land = (): void => {
+      if (!current()) return
+      this.#move('success')
+      this.#swell()
+    }
+    const fail = (error: unknown): void => {
+      if (current()) {
+        this.#failed = true
+        this.#move('idle')
+      }
+      this.#live.onActionError?.(error)
+    }
+    settle(work, { land, fail, turn: turnOf(this.#live.sweep), button: this.#element, clear: this.#clear })
   }
 }
 

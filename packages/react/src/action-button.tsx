@@ -12,6 +12,7 @@ import {
   type Ref,
   type RefObject,
 } from 'react'
+import { flushSync } from 'react-dom'
 
 import { useRefs } from './use-glass.ts'
 
@@ -64,6 +65,42 @@ function Drop({ icon }: { icon: ReactNode }): ReactElement {
   )
 }
 
+/** The page's turn with a `change` of the caller's own: it is a state update, flushed where it runs (the new page has to be there when it returns). */
+function flushed(sweep: GlassActionButtonProps['sweep']): GlassActionButtonProps['sweep'] {
+  if (sweep === undefined || typeof sweep === 'boolean' || sweep.change === undefined) return sweep
+  const { change } = sweep
+  return {
+    ...sweep,
+    change: () => {
+      let turned: unknown
+      flushSync(() => {
+        turned = change()
+      })
+      return turned
+    },
+  }
+}
+
+/** What the button says and does besides what its glass is made of: told as it changes, and the reset on a new `resetKey`. */
+function useLive(
+  handle: RefObject<ActionButtonHandle | null>,
+  live: Pick<GlassActionButtonProps, 'pendingLabel' | 'successLabel' | 'errorLabel' | 'resetAfter' | 'sweep'> & {
+    label: string
+  },
+  resetKey: unknown,
+): void {
+  const { sweep, ...told } = live
+  useEffect(() => {
+    handle.current?.set({ ...told, sweep: flushed(sweep) })
+  })
+  const lastKey = useRef(resetKey)
+  useEffect(() => {
+    if (Object.is(lastKey.current, resetKey)) return
+    lastKey.current = resetKey
+    handle.current?.reset()
+  }, [handle, resetKey])
+}
+
 /**
  * Makes the button in `element` an action button once it has mounted (`createActionButton`), and
  * takes it off when it unmounts or one of the glass's options changes. What a press runs and what
@@ -73,8 +110,18 @@ function useActionButton(
   element: RefObject<HTMLButtonElement | null>,
   wanted: Omit<GlassActionButtonProps, 'ref' | 'icon' | 'type'>,
 ): ComponentPropsWithoutRef<'button'> {
-  const { children, onAction, onActionError, pendingLabel, successLabel, errorLabel, resetAfter, resetKey, ...kept } =
-    wanted
+  const {
+    children,
+    onAction,
+    onActionError,
+    pendingLabel,
+    successLabel,
+    errorLabel,
+    resetAfter,
+    resetKey,
+    sweep,
+    ...kept
+  } = wanted
   const { size, refraction, bevel, tint, material, backdrop, live, pull, tier, ...props } = kept
   const handle = useRef<ActionButtonHandle | null>(null)
   const latest = useRef({ onAction, onActionError })
@@ -104,15 +151,7 @@ function useActionButton(
       handle.current = null
     }
   }, [element, size, refraction, bevel, tint, material, backdrop, live, pull, tier])
-  useEffect(() => {
-    handle.current?.set({ label: children, pendingLabel, successLabel, errorLabel, resetAfter })
-  })
-  const lastKey = useRef(resetKey)
-  useEffect(() => {
-    if (Object.is(lastKey.current, resetKey)) return
-    lastKey.current = resetKey
-    handle.current?.reset()
-  }, [resetKey])
+  useLive(handle, { label: children, pendingLabel, successLabel, errorLabel, resetAfter, sweep }, resetKey)
   return props
 }
 
@@ -125,8 +164,9 @@ function useActionButton(
  * `onActionError`. `resetAfter` (ms) goes back to idle after a success; `resetKey` does it on demand.
  * It answers the pointer and the keys (`interactive`) once it draws on the webgl2 tier (clear
  * glass from a `backdrop`, tinted glass with none), and is plain CSS before that and where that cannot
- * draw (`glass.css`, `data-glass-action-button`). The droplet and the page's sweep are not part of it yet:
- * `data-glass-droplet` says where the droplet is (`apart` at rest, `merged`).
+ * draw (`glass.css`, `data-glass-action-button`). `sweep` turns the page on a success: the page leans in
+ * while the action runs, a band of colour crosses the screen, and the success (with your `change`) lands behind
+ * it. The droplet is not part of it yet: `data-glass-droplet` says where it is (`apart` at rest, `merged`).
  */
 export function GlassActionButton({ icon, type = 'button', ref, ...rest }: GlassActionButtonProps): ReactElement {
   const element = useRef<HTMLButtonElement | null>(null)
