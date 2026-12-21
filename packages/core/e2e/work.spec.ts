@@ -412,7 +412,8 @@ async function addGroups(page: Page, n: number): Promise<void> {
       }
       element.dataset['glassButtonGroup'] = ''
       document.body.append(element)
-      w.lg.createButtonGroup(element, { backdrop })
+      // Clear glass: the work counted is a group's glass over the scene (the default, tinted, draws no backdrop).
+      w.lg.createButtonGroup(element, { backdrop, material: 'clear' })
     }
   }, n)
   await run(page, 700)

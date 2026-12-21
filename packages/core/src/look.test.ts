@@ -766,6 +766,10 @@ const pass = (input: LookInput) => frostPassOf(input, deviceWidth(input), device
 
 // What the engine sent for Liquid Glass UI's GlassCard
 // page, at 1 and 2 device pixels per CSS px (card.json, from dump.mjs).
+/** A 448 × 46 tile at 2x, with these corners. */
+const tile = (corners: LookInput['corners'], radius: number): Record<string, Uniform> =>
+  lookUniforms({ width: 448, height: 46, dpr: 2, radius, corners, surface: [1, 1, 1] })
+
 describe('lookUniforms, card', () => {
   it.each(Object.entries(card.cases))(
     "gives the shader what Liquid Glass UI's engine gives its card glass: %s",
@@ -774,6 +778,23 @@ describe('lookUniforms, card', () => {
       expect(rounded(lookUniforms(cardInput(c)), names)).toEqual(rounded(c.engine, names))
     },
   )
+
+  it('gives each corner its own radius where the host has them: the ends of a block of tiles', () => {
+    const per = 46 / 120
+    // The first tile of a block: round on top, square below. The last: the other way round.
+    const first = tile([18, 18, 0, 0], 18)
+    expect(first['uCorners']).toEqual([18 / per, 18 / per, 0, 0])
+    expect(first['uRadius']).toBeCloseTo(18 / per)
+    const last = tile([0, 0, 18, 18], 0)
+    expect(last['uCorners']).toEqual([0, 0, 18 / per, 18 / per])
+    // The bend follows corners at least as round as it is deep: a square corner stays as its band is.
+    const band = first['uBand'] as number
+    expect(band).toBeLessThan(18 / per)
+    expect(first['uFieldCorners']).toEqual([18 / per, 18 / per, band, band])
+    // Corners that are all alike are the one radius, and a pill has no corners of its own.
+    expect(tile(undefined, 18)['uCorners']).toEqual([18 / per, 18 / per, 18 / per, 18 / per])
+    expect(tile([30, 30, 0, 0], 9999)['uCorners']).toEqual(tile(undefined, 9999)['uCorners'])
+  })
 
   it('keeps no more room below the card than above it, and frosts larger cards in two passes', () => {
     const input = cardInput(card.cases['clear, light page, dpr 1'])

@@ -19,6 +19,32 @@ export function parseRadius(value: string, width: number, height: number): numbe
   return value.trim().endsWith('%') ? (number / 100) * Math.min(width, height) : number
 }
 
+/** The four corner radii as computed styles give them. */
+type CornerStyle = Pick<
+  CSSStyleDeclaration,
+  'borderTopLeftRadius' | 'borderTopRightRadius' | 'borderBottomRightRadius' | 'borderBottomLeftRadius'
+>
+
+/**
+ * The corner radius of glass this size (its top left, as every glass has one), and its four radii
+ * in px (top left, top right, bottom right, bottom left) where they differ, as Liquid Glass UI's
+ * GlassLayer keeps them: a tile at the end of a block is round on one side and square on the other.
+ */
+export function cornersOf(
+  style: CornerStyle,
+  width: number,
+  height: number,
+): { radius: number; corners: readonly [number, number, number, number] | undefined } {
+  const radius = parseRadius(style.borderTopLeftRadius, width, height)
+  const corners = [
+    radius,
+    parseRadius(style.borderTopRightRadius, width, height),
+    parseRadius(style.borderBottomRightRadius, width, height),
+    parseRadius(style.borderBottomLeftRadius, width, height),
+  ] as const
+  return { radius, corners: corners.some((r) => Math.abs(r - radius) > 0.01) ? corners : undefined }
+}
+
 /** Distance from (x, y) to the edge of a rounded rectangle: positive inside, negative outside. */
 export function insideDistance(x: number, y: number, { width, height, radius }: GlassShape): number {
   const r = Math.max(0, Math.min(radius, width / 2, height / 2))

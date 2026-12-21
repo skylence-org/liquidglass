@@ -631,7 +631,13 @@
   }
 
   /* The items: plain buttons in the body's glass, with no fill of their own, under the pointer either. */
-  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item], [data-glass-text]) {
+  /* The group's rules for its items reach the items of the group and not the rows of a menu inside it
+     (a `data-glass-menu`, the More menu of a toolbar): those keep the menu's own look and alignment.
+     A group that sits in a menu is still a group: only a menu inside a group is left out. */
+  :where([data-glass-button-group])
+    :where(button, a[href], [data-glass-item], [data-glass-text]):not(
+      :where([data-glass-button-group] [data-glass-menu] *)
+    ) {
     box-sizing: border-box;
     display: inline-flex;
     flex-shrink: 0;
@@ -654,22 +660,29 @@
     outline: none;
   }
 
-  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]) {
+  :where([data-glass-button-group])
+    :where(button, a[href], [data-glass-item]):not(:where([data-glass-button-group] [data-glass-menu] *)) {
     cursor: pointer;
   }
 
-  :where([data-glass-button-group]) :where(svg) {
+  :where([data-glass-button-group]) :where(svg):not(:where([data-glass-button-group] [data-glass-menu] *)) {
     flex-shrink: 0;
     width: var(--glass-item-icon);
     height: var(--glass-item-icon);
   }
 
-  :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]):where(:focus-visible) {
+  :where([data-glass-button-group])
+    :where(button, a[href], [data-glass-item]):not(:where([data-glass-button-group] [data-glass-menu] *)):where(
+      :focus-visible
+    ) {
     box-shadow: 0 0 0 2px #3291ff;
   }
 
   :where([data-glass-button-group])
-    :where(button, a[href], [data-glass-item]):where(:disabled, [aria-disabled='true']) {
+    :where(button, a[href], [data-glass-item]):not(:where([data-glass-button-group] [data-glass-menu] *)):where(
+      :disabled,
+      [aria-disabled='true']
+    ) {
     pointer-events: none;
     opacity: 0.4;
   }
@@ -737,7 +750,10 @@
 
   /* Forced colours drop the box-shadow ring: the item shows an outline in the system's focus colour. */
   @media (forced-colors: active) {
-    :where([data-glass-button-group]) :where(button, a[href], [data-glass-item]):where(:focus-visible) {
+    :where([data-glass-button-group])
+      :where(button, a[href], [data-glass-item]):not(:where([data-glass-button-group] [data-glass-menu] *)):where(
+        :focus-visible
+      ) {
       outline: 2px solid Highlight;
     }
   }
@@ -2412,6 +2428,15 @@
     :where([data-glass-select-name]) {
       color: #fff;
     }
+  }
+
+  /* (The page's own theme wins over the system, as it does for the trigger and the other controls.) */
+  :where(.dark, [data-theme='dark']) :where([data-glass-select-name]) {
+    color: #fff;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-select-name]) {
+    color: #171717;
   }
 
   :where([data-glass-popup='select']) {

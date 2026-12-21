@@ -344,6 +344,25 @@ describe('GlassSelect look against the original (#114)', () => {
     expect(getComputedStyle(trigger()).lineHeight).toBe('22.5px')
   })
 
+  it('turns the label white for a dark page by its class or data-theme, as the trigger does, not only for a dark system (#115)', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    const label = get('[data-glass-select-name]')
+    // The test browser is light: no media query is in play.
+    expect(getComputedStyle(label).color).toBe('rgb(23, 23, 23)')
+    const page = document.documentElement
+    try {
+      page.classList.add('dark')
+      expect(getComputedStyle(label).color).toBe('rgb(255, 255, 255)')
+      page.classList.remove('dark')
+      page.dataset['theme'] = 'dark'
+      expect(getComputedStyle(label).color).toBe('rgb(255, 255, 255)')
+    } finally {
+      page.classList.remove('dark')
+      delete page.dataset['theme']
+    }
+    expect(getComputedStyle(label).color).toBe('rgb(23, 23, 23)')
+  })
+
   it('shows the placeholder in the full text colour, as the original does', async () => {
     await render(<GlassSelect label="Role" options={OPTIONS} placeholder="Pick a role" />)
     const value = get('[data-glass-select-value]')

@@ -79,7 +79,10 @@ padded pill), taken with `tools/reference/button-group.mjs theirs` on Playwright
 `group-rest-dark.png` (page #1c1c1e), `group-rest-light@2x.png`, `group-press-light.png` and `group-press-dark.png` (hovered 1.5 s,
 held on the first icon 2.5 s), `group-focus-light.png` (a Tab), `group-drag-light.png` (pressed and dragged 40 px right, held 208 ms),
 `group-vertical-light.png` (`ORIENT=vertical`), `group-sm-light.png` and `group-lg-light@2x.png` (`SIZE=`), and
-`group-tinted-light.png` and `group-tinted-dark.png` (`MATERIAL=tinted FILL=#3b82f6`). `button-group-glass.spec.ts` compares ours
+`group-tinted-light.png` and `group-tinted-dark.png` (`MATERIAL=tinted FILL=#3b82f6`). Those without `tinted` are clear glass (theirs is
+tinted unless it is given `material="clear"`, and so is ours: the specs ask ours for `clear`). Their default group, white tinted glass
+(`MATERIAL=tinted`, no `FILL`), is `group-default-rest-light.png`, `-rest-dark.png`, `-rest-light@2x.png`, `-rest-dark@2x.png`,
+`-press-light.png` and `-press-dark.png`. `button-group-glass.spec.ts` compares ours
 with them: identical where they were taken (max 0) but the dark rim (max 8), the vertical stack (3) and the large one at 2x (6).
 
 Their Dialog, the harness's `/dialog.html`, open over four quadrants of 400 × 300 and taken with `tools/reference/dialog.mjs theirs`

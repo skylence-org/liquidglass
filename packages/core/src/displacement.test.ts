@@ -1,8 +1,27 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { displacementAt, displacementPixels, insideDistance, parseRadius } from './displacement.ts'
+import { cornersOf, displacementAt, displacementPixels, insideDistance, parseRadius } from './displacement.ts'
 
 const card = { width: 200, height: 100, radius: 20 }
+
+const style = (tl: string, tr = tl, br = tl, bl = tl): Parameters<typeof cornersOf>[0] => ({
+  borderTopLeftRadius: tl,
+  borderTopRightRadius: tr,
+  borderBottomRightRadius: br,
+  borderBottomLeftRadius: bl,
+})
+
+describe('cornersOf', () => {
+  it('gives the top left radius, and the four where they differ', () => {
+    expect(cornersOf(style('18px', '18px', '0px', '0px'), 448, 46)).toEqual({ radius: 18, corners: [18, 18, 0, 0] })
+    expect(cornersOf(style('0px', '0px', '18px', '18px'), 448, 46)).toEqual({ radius: 0, corners: [0, 0, 18, 18] })
+  })
+
+  it('leaves the corners out where all four are alike, and reads a percentage of the shorter side', () => {
+    expect(cornersOf(style('18px'), 448, 46)).toEqual({ radius: 18, corners: undefined })
+    expect(cornersOf(style('50%'), 100, 40)).toEqual({ radius: 20, corners: undefined })
+  })
+})
 
 describe('insideDistance', () => {
   it('is positive inside, zero on the edge and negative outside', () => {

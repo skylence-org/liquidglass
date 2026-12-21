@@ -50,8 +50,10 @@ export type LookInput = {
   width: number
   height: number
   dpr: number
-  /** The corner radius (as wide as half the height on a pill). */
+  /** The corner radius (as wide as half the height on a pill): the top left corner's. */
   radius: number
+  /** The four corners' radii (top left, top right, bottom right, bottom left) where they differ: a tile at the end of a block. Default: all four are `radius`. */
+  corners?: readonly [number, number, number, number] | undefined
   /** The colour the glass sits on, 0 to 1. */
   surface: Rgb
   /** How far the very edge reads into the glass, in CSS px. Default: the kit's own (44 design units). */
@@ -157,14 +159,39 @@ export function writeLook(input: LookInput, put: Put): void {
   put('uRadius', radius)
   put('uBand', band)
   put('uFieldRadius', field)
-  put('uCorners', radius, radius, radius, radius)
-  put('uFieldCorners', field, field, field, field)
+  putCorners(input, put, unit, dx, dy, radius, band)
   put('uBodyX', (pose?.bodyX ?? 0) / unit)
   putFrostPass(input, put, deviceWidth(input), deviceHeight(input))
   material(input, put, unit, Math.max(pill ? bevel : Math.min(bevel, (corner / unit) * 1.2), 2), pressed)
   light(input, put, unit, pressed)
   mirror(input, put, unit, dx, dy)
   putKind(input, put, unit)
+}
+
+/**
+ * The body's four corners (uCorners) and the radius its bend follows at each (uFieldCorners), as the
+ * engine gives them: the top left's own, and the others where the host's corners differ (a tile at
+ * the end of a block). A pill has no corners of its own. They swell with the glass as the radius does.
+ */
+function putCorners(
+  input: LookInput,
+  put: Put,
+  unit: number,
+  dx: number,
+  dy: number,
+  radius: number,
+  band: number,
+): void {
+  const pill = input.radius >= Math.min(input.width, input.height) / 2 - 0.5
+  const own = pill ? undefined : input.corners
+  const scale = (input.pose?.half[1] ?? input.height / 2) / (input.height / 2)
+  const reach = Math.max(0, (Math.min(dx, dy) - 0.5) / unit)
+  const tr = own === undefined ? radius : Math.max(0, Math.min(own[1] * scale, dx - 0.5, dy - 0.5) / unit)
+  const br = own === undefined ? radius : Math.max(0, Math.min(own[2] * scale, dx - 0.5, dy - 0.5) / unit)
+  const bl = own === undefined ? radius : Math.max(0, Math.min(own[3] * scale, dx - 0.5, dy - 0.5) / unit)
+  const field = (corner: number): number => Math.min(Math.max(corner, band), reach)
+  put('uCorners', radius, tr, br, bl)
+  put('uFieldCorners', field(radius), field(tr), field(br), field(bl))
 }
 
 /** What field glass, a lens and a slide's thumb change of the numbers above: their own. */

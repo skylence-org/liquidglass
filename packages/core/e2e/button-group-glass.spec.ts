@@ -9,13 +9,28 @@ const ORIGIN = 'https://liquidglass.test'
 const X = 80
 const Y = 160
 
-type Case = { size?: 'sm' | 'md' | 'lg'; vertical?: boolean; tinted?: boolean; dpr?: number; scheme?: 'light' | 'dark' }
+type Case = {
+  size?: 'sm' | 'md' | 'lg'
+  vertical?: boolean
+  tinted?: boolean
+  /** Clear glass, asked for: with neither this nor `tinted`, the group takes its default material (tinted, white). */
+  clear?: boolean
+  dpr?: number
+  scheme?: 'light' | 'dark'
+}
 
 const icon = (shape: string, label: string): string =>
   `<button type="button" data-glass-item aria-label="${label}"><svg viewBox="0 0 16 16">${shape}</svg></button>`
 
 /** The scene and a three-icon group at (X, Y), as tools/reference/button-group.mjs makes it. */
-const html = ({ size = 'md', vertical = false, tinted = false, dpr = 1, scheme = 'light' }: Case): string => {
+const html = ({
+  size = 'md',
+  vertical = false,
+  tinted = false,
+  clear = false,
+  dpr = 1,
+  scheme = 'light',
+}: Case): string => {
   const bg = scheme === 'dark' ? '#1c1c1e' : '#ffffff'
   return `<!doctype html><html style="background:${bg}"><head><link rel="stylesheet" href="/glass.css"></head>
 <body style="margin:0;background:${bg};font-family:ui-sans-serif,system-ui,sans-serif">
@@ -38,7 +53,7 @@ ${icon('<path d="M8 2 L14 13 L2 13 Z" fill="currentColor"/>', 'Triangle')}
   createButtonGroup(document.getElementById('g'), {
     backdrop: document.getElementById('scene'),
     orientation: '${vertical ? 'vertical' : 'horizontal'}',
-    ${tinted ? "material: 'tinted'," : ''}
+    ${tinted ? "material: 'tinted'," : clear ? "material: 'clear'," : ''}
   })
 </script></body></html>`
 }
@@ -133,18 +148,26 @@ const focus = async (p: Page): Promise<void> => {
 }
 
 const CASES: [string, Case, (p: Page) => Promise<void>][] = [
-  ['rest-light', {}, rest],
-  ['rest-dark', { scheme: 'dark' }, rest],
-  ['rest-light@2x', { dpr: 2 }, rest],
-  ['press-light', {}, press],
-  ['press-dark', { scheme: 'dark' }, press],
-  ['focus-light', {}, focus],
-  ['drag-light', {}, drag],
-  ['vertical-light', { vertical: true }, rest],
-  ['sm-light', { size: 'sm' }, rest],
-  ['lg-light@2x', { size: 'lg', dpr: 2 }, rest],
+  // Clear glass, asked for (theirs: material="clear").
+  ['rest-light', { clear: true }, rest],
+  ['rest-dark', { clear: true, scheme: 'dark' }, rest],
+  ['rest-light@2x', { clear: true, dpr: 2 }, rest],
+  ['press-light', { clear: true }, press],
+  ['press-dark', { clear: true, scheme: 'dark' }, press],
+  ['focus-light', { clear: true }, focus],
+  ['drag-light', { clear: true }, drag],
+  ['vertical-light', { clear: true, vertical: true }, rest],
+  ['sm-light', { clear: true, size: 'sm' }, rest],
+  ['lg-light@2x', { clear: true, size: 'lg', dpr: 2 }, rest],
   ['tinted-light', { tinted: true }, rest],
   ['tinted-dark', { tinted: true, scheme: 'dark' }, rest],
+  // The default: tinted, white (theirs with no material given: MATERIAL=tinted, no FILL).
+  ['default-rest-light', {}, rest],
+  ['default-rest-dark', { scheme: 'dark' }, rest],
+  ['default-rest-light@2x', { dpr: 2 }, rest],
+  ['default-rest-dark@2x', { scheme: 'dark', dpr: 2 }, rest],
+  ['default-press-light', {}, press],
+  ['default-press-dark', { scheme: 'dark' }, press],
 ]
 
 for (const [name, options, step] of CASES) {

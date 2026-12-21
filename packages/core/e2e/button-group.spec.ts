@@ -212,6 +212,17 @@ test('taking the group off leaves the markup as it was found', async ({ page }) 
   expect(await focused(page)).toBe('a')
 })
 
+test('a group is tinted glass unless it asks for clear, and takes the mark off with the group', async ({ page }) => {
+  await mount(page, row)
+  expect(await attr(page, 'g', 'data-glass-material')).toBe('tinted')
+  await page.evaluate(() => {
+    ;(window as unknown as TestWindow).group.destroy()
+  })
+  expect(await attr(page, 'g', 'data-glass-material')).toBeNull()
+  await mount(page, row, "{ material: 'clear' }")
+  expect(await attr(page, 'g', 'data-glass-material')).toBeNull()
+})
+
 test('an icon opens into its word under the pointer and with the keyboard focus', async ({ page }) => {
   await mount(
     page,

@@ -46,7 +46,7 @@ export function GlassButtonGroup(props: GlassButtonGroupProps): ReactElement {
           data-glass-button-group=""
           data-glass-size={size}
           data-glass-orientation={orientation}
-          data-glass-material={material === 'tinted' ? 'tinted' : undefined}
+          data-glass-material={material === 'tinted' && !frame ? 'tinted' : undefined}
           role={role}
           aria-orientation={nested ? undefined : orientation}
           {...rest}

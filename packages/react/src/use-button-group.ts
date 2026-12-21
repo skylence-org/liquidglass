@@ -21,10 +21,9 @@ import { sourceOf, type UseGlassOptions } from './use-glass.ts'
 export type GlassButtonGroupSize = 'sm' | 'md' | 'lg'
 
 export type GlassButtonGroupProps = Omit<ComponentPropsWithoutRef<'div'>, 'defaultValue'> &
-  Pick<
-    UseGlassOptions,
-    'refraction' | 'bevel' | 'tint' | 'material' | 'backdrop' | 'live' | 'interactive' | 'pull' | 'tier'
-  > & {
+  Pick<UseGlassOptions, 'refraction' | 'bevel' | 'tint' | 'backdrop' | 'live' | 'interactive' | 'pull' | 'tier'> & {
+    /** `tinted` (the default: white, or the group's own background colour) or `clear`, which bends and tints the backdrop. */
+    material?: GlassMaterial | undefined
     ref?: Ref<HTMLDivElement> | undefined
     /** Side by side (default) or stacked: which arrow keys move, and how the body is shaped. */
     orientation?: ButtonGroupOrientation | undefined
@@ -49,7 +48,7 @@ type Used = {
   picked: readonly string[]
   orientation: ButtonGroupOrientation
   selection: ButtonGroupSelection
-  material: GlassMaterial | undefined
+  material: GlassMaterial
   markup: ReturnType<typeof withoutBehaviour>
 }
 
@@ -88,7 +87,16 @@ function optionsOf(
   picked: readonly string[],
   choose: (value: string[]) => void,
 ): GlassButtonGroupOptions {
-  const { orientation = 'horizontal', selection = 'none', loop, disabled, refraction, bevel, tint, material } = props
+  const {
+    orientation = 'horizontal',
+    selection = 'none',
+    loop,
+    disabled,
+    refraction,
+    bevel,
+    tint,
+    material = 'tinted',
+  } = props
   const { live, interactive, pull, tier } = props
   const source = sourceOf(props.backdrop)
   return {
@@ -101,7 +109,7 @@ function optionsOf(
     ...(refraction === undefined ? {} : { refraction }),
     ...(bevel === undefined ? {} : { bevel }),
     ...(tint === undefined ? {} : { tint }),
-    ...(material === undefined ? {} : { material }),
+    material,
     ...(source === undefined ? {} : { backdrop: source }),
     ...(live === undefined ? {} : { live }),
     ...(interactive === undefined ? {} : { interactive }),
@@ -117,7 +125,7 @@ function optionsOf(
  */
 export function useButtonGroup(element: RefObject<HTMLDivElement | null>, props: GlassButtonGroupProps): Used {
   const { orientation = 'horizontal', selection = 'none', value, defaultValue, onValueChange, disabled, loop } = props
-  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier } = props
+  const { refraction, bevel, tint, material = 'tinted', backdrop, live, interactive, pull, tier } = props
   const made = useRef<ButtonGroup | null>(null)
   const [own, setOwn] = useState<readonly string[]>(defaultValue ?? NONE)
 
