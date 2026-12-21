@@ -335,7 +335,8 @@ describe('motion', () => {
     const by = onClock()
     try {
       trigger('One').click()
-      await by.until(() => pill.style.width.endsWith('px'))
+      // On the frame: its size is written within three of them, as it was within three of the page's own.
+      await by.until(() => pill.style.width.endsWith('px'), 3)
       // On its way: its size is written on it, between the label's and the card's.
       expect(pill.style.width).toMatch(/px$/u)
       const mid = pill.getBoundingClientRect()
