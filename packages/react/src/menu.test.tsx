@@ -104,6 +104,24 @@ describe('GlassMenu', () => {
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('is named by its trigger, unless it has a name of its own', async () => {
+    await render(<Edit />)
+    expect(trigger().id).not.toBe('')
+    expect(content().getAttribute('aria-labelledby')).toBe(trigger().id)
+    root?.unmount()
+    host?.remove()
+    await render(
+      <GlassMenu>
+        <GlassMenuTrigger>Edit</GlassMenuTrigger>
+        <GlassMenuContent aria-label="Edit actions">
+          <GlassMenuItem>Copy</GlassMenuItem>
+        </GlassMenuContent>
+      </GlassMenu>,
+    )
+    expect(content().getAttribute('aria-label')).toBe('Edit actions')
+    expect(content().hasAttribute('aria-labelledby')).toBe(false)
+  })
+
   it('ArrowDown on the trigger opens it with the first item focused, ArrowUp with the last', async () => {
     await render(<Edit />)
     key(trigger(), 'ArrowDown')
