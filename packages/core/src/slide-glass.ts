@@ -11,7 +11,7 @@
  * disc is the thumb.
  */
 
-import { acquire, glassCanvas, release } from './canvas.ts'
+import { acquire, glassCanvas, listen, release } from './canvas.ts'
 import type { FrameLoop } from './frames.ts'
 import { interact, type Pressable } from './interaction.ts'
 import { Motion } from './motion.ts'
@@ -73,6 +73,8 @@ export class SlideGlass {
     this.#renderer = renderer
     this.#win = win
     this.#canvas = glassCanvas(root)
+    // (Out of the layout until it has drawn: a canvas has a box of 300 x 150 until its first draw writes its own.)
+    this.#canvas.style.display = 'none'
     this.#picture = root.ownerDocument.createElement('canvas')
     // (A surface: it takes the light under a press, and nothing else of a button's.)
     this.#wake = wake
@@ -84,6 +86,7 @@ export class SlideGlass {
       },
       interact(this.#pressable, loop),
       watchTheme(root.ownerDocument, win, this.#themed),
+      listen(win, 'resize', this.#changed),
       renderer.onContext(this.#context),
     ]
     // (A painter that does not load leaves the thumb to the css tier.)
@@ -179,20 +182,22 @@ export class SlideGlass {
     const { geo } = g
     const dpr = Math.min(this.#win.devicePixelRatio, 2)
     // (The canvas has room to spill from the frame after the state changes: theirs is sized by a render that follows it.)
-    const room = roomOf(geo.d, this.#seen)
+    const box = this.#root.getBoundingClientRect()
+    // (Room to the right only as far as the page goes: a canvas past its edge would widen the page.)
+    const room = roomOf(geo.d, this.#seen, this.#root.ownerDocument.documentElement.clientWidth - box.right)
     this.#seen = g.state
     const { look, relit } = lookOf({
       g,
       room,
       dpr,
-      box: this.#root.getBoundingClientRect(),
+      box,
       colours: this.#colors,
       cursor: this.#loop.cursor,
       motion: this.#motion,
       pressable: this.#pressable,
       glow: this.#light.glow(geo.d) ?? undefined,
     })
-    const canvasW = geo.width + 2 * room.x
+    const canvasW = geo.width + room.x + room.right
     const canvasH = geo.height + room.top + room.bottom
     const width = Math.max(1, Math.round(canvasW * dpr))
     const height = Math.max(1, Math.round(canvasH * dpr))
@@ -225,7 +230,6 @@ export class SlideGlass {
 
   #place(room: Room, width: number, height: number): void {
     const style = this.#canvas.style
-    style.display = ''
     style.left = `${-room.x}px`
     style.top = `${-room.top}px`
     style.width = `${width}px`
@@ -238,6 +242,7 @@ export class SlideGlass {
     const landing = g.slide.locked && g.input === 'none' && !g.fill && g.slide.press.x > 0.5
     if (!this.#shown) {
       this.#shown = true
+      this.#canvas.style.display = ''
       dataset['glassMoving'] = ''
       dataset['glassTier'] = 'webgl2'
       if (g.input !== 'none' || g.slide.press.x > 0.05) dataset['glassTraveling'] = ''

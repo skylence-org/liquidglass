@@ -16,7 +16,7 @@ import { SWELL, type Geometry, type Slide, type SlideState } from './slide-motio
 import { OVERFLOW, type Frame } from './slide-shape.ts'
 import { resolveRgba } from './styles.ts'
 
-export type Room = { x: number; top: number; bottom: number }
+export type Room = { x: number; right: number; top: number; bottom: number }
 
 /** What a frame of the glass is drawn from. */
 export type GlassFrame = {
@@ -36,11 +36,17 @@ export type Colours = { color: Rgb; fill: Rgb; surface: Rgb }
 /** The room the canvas keeps beyond that, once the slide has ended: for the success light, which fades over some 70 px. */
 const SPILL = 72
 
-/** The room the canvas keeps around the track: for the swollen thumb, its shadow, and (after a success) its light. */
-export function roomOf(d: number, state: SlideState): Room {
+/**
+ * The room the canvas keeps around the track: for the swollen thumb, its shadow, and (after a success) its light.
+ * On the right it keeps no more than `space` (px from the track to the page's edge): nothing there can be seen, and
+ * a canvas that reached past the edge would widen the page.
+ */
+export function roomOf(d: number, state: SlideState, space: number): Room {
   const spill = state === 'idle' ? 0 : SPILL
+  const x = Math.round(d * 0.75 + 12) + OVERFLOW + spill
   return {
-    x: Math.round(d * 0.75 + 12) + OVERFLOW + spill,
+    x,
+    right: Math.max(0, Math.min(x, Math.floor(space))),
     top: Math.round(d * 0.3 + 6) + spill,
     bottom: Math.round(d * 1.1 + 8) + spill,
   }
@@ -104,7 +110,12 @@ export function lookOf(m: Making): { look: LookInput; relit: boolean } {
     ...poseOf(motion, body, colours.surface, toCursor),
     press: clamp(slide.press.x),
     glow,
-    room: { x: room.x, top: room.top, bottom: geo.height + room.top + room.bottom - tall - room.top },
+    room: {
+      x: room.x,
+      right: room.right,
+      top: room.top,
+      bottom: geo.height + room.top + room.bottom - tall - room.top,
+    },
   }
   const mix = clamp(frame.dissolve)
   const colour: Rgb = [
