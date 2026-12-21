@@ -170,6 +170,10 @@ test.describe('the pointer', () => {
     await page.mouse.move(TRACK.x + 200, THUMB.y)
     await page.mouse.down()
     await page.mouse.move(TRACK.x + 300, THUMB.y, { steps: 4 })
+    // Held there: a thumb that had been taken would be under the pointer by now (and would spring home after the release,
+    // which is why the value is read before it).
+    await frames(page, 20)
+    expect(await value(page)).toBe(0)
     await page.mouse.up()
     // Nothing is to happen: twenty frames (about 300 ms on a fast machine, more on a slow one), not a window in milliseconds.
     await frames(page, 20)

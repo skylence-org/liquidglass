@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vite-plus/test'
 
-import { findWaits, scan } from './test-waits.ts'
+import { findWaits, isTestFile, scan } from './test-waits.ts'
 
 const lines = (...rows: string[]): string => rows.join('\n')
 
@@ -52,6 +52,16 @@ describe('real-time waits in tests', () => {
       'await page.waitForTimeout(300)',
     )
     expect(findWaits('a.spec.ts', source).map((w) => w.line)).toEqual([2, 5])
+  })
+
+  it('looks in the helpers of the tests too, and not in the library beside them', () => {
+    expect(isTestFile('packages/core/e2e/backdrop-page.ts')).toBe(true)
+    expect(isTestFile('packages/vue/test/mount.ts')).toBe(true)
+    expect(isTestFile('packages/react/src/test-helpers.ts')).toBe(true)
+    expect(isTestFile('examples/smoke/smoke.spec.ts')).toBe(true)
+    expect(isTestFile('packages/core/src/slide-input.ts')).toBe(false)
+    expect(isTestFile('tools/test-waits.ts')).toBe(false)
+    expect(isTestFile('tools/test-waits.test.ts')).toBe(false)
   })
 
   it('finds none in the repository, so a new one has to say why it is real', () => {

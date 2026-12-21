@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { basename, join, relative } from 'node:path'
 
 /**
  * A guard against real-time waits in the tests: a wait on the wall clock is a race on a slow runner (merge-queue
  * runners are 2.5 to 3 times slower than a laptop). A test owns time instead: it holds a promise and releases it, steps
  * a clock (`page.clock`, `onClock`, `byHand`), counts frames, or waits for the end state.
  *
- * Flags, in *.spec.ts, *.test.ts and *.test.tsx: `waitForTimeout(`, and `setTimeout(` (not `test.setTimeout`, the test's
+ * Flags, in the test files (*.spec.ts, *.test.ts, *.test.tsx, and the helpers beside them: every .ts or .tsx in an e2e or
+ * test folder, and test-helpers.ts): `waitForTimeout(`, and `setTimeout(` (not `test.setTimeout`, the test's
  * own limit, and not a delay of 0 given on the same line). A wait that has to be real says why, in a comment on the
  * same line or in the comment lines just above it: `// real-time: <reason>`. A timer of a page whose clock the test
  * owns (`page.clock`) is not a wait on the wall clock: `// page-clock: <reason>`.
@@ -17,7 +18,8 @@ export interface Wait {
   text: string
 }
 
-const TEST_FILE = /\.(?:spec\.ts|test\.tsx?)$/u
+/** A test, or a helper of the tests: any .ts or .tsx in an e2e or test folder, and test-helpers. */
+const TEST_FILE = /\.(?:spec\.ts|test\.tsx?)$|(?:^|[/\\])(?:e2e|test)[/\\].*\.tsx?$|(?:^|[/\\])test-helpers\.tsx?$/u
 const WAIT = /\bwaitForTimeout\s*\(|(?<!\btest\.)\bsetTimeout\s*\((?![^)]*,\s*0\s*\))/u
 const REASON = /\/\/\s*(?:real-time|page-clock):\s*\S/u
 const COMMENT = /^\s*(?:\/\/|\/\*|\*)/u
@@ -38,21 +40,30 @@ export function findWaits(file: string, source: string): Wait[] {
   return found
 }
 
-const SKIPPED = new Set(['node_modules', 'dist', '.git', 'test-results', 'playwright-report', 'coverage'])
+const SKIPPED = new Set(['node_modules', 'dist', 'test-results', 'playwright-report', 'coverage'])
 
-function* testFiles(dir: string): Generator<string> {
+/** Every file under `dir`, but for what is installed, built or left by a run, and hidden folders. */
+function* files(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (SKIPPED.has(entry.name)) continue
+    if (SKIPPED.has(entry.name) || entry.name.startsWith('.')) continue
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) yield* testFiles(path)
-    else if (TEST_FILE.test(entry.name) && entry.name !== SELF) yield path
+    if (entry.isDirectory()) yield* files(path)
+    else yield path
   }
 }
 
-/** The real-time waits without a reason in the test files under `root`'s packages and tools folders. */
+/** Whether a file (its path from the repository's root) is a test, or a helper of the tests beside them. */
+export function isTestFile(file: string): boolean {
+  return TEST_FILE.test(file) && basename(file) !== SELF
+}
+
+/** The real-time waits without a reason in the test files under `root`'s packages, tools and examples folders. */
 export function scan(root: string): Wait[] {
-  return ['packages', 'tools'].flatMap((folder) =>
-    [...testFiles(join(root, folder))].flatMap((path) => findWaits(relative(root, path), readFileSync(path, 'utf8'))),
+  return ['packages', 'tools', 'examples'].flatMap((folder) =>
+    [...files(join(root, folder))]
+      .map((path) => relative(root, path))
+      .filter((file) => isTestFile(file))
+      .flatMap((file) => findWaits(file, readFileSync(join(root, file), 'utf8'))),
   )
 }
 
