@@ -114,6 +114,20 @@ export class Gesture {
   }
 }
 
+/**
+ * The size or shape the element already has of its own (`data-glass-size`, `data-glass-shape`) over the one the options
+ * give: glass.css sizes the box by it, so the glass has to be drawn for that box. What it does not know is not taken.
+ */
+export function ownOf<T extends string>(
+  element: HTMLElement,
+  name: 'glassSize' | 'glassShape',
+  known: readonly T[],
+  given: T,
+): T {
+  const own = element.dataset[name]
+  return known.find((value) => value === own) ?? given
+}
+
 /** The theme the switch is drawn in: the nearest data-theme, else class="dark" on <html>. */
 export function themeOf(el: Element): 'light' | 'dark' {
   const scoped = el.closest<HTMLElement>('[data-theme]')?.dataset['theme']
@@ -193,8 +207,18 @@ export function watchProperty(
     input.ownerDocument.defaultView?.setTimeout(changed, 0)
   }
   input.form?.addEventListener('reset', later)
+  // The `checked` attribute is the default of a pristine input, and writing it checks the input natively: no event, no setter.
+  const view = input.ownerDocument.defaultView
+  const attribute =
+    property === 'checked' && view !== null
+      ? new view.MutationObserver(() => {
+          changed()
+        })
+      : null
+  attribute?.observe(input, { attributes: true, attributeFilter: ['checked'] })
   return () => {
     for (const type of events) input.removeEventListener(type, changed)
+    attribute?.disconnect()
     input.form?.removeEventListener('reset', later)
     if (own !== undefined) Object.defineProperty(input, property, own)
     else if (read !== undefined) Reflect.deleteProperty(input, property)
