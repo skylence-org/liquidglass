@@ -155,6 +155,7 @@ export class Popup {
     const { trigger, matchWidth } = this.#options
     if (matchWidth === true) element.style.minWidth = `${restBox(trigger).width}px`
     this.#stop()
+    this.#cover(true)
     this.#follow = follow(trigger, element, this.#options)
     // The glass is made once the popup is laid out, and taken off when it has gone: a shut popup costs nothing.
     this.#glass ??= createGlass(element, {
@@ -188,6 +189,7 @@ export class Popup {
     this.#destroyed = true
     this.#overlay.destroy()
     this.#stop()
+    this.#cover(false)
     this.#glass?.destroy()
     this.#glass = null
     for (const restore of this.#restore.toReversed()) restore()
@@ -216,6 +218,15 @@ export class Popup {
   #stop(): void {
     this.#follow?.destroy()
     this.#follow = null
+  }
+
+  /**
+   * A popup that lies over its trigger grows out of it: the trigger goes (`data-glass-covered`, glass.css) while the
+   * popup is open, rather than stay in view under the panel with its own glass beneath it.
+   */
+  #cover(on: boolean): void {
+    if (this.#options.over === undefined) return
+    this.#options.trigger.toggleAttribute('data-glass-covered', on)
   }
 
   /** The attributes the CSS and the browser's accessibility tree read. */
@@ -252,6 +263,7 @@ export class Popup {
     const gone = (): void => {
       if (this.#overlay.open || this.#destroyed) return
       this.#stop()
+      this.#cover(false)
       this.#glass?.destroy()
       this.#glass = null
     }

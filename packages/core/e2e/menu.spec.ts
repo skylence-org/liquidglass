@@ -92,6 +92,35 @@ test.describe('menu: opening and moving', () => {
     expect(await attribute(p, '#trigger', 'aria-expanded')).toBe('false')
   })
 
+  test('a menu that lies over its trigger takes the trigger away while it is open, and gives it back once shut', async ({
+    page: p,
+  }) => {
+    await serve(p, ITEMS, { over: 'center' })
+    const opacity = (): Promise<string> =>
+      p.evaluate(async () => {
+        await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+        return getComputedStyle(document.querySelector('#trigger') as Element).opacity
+      })
+    expect(await opacity()).toBe('1')
+    await p.click('#trigger')
+    expect(await isOpen(p)).toBe(true)
+    expect(await opacity()).toBe('0')
+    await p.keyboard.press('Escape')
+    await expect.poll(() => isOpen(p)).toBe(false)
+    await expect.poll(opacity).toBe('1')
+  })
+
+  test('a menu beside its trigger leaves the trigger as it is', async ({ page: p }) => {
+    await serve(p)
+    await p.click('#trigger')
+    expect(await isOpen(p)).toBe(true)
+    const opacity = await p.evaluate(async () => {
+      await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+      return getComputedStyle(document.querySelector('#trigger') as Element).opacity
+    })
+    expect(opacity).toBe('1')
+  })
+
   test('ArrowDown on the trigger opens it on the first item, ArrowUp on the last', async ({ page: p }) => {
     await serve(p)
     await p.focus('#trigger')

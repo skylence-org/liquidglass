@@ -2027,6 +2027,12 @@
     }
   }
 
+  /* The trigger of a popup that lies over it (`over`) goes while the popup is open: the panel grows out of it. */
+  [data-glass-covered] {
+    opacity: 0;
+    transition: opacity 0.1s linear;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :where([data-glass-popup]) {
       scale: 1;
