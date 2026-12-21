@@ -1,0 +1,104 @@
+/**
+ * The page's turn on a success (page-effects' `sweepPage`, called from the button as Liquid Glass UI's
+ * GlassActionButton calls it): the page effects are a module of their own, loaded here the first time a
+ * button with a `sweep` is made or told one, so a build that never sweeps does not carry them. A press
+ * before the module is in behaves as it does where no sweep can play.
+ */
+
+import type * as Effects from './page-effects/index.ts'
+import type { SweepFrom, SweepNumbers } from './page-effects/sweep.ts'
+
+/** The page's turn on a success: `sweepPage`'s own options, with the action as its work. */
+export type GlassActionSweep = {
+  /**
+   * Turns the page as the band leaves: a navigation, or a state update. It runs inside a view transition, so
+   * the new page has to be there when it returns or resolves. Left out, the band crosses the page as it is,
+   * and the button's success is what has changed.
+   */
+  change?: (() => unknown) | undefined
+  /** Where the band comes from: a side of the screen, or `center`, a ring out of the button. Default: `SWEEP.from`. */
+  from?: SweepFrom | undefined
+  /** Four colours of your own (hex), from the back of the band's wake to its front; `null` is the kit's palette. Default: `SWEEP.colors`. */
+  colors?: readonly string[] | null | undefined
+  /** Numbers of `SWEEP` for this button's turn alone (a palette of its own, say), as `sweepPage` takes them. `from` and `colors` win over it. */
+  tune?: Partial<SweepNumbers> | undefined
+}
+
+let effects: typeof Effects | null = null
+let loading: Promise<void> | null = null
+
+/** Loads the page effects, once. Settles when they are in or could not be loaded (the next call tries again). */
+export function loadSweep(): Promise<void> {
+  loading ??= import('./page-effects/index.ts').then(
+    (loaded) => {
+      effects = loaded
+    },
+    () => {
+      loading = null
+    },
+  )
+  return loading
+}
+
+/** The sweep a button's option means: `true` is the band alone, and none is `null`. */
+export function turnOf(sweep: boolean | GlassActionSweep | undefined): GlassActionSweep | null {
+  if (sweep === true) return {}
+  return sweep === false || sweep === undefined ? null : sweep
+}
+
+/**
+ * Turns the page behind a wave while `work` runs, and lands `change` (the success, and the caller's own change)
+ * behind it. False where nothing can play (the effects are not in, no view transitions, a hidden page, a sweep on
+ * the screen): then `change` is not called, and the caller lands it itself. `clear` glass shows the page, so the
+ * ring crosses it as it crosses the page: kept clear of the ring, as a filled button is, it would be a hole of the
+ * page's colour in the band.
+ */
+function sweepFor(
+  button: HTMLElement,
+  turn: GlassActionSweep,
+  clear: boolean,
+  work: Promise<unknown>,
+  change: () => unknown,
+): boolean {
+  if (effects === null) return false
+  const from = effects.sweepFrom(button, turn.from)
+  return effects.sweepPage({
+    ...from,
+    ...(clear ? { under: null } : {}),
+    colors: turn.colors,
+    tune: turn.tune,
+    work,
+    change,
+  })
+}
+
+/** What a settled action does: lands the success (or the failure) itself, or behind the page's turn when it has one. */
+export function settle(
+  work: Promise<unknown>,
+  {
+    land,
+    fail,
+    turn,
+    button,
+    clear,
+  }: {
+    land: () => void
+    fail: (error: unknown) => void
+    turn: GlassActionSweep | null
+    button: HTMLElement
+    clear: boolean
+  },
+): void {
+  if (turn === null) {
+    work.then(land, fail)
+    return
+  }
+  // The success lands inside the sweep's change, with the caller's own, so that it is behind the band and not ahead of it.
+  const change = (): unknown => {
+    land()
+    return turn.change?.()
+  }
+  // A failed action lets the page go by itself (sweepPage does that); the button is told here.
+  if (sweepFor(button, turn, clear, work, change)) work.catch(fail)
+  else work.then(change, fail)
+}

@@ -2,10 +2,26 @@ import { createElement, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 
 import { GlassActionButton, type GlassActionButtonProps } from './action-button.tsx'
 import { byHand, frames } from './test-helpers.ts'
+
+// The page effects, stood in for: whether a sweep can play, and what it is given, is the test's to say.
+type SweepGiven = {
+  work: Promise<unknown>
+  change: () => unknown
+  under: Element | null
+  from: string
+  colors?: unknown
+  tune?: unknown
+}
+const effects = vi.hoisted(() => ({
+  sweepFrom: vi.fn<(el: Element, from?: string) => Record<string, unknown>>(),
+  sweepPage: vi.fn<(options: SweepGiven) => boolean>(),
+}))
+vi.mock('../../core/src/page-effects/index.ts', () => effects)
 
 // The material and the button's look, as a page that imports glass.css has them.
 beforeAll(async () => {
@@ -410,5 +426,111 @@ describe('GlassActionButton', () => {
     action.resolve()
     await frames(3)
     expect(action.calls()).toBe(1)
+  })
+})
+
+/** What the last sweep was asked to do. */
+const turned = (): SweepGiven => {
+  const call = effects.sweepPage.mock.lastCall
+  if (call === undefined) throw new Error('no sweep was asked for')
+  return call[0]
+}
+
+describe('sweep', () => {
+  beforeEach(() => {
+    effects.sweepFrom.mockReset()
+    effects.sweepFrom.mockImplementation((el, from = 'top') => ({
+      at: { x: 1, y: 2 },
+      keep: el,
+      under: el,
+      span: 100,
+      above: 0,
+      from,
+    }))
+    effects.sweepPage.mockReset()
+    effects.sweepPage.mockReturnValue(true)
+  })
+
+  it('turns the page behind a band: the action is its work, and the success lands in its change', async () => {
+    const run = pending()
+    const change = vi.fn<() => string>(() => 'turned')
+    await render(make({ onAction: run.work, ...labels, sweep: { change } }))
+    await userEvent.click(button())
+    expect(effects.sweepPage).toHaveBeenCalledTimes(1)
+    expect(effects.sweepFrom).toHaveBeenCalledWith(button(), undefined)
+    run.resolve()
+    await frames()
+    // The page has not turned yet: the success is behind the band, not ahead of it.
+    expect(button().dataset['state']).toBe('pending')
+    expect(change).not.toHaveBeenCalled()
+    const args = turned()
+    await expect(args.work).resolves.toBeUndefined()
+    expect(args.change()).toBe('turned')
+    expect(change).toHaveBeenCalledTimes(1)
+    expect(button().dataset['state']).toBe('success')
+    expect(status()).toBe('Deployed')
+  })
+
+  it('takes where the band comes from, its colours and its numbers, and a bare true is the band alone', async () => {
+    const run = pending()
+    await render(
+      make({
+        onAction: run.work,
+        sweep: { from: 'center', colors: ['#111111', '#222222', '#333333', '#444444'], tune: { gather: 2 } },
+      }),
+    )
+    await userEvent.click(button())
+    expect(effects.sweepFrom).toHaveBeenCalledWith(button(), 'center')
+    expect(turned().colors).toEqual(['#111111', '#222222', '#333333', '#444444'])
+    expect(turned().tune).toEqual({ gather: 2 })
+    unmount()
+    effects.sweepPage.mockClear()
+    await render(make({ onAction: pending().work, sweep: true }))
+    await userEvent.click(button())
+    expect(effects.sweepPage).toHaveBeenCalledTimes(1)
+    expect(turned().colors).toBeUndefined()
+  })
+
+  it('crosses clear glass as it crosses the page (nothing kept clear of the ring), and keeps a filled button clear of it', async () => {
+    await render(make({ onAction: pending().work, sweep: true }))
+    await userEvent.click(button())
+    expect(turned().under).toBeNull()
+    unmount()
+    await render(make({ onAction: pending().work, sweep: true, material: 'tinted' }))
+    await userEvent.click(button())
+    expect(turned().under).toBe(button())
+  })
+
+  it("lands the success at once, with the caller's change, where no sweep can play", async () => {
+    effects.sweepPage.mockReturnValue(false)
+    const run = pending()
+    const change = vi.fn<() => void>()
+    await render(make({ onAction: run.work, ...labels, sweep: { change } }))
+    await userEvent.click(button())
+    run.resolve()
+    await expect.poll(() => button().dataset['state']).toBe('success')
+    expect(change).toHaveBeenCalledTimes(1)
+  })
+
+  it('a failed action lets the page go: the button is told, change is never called', async () => {
+    const run = pending()
+    const failed = vi.fn<(error: unknown) => void>()
+    const change = vi.fn<() => void>()
+    await render(make({ onAction: run.work, ...labels, onActionError: failed, sweep: { change } }))
+    await userEvent.click(button())
+    run.reject(new Error('no'))
+    await expect.poll(() => button().dataset['state']).toBe('idle')
+    expect(failed).toHaveBeenCalledTimes(1)
+    expect(change).not.toHaveBeenCalled()
+    expect(shown('text')).toBe('Failed, try again')
+  })
+
+  it('without sweep, no page effect is asked for', async () => {
+    const run = pending()
+    await render(make({ onAction: run.work }))
+    await userEvent.click(button())
+    run.resolve()
+    await expect.poll(() => button().dataset['state']).toBe('success')
+    expect(effects.sweepPage).not.toHaveBeenCalled()
   })
 })

@@ -20,7 +20,7 @@ import type { ControlJob } from './control.ts'
 import { loopOf, type FrameLoop } from './frames.ts'
 import { clamp } from './motion.ts'
 import * as knob from './switch-lens.ts'
-import { Gesture, remember, themeOf, watchChecked } from './switch-input.ts'
+import { Gesture, ownOf, remember, themeOf, watchChecked } from './switch-input.ts'
 import * as look from './switch-look.ts'
 import { beamOf, hitOf, pageOf, watchScreen, type Lit } from './switch-page.ts'
 import { PLAIN_QUERY } from './tier.ts'
@@ -92,7 +92,7 @@ class SwitchView implements GlassSwitch, Lit {
     this.#element = element
     this.#input = input
     this.#options = {
-      size: options.size ?? 'md',
+      size: ownOf(element, 'glassSize', ['sm', 'md', 'lg'], options.size ?? 'md'),
       color: options.color,
       lensScale: options.lensScale ?? knob.DEFAULTS.lensScale,
       refraction: options.refraction ?? knob.DEFAULTS.refraction,

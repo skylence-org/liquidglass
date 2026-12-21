@@ -19,7 +19,7 @@ import { press, remember } from './checkbox-input.ts'
 import * as cap from './checkbox-look.ts'
 import type { ControlJob } from './control.ts'
 import { loopOf, type FrameLoop } from './frames.ts'
-import { themeOf, watchChecked } from './switch-input.ts'
+import { ownOf, themeOf, watchChecked } from './switch-input.ts'
 import * as look from './switch-look.ts'
 import { beamOf, hitOf, pageOf, watchScreen, type Lit } from './switch-page.ts'
 import { PLAIN_QUERY } from './tier.ts'
@@ -85,8 +85,8 @@ class CheckboxView implements GlassCheckbox, Lit {
     this.#element = element
     this.#input = input
     this.#options = {
-      size: options.size ?? 'md',
-      shape: options.shape ?? 'rounded',
+      size: ownOf(element, 'glassSize', ['sm', 'md', 'lg'], options.size ?? 'md'),
+      shape: ownOf(element, 'glassShape', ['rounded', 'circle'], options.shape ?? 'rounded'),
       color: options.color,
       swell: options.swell ?? cap.DEFAULTS.swell,
     }

@@ -102,6 +102,12 @@ export default defineConfig({
         files: ['packages/core/src/toast.ts'],
         rules: { 'eslint/max-lines': 'off' },
       },
+      {
+        // One class for one button (the label's letters, the swell, the press, the page's turn on a success): the sweep's
+        // few lines take it past the limit it stood at (296).
+        files: ['packages/core/src/action-button.ts'],
+        rules: { 'eslint/max-lines': 'off' },
+      },
     ],
   },
   // Packages import each other from source (the `@liquidglass/source` export condition), so tests and type
