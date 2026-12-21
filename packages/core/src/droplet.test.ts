@@ -4,7 +4,7 @@ import { DROPLET, Droplet, dropletShape } from './droplet.ts'
 import { lookUniforms } from './look.ts'
 import { Motion } from './motion.ts'
 import { PULSE } from './pulse.ts'
-import { bodyOf, poseOf } from './pose.ts'
+import { bodyOf, framePose, poseOf } from './pose.ts'
 
 // An action button md wide: 40 px tall, 200 px wide with the room of its droplet. The numbers are worked out
 // by hand from Liquid Glass UI's GlassLayer (ce60ac1): the droplet is as tall as the button, the body pulls
@@ -240,5 +240,20 @@ describe('the nod: the glass swells once as the droplet splits off or melts in',
     const motion = new Motion()
     drop.mode('apart', motion)
     expect(motion.nod).toBe(0)
+  })
+})
+
+describe('the light of a press on glass with a droplet', () => {
+  // The droplet out, the body is the host less the droplet's room: from -100 to 50 px of a 200 px host, centred at -25.
+  // A press lights the body where it lands on it, measured from the body's own centre as theirs is, and not the droplet.
+  const glass = { width: 200, height: 40, surface: [1, 1, 1] as const, dropped: { t: 1, closing: 0 } }
+  const cursor = { dx: 0, dy: 0, mix: 0 }
+
+  it("lights the body's far end, further from the host's centre than the body's half width", () => {
+    expect(framePose(new Motion(), glass, cursor, { dx: -90, dy: 0 }).relit).toBe(true)
+  })
+
+  it('does not light the droplet, which lies past the end of the body', () => {
+    expect(framePose(new Motion(), glass, cursor, { dx: 70, dy: 0 }).relit).toBe(false)
   })
 })

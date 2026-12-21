@@ -203,7 +203,9 @@ export function framePose(
 ): { pose: Pose; relit: boolean } {
   const body = bodyOf(motion, glass.width, glass.height, glass.stretch, glass.dropped)
   const [hx, hy] = drawnHalf(body.half, body.stretch)
-  const relit = press !== null && !motion.light.press && Math.abs(press.dx) <= hx && Math.abs(press.dy) <= hy
+  // (A press is on the body measured from the body's own centre: a droplet out pulls it back by bodyX.)
+  const bodyX = body.bodyX ?? 0
+  const relit = press !== null && !motion.light.press && Math.abs(press.dx - bodyX) <= hx && Math.abs(press.dy) <= hy
   if (relit) motion.lightAt(press.dx, press.dy)
   return { pose: poseOf(motion, body, glass.surface, cursor), relit }
 }
