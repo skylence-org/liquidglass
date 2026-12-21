@@ -1,3 +1,4 @@
+import type { GlassTempo } from '@skylence-ai/liquidglass'
 import { useRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode, type Ref } from 'react'
 
 import { useGlass, useRefs, type UseGlassOptions } from './use-glass.ts'
@@ -13,6 +14,8 @@ export type GlassButtonProps = ComponentPropsWithoutRef<'button'> &
     icon?: ReactNode
     /** Which side of the label the icon is on. Default `end`. */
     iconPosition?: 'start' | 'end' | undefined
+    /** Its own tempo, over the page's (`setGlassTempo`): marked on the button as `data-glass-tempo`, for what changes inside it. */
+    tempo?: GlassTempo | undefined
   }
 
 /**
@@ -30,6 +33,7 @@ export function GlassButton({
   size = 'md',
   icon,
   iconPosition = 'end',
+  tempo,
   refraction,
   bevel,
   tint,
@@ -51,6 +55,7 @@ export function GlassButton({
       data-glass=""
       data-glass-button=""
       data-glass-size={size}
+      data-glass-tempo={tempo}
       data-glass-material={material === 'tinted' ? 'tinted' : undefined}
       type={type}
       {...props}

@@ -35,7 +35,7 @@ export function GlassButtonGroup(props: GlassButtonGroupProps): ReactElement {
   const nested = useContext(Within)
   const element = useRef<HTMLDivElement | null>(null)
   const { picked, orientation, selection, material, markup } = useButtonGroup(element, props)
-  const { size = 'md', ref, children, ...rest } = markup
+  const { size = 'md', tempo, ref, children, ...rest } = markup
   const frame = Children.toArray(children).some((child) => isValidElement(child) && child.type === GlassButtonGroup)
   const role = nested ? 'group' : selection === 'single' ? 'radiogroup' : 'toolbar'
   return (
@@ -46,6 +46,7 @@ export function GlassButtonGroup(props: GlassButtonGroupProps): ReactElement {
           data-glass-button-group=""
           data-glass-size={size}
           data-glass-orientation={orientation}
+          data-glass-tempo={tempo}
           data-glass-material={material === 'tinted' && !frame ? 'tinted' : undefined}
           role={role}
           aria-orientation={nested ? undefined : orientation}

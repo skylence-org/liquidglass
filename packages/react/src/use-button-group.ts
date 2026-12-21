@@ -5,6 +5,7 @@ import {
   type GlassButtonGroup as ButtonGroup,
   type GlassButtonGroupOptions,
   type GlassMaterial,
+  type GlassTempo,
 } from '@skylence-ai/liquidglass'
 import {
   useEffect,
@@ -41,6 +42,8 @@ export type GlassButtonGroupProps = Omit<ComponentPropsWithoutRef<'div'>, 'defau
     defaultValue?: readonly string[] | undefined
     /** Called with the picked values when the user changes them. */
     onValueChange?: ((value: string[]) => void) | undefined
+    /** Its own tempo, over the page's (`setGlassTempo`): marked on the group as `data-glass-tempo`, for what changes inside it. Set it on the outermost group. */
+    tempo?: GlassTempo | undefined
   }
 
 /** What the hook gives back: the picked values, what the markup needs of the behaviour's props, and the rest of the props. */
@@ -57,6 +60,7 @@ const NONE: readonly string[] = []
 /** The props that belong to the group's element: everything but what the core group takes. */
 function withoutBehaviour(props: GlassButtonGroupProps): ComponentPropsWithoutRef<'div'> & {
   size?: GlassButtonGroupSize | undefined
+  tempo?: GlassTempo | undefined
   ref?: Ref<HTMLDivElement> | undefined
 } {
   const {

@@ -10,6 +10,9 @@ import {
   GlassAccordionItem,
   GlassAccordionList,
   GlassAccordionTrigger,
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
   GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
@@ -313,5 +316,30 @@ describe('a submenu and the tempo', () => {
     const sub = get('#sub')
     expect(sub.matches(':popover-open')).toBe(true)
     expect(opensIn(sub)).toBe(250)
+  })
+})
+
+describe('a button and a button group and the tempo', () => {
+  it('marks a GlassButton with its own tempo, and a bare one with none', async () => {
+    await render(
+      <>
+        <GlassButton id="own" tempo="quick">
+          Save
+        </GlassButton>
+        <GlassButton id="bare">Cancel</GlassButton>
+      </>,
+    )
+    expect(get('#own').dataset['glassTempo']).toBe('quick')
+    expect(Object.hasOwn(get('#bare').dataset, 'glassTempo')).toBe(false)
+  })
+
+  it('marks a GlassButtonGroup with its own tempo, and leaves no tempo attribute on the element', async () => {
+    await render(
+      <GlassButtonGroup id="group" tempo="quick">
+        <GlassButtonGroupItem>Bold</GlassButtonGroupItem>
+      </GlassButtonGroup>,
+    )
+    expect(get('#group').dataset['glassTempo']).toBe('quick')
+    expect(get('#group').hasAttribute('tempo')).toBe(false)
   })
 })
