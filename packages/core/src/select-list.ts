@@ -97,6 +97,8 @@ export function buildShell(select: HTMLSelectElement, parts: Shell, restore: (()
   trigger.setAttribute('aria-expanded', 'false')
   trigger.setAttribute('aria-controls', listId)
   trigger.dataset['glassSelectTrigger'] = ''
+  // The material of a GlassButton (glass.css); the select's own rules after it set its size and layout.
+  trigger.dataset['glassButton'] = ''
   value.dataset['glassSelectValue'] = ''
   trigger.append(value)
   list.setAttribute('role', 'listbox')

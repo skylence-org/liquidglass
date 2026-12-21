@@ -251,3 +251,87 @@ describe('GlassSelect', () => {
     expect(html).toContain('Admin')
   })
 })
+
+/** A green canvas at the top left of the page, for the glass to draw from. */
+let scene: HTMLCanvasElement | null = null
+function backdrop(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = 400
+  canvas.height = 300
+  canvas.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:300px'
+  const ctx = canvas.getContext('2d')
+  if (ctx !== null) {
+    ctx.fillStyle = '#3a7d44'
+    ctx.fillRect(0, 0, 400, 300)
+    ctx.fillStyle = '#f5d142'
+    ctx.fillRect(0, 60, 400, 24)
+  }
+  document.body.append(canvas)
+  scene = canvas
+  return canvas
+}
+
+const LONG: GlassSelectProps['options'] = Array.from({ length: 40 }, (_, i) => ({
+  value: `v${i}`,
+  label: `Option ${i}`,
+}))
+
+describe('GlassSelect trigger glass (#114, #116)', () => {
+  afterEach(() => {
+    scene?.remove()
+    scene = null
+  })
+
+  it('the button is a glass host as GlassButton is: data-glass, data-glass-button, a tier of its own', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    const b = trigger()
+    expect(Object.hasOwn(b.dataset, 'glass')).toBe(true)
+    expect(Object.hasOwn(b.dataset, 'glassButton')).toBe(true)
+    // No backdrop: the svg tier in Chromium, as a GlassButton without one.
+    await expect.poll(() => b.dataset['glassTier']).toBe('svg')
+    // Role, name and state are the button's own, as before.
+    expect(b.getAttribute('role')).toBe('combobox')
+    expect(b.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('with a backdrop it draws on the webgl2 tier: the glass is the look, and the popup still opens from it', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} backdrop={backdrop()} />)
+    const b = trigger()
+    await expect.poll(() => b.dataset['glassTier']).toBe('webgl2')
+    expect(b.querySelector(':scope > canvas')).not.toBeNull()
+    const s = getComputedStyle(b)
+    expect(s.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(s.boxShadow).toBe('none')
+    expect(s.borderRadius).toMatch(/^(9999px|3\.35544e\+07px)$/u)
+    b.click()
+    await frames(2)
+    expect(b.getAttribute('aria-expanded')).toBe('true')
+    expect(get('[data-glass-popup]').matches(':popover-open')).toBe(true)
+  })
+
+  it('shows the keyboard its focus ring once the glass has drawn: an outline, which drawn glass does not hide', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} backdrop={backdrop()} />)
+    await expect.poll(() => trigger().dataset['glassTier']).toBe('webgl2')
+    await userEvent.keyboard('{Tab}')
+    expect(trigger().matches(':focus-visible')).toBe(true)
+    const s = getComputedStyle(trigger())
+    expect([s.outlineStyle, s.outlineWidth, s.outlineColor]).toEqual(['solid', '2px', 'rgb(50, 145, 255)'])
+  })
+
+  it('a long list scrolls as soon as it is open: by scrolling and by the keys (their #113)', async () => {
+    await render(<GlassSelect label="Role" options={LONG} />)
+    trigger().click()
+    await frames(1)
+    const list = get('[data-glass-select-list]')
+    // Nothing between the list and the page locks it: no ancestor clips scrolling with overflow hidden in the way of the list itself.
+    expect(getComputedStyle(list).overflowY).toMatch(/^(auto|scroll)$/u)
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
+    list.scrollTop = 120
+    expect(list.scrollTop).toBeGreaterThan(0)
+    // The keys: End goes to the last option and brings it into view.
+    await userEvent.keyboard('{End}')
+    await frames(1)
+    expect(document.activeElement?.textContent).toBe('Option 39')
+    expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(list.scrollHeight - 2)
+  })
+})

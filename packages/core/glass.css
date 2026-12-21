@@ -2317,8 +2317,9 @@
 
   /*
    * Select (createSelect, GlassSelect): the native `<select>` stays in the page, out of sight, and a button
-   * (`data-glass-select-trigger`, 48 px, round) shows its value over a chevron; its list is a `data-glass-select-list`
-   * in a popup (`data-glass-popup='select'`), as wide as the button, scrolling inside at 18rem. Rows are
+   * (`data-glass-select-trigger`, 48 px, round) is a glass host as a GlassButton is (`data-glass-button`: that material is
+   * its look, the rules here its size and layout) and shows its value over a chevron; its list is a
+   * `data-glass-select-list` in a popup (`data-glass-popup='select'`), as wide as the button, scrolling inside at 18rem. Rows are
    * `data-glass-select-option` (`aria-selected` is bold, `data-disabled` dim); `data-glass-select-group` and
    * `-label` name a group. An unchosen select shows its empty option's words dimmed (`data-placeholder`).
    */
@@ -2344,10 +2345,6 @@
     width: 100%;
     height: 48px;
     padding: 0 16px 0 20px;
-    border: 1px solid rgb(0 0 0 / 0.1);
-    border-radius: 9999px;
-    background: rgb(255 255 255 / 0.6);
-    color: #171717;
     font: inherit;
     font-size: 15px;
     font-weight: 500;
@@ -2388,14 +2385,6 @@
 
   :where([data-glass-select-value][data-placeholder]) {
     opacity: 0.6;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :where([data-glass-select-trigger]) {
-      border-color: rgb(255 255 255 / 0.15);
-      background: rgb(255 255 255 / 0.1);
-      color: #fff;
-    }
   }
 
   :where([data-glass-select]) {
