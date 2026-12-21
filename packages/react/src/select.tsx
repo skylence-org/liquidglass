@@ -5,6 +5,7 @@ import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
 
 export type GlassSelectOption = {
   value: string
+  /** Text only: it is rendered inside an `<option>`, which holds no markup (a number or a string; an element is not shown). */
   label: ReactNode
   disabled?: boolean | undefined
 }
