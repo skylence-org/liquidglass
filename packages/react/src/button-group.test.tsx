@@ -197,6 +197,21 @@ describe('GlassButtonGroup', () => {
     // And an item of the group is still centred.
     expect(getComputedStyle(one('button[aria-label="More"]')).justifyContent).toBe('center')
   })
+  it('keeps its own items centred when it sits in a menu: only a menu inside a group is left its rows', async () => {
+    await render(
+      <GlassDropdownMenu defaultOpen>
+        <GlassDropdownMenuTrigger>Edit</GlassDropdownMenuTrigger>
+        <GlassDropdownMenuContent>
+          <GlassButtonGroup tier="css" aria-label="Clipboard">
+            <GlassButtonGroupItem value="cut">Cut</GlassButtonGroupItem>
+          </GlassButtonGroup>
+        </GlassDropdownMenuContent>
+      </GlassDropdownMenu>,
+    )
+    const cut = one('[data-glass-button-group] button')
+    expect(getComputedStyle(cut).justifyContent).toBe('center')
+    expect(getComputedStyle(cut).cursor).toBe('pointer')
+  })
 
   it('has one tab stop, and the arrow keys, Home and End move between the buttons, not the text', async () => {
     await render(<Row />)

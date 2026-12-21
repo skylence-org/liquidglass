@@ -40,7 +40,7 @@ describe('glass.css under the production minifier', () => {
   it('gives group items the same three line boxes', () => {
     expect(
       rule(
-        ':where([data-glass-button-group]) :where(button,a[href],[data-glass-item],[data-glass-text]):not(:where([data-glass-menu] *))',
+        ':where([data-glass-button-group]) :where(button,a[href],[data-glass-item],[data-glass-text]):not(:where([data-glass-button-group] [data-glass-menu] *))',
       ).get('line-height'),
     ).toBe('var(--glass-item-lh)')
     expect(px(rule(':where([data-glass-button-group])').get('--glass-item-lh'))).toBe(20)
