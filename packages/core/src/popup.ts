@@ -50,6 +50,8 @@ export type PopupOptions = PlaceOptions &
     closeOnEscape?: boolean
     /** A press outside asks to close (default true). */
     closeOnOutsidePress?: boolean
+    /** The trigger goes while the popup is open, as the popup grows out of it (default: when it lies `over` it). */
+    cover?: boolean
     /** Elements a press on does not count as outside, besides the trigger (a submenu's parent). */
     ignore?: () => readonly Element[]
     /** Where focus goes on the way in, after the popup has opened: null or undefined leaves it on the popup. */
@@ -224,11 +226,12 @@ export class Popup {
   }
 
   /**
-   * A popup that lies over its trigger grows out of it: the trigger goes (`data-glass-covered`, glass.css) while the
-   * popup is open, rather than stay in view under the panel with its own glass beneath it.
+   * A popup that grows out of its trigger takes the trigger away while it is open (`data-glass-covered`, glass.css):
+   * one that lies `over` it, and a menu, which the original grows out of its button. Else the trigger would stay in
+   * view under the panel with its own glass beneath it.
    */
   #cover(on: boolean): void {
-    if (this.#options.over === undefined) return
+    if (!(this.#options.cover ?? this.#options.over !== undefined)) return
     this.#options.trigger.toggleAttribute('data-glass-covered', on)
   }
 

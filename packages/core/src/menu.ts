@@ -59,6 +59,9 @@ class MenuView implements GlassMenu {
     this.#popup = new Popup(element, kind, {
       align: 'start',
       ...options,
+      // A menu grows out of its button (the original's does); a submenu leaves the row it opens from in view.
+      ...(kind === 'menu' && parent === null ? { cover: true } : {}),
+      ...(parent === null ? {} : { cover: false }),
       onHidden: this.#hidden,
       initialFocus: this.#initial,
     })

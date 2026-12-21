@@ -110,7 +110,9 @@ test.describe('menu: opening and moving', () => {
     await expect.poll(opacity).toBe('1')
   })
 
-  test('a menu beside its trigger leaves the trigger as it is', async ({ page: p }) => {
+  test('a menu beside its trigger takes the trigger away too: the button grows into it, as the original does', async ({
+    page: p,
+  }) => {
     await serve(p)
     await p.click('#trigger')
     expect(await isOpen(p)).toBe(true)
@@ -118,7 +120,7 @@ test.describe('menu: opening and moving', () => {
       await Promise.allSettled(document.getAnimations().map((a) => a.finished))
       return getComputedStyle(document.querySelector('#trigger') as Element).opacity
     })
-    expect(opacity).toBe('1')
+    expect(opacity).toBe('0')
   })
 
   test('ArrowDown on the trigger opens it on the first item, ArrowUp on the last', async ({ page: p }) => {
@@ -342,6 +344,18 @@ test.describe('menu: submenus', () => {
     expect(await focused(p)).toBe('trigger')
   })
 
+  test('the row of a submenu stays in view while its submenu is open', async ({ page: p }) => {
+    await serve(p)
+    await p.click('#trigger')
+    await p.hover('#more')
+    await expect.poll(() => isOpen(p, '#subcontent')).toBe(true)
+    const opacity = await p.evaluate(async () => {
+      await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+      return getComputedStyle(document.querySelector('#more') as Element).opacity
+    })
+    expect(opacity).toBe('1')
+  })
+
   test('Escape in a submenu closes the submenu and leaves the menu open', async ({ page: p }) => {
     await serve(p)
     await p.click('#trigger')
@@ -404,6 +418,17 @@ test.describe('dropdown menu', () => {
     const [t, c] = [await rect(p, '#trigger'), await rect(p, '#content')]
     expect(c.x + c.width / 2).toBeCloseTo(t.x + t.width / 2, 0)
     expect(c.y).toBeCloseTo(t.y + t.height + 12, 0)
+  })
+
+  test('a dropdown menu beside its trigger leaves the trigger as it is', async ({ page: p }) => {
+    await serve(p, SHORT)
+    await make(p, {})
+    await p.click('#trigger')
+    const opacity = await p.evaluate(async () => {
+      await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+      return getComputedStyle(document.querySelector('#trigger') as Element).opacity
+    })
+    expect(opacity).toBe('1')
   })
 
   test('lies over its trigger with over="center": centre on centre', async ({ page: p }) => {
