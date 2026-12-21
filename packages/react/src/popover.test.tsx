@@ -485,3 +485,23 @@ describe('GlassPopover', () => {
     expect(document.querySelector('[data-glass-popup]')).toBeNull()
   })
 })
+
+describe('GlassPopover trigger focus ring (#116, their #159)', () => {
+  it('shows the keyboard its focus ring once the glass has drawn: an outline, which drawn glass does not hide', async () => {
+    await render(
+      <GlassPopover>
+        <GlassPopoverTrigger material="tinted" style={{ backgroundColor: '#3b82f6', color: '#fff' }}>
+          Remind me
+        </GlassPopoverTrigger>
+        <GlassPopoverContent>
+          <GlassPopoverTitle>Remind me</GlassPopoverTitle>
+        </GlassPopoverContent>
+      </GlassPopover>,
+    )
+    await expect.poll(() => trigger().dataset['glassTier']).toBe('webgl2')
+    await userEvent.keyboard('{Tab}')
+    expect(trigger().matches(':focus-visible')).toBe(true)
+    const s = getComputedStyle(trigger())
+    expect([s.outlineStyle, s.outlineWidth, s.outlineColor]).toEqual(['solid', '2px', 'rgb(50, 145, 255)'])
+  })
+})

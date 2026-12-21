@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 
 import {
   GlassDropdownMenu,
@@ -95,5 +96,27 @@ describe('GlassDropdownMenu', () => {
     await frames(2)
     expect(get('[data-glass-popup]').matches(':popover-open')).toBe(false)
     expect(document.activeElement).toBe(get('[aria-haspopup="menu"]'))
+  })
+})
+
+const trigger = (): HTMLElement => get('[aria-haspopup="menu"]')
+
+describe('GlassDropdownMenu trigger focus ring (#116, their #159)', () => {
+  it('shows the keyboard its focus ring once the glass has drawn: an outline, which drawn glass does not hide', async () => {
+    await render(
+      <GlassDropdownMenu>
+        <GlassDropdownMenuTrigger material="tinted" style={{ backgroundColor: '#3b82f6', color: '#fff' }}>
+          Options
+        </GlassDropdownMenuTrigger>
+        <GlassDropdownMenuContent>
+          <GlassDropdownMenuItem>Rename</GlassDropdownMenuItem>
+        </GlassDropdownMenuContent>
+      </GlassDropdownMenu>,
+    )
+    await expect.poll(() => trigger().dataset['glassTier']).toBe('webgl2')
+    await userEvent.keyboard('{Tab}')
+    expect(trigger().matches(':focus-visible')).toBe(true)
+    const s = getComputedStyle(trigger())
+    expect([s.outlineStyle, s.outlineWidth, s.outlineColor]).toEqual(['solid', '2px', 'rgb(50, 145, 255)'])
   })
 })

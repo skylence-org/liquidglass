@@ -503,3 +503,24 @@ describe('GlassMenu: checkboxes, radios and submenus', () => {
     expect(document.activeElement?.id).toBe('row')
   })
 })
+
+describe('GlassMenu trigger focus ring (#116, their #159)', () => {
+  it('shows the keyboard its focus ring once the glass has drawn: an outline, which drawn glass does not hide', async () => {
+    await render(
+      <GlassMenu>
+        <GlassMenuTrigger material="tinted" style={{ backgroundColor: '#3b82f6', color: '#fff' }}>
+          Edit
+        </GlassMenuTrigger>
+        <GlassMenuContent>
+          <GlassMenuItem>Copy</GlassMenuItem>
+        </GlassMenuContent>
+      </GlassMenu>,
+    )
+    await expect.poll(() => trigger().dataset['glassTier']).toBe('webgl2')
+    // The keyboard's focus (no pointer has touched the page), as a Tab brings it.
+    trigger().focus()
+    expect(trigger().matches(':focus-visible')).toBe(true)
+    const s = getComputedStyle(trigger())
+    expect([s.outlineStyle, s.outlineWidth, s.outlineColor]).toEqual(['solid', '2px', 'rgb(50, 145, 255)'])
+  })
+})
