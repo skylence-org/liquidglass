@@ -11,6 +11,9 @@ import { basename, join, relative } from 'node:path'
  * own limit, and not a delay of 0 given on the same line). A wait that has to be real says why, in a comment on the
  * same line or in the comment lines just above it: `// real-time: <reason>`. A timer of a page whose clock the test
  * owns (`page.clock`) is not a wait on the wall clock: `// page-clock: <reason>`.
+ *
+ * A wait whose delay is a parameter of the function around it (a `sleep(ms)` helper) takes no reason: the helper's own
+ * would cover every call of it, and no call would have to say why its wait is real. Write the wait where it is.
  */
 export interface Wait {
   file: string
@@ -23,18 +26,35 @@ const TEST_FILE = /\.(?:spec\.ts|test\.tsx?)$|(?:^|[/\\])(?:e2e|test)[/\\].*\.ts
 const WAIT = /\bwaitForTimeout\s*\(|(?<!\btest\.)\bsetTimeout\s*\((?![^)]*,\s*0\s*\))/u
 const REASON = /\/\/\s*(?:real-time|page-clock):\s*\S/u
 const COMMENT = /^\s*(?:\/\/|\/\*|\*)/u
+/** A `setTimeout` whose delay is a bare name, and how far above it that name's parameter list is looked for. */
+const NAMED_DELAY = /\bsetTimeout\s*\([^,]*,\s*([A-Za-z_$][\w$]*)\s*\)/u
+const HELPER_LINES = 6
 /** This file's own test names the patterns in its fixtures. */
 const SELF = 'test-waits.test.ts'
 
-/** The real-time waits of one file's text that carry no reason. */
+/** Whether `name`, the delay of a wait on the last of these lines, is a parameter of a function they open. */
+function isParameter(name: string, code: string): boolean {
+  const bound = `(?<![\\w$.])${name.replaceAll('$', String.raw`\$`)}(?![\\w$])`
+  return new RegExp(
+    `\\([^()]*${bound}[^()]*\\)\\s*(?::[^=;{]*)?=>|${bound}\\s*=>|\\bfunction\\b[^(]*\\([^()]*${bound}`,
+    'u',
+  ).test(code)
+}
+
+/** The real-time waits of one file's text that carry no reason, and those no reason can excuse. */
 export function findWaits(file: string, source: string): Wait[] {
   const lines = source.split('\n')
   const found: Wait[] = []
   lines.forEach((text, index) => {
-    if (COMMENT.test(text) || !WAIT.test(text) || REASON.test(text)) return
-    // The comment lines just above (an oxlint directive may sit between the reason and the wait).
-    for (let above = index - 1; above >= 0 && COMMENT.test(lines[above] ?? ''); above--)
-      if (REASON.test(lines[above] ?? '')) return
+    if (COMMENT.test(text) || !WAIT.test(text)) return
+    const delay = NAMED_DELAY.exec(text)?.[1]
+    const code = lines.slice(Math.max(0, index - HELPER_LINES), index + 1).filter((line) => !COMMENT.test(line))
+    if (delay === undefined || !isParameter(delay, code.join('\n'))) {
+      if (REASON.test(text)) return
+      // The comment lines just above (an oxlint directive may sit between the reason and the wait).
+      for (let above = index - 1; above >= 0 && COMMENT.test(lines[above] ?? ''); above--)
+        if (REASON.test(lines[above] ?? '')) return
+    }
     found.push({ file, line: index + 1, text: text.trim() })
   })
   return found

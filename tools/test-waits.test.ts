@@ -54,6 +54,25 @@ describe('real-time waits in tests', () => {
     expect(findWaits('a.spec.ts', source).map((w) => w.line)).toEqual([2, 5])
   })
 
+  it('gives no pass to a wait in a helper that takes its delay: its reason would cover every call', () => {
+    const source = lines(
+      'const sleep = (ms: number): Promise<void> =>',
+      '  new Promise((done) => {',
+      '    // real-time: the layers answer on timers of their own',
+      '    setTimeout(done, ms)',
+      '  })',
+      'function pause(delay: number): void {',
+      '  setTimeout(noop, delay) // real-time: any reason',
+      '}',
+    )
+    expect(findWaits('a.test.ts', source).map((w) => w.line)).toEqual([4, 7])
+  })
+
+  it('takes a reason for a delay that is a constant of the file', () => {
+    const source = lines('const SHOWN = 300', '// real-time: shown this long', 'setTimeout(done, SHOWN)')
+    expect(findWaits('a.spec.ts', source)).toEqual([])
+  })
+
   it('looks in the helpers of the tests too, and not in the library beside them', () => {
     expect(isTestFile('packages/core/e2e/backdrop-page.ts')).toBe(true)
     expect(isTestFile('packages/vue/test/mount.ts')).toBe(true)

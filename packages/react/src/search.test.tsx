@@ -149,12 +149,6 @@ const waited = (after: number): ReactNode => (
 const answer = (query: string): Promise<GlassSearchItem[]> =>
   query === 'f' ? Promise.resolve([item('foo.txt')]) : Promise.reject(new Error('down'))
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((done) => {
-    // real-time: the layers answer on timers of their own; follow-up: step them by hand (#113)
-    setTimeout(done, ms)
-  })
-
 describe('GlassSearch', () => {
   it('renders the field on the server, a search landmark with its glass and no tier', () => {
     const html = renderToString(<GlassSearch layers={layers} label="Search" placeholder="Search" />)
@@ -263,7 +257,9 @@ describe('GlassSearch', () => {
     await render(<GlassSearch tier="css" layers={layers} label="Search" onAction={onAction} />)
     await userEvent.type(input(), 'not')
     await userEvent.keyboard('{Enter}')
-    await sleep(100)
+    // The action has failed, and the frames after it have had their say: the text stands.
+    await expect(onAction.mock.results[0]?.value).rejects.toThrow('no')
+    await frames(3)
     expect(input().value).toBe('not')
   })
 
@@ -332,7 +328,10 @@ describe('GlassSearch', () => {
   it('is off when it is disabled, its layers too', async () => {
     await render(<GlassSearch tier="css" layers={layers} label="Search" disabled layersAfter={0} />)
     expect(input().disabled).toBe(true)
-    await sleep(100)
+    // Waited on by the pointer, with a wait of 0: a field that counted it would have its layers out within these frames.
+    await expect.poll(() => droplets()).toHaveLength(3)
+    await userEvent.hover(field())
+    await frames(3)
     expect(apart()).toBe(false)
   })
 

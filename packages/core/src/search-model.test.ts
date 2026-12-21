@@ -22,8 +22,25 @@ const files: SearchLayer = { value: 'files', label: 'Files', items: [item('notes
 const people: SearchLayer = { value: 'people', label: 'People', items: [item('Nora Ames')] }
 const none = new Map<string, readonly SearchItem[]>()
 
-/** How long the search for this query takes: the first is slower than the one that replaces it. */
-const slow = (query: string): number => Number(query === 'a') * 15 + 1
+/** Lets every promise that can settle do so: a macrotask runs after all of them, and waits for no time. */
+const flush = (): Promise<void> =>
+  new Promise((done) => {
+    setTimeout(done, 0)
+  })
+
+/** A promise the test settles: it stays pending until `settle` is called. */
+const held = <T>(): { promise: Promise<T>; settle: (value: T) => void } => {
+  let resolve: ((value: T) => void) | undefined
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return {
+    promise,
+    settle: (value) => {
+      resolve?.(value)
+    },
+  }
+}
 
 const labels = (rows: { item: SearchItem }[]): string[] => rows.map((row) => row.item.label)
 
@@ -96,7 +113,7 @@ function remoteLayer(answers: Record<string, SearchItem[] | Error>, log: string[
     label: 'Files',
     search: async (query, signal) => {
       log.push(query)
-      await sleep(1)
+      await flush()
       if (signal.aborted) throw new Error('aborted')
       const answer = answers[query]
       if (answer instanceof Error || answer === undefined) throw answer ?? new Error('no answer')
@@ -105,20 +122,14 @@ function remoteLayer(answers: Record<string, SearchItem[] | Error>, log: string[
   }
 }
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((done) => {
-    // real-time: the model's layers answer on timers of their own; follow-up: step them by hand (#113)
-    setTimeout(done, ms)
-  })
-const settled = (ms = 20): Promise<void> => sleep(ms)
-
 describe('the layers that answer later', () => {
   it('lists what a layer sent, and counts what is still out', async () => {
     const layer = remoteLayer({ f: [item('foo.txt')] })
     const remote = new RemoteAnswers(() => {})
     remote.ask([layer, apps], 'f', null)
     expect(remote.waiting).toBe(1)
-    await settled()
+    await flush()
+    await flush()
     expect(remote.waiting).toBe(0)
     expect(labels(rowsOf([layer], null, 'f', remote.answers, 50).rows)).toEqual(['foo.txt'])
   })
@@ -127,10 +138,12 @@ describe('the layers that answer later', () => {
     const layer = remoteLayer({ f: [item('foo.txt')], fz: new Error('down') })
     const remote = new RemoteAnswers(() => {})
     remote.ask([layer], 'f', null)
-    await settled()
+    await flush()
+    await flush()
     expect(labels(rowsOf([layer], null, 'f', remote.answers, 50).rows)).toEqual(['foo.txt'])
     remote.ask([layer], 'fz', null)
-    await settled()
+    await flush()
+    await flush()
     expect(rowsOf([layer], null, 'fz', remote.answers, 50).rows).toEqual([])
   })
 
@@ -138,30 +151,36 @@ describe('the layers that answer later', () => {
     const layer = remoteLayer({ f: [item('foo.txt')], fo: [item('foo.txt'), item('fox.txt')] })
     const remote = new RemoteAnswers(() => {})
     remote.ask([layer], 'f', null)
-    await settled()
+    await flush()
+    await flush()
     remote.ask([layer], 'fo', null)
     expect(labels(rowsOf([layer], null, 'fo', remote.answers, 50).rows)).toEqual(['foo.txt'])
-    await settled()
+    await flush()
+    await flush()
     expect(labels(rowsOf([layer], null, 'fo', remote.answers, 50).rows)).toEqual(['foo.txt', 'fox.txt'])
   })
 
   it('aborts what is out when it asks again, and takes nothing from it', async () => {
     const signals: AbortSignal[] = []
+    const out = { a: held<SearchItem[]>(), ab: held<SearchItem[]>() }
     const layer: SearchLayer = {
       value: 'files',
       label: 'Files',
-      search: async (query, signal) => {
+      search: (query, signal) => {
         signals.push(signal)
-        await sleep(slow(query))
-        return [item(query + '.txt')]
+        return out[query as keyof typeof out].promise
       },
     }
     const remote = new RemoteAnswers(() => {})
     remote.ask([layer], 'a', null)
-    await settled(1)
+    await flush()
     remote.ask([layer], 'ab', null)
     expect(signals[0]?.aborted).toBe(true)
-    await settled(40)
+    // The first search answers last: what replaced it has already been taken.
+    out.ab.settle([item('ab.txt')])
+    await flush()
+    out.a.settle([item('a.txt')])
+    await flush()
     expect(remote.waiting).toBe(0)
     expect(labels(rowsOf([layer], null, 'ab', remote.answers, 50).rows)).toEqual(['ab.txt'])
   })
@@ -174,7 +193,8 @@ describe('the layers that answer later', () => {
     expect(log).toEqual([])
     expect(remote.waiting).toBe(0)
     remote.ask([layer], 'f', 'files')
-    await settled()
+    await flush()
+    await flush()
     expect(log).toEqual(['f'])
   })
 
@@ -182,10 +202,12 @@ describe('the layers that answer later', () => {
     const layer = remoteLayer({ f: [item('foo.txt')] })
     const remote = new RemoteAnswers(() => {})
     remote.ask([layer], 'f', null)
-    await settled()
+    await flush()
+    await flush()
     remote.ask([layer], 'f', null)
     remote.clear()
-    await settled()
+    await flush()
+    await flush()
     expect(remote.answers.size).toBe(0)
     expect(remote.waiting).toBe(0)
   })
@@ -195,21 +217,22 @@ describe('a chosen result that has been acted on', () => {
   it('empties the field once the action has settled', async () => {
     let text = 'rep'
     settle(
-      settled(),
+      Promise.resolve(),
       'rep',
       () => text,
       () => {
         text = ''
       },
     )
-    await settled(40)
+    await flush()
     expect(text).toBe('')
   })
 
   it('leaves what was typed meanwhile (theirs emptied the field under newer typing, review 24)', async () => {
     let text = 'rep'
+    const action = held<void>()
     settle(
-      settled(30),
+      action.promise,
       'rep',
       () => text,
       () => {
@@ -217,7 +240,8 @@ describe('a chosen result that has been acted on', () => {
       },
     )
     text = 'report'
-    await settled(60)
+    action.settle()
+    await flush()
     expect(text).toBe('report')
   })
 
@@ -234,7 +258,7 @@ describe('a chosen result that has been acted on', () => {
         },
       ),
     ).toBe(failed)
-    await settled(40)
+    await flush()
     expect(text).toBe('rep')
   })
 })
