@@ -150,7 +150,7 @@
     border: 1px solid rgb(0 0 0 / 0.1);
     font: inherit;
     font-size: 0.875rem;
-    line-height: calc(1.25 / 0.875);
+    line-height: 1.25rem;
     font-weight: 600;
     letter-spacing: inherit;
     color: oklch(20.5% 0 0);
@@ -174,6 +174,7 @@
     height: 2rem;
     padding: 0 1rem;
     font-size: 13px;
+    line-height: 19.5px;
   }
 
   :where([data-glass-button][data-glass-size='sm']) :where(svg) {
@@ -185,6 +186,7 @@
     height: 3rem;
     padding: 0 1.5rem;
     font-size: 15px;
+    line-height: 22.5px;
   }
 
   :where([data-glass-button][data-glass-size='lg']) :where(svg) {
@@ -520,6 +522,7 @@
     --glass-item-px: 14px;
     --glass-item-gap: 0.5rem;
     --glass-item-fs: 0.875rem;
+    --glass-item-lh: 1.25rem;
     --glass-item-icon: 1rem;
     --glass-pad: 4px;
     --glass-stack-radius: 20px;
@@ -541,6 +544,7 @@
     --glass-item-px: 12px;
     --glass-item-gap: 0.375rem;
     --glass-item-fs: 13px;
+    --glass-item-lh: 19.5px;
     --glass-item-icon: 0.875rem;
     --glass-pad: 2px;
     --glass-stack-radius: 16px;
@@ -550,6 +554,7 @@
     --glass-item-h: 2.5rem;
     --glass-item-px: 18px;
     --glass-item-fs: 15px;
+    --glass-item-lh: 22.5px;
     --glass-item-icon: 18px;
     --glass-stack-radius: 24px;
   }
@@ -642,7 +647,7 @@
     background: none;
     font: inherit;
     font-size: var(--glass-item-fs);
-    line-height: calc(1.25 / 0.875);
+    line-height: var(--glass-item-lh);
     color: inherit;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;

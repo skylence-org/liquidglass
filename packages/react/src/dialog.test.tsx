@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { StrictMode, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -250,5 +250,93 @@ describe('GlassDialog (React), beside the page', () => {
       [false, 'trigger'],
     ])
     expect(pane().open).toBe(false)
+  })
+})
+
+function Fields(props: {
+  alert?: boolean
+  second?: boolean
+  none?: boolean
+  bare?: boolean
+  before?: 'button' | 'untabbable'
+}): ReactNode {
+  return (
+    <GlassDialog defaultOpen {...(props.alert === true ? { alert: true } : {})}>
+      <GlassDialogContent>
+        <GlassDialogTitle>Rename Board</GlassDialogTitle>
+        {props.before === 'button' ? (
+          <button id="paste" type="button">
+            Paste
+          </button>
+        ) : null}
+        {props.before === 'untabbable' ? <input id="skipped" tabIndex={-1} defaultValue="Skip" /> : null}
+        {props.none === true ? null : <input id="first" defaultValue="Roadmap" />}
+        {props.second === true ? (
+          // (React does not write `autofocus` for autoFocus, so a page that wants the second field says so itself.)
+          <input
+            id="second"
+            defaultValue="Plan"
+            ref={(node) => {
+              node?.setAttribute('autofocus', '')
+            }}
+          />
+        ) : null}
+        {props.bare === true ? null : (
+          <GlassDialogFooter>
+            <GlassDialogClose value="cancel">Cancel</GlassDialogClose>
+          </GlassDialogFooter>
+        )}
+      </GlassDialogContent>
+    </GlassDialog>
+  )
+}
+
+describe('GlassDialog (React), focus on open', () => {
+  it('focuses the first field and selects its text, as the original does', async () => {
+    await render(<Fields />)
+    const field = document.querySelector<HTMLInputElement>('#first')
+    expect(document.activeElement).toBe(field)
+    expect([field?.selectionStart, field?.selectionEnd]).toEqual([0, 7])
+  })
+
+  it('lets an autoFocus field win over the first one', async () => {
+    await render(<Fields second />)
+    expect(document.activeElement?.id).toBe('second')
+  })
+
+  it('starts on what Tab reaches first, as the original does: a button before the field wins', async () => {
+    await render(<Fields before="button" />)
+    expect(document.activeElement?.id).toBe('paste')
+  })
+
+  it('passes over a field that Tab does not reach', async () => {
+    await render(<Fields before="untabbable" />)
+    expect(document.activeElement?.id).toBe('first')
+  })
+
+  it('starts on its first answer when it holds no field, as the original does', async () => {
+    await render(<Fields none />)
+    expect(document.activeElement?.getAttribute('value')).toBe('cancel')
+  })
+
+  it('keeps focus on the dialog itself when nothing in it takes focus', async () => {
+    await render(<Fields none bare />)
+    expect(document.activeElement).toBe(pane())
+  })
+
+  it('focuses and selects the field under StrictMode, which opens it twice', async () => {
+    await render(
+      <StrictMode>
+        <Fields />
+      </StrictMode>,
+    )
+    const field = document.querySelector<HTMLInputElement>('#first')
+    expect(document.activeElement).toBe(field)
+    expect([field?.selectionStart, field?.selectionEnd]).toEqual([0, 7])
+  })
+
+  it('keeps an alert on its first answer even when it holds a field', async () => {
+    await render(<Fields alert />)
+    expect(document.activeElement?.getAttribute('value')).toBe('cancel')
   })
 })
