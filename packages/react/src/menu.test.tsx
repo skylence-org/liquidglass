@@ -122,6 +122,62 @@ describe('GlassMenu', () => {
     expect(content().hasAttribute('aria-labelledby')).toBe(false)
   })
 
+  it('a checkbox or radio item with data-close-on-select closes the menu, and flips; one without stays open', async () => {
+    const seen: string[] = []
+    await render(
+      <GlassMenu>
+        <GlassMenuTrigger>View</GlassMenuTrigger>
+        <GlassMenuContent>
+          <GlassMenuCheckboxItem
+            id="stay"
+            onCheckedChange={(checked) => {
+              seen.push(`stay ${String(checked)}`)
+            }}
+          >
+            Stays
+          </GlassMenuCheckboxItem>
+          <GlassMenuCheckboxItem
+            id="shut"
+            data-close-on-select=""
+            onCheckedChange={(checked) => {
+              seen.push(`shut ${String(checked)}`)
+            }}
+          >
+            Shuts
+          </GlassMenuCheckboxItem>
+          <GlassMenuRadioGroup
+            onValueChange={(value) => {
+              seen.push(`radio ${value}`)
+            }}
+          >
+            <GlassMenuRadioItem id="a" value="a" data-close-on-select="">
+              A
+            </GlassMenuRadioItem>
+          </GlassMenuRadioGroup>
+        </GlassMenuContent>
+      </GlassMenu>,
+    )
+    const open = async (): Promise<void> => {
+      trigger().click()
+      await frames(2)
+      expect(shown()).toBe(true)
+    }
+    await open()
+    get('#stay').click()
+    await frames(2)
+    expect(shown()).toBe(true)
+    expect(get('#stay').getAttribute('aria-checked')).toBe('true')
+    get('#shut').click()
+    await frames(2)
+    expect(shown()).toBe(false)
+    expect(get('#shut').getAttribute('aria-checked')).toBe('true')
+    await open()
+    get('#a').click()
+    await frames(2)
+    expect(shown()).toBe(false)
+    expect(seen).toEqual(['stay true', 'shut true', 'radio a'])
+  })
+
   it('ArrowDown on the trigger opens it with the first item focused, ArrowUp with the last', async () => {
     await render(<Edit />)
     key(trigger(), 'ArrowDown')
