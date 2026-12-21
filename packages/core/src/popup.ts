@@ -17,6 +17,7 @@
 
 import { type GlassOptics } from './card.ts'
 import { PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
+import { focused } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
 import { follow, restBox, type Follow, type PlaceOptions } from './position.ts'
@@ -150,6 +151,8 @@ export class Popup {
       element.style.getPropertyValue(name),
       element.style.getPropertyPriority(name),
     ])
+    // Safari on macOS gives a pressed button no focus: the trigger is where focus goes back to when this closes.
+    if (focused(element.ownerDocument) === null) this.#options.trigger.focus({ preventScroll: true })
     this.#overlay.show()
     element.dataset['state'] = 'open'
     const { trigger, matchWidth } = this.#options

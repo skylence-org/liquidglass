@@ -119,6 +119,24 @@ test.describe('popover: opening and placing', () => {
     expect(await log(p)).toEqual([{ reason: 'close', returnValue: '' }])
   })
 
+  test('Escape closes it and focus goes back to the trigger when the press on the trigger gave it no focus', async ({
+    page: p,
+  }) => {
+    await serve(p)
+    // Safari on macOS, with its default settings, gives a button no focus when it is pressed: the same by hand.
+    await p.evaluate(() => {
+      document.querySelector('#trigger')?.addEventListener('mousedown', (event) => {
+        event.preventDefault()
+      })
+    })
+    await p.click('#trigger')
+    expect(await isOpen(p)).toBe(true)
+    expect(await p.evaluate(() => document.activeElement?.id)).not.toBe('trigger')
+    await p.keyboard.press('Escape')
+    await expect.poll(() => isOpen(p)).toBe(false)
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('trigger')
+  })
+
   test('lies against the trigger as laid out, not as swollen by a hover or pulled by a press', async ({ page: p }) => {
     await serve(p)
     // What the glass does to a hovered host: CSS scale about its centre (and translate for a pull).
