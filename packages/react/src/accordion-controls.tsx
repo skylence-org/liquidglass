@@ -9,10 +9,10 @@ export type GlassAccordionControlProps = Omit<GlassButtonProps, 'size' | 'icon' 
 
 type Shown = GlassAccordionControlProps & { shown: boolean; dimmed?: boolean; label: string; path: string }
 
-/** The span around a control shows it only while a card is open, and carries its place on the page. */
-function Control({ shown, dimmed, onClick, children, label, path, ...props }: Shown): ReactElement {
+/** The span around a control shows it only while a card is open, and carries its place on the page: `className` and `style` go on it. */
+function Control({ shown, dimmed, onClick, children, label, path, className, style, ...props }: Shown): ReactElement {
   return (
-    <span data-glass-accordion-control="" data-shown={shown ? '' : undefined}>
+    <span data-glass-accordion-control="" data-shown={shown ? '' : undefined} className={className} style={style}>
       <GlassButton
         aria-label={label}
         // (Not `disabled`: a disabled button drops focus to the page when the last step reaches the end.)

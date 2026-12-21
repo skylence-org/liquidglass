@@ -385,3 +385,32 @@ describe('glass', () => {
     expect(style.backgroundColor).toBe('rgba(255, 255, 255, 0.4)')
   })
 })
+
+describe('control placement', () => {
+  it('puts className and style on the span that places a control, not on the button inside', async () => {
+    await render(
+      <GlassAccordion>
+        <GlassAccordionList>
+          <GlassAccordionItem value="one">
+            <GlassAccordionTrigger>One</GlassAccordionTrigger>
+            <GlassAccordionContent>
+              <p>One</p>
+            </GlassAccordionContent>
+          </GlassAccordionItem>
+        </GlassAccordionList>
+        <GlassAccordionClose className="placed" style={{ position: 'absolute', top: 7 }} />
+        <GlassAccordionNext className="next-placed" />
+      </GlassAccordion>,
+    )
+    // (The span is what the button sits in.)
+    const close = control('Close').parentElement
+    const next = control('Next').parentElement
+    expect(close?.dataset['glassAccordionControl']).toBe('')
+    expect(close?.classList.contains('placed')).toBe(true)
+    expect(close?.style.position).toBe('absolute')
+    expect(control('Close').classList.contains('placed')).toBe(false)
+    expect(control('Close').style.position).toBe('')
+    expect(next?.classList.contains('next-placed')).toBe(true)
+    expect(control('Next').classList.contains('next-placed')).toBe(false)
+  })
+})
