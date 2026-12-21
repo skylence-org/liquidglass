@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+import { cdp } from 'vite-plus/test/browser'
 
 import { GlassBadge } from './badge.tsx'
 import { frames } from './test-helpers.ts'
@@ -63,6 +64,27 @@ const picture = (): HTMLCanvasElement => {
   const found = badge().querySelector<HTMLCanvasElement>('[data-glass-badge-picture]')
   if (found === null) throw new Error('no picture')
   return found
+}
+
+type AxNode = { ignored?: boolean; role?: { value?: string }; name?: { value?: string } }
+type FrameTree = { frame: { id: string }; childFrames?: FrameTree[] }
+type Session = { send: (method: string, params?: object) => Promise<unknown> }
+
+const frameIds = (tree: FrameTree): string[] => [tree.frame.id, ...(tree.childFrames ?? []).flatMap((c) => frameIds(c))]
+
+/** The text Chromium's accessibility tree has for the page (every frame): what a screen reader would read. */
+async function readAloud(): Promise<string[]> {
+  const session = cdp() as unknown as Session
+  await session.send('Accessibility.enable')
+  const { frameTree } = (await session.send('Page.getFrameTree')) as { frameTree: FrameTree }
+  const trees = await Promise.all(
+    frameIds(frameTree).map((frameId) => session.send('Accessibility.getFullAXTree', { frameId })),
+  )
+  return (trees as { nodes: AxNode[] }[])
+    .flatMap(({ nodes }) => nodes)
+    .filter((n) => n.ignored !== true && n.role?.value === 'StaticText')
+    .map((n) => n.name?.value ?? '')
+    .filter((name) => name.trim() !== '')
 }
 
 // The tests that do not look at the glass draw none (tier="css"), so the WebGL of the browser
@@ -169,6 +191,17 @@ describe('GlassBadge', () => {
     const first = picture().toDataURL()
     await frames(10)
     expect(picture().toDataURL()).not.toBe(first)
+  })
+
+  it('is read once by a screen reader as the glass draws, not once for each copy of its marquee', async () => {
+    await render(<GlassBadge>New arrivals</GlassBadge>)
+    await expect.poll(() => badge().dataset['glassTier']).toBe('webgl2')
+    expect((await readAloud()).filter((t) => t.includes('New arrivals'))).toEqual(['New arrivals'])
+  })
+
+  it('is read once on the css tier as well', async () => {
+    await render(<GlassBadge tier="css">New arrivals</GlassBadge>)
+    expect((await readAloud()).filter((t) => t.includes('New arrivals'))).toEqual(['New arrivals'])
   })
 
   it('takes its glass and parts off when it unmounts', async () => {
