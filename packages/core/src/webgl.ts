@@ -122,7 +122,9 @@ export class Renderer {
       const near = job.around
       if (near !== undefined) {
         const size: [number, number] = [Math.round(near.width * AROUND_SCALE), Math.round(near.height * AROUND_SCALE)]
-        around = this.#take(kept, 'around', uploaded, near, size, AROUND_SCALE)
+        const from = this.#surroundings(target, uploaded, job.aroundSource)
+        if (typeof from === 'string') return from
+        around = this.#take(kept, 'around', from, near, size, AROUND_SCALE)
       }
       const lens = job.front
       if (lens !== undefined) {
@@ -140,6 +142,19 @@ export class Renderer {
     // Within a frame (open): drawn at its end, with the frame's other glass (Queue).
     this.#queue.add(target, job.look, back, around, front)
     return 'drawn'
+  }
+
+  /** What the surroundings are taken from: the backdrop, or (a slide's mirror) a picture of the page around it, painted by itself. */
+  #surroundings(
+    target: HTMLCanvasElement,
+    backdrop: Uploaded,
+    own: HTMLCanvasElement | undefined,
+  ): Uploaded | 'pending' | 'failed' {
+    if (own === undefined) return backdrop
+    const painted = this.#sources.upload(own, own, true)
+    if (typeof painted === 'string') return painted === 'pending' ? painted : 'failed'
+    this.#fronts.set(target, own)
+    return painted
   }
 
   /** A frame begins (frames.ts): its glass is drawn at its end (Queue). */

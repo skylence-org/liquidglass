@@ -217,6 +217,23 @@ describe('GlassSlideToConfirm', () => {
     expect(slide().style.getPropertyValue('--glass-slide-ink')).toBe('')
   })
 
+  it('takes the mirror on and off with its prop', async () => {
+    await render(
+      <GlassSlideToConfirm {...quiet} mirror onConfirm={() => 0}>
+        Slide to pay
+      </GlassSlideToConfirm>,
+    )
+    expect(slide().dataset['mirror']).toBe('')
+    root?.render(
+      <GlassSlideToConfirm {...quiet} onConfirm={() => 0}>
+        Slide to pay
+      </GlassSlideToConfirm>,
+    )
+    await vi.waitFor(() => {
+      expect(slide().dataset['mirror']).toBeUndefined()
+    })
+  })
+
   it('does not start its shimmer over on every render', async () => {
     await render(
       <GlassSlideToConfirm {...quiet} onConfirm={() => 0}>

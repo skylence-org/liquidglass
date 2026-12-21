@@ -21,6 +21,8 @@ export type SlideLook = {
   color: Rgb
   /** How much of the success light spills past the thumb's edge (0: none). */
   halo: number
+  /** With `mirror`: the picture of the page around the track that the rim mirrors, once it is taken. Its reach and its size in CSS px, and its scale (device px per CSS px). */
+  around?: { reach: number; width: number; height: number; scale: number } | undefined
 }
 
 const OPTION_UNITS = 80
@@ -55,12 +57,20 @@ export function putSlide(input: LookInput, slide: SlideLook, put: Put): void {
   put('uBlobLook', r, g, b, 1)
   put('uShadowSoft', 34 * OPTICS * lerp(0.6, 1, press))
   put('uShadowOffset', 22 * OPTICS * lerp(0.5, 1, press))
-  put('uMirror', clear, 0.7 * clear, (DEPTH * Math.max(1, Math.min(half[0], half[1]))) / unit, 0.65)
+  const reach = slide.around?.reach ?? Infinity
+  put('uMirror', clear, 0.7 * clear, (DEPTH * Math.max(1, Math.min(half[0], half[1], reach))) / unit, 0.65)
   put('uBounce', 0.6, clear)
-  // (It has no picture of its surroundings.)
-  put('uSoft', 0)
+  // (Without `mirror` it has no picture of its surroundings.)
+  put('uSoft', slide.around === undefined ? 0 : slide.around.reach / unit)
   put('uGlowHalo', slide.halo > 0 ? 1 : 0, slide.halo)
-  put('uAroundBox', 0, 0, 1, 1)
-  put('uAroundScale', 1)
-  put('uReach', 0)
+  const around = slide.around
+  if (around === undefined) {
+    put('uAroundBox', 0, 0, 1, 1)
+    put('uAroundScale', 1)
+    put('uReach', 0)
+  } else {
+    put('uAroundBox', -around.reach / unit, -around.reach / unit, around.width / unit, around.height / unit)
+    put('uAroundScale', around.scale * unit)
+    put('uReach', around.reach / unit)
+  }
 }

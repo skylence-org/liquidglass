@@ -16,17 +16,26 @@ import type { FrameLoop } from './frames.ts'
 import { interact, type Pressable } from './interaction.ts'
 import { Motion } from './motion.ts'
 import { SuccessLight } from './slide-flash.ts'
-import { coloursOf, lookOf, roomOf, type Colours, type GlassFrame, type Room } from './slide-lookof.ts'
+import {
+  coloursOf,
+  jobOf,
+  lookOf,
+  roomOf,
+  type Colours,
+  type GlassFrame,
+  type Making,
+  type Room,
+} from './slide-lookof.ts'
 import type { Slide, SlideState } from './slide-motion.ts'
 import type { Parts } from './slide-options.ts'
-import { loadPainter, paintPicture } from './slide-picture.ts'
+import { AroundPicture, loadPainter, paintTrack } from './slide-picture.ts'
 import { watchTheme } from './styles.ts'
 
 type Renderer = NonNullable<ReturnType<typeof acquire>>
 
 export type { GlassFrame } from './slide-lookof.ts'
 
-type Paint = Parameters<typeof paintPicture>[0]
+type Painters = Awaited<ReturnType<typeof loadPainter>>
 
 export class SlideGlass {
   readonly #root: HTMLElement
@@ -38,10 +47,14 @@ export class SlideGlass {
   readonly #picture: HTMLCanvasElement
   readonly #motion = new Motion()
   readonly #light = new SuccessLight()
+  /** A surface: it takes the light under a press, and nothing else of a button's. */
   readonly #pressable: Pressable
   readonly #offs: (() => void)[]
   readonly #wake: () => void
-  #paint: Paint | null = null
+  /** With `mirror`: the page around the track, painted by itself. */
+  readonly #around: AroundPicture
+  readonly #mirror: () => boolean
+  #paint: Painters | null = null
   #on = false
   #seen: SlideState = 'idle'
   #lost = false
@@ -52,11 +65,17 @@ export class SlideGlass {
   #colors: Colours = { color: [1, 1, 1], fill: [0.2, 0.57, 1], surface: [1, 1, 1] }
 
   /** Null where WebGL2 is not there. */
-  static create(root: HTMLElement, parts: Parts, loop: FrameLoop, wake: () => void): SlideGlass | null {
+  static create(
+    root: HTMLElement,
+    parts: Parts,
+    loop: FrameLoop,
+    wake: () => void,
+    mirror: () => boolean,
+  ): SlideGlass | null {
     const win = root.ownerDocument.defaultView
     const renderer = win === null ? null : acquire(root.ownerDocument, win)
     if (win === null || renderer === null) return null
-    return new SlideGlass(root, parts, loop, renderer, win, wake)
+    return new SlideGlass(root, parts, loop, renderer, win, wake, mirror)
   }
 
   private constructor(
@@ -66,7 +85,9 @@ export class SlideGlass {
     renderer: Renderer,
     win: Window,
     wake: () => void,
+    mirror: () => boolean,
   ) {
+    this.#mirror = mirror
     this.#root = root
     this.#parts = parts
     this.#loop = loop
@@ -76,7 +97,14 @@ export class SlideGlass {
     // (Out of the layout until it has drawn: a canvas has a box of 300 x 150 until its first draw writes its own.)
     this.#canvas.style.display = 'none'
     this.#picture = root.ownerDocument.createElement('canvas')
-    // (A surface: it takes the light under a press, and nothing else of a button's.)
+    this.#around = new AroundPicture(root.ownerDocument, {
+      leave: [this.#canvas, parts.thumb],
+      wake,
+      painted: () => {
+        this.#renderer.invalidate(this.#around.canvas)
+        this.#stale = true
+      },
+    })
     this.#wake = wake
     this.#pressable = { element: root, motion: this.#motion, pull: null, wake, surface: true }
     root.addEventListener('keydown', this.#keys)
@@ -151,6 +179,7 @@ export class SlideGlass {
   read(): void {
     this.#colors = coloursOf(this.#root, this.#parts.disc, this.#parts.done)
     this.#stale = true
+    this.#around.refresh()
   }
 
   /** What the track shows beneath the thumb has changed. */
@@ -186,6 +215,11 @@ export class SlideGlass {
     // (Room to the right only as far as the page goes: a canvas past its edge would widen the page.)
     const room = roomOf(geo.d, this.#seen, this.#root.ownerDocument.documentElement.clientWidth - box.right)
     this.#seen = g.state
+    const canvasW = geo.width + room.x + room.right
+    const canvasH = geo.height + room.top + room.bottom
+    let around: Making['around']
+    if (this.#mirror()) around = this.#around.take(this.#paint.around, g, box, room, canvasW, canvasH)
+    else this.#around.clear()
     const { look, relit } = lookOf({
       g,
       room,
@@ -196,26 +230,16 @@ export class SlideGlass {
       motion: this.#motion,
       pressable: this.#pressable,
       glow: this.#light.glow(geo.d) ?? undefined,
+      around,
     })
-    const canvasW = geo.width + room.x + room.right
-    const canvasH = geo.height + room.top + room.bottom
-    const width = Math.max(1, Math.round(canvasW * dpr))
-    const height = Math.max(1, Math.round(canvasH * dpr))
     this.#place(room, canvasW, canvasH)
     if (g.repaint || this.#stale) {
-      const size = { width, height, dpr, left: room.x, top: room.top }
-      const skip = (el: Element): boolean =>
-        el === this.#canvas ||
-        el === this.#parts.thumb ||
-        (el instanceof HTMLElement && el.dataset['glassSlide'] === 'band')
-      if (!paintPicture(this.#paint, this.#picture, size, this.#root, { skip, stale: this.#changed })) return false
+      const size = { width: canvasW, height: canvasH, dpr, left: room.x, top: room.top }
+      const hooks = { leave: [this.#canvas, this.#parts.thumb], stale: this.#changed }
+      if (!paintTrack(this.#paint.paint, this.#picture, this.#root, size, hooks)) return false
       this.#renderer.invalidate(this.#picture)
     }
-    const whole = { x: 0, y: 0, width: 1, height: 1 }
-    const job: Parameters<Renderer['draw']>[2] = {
-      back: { window: whole, visible: whole, width: canvasW, height: canvasH },
-      look,
-    }
+    const job = jobOf(look, canvasW, canvasH, around, this.#around.canvas)
     const key = JSON.stringify(job)
     if (key !== this.#last || this.#stale) {
       this.#stale = false

@@ -53,7 +53,7 @@ export function mark(element: HTMLElement, options: GlassSlideToConfirmOptions):
   dataset['state'] = 'idle'
   update(element, options)
   return () => {
-    for (const key of ['glassTier', 'glassMoving', 'glassTraveling', 'state', 'disabled', 'bare', 'failed'])
+    for (const key of ['glassTier', 'glassMoving', 'glassTraveling', 'state', 'disabled', 'bare', 'failed', 'mirror'])
       delete dataset[key]
     if (!hadMark) delete dataset['glassSlideConfirm']
     if (!hadSize) delete dataset['glassSize']
@@ -62,7 +62,7 @@ export function mark(element: HTMLElement, options: GlassSlideToConfirmOptions):
   }
 }
 
-/** What glass.css reads: the size, the colours, disabled, and a bare track (no fill). */
+/** What glass.css reads: the size, the colours, disabled, a bare track (no fill) and the mirror. */
 export function update(element: HTMLElement, options: GlassSlideToConfirmOptions): void {
   const { dataset } = element
   dataset['glassSize'] = options.size ?? 'md'
@@ -73,4 +73,6 @@ export function update(element: HTMLElement, options: GlassSlideToConfirmOptions
   else delete dataset['disabled']
   if (options.fill === false) dataset['bare'] = ''
   else delete dataset['bare']
+  if (options.mirror === true) dataset['mirror'] = ''
+  else delete dataset['mirror']
 }
