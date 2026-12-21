@@ -177,6 +177,17 @@ function stepWheel(reel: Reel, dt: number): Step {
   return { moving: false, landed: rest(reel) }
 }
 
+/** The wheel under reduced motion: it adds its turns up, the reel jumps to the nearest entry, and lands once the wheel stops. */
+function stepWheelStill(reel: Reel, dt: number): Step {
+  reel.wheelIdle += dt
+  const stopped = reel.wheelIdle > 0.15
+  if (stopped) reel.wheelTarget = land(reel.spec, reel.wheelTarget)
+  reel.pos = land(reel.spec, reel.wheelTarget)
+  if (!stopped) return GOING
+  reel.target = reel.wheelTarget
+  return { moving: false, landed: rest(reel) }
+}
+
 /** A flick's glide: the rest of the way falls by e^(−rate·t). */
 function stepGlide(reel: Reel, dt: number): Step {
   const left = (reel.target - reel.pos) * Math.exp(-reel.rate * dt)
@@ -191,7 +202,8 @@ function stepGlide(reel: Reel, dt: number): Step {
 export function stepReel(reel: Reel, dt: number, reduced: boolean): Step {
   if (reel.motion === 'rest' || reel.motion === 'drag') return STILL
   if (reduced) {
-    reel.pos = reel.motion === 'wheel' ? land(reel.spec, reel.wheelTarget) : reel.target
+    if (reel.motion === 'wheel') return stepWheelStill(reel, dt)
+    reel.pos = reel.target
     reel.target = reel.pos
     return { moving: false, landed: rest(reel) }
   }
