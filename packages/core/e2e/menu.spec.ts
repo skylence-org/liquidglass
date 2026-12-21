@@ -92,6 +92,69 @@ test.describe('menu: opening and moving', () => {
     expect(await attribute(p, '#trigger', 'aria-expanded')).toBe('false')
   })
 
+  test('a menu that lies over its trigger takes the trigger away while it is open, and gives it back once shut', async ({
+    page: p,
+  }) => {
+    await serve(p, ITEMS, { over: 'center' })
+    const opacity = (): Promise<string> =>
+      p.evaluate(async () => {
+        await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+        return getComputedStyle(document.querySelector('#trigger') as Element).opacity
+      })
+    expect(await opacity()).toBe('1')
+    await p.click('#trigger')
+    expect(await isOpen(p)).toBe(true)
+    expect(await opacity()).toBe('0')
+    await p.keyboard.press('Escape')
+    await expect.poll(() => isOpen(p)).toBe(false)
+    await expect.poll(opacity).toBe('1')
+  })
+
+  test('a menu beside its trigger takes the trigger away too: the button grows into it, as the original does', async ({
+    page: p,
+  }) => {
+    await serve(p)
+    await p.click('#trigger')
+    expect(await isOpen(p)).toBe(true)
+    const opacity = await p.evaluate(async () => {
+      await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+      return getComputedStyle(document.querySelector('#trigger') as Element).opacity
+    })
+    expect(opacity).toBe('0')
+  })
+
+  test('a menu out of an item of a button group takes the whole group away while open, as the original does', async ({
+    page: p,
+  }) => {
+    await serve(p)
+    // The trigger is an item of a glass button group (GlassMenuTrigger asChild on a GlassButtonGroupItem): the group's
+    // glass is the one that grows into the menu, so the group goes, not the item alone (which left an empty pill).
+    await p.evaluate(() => {
+      const trigger = document.querySelector('#trigger') as HTMLElement
+      const group = document.createElement('div')
+      group.id = 'group'
+      group.dataset['glass'] = ''
+      group.dataset['glassButtonGroup'] = ''
+      group.style.cssText = 'position:absolute;left:300px;top:100px'
+      trigger.replaceWith(group)
+      trigger.removeAttribute('style')
+      trigger.dataset['glassItem'] = ''
+      group.append(trigger)
+    })
+    const opacity = (selector: string): Promise<string> =>
+      p.evaluate(async (s) => {
+        await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+        return getComputedStyle(document.querySelector(s) as Element).opacity
+      }, selector)
+    await p.click('#trigger')
+    expect(await isOpen(p)).toBe(true)
+    expect(await opacity('#group')).toBe('0')
+    expect(await opacity('#trigger')).toBe('1')
+    await p.keyboard.press('Escape')
+    await expect.poll(() => isOpen(p)).toBe(false)
+    await expect.poll(() => opacity('#group')).toBe('1')
+  })
+
   test('ArrowDown on the trigger opens it on the first item, ArrowUp on the last', async ({ page: p }) => {
     await serve(p)
     await p.focus('#trigger')
@@ -313,6 +376,18 @@ test.describe('menu: submenus', () => {
     expect(await focused(p)).toBe('trigger')
   })
 
+  test('the row of a submenu stays in view while its submenu is open', async ({ page: p }) => {
+    await serve(p)
+    await p.click('#trigger')
+    await p.hover('#more')
+    await expect.poll(() => isOpen(p, '#subcontent')).toBe(true)
+    const opacity = await p.evaluate(async () => {
+      await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+      return getComputedStyle(document.querySelector('#more') as Element).opacity
+    })
+    expect(opacity).toBe('1')
+  })
+
   test('Escape in a submenu closes the submenu and leaves the menu open', async ({ page: p }) => {
     await serve(p)
     await p.click('#trigger')
@@ -375,6 +450,17 @@ test.describe('dropdown menu', () => {
     const [t, c] = [await rect(p, '#trigger'), await rect(p, '#content')]
     expect(c.x + c.width / 2).toBeCloseTo(t.x + t.width / 2, 0)
     expect(c.y).toBeCloseTo(t.y + t.height + 12, 0)
+  })
+
+  test('a dropdown menu beside its trigger leaves the trigger as it is', async ({ page: p }) => {
+    await serve(p, SHORT)
+    await make(p, {})
+    await p.click('#trigger')
+    const opacity = await p.evaluate(async () => {
+      await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+      return getComputedStyle(document.querySelector('#trigger') as Element).opacity
+    })
+    expect(opacity).toBe('1')
   })
 
   test('lies over its trigger with over="center": centre on centre', async ({ page: p }) => {

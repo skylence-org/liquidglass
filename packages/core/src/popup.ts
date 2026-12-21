@@ -17,9 +17,10 @@
 
 import { type GlassOptics } from './card.ts'
 import { PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
+import { focused } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
-import { follow, type Follow, type PlaceOptions } from './position.ts'
+import { follow, restBox, type Follow, type PlaceOptions } from './position.ts'
 import type { GlassTier } from './tier.ts'
 import type { BackdropSource } from './webgl.ts'
 
@@ -49,6 +50,8 @@ export type PopupOptions = PlaceOptions &
     closeOnEscape?: boolean
     /** A press outside asks to close (default true). */
     closeOnOutsidePress?: boolean
+    /** The trigger goes while the popup is open, as the popup grows out of it (default: when it lies `over` it). */
+    cover?: boolean
     /** Elements a press on does not count as outside, besides the trigger (a submenu's parent). */
     ignore?: () => readonly Element[]
     /** Where focus goes on the way in, after the popup has opened: null or undefined leaves it on the popup. */
@@ -116,6 +119,10 @@ export class Popup {
   #placed: [string, string, string][] | null = null
   /** Whether the element had a `style` attribute of its own. */
   readonly #styled: boolean
+  /** Why it was last asked to close, until it has closed. */
+  #reason: OverlayReason | null = null
+  /** What `#cover` took away while it is open: the trigger, or the button group it is an item of. */
+  #covered: HTMLElement | null = null
 
   constructor(element: HTMLElement, kind: string, options: PopupOptions) {
     this.#element = element
@@ -127,7 +134,10 @@ export class Popup {
       ...(options.closeOnOutsidePress === undefined ? {} : { closeOnOutsidePress: options.closeOnOutsidePress }),
       ignore: () => [options.trigger, ...(options.ignore?.() ?? [])],
       ...(options.initialFocus === undefined ? {} : { initialFocus: options.initialFocus }),
-      ...(options.onDismiss === undefined ? {} : { onDismiss: options.onDismiss }),
+      onDismiss: (dismissal) => {
+        this.#reason = dismissal.reason
+        return options.onDismiss?.(dismissal)
+      },
       onHidden: this.#hidden,
     })
     this.#mark(kind)
@@ -153,8 +163,9 @@ export class Popup {
     this.#overlay.show()
     element.dataset['state'] = 'open'
     const { trigger, matchWidth } = this.#options
-    if (matchWidth === true) element.style.minWidth = `${trigger.getBoundingClientRect().width}px`
+    if (matchWidth === true) element.style.minWidth = `${restBox(trigger).width}px`
     this.#stop()
+    this.#cover(true)
     this.#follow = follow(trigger, element, this.#options)
     // The glass is made once the popup is laid out, and taken off when it has gone: a shut popup costs nothing.
     this.#glass ??= createGlass(element, {
@@ -188,6 +199,7 @@ export class Popup {
     this.#destroyed = true
     this.#overlay.destroy()
     this.#stop()
+    this.#cover(false)
     this.#glass?.destroy()
     this.#glass = null
     for (const restore of this.#restore.toReversed()) restore()
@@ -209,6 +221,12 @@ export class Popup {
   readonly #hidden = (): void => {
     if (this.#destroyed) return
     this.#element.dataset['state'] = 'closed'
+    // Safari on macOS gives a pressed button no focus, so the overlay had no opener to give it back to: the trigger is
+    // where it goes (but not on a Tab out, which goes on from where it is).
+    const active = focused(this.#element.ownerDocument)
+    if (this.#reason !== 'outside' && (active === null || this.#element.contains(active)))
+      this.#options.trigger.focus({ preventScroll: true })
+    this.#reason = null
     this.#release()
     this.#options.onHidden?.()
   }
@@ -216,6 +234,24 @@ export class Popup {
   #stop(): void {
     this.#follow?.destroy()
     this.#follow = null
+  }
+
+  /**
+   * A popup that grows out of its trigger takes the trigger away while it is open (`data-glass-covered`, glass.css):
+   * one that lies `over` it, and a menu, which the original grows out of its button. Else the trigger would stay in
+   * view under the panel with its own glass beneath it. A trigger that is an item of a button group takes the group.
+   */
+  #cover(on: boolean): void {
+    if (!on) {
+      if (this.#covered !== null) delete this.#covered.dataset['glassCovered']
+      this.#covered = null
+    } else if (this.#options.cover ?? this.#options.over !== undefined) {
+      // An item of a glass button group: the group's glass is what the popup grows out of, so the group goes.
+      const { trigger } = this.#options
+      const item = Object.hasOwn(trigger.dataset, 'glassItem')
+      this.#covered = (item ? trigger.closest<HTMLElement>('[data-glass][data-glass-button-group]') : null) ?? trigger
+      this.#covered.dataset['glassCovered'] = ''
+    }
   }
 
   /** The attributes the CSS and the browser's accessibility tree read. */
@@ -252,6 +288,7 @@ export class Popup {
     const gone = (): void => {
       if (this.#overlay.open || this.#destroyed) return
       this.#stop()
+      this.#cover(false)
       this.#glass?.destroy()
       this.#glass = null
     }
