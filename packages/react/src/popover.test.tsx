@@ -189,7 +189,48 @@ function Styled(props: { tint: number }): ReactNode {
     </GlassPopover>
   )
 }
+/** A popover whose title is another element after the owner presses the button. */
+function Retitled(): ReactNode {
+  const [which, setWhich] = useState('one')
+  return (
+    <>
+      <button
+        type="button"
+        id="retitle"
+        onClick={() => {
+          setWhich('two')
+        }}
+      >
+        retitle
+      </button>
+      <GlassPopover>
+        <GlassPopoverTrigger>Remind me</GlassPopoverTrigger>
+        <GlassPopoverContent>
+          <GlassPopoverTitle key={which} id={`title-${which}`}>
+            Title {which}
+          </GlassPopoverTitle>
+        </GlassPopoverContent>
+      </GlassPopover>
+    </>
+  )
+}
+
 describe('GlassPopover', () => {
+  it('names itself from the title it has each time it opens, not only the first', async () => {
+    await render(<Retitled />)
+    trigger().click()
+    await frames(2)
+    expect(content().getAttribute('aria-labelledby')).toBe('title-one')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await frames(2)
+    byId('retitle').click()
+    await frames(2)
+    trigger().click()
+    await frames(2)
+    expect(shown()).toBe(true)
+    expect(content().getAttribute('aria-labelledby')).toBe('title-two')
+  })
+
   it('leaves the inline style the page set on it when it is made again', async () => {
     await render(<Styled tint={0.5} />)
     // Made again with another tint, never shown: what the page set is still on it.

@@ -78,6 +78,8 @@ class PopoverView implements GlassPopover {
   readonly #popup: Popup
   readonly #restore: (() => void)[] = []
   readonly #offs: (() => void)[] = []
+  /** The names it wrote (`aria-labelledby`, `aria-describedby`), each with what takes it off again. */
+  readonly #named = new Map<string, () => void>()
   #destroyed = false
 
   constructor(element: HTMLElement, options: GlassPopoverOptions) {
@@ -190,15 +192,22 @@ class PopoverView implements GlassPopover {
     if (leaving || nodes.length === 0) this.#popup.dismiss('outside')
   }
 
-  /** Names and describes the popover from its title and description, as they are now. */
+  /** Names and describes the popover from its title and description, as they are now (each time it opens). */
   #name(): void {
     for (const [part, attribute] of [
       ['title', 'aria-labelledby'],
       ['description', 'aria-describedby'],
     ] as const) {
       const node = this.#element.querySelector<HTMLElement>(`[data-glass-popover-${part}]`)
-      if (node === null || this.#element.hasAttribute(attribute)) continue
-      this.#restore.push(setAttribute(this.#element, attribute, ensureId(node, `popover-${part}`, this.#restore)))
+      const written = this.#named.get(attribute)
+      // A name the page wrote stays. One this wrote is written again: the title may be another element by now.
+      if (written === undefined && this.#element.hasAttribute(attribute)) continue
+      written?.()
+      this.#named.delete(attribute)
+      if (node === null) continue
+      const undo = setAttribute(this.#element, attribute, ensureId(node, `popover-${part}`, this.#restore))
+      this.#named.set(attribute, undo)
+      this.#restore.push(undo)
     }
   }
 }
