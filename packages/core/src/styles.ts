@@ -215,6 +215,7 @@ const GLASS_ATTRIBUTES = [
   'class',
   'style',
   'data-glass-apart',
+  'data-glass-droplet',
   'disabled',
   'aria-pressed',
   'aria-checked',

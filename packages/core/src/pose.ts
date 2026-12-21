@@ -191,11 +191,17 @@ function lightOf(motion: Motion, side: number, surface: Rgb): [number, number, n
  */
 export function framePose(
   motion: Motion,
-  glass: { width: number; height: number; surface: Rgb; stretch?: readonly [number, number] | undefined },
+  glass: {
+    width: number
+    height: number
+    surface: Rgb
+    stretch?: readonly [number, number] | undefined
+    dropped?: Dropped | undefined
+  },
   cursor: { dx: number; dy: number; mix: number },
   press: { dx: number; dy: number } | null,
 ): { pose: Pose; relit: boolean } {
-  const body = bodyOf(motion, glass.width, glass.height, glass.stretch)
+  const body = bodyOf(motion, glass.width, glass.height, glass.stretch, glass.dropped)
   const [hx, hy] = drawnHalf(body.half, body.stretch)
   const relit = press !== null && !motion.light.press && Math.abs(press.dx) <= hx && Math.abs(press.dy) <= hy
   if (relit) motion.lightAt(press.dx, press.dy)
@@ -230,6 +236,7 @@ export function pressedPose(
   cursor: Cursor,
   box: { x: number; y: number; width: number; height: number },
   surface: Rgb,
+  dropped?: Dropped,
 ): { pose: Pose; relit: boolean } {
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const toCursor = { dx: cursor.x - centre.x, dy: cursor.y - centre.y, mix: cursor.mix }
@@ -239,7 +246,7 @@ export function pressedPose(
     const room = glass.badge === true ? badgeRoomOf(box.height) : CARD_ROOM
     return surfacePose(glass.motion, box, surface, pressOn(glass, centre), room, lean)
   }
-  const shape = { width: box.width, height: box.height, surface, stretch: glass.pull?.stretch }
+  const shape = { width: box.width, height: box.height, surface, stretch: glass.pull?.stretch, dropped }
   return framePose(glass.motion, shape, toCursor, pressOn(glass, centre))
 }
 

@@ -10,7 +10,7 @@
  * says where it is with `data-glass-droplet`. (More than one such child is a row: droplets.ts.)
  */
 
-import { clamp, lerp, smooth } from './motion.ts'
+import { clamp, lerp, smooth, stepSpring, type Motion, type Spring } from './motion.ts'
 
 export const DROPLET = {
   /** The gap between the separated droplet and the body, as a share of the height. */
@@ -19,6 +19,13 @@ export const DROPLET = {
   bridge: 0.34,
   /** The furthest out the spring is let go (it swings a little past its place). */
   most: 1.06,
+  /** The droplet splitting off: slow, one small overshoot. Melting back in: quick. */
+  out: { omega: 5, zeta: 0.72 },
+  in: { omega: 13, zeta: 0.7 },
+  /** The bridge closes at this rate while the droplet melts in (per second), and opens at it as it leaves. */
+  closing: 12,
+  /** A droplet melting in: the glass nods once it is this far in (0 to 1 of the way out). */
+  nodAt: 0.15,
 } as const
 
 /** Where the droplet is: how far out (0 merged, 1 apart), and how closed the bridge is while it melts in (0 to 1). */
@@ -67,5 +74,52 @@ export function dropletShape(
     bodyX: 0 - (pull * k * px) / 2,
     reach: apart ? dropX + hy : 0,
     drop: apart ? { x: dropX * px, r: hy * py, k: lerp(bridge, Math.min(bridge, 4 * dip), closing) } : undefined,
+  }
+}
+
+/** What the button says the droplet should do, and whether a press holds the glass (a press melts it in). */
+export type DropletWish = { wants: boolean; pressed: boolean }
+
+/**
+ * The droplet on its springs: out on a slow one, back in on a quick one (GlassLayer's `drop`). A press melts it
+ * in (`pressed`), and it comes out again as the press lets go. Each change of `mode` nods once: the glass swells as
+ * under a hover (`Motion.playNod`), a merge only once the droplet is nearly in, or its end would stick out past the body.
+ */
+export class Droplet {
+  readonly #spring: Spring = { x: 0, v: 0 }
+  #closing = 1
+  #mode: 'apart' | 'merged' | null = null
+  #due = false
+
+  get dropped(): Dropped {
+    return { t: this.#spring.x, closing: this.#closing }
+  }
+
+  /** Tells it what the button says now (`data-glass-droplet`): a change of it, after the first, nods. */
+  mode(mode: 'apart' | 'merged', motion: Motion): void {
+    const was = this.#mode
+    this.#mode = mode
+    if (was === null || was === mode) return
+    if (mode === 'merged' && this.#spring.x >= DROPLET.nodAt) this.#due = true
+    else motion.playNod()
+  }
+
+  /** Takes one frame of `dt` seconds. True while anything still moves. Motion that is `still` is where it is meant to be. */
+  step(dt: number, { wants, pressed }: DropletWish, still: boolean, motion: Motion): boolean {
+    if (still) {
+      this.#spring.x = wants ? 1 : 0
+      this.#spring.v = 0
+      this.#closing = wants ? 0 : 1
+      this.#due = false
+      return false
+    }
+    const apart = wants && !pressed
+    const moving = stepSpring(this.#spring, apart ? 1 : 0, apart ? DROPLET.out : DROPLET.in, dt)
+    this.#closing = clamp(this.#closing + (apart ? -1 : 1) * dt * DROPLET.closing)
+    if (this.#due && (apart || this.#spring.x < DROPLET.nodAt)) {
+      this.#due = false
+      motion.playNod()
+    }
+    return moving || this.#due
   }
 }

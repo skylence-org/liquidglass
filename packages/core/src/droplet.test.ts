@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { DROPLET, dropletShape } from './droplet.ts'
+import { DROPLET, Droplet, dropletShape } from './droplet.ts'
 import { lookUniforms } from './look.ts'
 import { Motion } from './motion.ts'
+import { PULSE } from './pulse.ts'
 import { bodyOf, poseOf } from './pose.ts'
 
 // An action button md wide: 40 px tall, 200 px wide with the room of its droplet. The numbers are worked out
@@ -110,5 +111,134 @@ describe('the look of glass with a droplet', () => {
     const values = lookUniforms({ ...glass, pose: poseOf(new Motion(), body, [1, 1, 1], { dx: 0, dy: 0, mix: 0 }) })
     expect(values['uBodyX']).toBe(0)
     expect(values['uDrop']).toEqual([0, 0, 0])
+  })
+})
+
+/** How many frames `frame` says yes to in a row (at most `most`). */
+function framesWhile(frame: () => boolean, most = 600): number {
+  let frames = 0
+  while (frames < most && frame()) frames++
+  return frames
+}
+
+describe('the droplet on its springs', () => {
+  const still = false
+  /** Plays `seconds` in 1/240 s steps (the springs are exact, so the step is only the resolution of the test). */
+  function play(drop: Droplet, seconds: number, wants: boolean, motion = new Motion(), pressed = false): void {
+    for (let i = 0; i < Math.round(seconds * 240); i++) drop.step(1 / 240, { wants, pressed }, still, motion)
+  }
+
+  it('rests merged, with the bridge closed', () => {
+    const drop = new Droplet()
+    expect(drop.dropped).toEqual({ t: 0, closing: 1 })
+    expect(drop.step(1 / 60, { wants: false, pressed: false }, still, new Motion())).toBe(false)
+  })
+
+  it('splits off on a slow spring (5 rad/s, damping 0.72): 0.858 out after half a second, and the bridge opens', () => {
+    const drop = new Droplet()
+    play(drop, 0.5, true)
+    // x(t) = 1 - e^(-zeta w t) (cos wd t + zeta w / wd sin wd t), worked out by hand.
+    expect(drop.dropped.t).toBeCloseTo(0.858, 2)
+    expect(drop.dropped.closing).toBe(0)
+  })
+
+  it('melts back in on a quick one (13 rad/s, damping 0.7): 0.106 out 0.2 s after it let go', () => {
+    const drop = new Droplet()
+    play(drop, 3, true)
+    expect(drop.dropped.t).toBeCloseTo(1, 3)
+    play(drop, 0.2, false)
+    expect(drop.dropped.t).toBeCloseTo(0.106, 2)
+    // The bridge closes in 1/12 s.
+    expect(drop.dropped.closing).toBe(1)
+  })
+
+  it('swings a little past its place on the way out, and no further than it is let go', () => {
+    const drop = new Droplet()
+    let most = 0
+    for (let i = 0; i < 360; i++) {
+      drop.step(1 / 120, { wants: true, pressed: false }, still, new Motion())
+      most = Math.max(most, drop.dropped.t)
+    }
+    expect(most).toBeGreaterThan(1)
+    expect(most).toBeLessThan(1.06)
+  })
+
+  it('melts in under a press, whatever the button says, and comes out again when it lets go', () => {
+    const drop = new Droplet()
+    play(drop, 3, true)
+    play(drop, 1, true, new Motion(), true)
+    expect(drop.dropped.t).toBe(0)
+    play(drop, 3, true, new Motion(), false)
+    expect(drop.dropped.t).toBeCloseTo(1, 3)
+  })
+
+  it('is where it is meant to be at once under reduced motion', () => {
+    const drop = new Droplet()
+    expect(drop.step(1 / 60, { wants: true, pressed: false }, true, new Motion())).toBe(false)
+    expect(drop.dropped).toEqual({ t: 1, closing: 0 })
+    drop.step(1 / 60, { wants: false, pressed: false }, true, new Motion())
+    expect(drop.dropped).toEqual({ t: 0, closing: 1 })
+  })
+
+  it('asks for more frames while it moves, and stops once it has settled', () => {
+    const drop = new Droplet()
+    const frames = framesWhile(() => drop.step(1 / 60, { wants: true, pressed: false }, still, new Motion()))
+    expect(frames).toBeGreaterThan(30)
+    expect(frames).toBeLessThan(600)
+    expect(drop.dropped.t).toBe(1)
+  })
+})
+
+describe('the nod: the glass swells once as the droplet splits off or melts in', () => {
+  it('on a hover alone it swells for a moment, and lets go', () => {
+    const motion = new Motion()
+    motion.playNod()
+    expect(motion.nod).toBe(PULSE.hold)
+    let swelled = false
+    for (let i = 0; i < 40; i++) {
+      motion.step(1 / 60, 200, false)
+      swelled ||= motion.growX.x > 0.05
+    }
+    expect(swelled).toBe(true)
+    expect(motion.nod).toBe(0)
+  })
+
+  it('pushes the springs instead where the glass is hovered already', () => {
+    const motion = new Motion()
+    motion.hovered = true
+    motion.playNod()
+    expect(motion.nod).toBe(0)
+    expect([motion.growX.v, motion.growY.v]).toEqual([PULSE.kick.x, PULSE.kick.y])
+  })
+
+  it('nods at once as the droplet splits off', () => {
+    const drop = new Droplet()
+    const motion = new Motion()
+    drop.mode('merged', motion)
+    drop.mode('apart', motion)
+    expect(motion.nod).toBe(PULSE.hold)
+  })
+
+  it('waits for the droplet to be in before the nod of a merge: pushed while it is out, its end would stick out past the body', () => {
+    const drop = new Droplet()
+    const motion = new Motion()
+    for (let i = 0; i < 360; i++) drop.step(1 / 120, { wants: true, pressed: false }, false, motion)
+    drop.mode('apart', motion)
+    motion.nod = 0
+    drop.mode('merged', motion)
+    expect(motion.nod).toBe(0)
+    framesWhile(() => {
+      drop.step(1 / 120, { wants: false, pressed: false }, false, motion)
+      return motion.nod === 0
+    }, 120)
+    expect(drop.dropped.t).toBeLessThan(0.15)
+    expect(motion.nod).toBe(PULSE.hold)
+  })
+
+  it('does not nod for the mode the button begins with', () => {
+    const drop = new Droplet()
+    const motion = new Motion()
+    drop.mode('apart', motion)
+    expect(motion.nod).toBe(0)
   })
 })

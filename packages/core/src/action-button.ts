@@ -75,6 +75,7 @@ function glassOptions(o: GlassActionButtonOptions): GlassOptions {
   const { refraction, bevel, tint, material, backdrop, live, pull, tier } = o
   return {
     interactive: true,
+    droplet: true,
     ...(refraction === undefined ? {} : { refraction }),
     ...(bevel === undefined ? {} : { bevel }),
     ...(tint === undefined ? {} : { tint }),
