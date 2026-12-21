@@ -127,6 +127,19 @@ test.describe('select: the native one stays', () => {
 })
 
 test.describe('select: the list', () => {
+  test('lies 12 px below the button, as theirs does, and lists no hidden option', async ({ page: p }) => {
+    await serve(p)
+    await p.click(trigger)
+    await p.waitForFunction(() => document.querySelector('[data-glass-popup]')?.getAnimations().length === 0)
+    const gap = await p.evaluate(() => {
+      const list = document.querySelector('[data-glass-popup="select"]')?.getBoundingClientRect()
+      const button = document.querySelector('[data-glass-select-trigger]')?.getBoundingClientRect()
+      return list !== undefined && button !== undefined ? list.top - button.bottom : -1
+    })
+    expect(gap).toBeCloseTo(12, 0)
+    expect(await p.locator('[data-glass-select-option]').filter({ hasText: 'Pick a role' }).count()).toBe(0)
+  })
+
   test('opens on the chosen option, with options, groups and disabled ones named', async ({ page: p }) => {
     await serve(
       p,
@@ -140,7 +153,8 @@ test.describe('select: the list', () => {
     expect(await p.locator(trigger).getAttribute('aria-expanded')).toBe('true')
     expect(await focusedText(p)).toBe('Admin')
     const names = await p.getByRole('option').allTextContents()
-    expect(names).toEqual(['Pick a role', 'Admin', 'Editor', 'Viewer', 'Owner', 'Guest', 'Bot'])
+    // (The placeholder is `hidden`: the button shows it, the list does not.)
+    expect(names).toEqual(['Admin', 'Editor', 'Viewer', 'Owner', 'Guest', 'Bot'])
     expect(await p.getByRole('option', { name: 'Admin' }).getAttribute('aria-selected')).toBe('true')
     expect(await p.getByRole('option', { name: 'Viewer' }).getAttribute('aria-disabled')).toBe('true')
     expect(await p.getByRole('group', { name: 'Guests' }).count()).toBe(1)
