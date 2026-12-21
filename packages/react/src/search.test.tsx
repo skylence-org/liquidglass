@@ -236,6 +236,28 @@ describe('GlassSearch', () => {
     expect(input().value).toBe('note')
   })
 
+  // Their 3.4.22 counts what the user does, not the text: a new search is left alone even when it reads the same.
+  it('leaves a new search alone when it reads the same as the one acted on, or only its layer is new', async () => {
+    const settle: (() => void)[] = []
+    const onAction = (): Promise<void> =>
+      new Promise<void>((done) => {
+        settle.push(done)
+      })
+    await render(<GlassSearch tier="css" layers={layers} label="Search" onAction={onAction} />)
+    await userEvent.type(input(), 'not')
+    await userEvent.keyboard('{Enter}{Backspace}t')
+    settle[0]?.()
+    await frames(3)
+    expect(input().value).toBe('not')
+    await userEvent.keyboard('{Enter}')
+    all('[data-glass-chips] button').at(-1)?.click()
+    await frames(1)
+    settle[1]?.()
+    await frames(3)
+    expect(settle).toHaveLength(2)
+    expect(input().value).toBe('not')
+  })
+
   it('keeps the text of an action that failed', async () => {
     const onAction = vi.fn<() => Promise<never>>(() => Promise.reject(new Error('no')))
     await render(<GlassSearch tier="css" layers={layers} label="Search" onAction={onAction} />)

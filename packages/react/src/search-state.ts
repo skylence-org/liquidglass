@@ -61,6 +61,8 @@ export function useSearchState(props: SearchStateProps): SearchState {
   const [layer, setLayer] = useControlled(props.layer, props.defaultLayer, props.onLayerChange)
   const typed = useRef(query)
   typed.current = query
+  // Counts what the user does to the search (types, picks a layer, chooses a result), as theirs does.
+  const revision = useRef(0)
   const input: RefObject<HTMLInputElement | null> = useRef(null)
   const chosen = layers.find((l) => l.value === layer) ?? null
   const { rows, answered, loading, active } = useRows(layers, chosen, query, limit)
@@ -73,21 +75,25 @@ export function useSearchState(props: SearchStateProps): SearchState {
   const current = highlighted(rows, mark)
   const completion = open ? completionOf(current, query) : ''
 
+  const type = (next: string): void => {
+    revision.current++
+    setQuery(next)
+  }
   const pick = (next: string | null): void => {
+    revision.current++
     setLayer(next)
     input.current?.focus()
   }
   const act = (row: SearchRow): void => {
     if (row.item.disabled === true) return
-    // The result is found: the field empties once its action has settled, unless something was typed since.
-    settle(
-      onAction?.(row.item, row.layer),
-      typed.current,
-      () => typed.current,
-      () => {
-        setQuery('')
-      },
-    )
+    // The result is found: the field empties once its action has settled, unless another search was begun since (by the
+    // user, or in the `query` it is given).
+    revision.current++
+    const search = (): string => `${revision.current} ${typed.current}`
+    const was = search()
+    settle(onAction?.(row.item, row.layer), was, search, () => {
+      setQuery('')
+    })
   }
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
     const el = e.currentTarget
@@ -95,7 +101,7 @@ export function useSearchState(props: SearchStateProps): SearchState {
     const take = (e.key === 'Tab' && !e.shiftKey) || (e.key === 'ArrowRight' && atEnd)
     if (completion !== '' && current !== undefined && take) {
       e.preventDefault()
-      setQuery(current.item.label)
+      type(current.item.label)
     } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open) {
       e.preventDefault()
       setMark(moved(rows, current, e.key === 'ArrowDown' ? 1 : -1)?.key ?? null)
@@ -108,12 +114,12 @@ export function useSearchState(props: SearchStateProps): SearchState {
     } else if (e.key === 'Escape' && (query !== '' || chosen !== null)) {
       e.preventDefault()
       if (query === '') pick(null)
-      else setQuery('')
+      else type('')
     }
   }
   return {
     query,
-    setQuery,
+    setQuery: type,
     chosen,
     rows,
     chips,
