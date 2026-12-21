@@ -2014,7 +2014,7 @@
     scale: 1;
     transition:
       opacity 0.15s ease-out,
-      scale 0.4s
+      scale var(--glass-popup-open, 0.4s)
         linear(
           0,
           0.094,
@@ -2047,6 +2047,18 @@
       opacity: 0;
       scale: 0.9;
     }
+  }
+
+  /*
+   * The tempo (tempo.ts): how long a popup takes to open, the same motion played faster. The nearest `data-glass-tempo` decides:
+   * the popup's own (its `tempo`), else the page's (`<html data-glass-tempo>`, from `setGlassTempo`).
+   */
+  :where([data-glass-tempo='quick']) {
+    --glass-popup-open: 0.25s;
+  }
+
+  :where([data-glass-tempo='default']) {
+    --glass-popup-open: 0.4s;
   }
 
   /* The trigger of a popup that lies over it (`over`) goes while the popup is open: the panel grows out of it. */

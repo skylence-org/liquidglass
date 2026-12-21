@@ -1,4 +1,4 @@
-import { type OverlayReason } from '@skylence-ai/liquidglass'
+import { type GlassTempo, type OverlayReason } from '@skylence-ai/liquidglass'
 import { createContext, use, type Context, type RefObject } from 'react'
 
 /** Why the menu is opening or closing: the trigger, or one of the ways a visitor closes it (a choice is `close`). */
@@ -20,6 +20,8 @@ export type MenuState = {
   focus: RefObject<MenuFocus>
   /** The dropdown menu's `over`. */
   over: 'edge' | 'center' | undefined
+  /** The menu's own tempo. */
+  tempo: GlassTempo | undefined
   /** The trigger asks to open or close it, or the owner does. */
   change: (open: boolean, details: GlassMenuChange) => void
   /** The visitor asked to close it; false keeps it open (the owner of a controlled menu closes it). */

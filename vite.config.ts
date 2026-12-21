@@ -108,8 +108,8 @@ export default defineConfig({
         rules: { 'eslint/max-lines': 'off' },
       },
       {
-        // The accordion's tempo (the page's too, kept up as it changes) takes it past the limit it stood at (300).
-        files: ['packages/core/src/accordion.ts'],
+        // The tempo (a component's own, and the page's kept up as it changes) takes these past the limit they stood at (300).
+        files: ['packages/core/src/accordion.ts', 'packages/core/src/popup.ts'],
         rules: { 'eslint/max-lines': 'off' },
       },
       {

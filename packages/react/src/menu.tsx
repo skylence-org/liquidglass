@@ -1,3 +1,4 @@
+import type { GlassTempo } from '@skylence-ai/liquidglass'
 import {
   Children,
   cloneElement,
@@ -29,6 +30,8 @@ export type GlassMenuProps = {
   onOpenChange?: ((open: boolean, details: GlassMenuChange) => void) | undefined
   /** The dropdown menu's: lies over its button, `edge` from its edge or `center` round its middle. */
   over?: 'edge' | 'center' | undefined
+  /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
+  tempo?: GlassTempo | undefined
 }
 
 /**
@@ -45,7 +48,14 @@ export type GlassMenuProps = {
  *       </GlassMenuContent>
  *     </GlassMenu>
  */
-export function GlassMenu({ children, open, defaultOpen = false, onOpenChange, over }: GlassMenuProps): ReactElement {
+export function GlassMenu({
+  children,
+  open,
+  defaultOpen = false,
+  onOpenChange,
+  over,
+  tempo,
+}: GlassMenuProps): ReactElement {
   const state = useOpenState<GlassMenuChange>({ open, defaultOpen, onOpenChange })
   const id = useId()
   const [trigger, setTrigger] = useState<HTMLElement | null>(null)
@@ -62,8 +72,18 @@ export function GlassMenu({ children, open, defaultOpen = false, onOpenChange, o
   )
   const focus = useRef<MenuFocus>('content')
   const value = useMemo<MenuState>(
-    () => ({ open: state.open, id, trigger, triggerRef, focus, over, change: state.change, dismiss: state.dismiss }),
-    [state.open, id, trigger, triggerRef, over, state.change, state.dismiss],
+    () => ({
+      open: state.open,
+      id,
+      trigger,
+      triggerRef,
+      focus,
+      over,
+      tempo,
+      change: state.change,
+      dismiss: state.dismiss,
+    }),
+    [state.open, id, trigger, triggerRef, over, tempo, state.change, state.dismiss],
   )
   return <MenuContext value={value}>{children}</MenuContext>
 }

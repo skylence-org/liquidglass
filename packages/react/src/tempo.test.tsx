@@ -10,8 +10,24 @@ import {
   GlassAccordionItem,
   GlassAccordionList,
   GlassAccordionTrigger,
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger,
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuItem,
+  GlassMenuSub,
+  GlassMenuSubContent,
+  GlassMenuSubTrigger,
+  GlassMenuTrigger,
+  GlassPopover,
+  GlassPopoverContent,
+  GlassPopoverTrigger,
   GlassSearch,
+  GlassSelect,
   type GlassAccordionProps,
+  type GlassTempo,
 } from './index.ts'
 import { byHand, frames } from './test-helpers.ts'
 
@@ -162,5 +178,140 @@ describe('the search field and the page tempo', () => {
     await render(search({ tempo: 'default' }))
     await setPageTempo('quick')
     expect(marked(field())).toBeUndefined()
+  })
+})
+
+/** How long the popup takes to open, in ms: the duration of the `scale` of its open transition. */
+function opensIn(popup: HTMLElement): number {
+  const style = getComputedStyle(popup)
+  const at = style.transitionProperty
+    .split(',')
+    .map((name) => name.trim())
+    .indexOf('scale')
+  const time = style.transitionDuration.split(',').map((value) => value.trim())[at] ?? ''
+  return time.endsWith('ms') ? Number(time.slice(0, -2)) : Number(time.slice(0, -1)) * 1000
+}
+
+const get = (selector: string): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(selector)
+  if (found === null) throw new Error(`nothing matches ${selector}`)
+  return found
+}
+const popup = (): HTMLElement => get('[data-glass-popup]')
+
+const OPTIONS = [
+  { value: 'admin', label: 'Admin' },
+  { value: 'editor', label: 'Editor' },
+]
+
+/** Each popup control, open (a select by its button), with the tempo given or none. */
+const POPUPS: { name: string; make: (tempo?: GlassTempo) => ReactNode; open: () => Promise<void> }[] = [
+  {
+    name: 'GlassSelect',
+    make: (tempo) => <GlassSelect label="Role" options={OPTIONS} tempo={tempo} />,
+    open: async () => {
+      document.querySelector<HTMLElement>('[data-glass-select-trigger]')?.click()
+      await frames(2)
+    },
+  },
+  {
+    name: 'GlassMenu',
+    make: (tempo) => (
+      <GlassMenu defaultOpen tempo={tempo}>
+        <GlassMenuTrigger>Edit</GlassMenuTrigger>
+        <GlassMenuContent>
+          <GlassMenuItem>Copy</GlassMenuItem>
+        </GlassMenuContent>
+      </GlassMenu>
+    ),
+    open: () => frames(2),
+  },
+  {
+    name: 'GlassDropdownMenu',
+    make: (tempo) => (
+      <GlassDropdownMenu defaultOpen tempo={tempo}>
+        <GlassDropdownMenuTrigger>Options</GlassDropdownMenuTrigger>
+        <GlassDropdownMenuContent>
+          <GlassDropdownMenuItem>Rename</GlassDropdownMenuItem>
+        </GlassDropdownMenuContent>
+      </GlassDropdownMenu>
+    ),
+    open: () => frames(2),
+  },
+  {
+    name: 'GlassPopover',
+    make: (tempo) => (
+      <GlassPopover defaultOpen tempo={tempo}>
+        <GlassPopoverTrigger>Share</GlassPopoverTrigger>
+        <GlassPopoverContent>
+          <p>Anyone with the link can view.</p>
+        </GlassPopoverContent>
+      </GlassPopover>
+    ),
+    open: () => frames(2),
+  },
+]
+
+describe.each(POPUPS)('$name and the tempo', ({ make, open }) => {
+  it('opens in 400 ms by default', async () => {
+    await render(make())
+    await open()
+    expect(opensIn(popup())).toBe(400)
+  })
+
+  it('opens in 250 ms with tempo="quick"', async () => {
+    await render(make('quick'))
+    await open()
+    expect(opensIn(popup())).toBe(250)
+  })
+
+  it('opens in 250 ms when the page is quick and it has no tempo of its own', async () => {
+    await setPageTempo('quick')
+    await render(make())
+    await open()
+    expect(opensIn(popup())).toBe(250)
+  })
+
+  it('keeps its own default over a quick page', async () => {
+    await setPageTempo('quick')
+    await render(make('default'))
+    await open()
+    expect(opensIn(popup())).toBe(400)
+  })
+
+  it('goes quick when the page does, after it was made, and back', async () => {
+    await render(make())
+    await open()
+    expect(opensIn(popup())).toBe(400)
+    await setPageTempo('quick')
+    expect(opensIn(popup())).toBe(250)
+    await setPageTempo('default')
+    expect(opensIn(popup())).toBe(400)
+  })
+})
+
+describe('a submenu and the tempo', () => {
+  it("opens in its menu's own tempo", async () => {
+    await render(
+      <GlassMenu defaultOpen tempo="quick">
+        <GlassMenuTrigger>More</GlassMenuTrigger>
+        <GlassMenuContent>
+          <GlassMenuSub>
+            <GlassMenuSubTrigger id="row">Share</GlassMenuSubTrigger>
+            <GlassMenuSubContent id="sub">
+              <GlassMenuItem>Mail</GlassMenuItem>
+            </GlassMenuSubContent>
+          </GlassMenuSub>
+        </GlassMenuContent>
+      </GlassMenu>,
+    )
+    await frames(2)
+    const row = get('#row')
+    row.focus()
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await frames(2)
+    const sub = get('#sub')
+    expect(sub.matches(':popover-open')).toBe(true)
+    expect(opensIn(sub)).toBe(250)
   })
 })

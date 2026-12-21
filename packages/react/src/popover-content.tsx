@@ -49,6 +49,7 @@ function coreOptions(
   const { tint, blur, optics, backdrop, live, tier, side, align, sideOffset, alignOffset, over } = look
   const { closeOnEscape, closeOnOutsidePress } = look
   const source: BackdropSource | undefined = sourceOf(backdrop)
+  const { tempo } = latest.current.popover
   return {
     trigger,
     ...(tint === undefined ? {} : { tint }),
@@ -62,6 +63,7 @@ function coreOptions(
     ...(sideOffset === undefined ? {} : { sideOffset }),
     ...(alignOffset === undefined ? {} : { alignOffset }),
     ...(over === undefined ? {} : { over }),
+    ...(tempo === undefined ? {} : { tempo }),
     ...(closeOnEscape === undefined ? {} : { closeOnEscape }),
     ...(closeOnOutsidePress === undefined ? {} : { closeOnOutsidePress }),
     // The trigger's press is the owner's to answer: the core only asks.
@@ -102,6 +104,7 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
   }, [
     element,
     trigger,
+    popover.tempo,
     tint,
     blur,
     optics,

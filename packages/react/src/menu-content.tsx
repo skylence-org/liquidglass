@@ -46,6 +46,7 @@ function coreOptions(trigger: HTMLElement, look: Look, over: MenuState['over'], 
   const { tint, blur, optics, backdrop, live, tier, side, align, sideOffset, alignOffset, loop } = look
   const { closeOnEscape, closeOnOutsidePress } = look
   const source: BackdropSource | undefined = sourceOf(backdrop)
+  const { tempo } = latest.current.menu
   return {
     trigger,
     ...(tint === undefined ? {} : { tint }),
@@ -59,6 +60,7 @@ function coreOptions(trigger: HTMLElement, look: Look, over: MenuState['over'], 
     ...(sideOffset === undefined ? {} : { sideOffset }),
     ...(alignOffset === undefined ? {} : { alignOffset }),
     ...(over === undefined ? {} : { over }),
+    ...(tempo === undefined ? {} : { tempo }),
     ...(loop === undefined ? {} : { loop }),
     ...(closeOnEscape === undefined ? {} : { closeOnEscape }),
     ...(closeOnOutsidePress === undefined ? {} : { closeOnOutsidePress }),
@@ -107,6 +109,7 @@ function useSurface(element: { current: HTMLDivElement | null }, menu: MenuState
     trigger,
     dropdown,
     menu.over,
+    menu.tempo,
     tint,
     blur,
     optics,
