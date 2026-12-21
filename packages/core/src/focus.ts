@@ -15,14 +15,6 @@ export function tabbables(element: HTMLElement): HTMLElement[] {
   return [...element.querySelectorAll<HTMLElement>(TABBABLE)].filter((node) => node.getClientRects().length > 0)
 }
 
-const FIELD =
-  'input:not([disabled]):not([type="hidden"]),textarea:not([disabled]),select:not([disabled]),[contenteditable]:not([contenteditable="false"])'
-
-/** The first field (input, textarea, select or editable element) inside `element` that is drawn, if there is one. */
-export function firstField(element: HTMLElement): HTMLElement | null {
-  return [...element.querySelectorAll<HTMLElement>(FIELD)].find((node) => node.getClientRects().length > 0) ?? null
-}
-
 /** The element that has focus, if it is not the page itself. */
 export function focused(doc: Document): HTMLElement | null {
   const active = doc.activeElement

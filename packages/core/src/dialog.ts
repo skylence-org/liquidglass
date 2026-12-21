@@ -15,13 +15,13 @@
  * The markup is yours: a `<dialog>` holding `data-glass-dialog-title`, `data-glass-dialog-description`, a
  * `data-glass-dialog-footer` of buttons and any `data-glass-dialog-close` that should close it (its `value` is what
  * `returnValue` reports). Title and description name and describe it for assistive technology. On the way in focus goes to
- * the `autofocus` element, else the first field (a text field has its text selected), else the dialog; an alert's goes to its
- * first close part. (React's `autoFocus` writes no attribute: it takes effect only on the first field.)
+ * the `autofocus` element, else what Tab reaches first (a text field's text selected), else the dialog, as the original's
+ * does; an alert's goes to its first close part. (React's `autoFocus` writes no attribute, so it counts only first in line.)
  */
 
 import { type GlassOptics } from './card.ts'
 import { DIM, PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
-import { firstField } from './focus.ts'
+import { tabbables } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { createOverlay, type Dismissal, type Overlay } from './overlay.ts'
 import type { GlassTier } from './tier.ts'
@@ -98,9 +98,9 @@ function setAttribute(element: HTMLElement, name: string, value: string): () => 
   }
 }
 
-/** What a dialog that is not an alert focuses on the way in: an `autofocus` element, else its first field, else itself. A text field has its text selected. */
+/** What a dialog that is not an alert focuses on the way in: an `autofocus` element, else what Tab reaches first, else itself. A text field has its text selected. */
 function fieldFocus(element: HTMLDialogElement): HTMLElement {
-  const target = element.querySelector<HTMLElement>('[autofocus]') ?? firstField(element)
+  const target = element.querySelector<HTMLElement>('[autofocus]') ?? tabbables(element).find((n) => n.tabIndex >= 0)
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
     target.focus({ preventScroll: true })
     target.select()
@@ -137,8 +137,8 @@ class DialogView implements GlassDialog {
         : options.closeOnOutsidePress === undefined
           ? {}
           : { closeOnOutsidePress: options.closeOnOutsidePress }),
-      // An alert starts on its first answer (the least destructive); a dialog on what asks for focus, else its first field
-      // (its text selected, as the original's does), else itself.
+      // An alert starts on its first answer (the least destructive); a dialog on what asks for focus, else on what Tab
+      // reaches first (a field has its text selected), as the original's does, else itself.
       initialFocus: () =>
         alert ? element.querySelector<HTMLElement>('[data-glass-dialog-close]') : fieldFocus(element),
       ...(options.ignore === undefined ? {} : { ignore: options.ignore }),

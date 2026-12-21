@@ -246,8 +246,8 @@ test.describe('GlassDialog as a native dialog', () => {
     expect(
       await dialog(p, "d.getAttribute('aria-describedby') === d.querySelector('[data-glass-dialog-description]').id"),
     ).toBe(true)
-    // The dialog itself has focus: no ring on a button that nobody reached.
-    expect(await active(p)).toBe('d')
+    // Focus starts on what Tab reaches first, as the original's does (its inline demo starts on Not Now).
+    expect(await active(p)).toBe('cancel')
   })
 
   test('closes on Escape and on Command-Period, as a request, and on a press on the dim', async ({ page: p }) => {
