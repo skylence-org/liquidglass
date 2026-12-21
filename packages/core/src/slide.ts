@@ -175,6 +175,8 @@ class SlideView implements GlassSlideToConfirm {
     if (text !== undefined) this.#text = text
     if (read() !== before) this.#paint()
     this.#parts.input.disabled = o.disabled === true
+    // Disabled while held (a drag, a key): the thumb is let go, and nothing the hand does after confirms. An action already started runs on.
+    if (o.disabled === true && this.#gesture.said.input !== 'none') this.#gesture.release()
     update(this.#element, o)
     this.#measure()
     this.#glass?.read()

@@ -128,6 +128,23 @@ test.describe('markup and semantics', () => {
 })
 
 test.describe('the pointer', () => {
+  // Their 3.4.20: a track disabled while it is held lets the thumb go, and what the finger does after is nothing.
+  test('disabled during a drag: the thumb goes back and the end it is then taken to confirms nothing', async ({
+    page,
+  }) => {
+    await open(page)
+    await drag(page, TRAVEL / 2, false)
+    await page.evaluate(() => {
+      ;(window as unknown as { slide: { set(o: { disabled: boolean }): void } }).slide.set({ disabled: true })
+    })
+    await page.mouse.move(THUMB.x + TRAVEL + 10, THUMB.y, { steps: 4 })
+    await page.mouse.up()
+    await frames(page, 40)
+    expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(0)
+    expect(await state(page)).toBe('idle')
+    expect(await value(page)).toBe(0)
+  })
+
   test('dragged to the end it confirms, pending then success, and stays confirmed', async ({ page }) => {
     // The action waits for the test to release it, so "pending" lasts as long as the assertions need on any runner.
     await open(page, '{}', '() => { window.confirmed++; return new Promise((done) => { window.release = done }) }')
