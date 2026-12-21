@@ -42,7 +42,12 @@ async function drawn(p: Page): Promise<void> {
   )
 }
 
-/** How far the canvas's middle is from the host's, and the difference of their sizes' halves on each side, in px. */
+/**
+ * How far the canvas's middle is from the host's, and the difference of their sizes' halves on each side, in px of the
+ * host's own box. A hovered or open trigger swells (HOVER_SCALE 1.04, a spring that overshoots to about 1.043 in
+ * Firefox), and the room round the glass swells with it: 26 px of room below is 27.04 px at the full swell, and more
+ * mid-spring, which is not a canvas that lies elsewhere. So the sizes are measured as the layout gives them.
+ */
 const concentric = async (
   p: Page,
   selector: string,
@@ -51,11 +56,12 @@ const concentric = async (
     const host = document.querySelector(s) as HTMLElement
     const canvas = host.querySelector('[data-glass-canvas]') as HTMLElement
     const [h, c] = [host.getBoundingClientRect(), canvas.getBoundingClientRect()]
+    const scale = h.width / host.offsetWidth
     return {
-      dx: c.left + c.width / 2 - (h.left + h.width / 2),
-      dy: c.top + c.height / 2 - (h.top + h.height / 2),
-      roomX: (c.width - h.width) / 2,
-      roomY: (c.height - h.height) / 2,
+      dx: (c.left + c.width / 2 - (h.left + h.width / 2)) / scale,
+      dy: (c.top + c.height / 2 - (h.top + h.height / 2)) / scale,
+      roomX: (c.width - h.width) / 2 / scale,
+      roomY: (c.height - h.height) / 2 / scale,
     }
   }, selector)
   return {
