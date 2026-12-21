@@ -7,6 +7,7 @@ import {
   listen,
   naturalSize,
   place,
+  redrawn,
   regionsOf,
   release,
   type BackdropOptions,
@@ -297,6 +298,8 @@ class BackdropGlass {
     if (!this.#stale && key === this.#last) return { result: 'same', relit, recoloured }
     this.#stale = false
     const result = this.#renderer.draw(this.#canvas, source, job)
+    // (The same job drawn again, as for a backdrop painted anew, shows nothing new: two pictures of each other rest.)
+    if (result === 'drawn' && key !== this.#last) for (const hear of redrawn) hear(this.#canvas)
     this.#last = result === 'drawn' ? key : ''
     return { result, relit, recoloured }
   }

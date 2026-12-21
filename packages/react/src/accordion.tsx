@@ -4,7 +4,7 @@ import { useRef, useState, type ComponentPropsWithoutRef, type ReactElement, typ
 import { RootContext, type Root } from './accordion-context.ts'
 import { useAccordion, type Setup } from './use-accordion.ts'
 import { useGlassTempo } from './use-glass-tempo.ts'
-import { useRefs, type UseGlassOptions } from './use-glass.ts'
+import { useRefs, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
 
 /** The same tint and frost in CSS, until the glass draws (and where it cannot). */
 function lookOf(tint: number | undefined, blur: number | undefined): Record<`--${string}`, string> {
@@ -39,7 +39,7 @@ export type GlassAccordionProps = Omit<ComponentPropsWithoutRef<'div'>, 'default
   /** Fine-tuning of the glass, merged over the accordion's own. */
   optics?: GlassOptics | undefined
   /** The picture under the items, for the webgl2 tier (a canvas or image, not a ref). */
-  backdrop?: Exclude<UseGlassOptions['backdrop'], { current: unknown } | null>
+  backdrop?: Exclude<SourceBackdrop, { current: unknown } | null>
   /** Redraw the backdrop on every frame. */
   live?: boolean | undefined
   /** The highest tier to use. */

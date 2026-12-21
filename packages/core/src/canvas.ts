@@ -141,6 +141,10 @@ export function listen(
     target.removeEventListener(type, handler, options)
   }
 }
+
+/** What hears a glass come to show something new (a picture of the page that has it in it is painted again). */
+export const redrawn: Set<(canvas: HTMLCanvasElement) => void> = new Set()
+
 /** The glass drawn from each backdrop: what each does when that backdrop's pixels change (redrawBackdrop). */
 const drawnFrom = new WeakMap<BackdropSource, Set<() => void>>()
 

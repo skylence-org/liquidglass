@@ -17,14 +17,14 @@ import {
 import { createPortal } from 'react-dom'
 
 import { useDialog, type DialogState } from './dialog-context.ts'
-import { useRefs, type UseGlassOptions } from './use-glass.ts'
+import { useRefs, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
 
 type PaneOptions = {
   dim?: number | undefined
   tint?: number | undefined
   blur?: number | undefined
   optics?: GlassOptics | undefined
-  backdrop?: UseGlassOptions['backdrop']
+  backdrop?: SourceBackdrop
   live?: boolean | undefined
   tier?: UseGlassOptions['tier']
   inline: boolean
@@ -38,7 +38,7 @@ export type GlassDialogContentProps = Omit<PaneOptions, 'inline'> & {
   ref?: Ref<HTMLDialogElement> | undefined
 } & Omit<ComponentPropsWithoutRef<'dialog'>, 'open'>
 
-function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
+function sourceOf(backdrop: SourceBackdrop): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined
   return 'current' in backdrop ? (backdrop.current ?? undefined) : backdrop
 }

@@ -1,7 +1,7 @@
 import { createSelect, type GlassSelect as Controller, type GlassTempo } from '@skylence-ai/liquidglass'
 import { useEffect, useId, useLayoutEffect, useRef, type ReactElement, type ReactNode, type Ref } from 'react'
 
-import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
+import { sourceOf, useRefs, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
 
 export type GlassSelectOption = {
   value: string
@@ -43,7 +43,7 @@ export type GlassSelectProps = {
   /** The glass's frost in CSS px (default 10.25). */
   blur?: number | undefined
   /** The picture of the page behind the list (the webgl2 tier); without one it is the css material. */
-  backdrop?: UseGlassOptions['backdrop']
+  backdrop?: SourceBackdrop
   live?: boolean | undefined
   tier?: UseGlassOptions['tier']
   /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */

@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react'
 
-import { sortKeys, sourceOf, type UseGlassOptions } from './use-glass.ts'
+import { sortKeys, sourceOf, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
 
 export type GlassInputProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'prefix' | 'className' | 'style'> & {
   /** The input's ref. */
@@ -36,7 +36,7 @@ export type GlassInputProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | '
   /** Fine-tuning of the glass, merged over the field's own. */
   optics?: GlassOptics | undefined
   /** The image or canvas under the field, or a ref to it: the glass draws itself from it (the webgl2 tier). */
-  backdrop?: UseGlassOptions['backdrop']
+  backdrop?: SourceBackdrop
   /** The highest tier to use. */
   tier?: UseGlassOptions['tier']
   /** The field's class: its width (default 18rem) and the like. The input inside takes `inputClassName`. */

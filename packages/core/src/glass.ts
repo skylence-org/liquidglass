@@ -1,4 +1,4 @@
-import { attachBackdrop } from './backdrop.ts'
+import { attachAnyBackdrop } from './dom-backdrop.ts'
 import type { Pressable } from './interaction.ts'
 import { PULSE, pulseGlass } from './pulse.ts'
 import { CardGlass, type GlassOptics } from './card.ts'
@@ -68,8 +68,15 @@ export type GlassOptions = {
    * rim light and drop shadow, from this backdrop. The glass shows only this backdrop: page content
    * between it and the glass does not show through. The material's custom properties (--glass-blur,
    * --glass-tint and the rest) style the css and svg tiers only.
+   *
+   * As Liquid Glass UI's GlassLayer takes it, `backdrop` may also be a CSS selector: the glass then refracts what the
+   * DOM holds behind it, in the closest ancestor that matches (the body where none does), the glass beside it included,
+   * and never itself. That picture is painted by the page picture's painter (a chunk of its own, loaded when first
+   * asked for) over the glass and what its rim reaches, again when the content changes, at most once a frame and not at
+   * all while the page rests (every frame with `live`). What it cannot paint, or cannot hear change (a video, a canvas
+   * of your own), takes `live` or a canvas instead.
    */
-  backdrop?: BackdropSource | undefined
+  backdrop?: BackdropSource | string | undefined
   /** Upload and redraw the backdrop on every frame, for a canvas that changes. Default false. */
   live?: boolean
   /**
@@ -167,7 +174,7 @@ class GlassView implements Glass {
   readonly #unwatch: () => void
   #tier: GlassTier = 'css'
   #rim: RimFilter | null = null
-  #backdrop: ReturnType<typeof attachBackdrop> = null
+  #backdrop: ReturnType<typeof attachAnyBackdrop> = null
   #drawn = false
   #glass: Pressable | null = null
   #destroyed = false
@@ -218,7 +225,7 @@ class GlassView implements Glass {
       const card = this.#settings.kind === 'card'
       const field = this.#settings.kind === 'field'
       const badge = this.#settings.kind === 'badge'
-      this.#backdrop = attachBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
+      this.#backdrop = attachAnyBackdrop(this.#element, tinted ? null : (backdrop ?? null), {
         refraction: this.#settings.ownRefraction,
         tint,
         shadow: shadowOf(this.#settings.shadow),
