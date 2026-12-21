@@ -16,6 +16,7 @@
  */
 
 import { matchLabel, stepTo, Typeahead } from './menu-nav.ts'
+import { createGlass, type Glass } from './glass.ts'
 import { Popup } from './popup.ts'
 import { buildRows, buildShell, chooseable, optionLabel, ROW, type Rows } from './select-list.ts'
 import type { GlassSelect, GlassSelectOptions } from './select-types.ts'
@@ -43,6 +44,7 @@ class SelectView implements GlassSelect {
   readonly #content: HTMLElement
   readonly #list: HTMLElement
   readonly #popup: Popup
+  readonly #glass: Glass
   readonly #rows: Rows = new WeakMap()
   readonly #restore: (() => void)[] = []
   readonly #offs: (() => void)[] = []
@@ -74,6 +76,15 @@ class SelectView implements GlassSelect {
       { trigger: this.trigger, value: this.#value, content: this.#content, list: this.#list },
       this.#restore,
     )
+    // The button is a glass host, as a GlassButton is (theirs: a glass host with GlassPopupAnchor in it): the same
+    // renderer pass, with the css material of glass.css (data-glass-button) until it draws or where it cannot.
+    this.#glass = createGlass(this.trigger, {
+      interactive: true,
+      pull: true,
+      ...(options.backdrop === undefined ? {} : { backdrop: options.backdrop }),
+      ...(options.live === undefined ? {} : { live: options.live }),
+      ...(options.tier === undefined ? {} : { tier: options.tier }),
+    })
     this.#observer = new MutationObserver(() => {
       this.sync()
     })
@@ -124,6 +135,7 @@ class SelectView implements GlassSelect {
     this.#destroyed = true
     this.#observer.disconnect()
     this.#popup.destroy()
+    this.#glass.destroy()
     for (const off of this.#offs) off()
     this.trigger.remove()
     this.#content.remove()

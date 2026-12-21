@@ -251,3 +251,138 @@ describe('GlassSelect', () => {
     expect(html).toContain('Admin')
   })
 })
+
+/** A green canvas at the top left of the page, for the glass to draw from. */
+let scene: HTMLCanvasElement | null = null
+function backdrop(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = 400
+  canvas.height = 300
+  canvas.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:300px'
+  const ctx = canvas.getContext('2d')
+  if (ctx !== null) {
+    ctx.fillStyle = '#3a7d44'
+    ctx.fillRect(0, 0, 400, 300)
+    ctx.fillStyle = '#f5d142'
+    ctx.fillRect(0, 60, 400, 24)
+  }
+  document.body.append(canvas)
+  scene = canvas
+  return canvas
+}
+
+const LONG: GlassSelectProps['options'] = Array.from({ length: 40 }, (_, i) => ({
+  value: `v${i}`,
+  label: `Option ${i}`,
+}))
+
+describe('GlassSelect trigger glass (#114, #116)', () => {
+  afterEach(() => {
+    scene?.remove()
+    scene = null
+  })
+
+  it('the button is a glass host as GlassButton is: data-glass, data-glass-button, a tier of its own', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    const b = trigger()
+    expect(Object.hasOwn(b.dataset, 'glass')).toBe(true)
+    expect(Object.hasOwn(b.dataset, 'glassButton')).toBe(true)
+    // No backdrop: the svg tier in Chromium, as a GlassButton without one.
+    await expect.poll(() => b.dataset['glassTier']).toBe('svg')
+    // Role, name and state are the button's own, as before.
+    expect(b.getAttribute('role')).toBe('combobox')
+    expect(b.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('with a backdrop it draws on the webgl2 tier: the glass is the look, and the popup still opens from it', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} backdrop={backdrop()} />)
+    const b = trigger()
+    await expect.poll(() => b.dataset['glassTier']).toBe('webgl2')
+    expect(b.querySelector(':scope > canvas')).not.toBeNull()
+    const s = getComputedStyle(b)
+    expect(s.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(s.boxShadow).toBe('none')
+    expect(s.borderRadius).toMatch(/^(9999px|3\.35544e\+07px)$/u)
+    b.click()
+    await frames(2)
+    expect(b.getAttribute('aria-expanded')).toBe('true')
+    expect(get('[data-glass-popup]').matches(':popover-open')).toBe(true)
+  })
+
+  it('shows the keyboard its focus ring once the glass has drawn: an outline, which drawn glass does not hide', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} backdrop={backdrop()} />)
+    await expect.poll(() => trigger().dataset['glassTier']).toBe('webgl2')
+    await userEvent.keyboard('{Tab}')
+    expect(trigger().matches(':focus-visible')).toBe(true)
+    const s = getComputedStyle(trigger())
+    expect([s.outlineStyle, s.outlineWidth, s.outlineColor]).toEqual(['solid', '2px', 'rgb(50, 145, 255)'])
+  })
+
+  it('a long list scrolls as soon as it is open: by scrolling and by the keys (their #113)', async () => {
+    await render(<GlassSelect label="Role" options={LONG} />)
+    trigger().click()
+    await frames(1)
+    const list = get('[data-glass-select-list]')
+    // Nothing between the list and the page locks it: no ancestor clips scrolling with overflow hidden in the way of the list itself.
+    expect(getComputedStyle(list).overflowY).toMatch(/^(auto|scroll)$/u)
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
+    // A real wheel over the list, as the visitor turns it: the browser's own scroll, which nothing may hold back.
+    await userEvent.wheel(list, { delta: { y: 120 } })
+    await expect.poll(() => list.scrollTop).toBeGreaterThan(0)
+    // The keys: End goes to the last option and brings it into view.
+    await userEvent.keyboard('{End}')
+    await frames(1)
+    expect(document.activeElement?.textContent).toBe('Option 39')
+    expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(list.scrollHeight - 2)
+  })
+})
+
+describe('GlassSelect look against the original (#114)', () => {
+  it('lays the label out on 20px of line and the button on 22.5px (15px at 1.5), as the original does', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    expect(getComputedStyle(get('[data-glass-select-name]')).lineHeight).toBe('20px')
+    expect(getComputedStyle(trigger()).lineHeight).toBe('22.5px')
+  })
+
+  it('shows the placeholder in the full text colour, as the original does', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} placeholder="Pick a role" />)
+    const value = get('[data-glass-select-value]')
+    expect(Object.hasOwn(value.dataset, 'placeholder')).toBe(true)
+    expect(getComputedStyle(value).opacity).toBe('1')
+  })
+
+  it.each(['css', 'svg'] as const)(
+    'where the glass does not draw (%s tier) the button is the original plain pill: its border and fill, no shadow, no blur',
+    async (tier) => {
+      // Theirs (glass-select.tsx SelectTrigger): border-black/10 bg-white/60 and nothing else; the shadow-sm and the
+      // backdrop-blur-md are their GlassButton fallback's, not the select's.
+      await render(<GlassSelect label="Role" options={OPTIONS} tier={tier} />)
+      await expect.poll(() => trigger().dataset['glassTier']).toBe(tier)
+      const s = getComputedStyle(trigger())
+      expect([s.backgroundColor, s.borderColor, s.borderWidth]).toEqual([
+        'rgba(255, 255, 255, 0.6)',
+        'rgba(0, 0, 0, 0.1)',
+        '1px',
+      ])
+      expect(s.boxShadow).toBe('none')
+      expect(s.backdropFilter).toBe('none')
+    },
+  )
+
+  it("highlights the option under focus as the original's select does: black at 8% in the light, white at 12% in the dark", async () => {
+    // Theirs (glass-select.tsx SelectItem): data-[highlighted]:bg-black/8 dark:data-[highlighted]:bg-white/12, a colour of
+    // its own where their menus take bg-current/10.
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    trigger().click()
+    await frames(2)
+    const row = document.activeElement as HTMLElement
+    expect(row.textContent).toBe('Admin')
+    expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0.08)')
+    document.documentElement.classList.add('dark')
+    try {
+      expect(getComputedStyle(row).backgroundColor).toBe('rgba(255, 255, 255, 0.12)')
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
+  })
+})
