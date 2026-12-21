@@ -252,3 +252,51 @@ describe('GlassDialog (React), beside the page', () => {
     expect(pane().open).toBe(false)
   })
 })
+
+function Fields(props: { alert?: boolean; second?: boolean; none?: boolean }): ReactNode {
+  return (
+    <GlassDialog defaultOpen {...(props.alert === true ? { alert: true } : {})}>
+      <GlassDialogContent>
+        <GlassDialogTitle>Rename Board</GlassDialogTitle>
+        {props.none === true ? null : <input id="first" defaultValue="Roadmap" />}
+        {props.second === true ? (
+          // (React does not write `autofocus` for autoFocus, so a page that wants the second field says so itself.)
+          <input
+            id="second"
+            defaultValue="Plan"
+            ref={(node) => {
+              node?.setAttribute('autofocus', '')
+            }}
+          />
+        ) : null}
+        <GlassDialogFooter>
+          <GlassDialogClose value="cancel">Cancel</GlassDialogClose>
+        </GlassDialogFooter>
+      </GlassDialogContent>
+    </GlassDialog>
+  )
+}
+
+describe('GlassDialog (React), focus on open', () => {
+  it('focuses the first field and selects its text, as the original does', async () => {
+    await render(<Fields />)
+    const field = document.querySelector<HTMLInputElement>('#first')
+    expect(document.activeElement).toBe(field)
+    expect([field?.selectionStart, field?.selectionEnd]).toEqual([0, 7])
+  })
+
+  it('lets an autoFocus field win over the first one', async () => {
+    await render(<Fields second />)
+    expect(document.activeElement?.id).toBe('second')
+  })
+
+  it('keeps focus on the dialog itself when it holds no field', async () => {
+    await render(<Fields none />)
+    expect(document.activeElement).toBe(pane())
+  })
+
+  it('keeps an alert on its first answer even when it holds a field', async () => {
+    await render(<Fields alert />)
+    expect(document.activeElement?.getAttribute('value')).toBe('cancel')
+  })
+})

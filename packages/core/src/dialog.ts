@@ -19,6 +19,7 @@
 
 import { type GlassOptics } from './card.ts'
 import { DIM, PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
+import { firstField } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { createOverlay, type Dismissal, type Overlay } from './overlay.ts'
 import type { GlassTier } from './tier.ts'
@@ -95,6 +96,16 @@ function setAttribute(element: HTMLElement, name: string, value: string): () => 
   }
 }
 
+/** What a dialog that is not an alert focuses on the way in: an `autofocus` element, else its first field, else itself. A text field has its text selected. */
+function fieldFocus(element: HTMLDialogElement): HTMLElement {
+  const target = element.querySelector<HTMLElement>('[autofocus]') ?? firstField(element)
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+    target.focus({ preventScroll: true })
+    target.select()
+  }
+  return target ?? element
+}
+
 class DialogView implements GlassDialog {
   readonly #element: HTMLDialogElement
   readonly #options: GlassDialogOptions
@@ -124,11 +135,10 @@ class DialogView implements GlassDialog {
         : options.closeOnOutsidePress === undefined
           ? {}
           : { closeOnOutsidePress: options.closeOnOutsidePress }),
-      // An alert starts on its first answer (the least destructive); a dialog on itself, or on what asks for focus.
+      // An alert starts on its first answer (the least destructive); a dialog on what asks for focus, else its first field
+      // (its text selected, as the original's does), else itself.
       initialFocus: () =>
-        alert
-          ? element.querySelector<HTMLElement>('[data-glass-dialog-close]')
-          : (element.querySelector<HTMLElement>('[autofocus]') ?? element),
+        alert ? element.querySelector<HTMLElement>('[data-glass-dialog-close]') : fieldFocus(element),
       ...(options.ignore === undefined ? {} : { ignore: options.ignore }),
       ...(options.portal === undefined ? {} : { portal: options.portal }),
       ...(options.onDismiss === undefined ? {} : { onDismiss: options.onDismiss }),
