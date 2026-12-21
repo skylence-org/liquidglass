@@ -30,6 +30,8 @@ type Probe = Window & {
   confirmed: number
   errors: unknown[]
   slide: { state: string; destroy(): void; set(o: object): void }
+  release: () => void
+  states: string[]
 }
 
 /** A slide at 40, 40; `options` is the source of its options object (onConfirm is added). */
@@ -128,11 +130,17 @@ test.describe('markup and semantics', () => {
 
 test.describe('the pointer', () => {
   test('dragged to the end it confirms, pending then success, and stays confirmed', async ({ page }) => {
-    await open(page, '{}', '() => new Promise((done) => { window.confirmed++; setTimeout(done, 250) })')
+    // The action waits for the test to release it, so "pending" lasts as long as the assertions need on any runner.
+    await open(page, '{}', '() => { window.confirmed++; return new Promise((done) => { window.release = done }) }')
     await drag(page, TRAVEL + 20, false)
     await expect.poll(() => state(page)).toBe('pending')
     await expect(page.locator('#s [data-glass-slide="live"]')).toHaveText('Sending')
     await page.mouse.up()
+    expect(await state(page)).toBe('pending')
+    await expect(page.locator('#s [data-glass-slide="live"]')).toHaveText('Sending')
+    await page.evaluate(() => {
+      ;(window as unknown as Probe).release()
+    })
     await expect.poll(() => state(page)).toBe('success')
     await expect(page.locator('#s [data-glass-slide="live"]')).toHaveText('Sent')
     expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(1)
@@ -307,12 +315,22 @@ test.describe('the action', () => {
 
   test('resetAfter opens the track again and the thumb flies home', async ({ page }) => {
     await open(page, '{ resetAfter: 300 }')
+    // The success lasts 300 ms, too short to poll for on a slow runner: the page writes down every state it goes through.
+    await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('#s')!
+      const log: string[] = ((window as unknown as Probe).states = [])
+      new MutationObserver(() => {
+        const now = el.dataset['state']!
+        if (log.at(-1) !== now) log.push(now)
+      }).observe(el, { attributes: true, attributeFilter: ['data-state'] })
+    })
+    const seen = (): Promise<string[]> =>
+      page.evaluate(() => (window as unknown as Probe).states.filter((s) => s !== 'pending'))
     await drag(page, TRAVEL + 10)
-    await expect.poll(() => state(page)).toBe('success')
-    await expect.poll(() => state(page), { timeout: 3000 }).toBe('idle')
+    await expect.poll(seen, { timeout: 5000 }).toEqual(['success', 'idle'])
     await expect.poll(() => value(page), { timeout: 5000 }).toBe(0)
     await drag(page, TRAVEL + 10)
-    await expect.poll(() => state(page)).toBe('success')
+    await expect.poll(seen, { timeout: 5000 }).toEqual(['success', 'idle', 'success', 'idle'])
     expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(2)
   })
 })
