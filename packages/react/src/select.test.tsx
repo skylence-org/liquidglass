@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 
 import { GlassSelect, type GlassSelectProps } from './select.tsx'
 import { frames } from './test-helpers.ts'
@@ -201,6 +202,30 @@ describe('GlassSelect', () => {
   it('lies 12px below the button, as the original does, and sideOffset moves it', async () => {
     expect(await gapBelow()).toBeCloseTo(12, 0)
     expect(await gapBelow(20)).toBeCloseTo(20, 0)
+  })
+
+  it('typing on the shut button skips disabled options and the placeholder', async () => {
+    await render(
+      <GlassSelect
+        label="Fruit"
+        placeholder="Pick a fruit"
+        options={[
+          { value: 'apricot', label: 'Apricot', disabled: true },
+          { value: 'avocado', label: 'Avocado' },
+          { value: 'banana', label: 'Banana' },
+        ]}
+      />,
+    )
+    trigger().focus()
+    await userEvent.keyboard('a')
+    await frames(2)
+    expect(native().value).toBe('avocado')
+    expect(trigger().textContent).toBe('Avocado')
+    // (The placeholder is not found by typing its own words either.)
+    await userEvent.keyboard('{Backspace}')
+    await userEvent.keyboard('p')
+    await frames(2)
+    expect(native().value).toBe('avocado')
   })
 
   it('disabled turns the button off and keeps the list shut', async () => {

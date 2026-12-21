@@ -14,6 +14,15 @@ function isHidden(element: HTMLElement): boolean {
   return element.hidden !== false
 }
 
+/** Whether an option can be chosen by typing: not disabled (nor in a disabled group) and not hidden (the placeholder). */
+export function chooseable(option: HTMLOptionElement): boolean {
+  return (
+    !option.matches(':disabled') &&
+    !isHidden(option) &&
+    !(option.parentElement instanceof HTMLOptGroupElement && isHidden(option.parentElement))
+  )
+}
+
 /** The `<option>` a row stands for. */
 export type Rows = WeakMap<HTMLElement, HTMLOptionElement>
 
