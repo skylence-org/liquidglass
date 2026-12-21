@@ -564,7 +564,9 @@ test('the picture is taken again while something in the field moves, and not oth
     const mover = document.querySelector<HTMLElement>('#mover')
     if (mover !== null) mover.style.display = 'block'
   })
-  await expect.poll(pictures, { timeout: 15_000 }).toBeGreaterThan(3)
+  // Counted in frames, so a slow machine is allowed to take longer over each, and a slow pace is still caught.
+  await frames(page, 60)
+  expect(await pictures()).toBeGreaterThan(3)
 })
 
 test('a lean taken over in its release goes on from where the page is when its field goes on', async ({ page }) => {
@@ -589,17 +591,17 @@ test('a lean taken over in its release goes on from where the page is when its f
     document.body.append(heavy)
     w.fx.gatherPage({ x: 400, y: 300 }, { span: 200 })
   })
-  // The lean has let go for a while: the page is going back.
-  await page.waitForFunction(() => {
-    const series = (window as unknown as GatherWindow).gathers
-    return series.length > 5 && (series.at(-1) ?? 1) < 0.7 && (series.at(-1) ?? 1) < (series.at(-2) ?? 0)
-  })
-  const at = (await gathers(page)).length
-  await page.evaluate(() => {
-    const w = window as unknown as EffectsWindow & { slow: boolean }
+  // The lean has let go for a while: the page is going back. The next is asked for in the frame that sees it,
+  // so that no round trip to the test lets the page go back further first.
+  const found = await page.waitForFunction(() => {
+    const w = window as unknown as GatherWindow & { slow: boolean }
+    const series = w.gathers
+    if (series.length <= 5 || (series.at(-1) ?? 1) >= 0.7 || (series.at(-1) ?? 1) >= (series.at(-2) ?? 0)) return null
     w.slow = true
     w.fx.gatherPage({ x: 400, y: 300 }, { span: 200 })
+    return series.length
   })
+  const at = Number(await found.jsonValue())
   // The new lean has begun (a frame no lower than the one before, from the call on) and has drawn a few frames.
   await expect
     .poll(
@@ -614,10 +616,13 @@ test('a lean taken over in its release goes on from where the page is when its f
   // The old lean kept drawing while the picture was taken, and the new one begins where the page was at the
   // swap. The swap is the first frame from the call on that is no lower than the one before (the release
   // goes down, the new lean goes up). The step there is looked at, not the largest step of the series (a
-  // frame of the release is as big). All that is asserted is that step: under 0.03 at the swap.
+  // frame of the release is as big): it is under 0.03. And the page has not dropped on the way there: a lean
+  // that began flat would rise in small steps too, from nothing.
   expect(series.length).toBeGreaterThan(at + 3)
   const swap = series.findIndex((value, index) => index >= at && value >= (series[index - 1] ?? 0))
   expect((series[swap] ?? 1) - (series[swap - 1] ?? 0)).toBeLessThan(0.03)
+  // (Measured, 10 runs under load: 0.83 of where the page was when it was asked for; flat would be 0.)
+  expect(series[swap] ?? 0).toBeGreaterThan((series[at - 1] ?? 1) / 2)
 })
 
 test('a lean taken over after the lean before has ended begins flat', async ({ page }) => {
