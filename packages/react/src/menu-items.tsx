@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react'
 
-import { RadioContext, type RadioState } from './menu-context.ts'
+import { RadioContext, useMenu, type MenuState, type RadioState } from './menu-context.ts'
 import { useRefs } from './use-glass.ts'
 
 /** What a press on an item says; `preventDefault()` keeps the menu open (and a checkbox or a radio as it was). */
@@ -83,6 +83,15 @@ export function GlassMenuItem({
   )
 }
 
+/**
+ * Closes the menu after a choice that React answered itself, when the item asks for it with `data-close-on-select`
+ * (the core only does it for a choice it handled: React's items prevent the core's, the state being React's).
+ */
+function closeOnSelect(menu: MenuState, event: GlassMenuSelectEvent): void {
+  const { target } = event
+  if (target instanceof HTMLElement && Object.hasOwn(target.dataset, 'closeOnSelect')) menu.dismiss({ reason: 'close' })
+}
+
 /** The checked state of a checkbox that is controlled (`checked`) or not (`defaultChecked`). */
 function useChecked(
   checked: boolean | undefined,
@@ -120,13 +129,16 @@ export function GlassMenuCheckboxItem({
   type = 'button',
   ...props
 }: GlassMenuCheckboxItemProps): ReactElement {
+  const menu = useMenu()
   const [isChecked, change] = useChecked(checked, defaultChecked, onCheckedChange)
   const element = useSelect((event) => {
     onSelect?.(event)
     // The state is React's: the core leaves the attribute alone.
     const answered = event.defaultPrevented
     event.preventDefault()
-    if (!answered) change(event.detail.checked)
+    if (answered) return
+    change(event.detail.checked)
+    closeOnSelect(menu, event)
   })
   return (
     <button
@@ -192,12 +204,15 @@ export function GlassMenuRadioItem({
 }: GlassMenuRadioItemProps): ReactElement {
   const group = use(RadioContext)
   if (group === null) throw new Error('A GlassMenuRadioItem must be inside a GlassMenuRadioGroup.')
+  const menu = useMenu()
   const checked = group.value === value
   const element = useSelect((event) => {
     onSelect?.(event)
     const answered = event.defaultPrevented
     event.preventDefault()
-    if (!answered) group.change(value)
+    if (answered) return
+    group.change(value)
+    closeOnSelect(menu, event)
   })
   return (
     <button

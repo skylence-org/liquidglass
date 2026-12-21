@@ -168,13 +168,13 @@ class OverlayView implements Overlay {
     if (at >= 0) stack.splice(at, 1)
   }
 
-  /** Back where it was in the page, and focus back where it was. */
+  /** Back where it was in the page; focus back where it was, unless the visitor took it on to the page (as the browser does). */
   #moveOut(): void {
     if (this.#home !== null) {
       this.#home.replaceWith(this.#element)
       this.#home = null
     }
-    const opener = this.#opener
+    const opener = this.#element.contains(focused(this.#doc) ?? this.#element) ? this.#opener : null
     this.#opener = null
     if (opener?.isConnected === true) opener.focus({ preventScroll: true })
   }

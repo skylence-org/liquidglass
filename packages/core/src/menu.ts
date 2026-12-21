@@ -121,6 +121,12 @@ class MenuView implements GlassMenu {
   #mark(): void {
     const { trigger } = this.#options
     const id = ensureId(this.#element, 'menu', this.#restore)
+    // Named by its button, as the APG menu button pattern has it, unless the page gave it a name.
+    const named = this.#element.hasAttribute('aria-label') || this.#element.hasAttribute('aria-labelledby')
+    if (!named)
+      this.#restore.push(
+        setAttribute(this.#element, 'aria-labelledby', ensureId(trigger, 'menu-trigger', this.#restore)),
+      )
     this.#restore.push(
       setAttribute(this.#element, 'data-glass-menu', ''),
       setAttribute(trigger, 'aria-haspopup', 'menu'),

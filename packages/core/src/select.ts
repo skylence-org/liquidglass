@@ -17,7 +17,7 @@
 
 import { matchLabel, stepTo, Typeahead } from './menu-nav.ts'
 import { Popup } from './popup.ts'
-import { buildRows, buildShell, optionLabel, ROW, type Rows } from './select-list.ts'
+import { buildRows, buildShell, chooseable, optionLabel, ROW, type Rows } from './select-list.ts'
 import type { GlassSelect, GlassSelectOptions } from './select-types.ts'
 import type { GlassTier } from './tier.ts'
 
@@ -63,6 +63,8 @@ class SelectView implements GlassSelect {
       trigger: this.trigger,
       align: 'start',
       matchWidth: true,
+      // Theirs lies 12px from the button (glass-select.tsx: SelectContent sideOffset={12}).
+      sideOffset: 12,
       ...options,
       onHidden: this.#hidden,
       initialFocus: this.#initial,
@@ -207,14 +209,14 @@ class SelectView implements GlassSelect {
       event.preventDefault()
       this.show()
     } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      // A shut select chooses what typing finds, as a native one does.
-      const options = [...this.#select.options]
+      // A shut select chooses what typing finds, as a native one does: an option that cannot be chosen is not found.
+      const options = [...this.#select.options].filter((option) => chooseable(option))
       const query = this.#typed.push(event.key, event.timeStamp)
       const found =
         options[
           matchLabel(
             options.map((option) => optionLabel(option)),
-            this.#select.selectedIndex,
+            options.findIndex((option) => option.selected),
             query,
           )
         ]

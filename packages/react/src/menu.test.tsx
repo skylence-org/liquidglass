@@ -85,7 +85,30 @@ function Edit(props: {
   )
 }
 
+function Tinted(props: { tint: number }): ReactNode {
+  return (
+    <GlassMenu>
+      <GlassMenuTrigger>Edit</GlassMenuTrigger>
+      <GlassMenuContent tint={props.tint}>
+        <GlassMenuItem id="copy">Copy</GlassMenuItem>
+        <GlassMenuItem id="paste">Paste</GlassMenuItem>
+      </GlassMenuContent>
+    </GlassMenu>
+  )
+}
+
 describe('GlassMenu', () => {
+  it('keeps focus on the item that had it when a look prop changes while it is open', async () => {
+    await render(<Tinted tint={0.5} />)
+    key(trigger(), 'ArrowDown')
+    await frames(2)
+    get('#paste').focus()
+    root?.render(<Tinted tint={0.7} />)
+    await frames(3)
+    expect(shown()).toBe(true)
+    expect(document.activeElement?.id).toBe('paste')
+  })
+
   it('is rendered shut, opens on a press of the trigger and shuts on Escape (uncontrolled)', async () => {
     await render(<Edit />)
     expect(shown()).toBe(false)
@@ -102,6 +125,80 @@ describe('GlassMenu', () => {
     await frames(2)
     expect(shown()).toBe(false)
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('is named by its trigger, unless it has a name of its own', async () => {
+    await render(<Edit />)
+    expect(trigger().id).not.toBe('')
+    expect(content().getAttribute('aria-labelledby')).toBe(trigger().id)
+    root?.unmount()
+    host?.remove()
+    await render(
+      <GlassMenu>
+        <GlassMenuTrigger>Edit</GlassMenuTrigger>
+        <GlassMenuContent aria-label="Edit actions">
+          <GlassMenuItem>Copy</GlassMenuItem>
+        </GlassMenuContent>
+      </GlassMenu>,
+    )
+    expect(content().getAttribute('aria-label')).toBe('Edit actions')
+    expect(content().hasAttribute('aria-labelledby')).toBe(false)
+  })
+
+  it('a checkbox or radio item with data-close-on-select closes the menu, and flips; one without stays open', async () => {
+    const seen: string[] = []
+    await render(
+      <GlassMenu>
+        <GlassMenuTrigger>View</GlassMenuTrigger>
+        <GlassMenuContent>
+          <GlassMenuCheckboxItem
+            id="stay"
+            onCheckedChange={(checked) => {
+              seen.push(`stay ${String(checked)}`)
+            }}
+          >
+            Stays
+          </GlassMenuCheckboxItem>
+          <GlassMenuCheckboxItem
+            id="shut"
+            data-close-on-select=""
+            onCheckedChange={(checked) => {
+              seen.push(`shut ${String(checked)}`)
+            }}
+          >
+            Shuts
+          </GlassMenuCheckboxItem>
+          <GlassMenuRadioGroup
+            onValueChange={(value) => {
+              seen.push(`radio ${value}`)
+            }}
+          >
+            <GlassMenuRadioItem id="a" value="a" data-close-on-select="">
+              A
+            </GlassMenuRadioItem>
+          </GlassMenuRadioGroup>
+        </GlassMenuContent>
+      </GlassMenu>,
+    )
+    const open = async (): Promise<void> => {
+      trigger().click()
+      await frames(2)
+      expect(shown()).toBe(true)
+    }
+    await open()
+    get('#stay').click()
+    await frames(2)
+    expect(shown()).toBe(true)
+    expect(get('#stay').getAttribute('aria-checked')).toBe('true')
+    get('#shut').click()
+    await frames(2)
+    expect(shown()).toBe(false)
+    expect(get('#shut').getAttribute('aria-checked')).toBe('true')
+    await open()
+    get('#a').click()
+    await frames(2)
+    expect(shown()).toBe(false)
+    expect(seen).toEqual(['stay true', 'shut true', 'radio a'])
   })
 
   it('ArrowDown on the trigger opens it with the first item focused, ArrowUp with the last', async () => {

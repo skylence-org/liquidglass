@@ -9,6 +9,7 @@ import {
 } from '@skylence-ai/liquidglass'
 import { useEffect, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ReactElement, type Ref } from 'react'
 
+import { useKeptFocus } from './kept-focus.ts'
 import { usePopover, type PopoverState } from './popover-context.ts'
 import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
 
@@ -32,6 +33,7 @@ export type GlassPopoverContentProps = {
   /** Lies over the trigger instead of beside it: `edge` or `center`. */
   over?: 'edge' | 'center' | undefined
   closeOnEscape?: boolean | undefined
+  /** A press outside, focus moving on and Tab out ask to close it (default true); `false` keeps it open through all three. */
   closeOnOutsidePress?: boolean | undefined
   ref?: Ref<HTMLDivElement> | undefined
 } & ComponentPropsWithoutRef<'div'>
@@ -76,6 +78,8 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
   const controller = useRef<Controller | null>(null)
   // What the popover calls back into is the latest render's.
   const latest = useRef({ popover })
+  const kept = useKeptFocus()
+
   useLayoutEffect(() => {
     latest.current = { popover }
   })
@@ -88,8 +92,9 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
     const made = node === null || trigger === null ? null : createPopover(node, coreOptions(trigger, look, latest))
     controller.current = made
     if (latest.current.popover.open) made?.show()
+    kept.give(node)
     return () => {
-      made?.destroy()
+      kept.destroy(node, made)
       controller.current = null
     }
     // `look` as a whole changes every render: what it holds is listed.

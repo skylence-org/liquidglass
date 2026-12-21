@@ -7,7 +7,7 @@ export type GlassSelectOptions = PopupGlassOptions & {
   side?: Side
   /** How it lines up along that side (default `start`). */
   align?: Align
-  /** The gap between the button and the list, in px (default 8). */
+  /** The gap between the button and the list, in px (default 12). */
   sideOffset?: number
   alignOffset?: number
   closeOnEscape?: boolean

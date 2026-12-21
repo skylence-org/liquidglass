@@ -9,6 +9,20 @@ export function optionLabel(option: HTMLOptionElement): string {
   return option.label.replaceAll(/\s+/gu, ' ').trim()
 }
 
+/** Whether an element is `hidden` (the DOM types it as a boolean or `'until-found'`). */
+function isHidden(element: HTMLElement): boolean {
+  return element.hidden !== false
+}
+
+/** Whether an option can be chosen by typing: not disabled (nor in a disabled group) and not hidden (the placeholder). */
+export function chooseable(option: HTMLOptionElement): boolean {
+  return (
+    !option.matches(':disabled') &&
+    !isHidden(option) &&
+    !(option.parentElement instanceof HTMLOptGroupElement && isHidden(option.parentElement))
+  )
+}
+
 /** The `<option>` a row stands for. */
 export type Rows = WeakMap<HTMLElement, HTMLOptionElement>
 
@@ -29,16 +43,21 @@ function rowOf(option: HTMLOptionElement, disabled: boolean, rows: Rows): HTMLEl
   return row
 }
 
-/** Fills `list` with a row for each option of `select` (grouped as its `<optgroup>`s are) and returns the rows in order. */
+/**
+ * Fills `list` with a row for each option of `select` (grouped as its `<optgroup>`s are) and returns the rows in order.
+ * A `hidden` option has none, as in a native list: a placeholder (`<option value="" disabled hidden>`) is shown by the
+ * button, never listed.
+ */
 export function buildRows(select: HTMLSelectElement, list: HTMLElement, rows: Rows): HTMLElement[] {
   const made: HTMLElement[] = []
   const nodes: HTMLElement[] = []
   for (const child of select.children) {
     if (child instanceof HTMLOptionElement) {
+      if (isHidden(child)) continue
       const row = rowOf(child, child.disabled, rows)
       made.push(row)
       nodes.push(row)
-    } else if (child instanceof HTMLOptGroupElement) {
+    } else if (child instanceof HTMLOptGroupElement && !isHidden(child)) {
       const group = select.ownerDocument.createElement('div')
       const label = select.ownerDocument.createElement('div')
       label.dataset['glassSelectLabel'] = ''
@@ -49,6 +68,7 @@ export function buildRows(select: HTMLSelectElement, list: HTMLElement, rows: Ro
       group.setAttribute('aria-labelledby', label.id)
       group.append(label)
       for (const option of child.querySelectorAll('option')) {
+        if (isHidden(option)) continue
         const row = rowOf(option, option.disabled || child.disabled, rows)
         made.push(row)
         group.append(row)

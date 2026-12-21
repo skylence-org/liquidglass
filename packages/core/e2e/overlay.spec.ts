@@ -251,6 +251,25 @@ test.describe('overlay: a modal dialog', () => {
     await call(p, 'e', 'hide')
     expect(await active(p)).toBe('opener')
   })
+  test('leaves focus where the visitor took it when a non-modal overlay closes (as the browser does for a popover)', async ({
+    page: p,
+  }) => {
+    await open(p)
+    await make(p, 'e', 'e', { modal: false, initialFocusId: 'ea' })
+    await p.evaluate(() => {
+      const field = document.createElement('input')
+      field.id = 'field'
+      document.body.prepend(field)
+      document.querySelector<HTMLElement>('#opener')?.focus()
+    })
+    await call(p, 'e', 'show')
+    expect(await active(p)).toBe('ea')
+    await p.evaluate(() => {
+      document.querySelector<HTMLElement>('#field')?.focus()
+    })
+    await call(p, 'e', 'hide')
+    expect(await active(p)).toBe('field')
+  })
 })
 
 test.describe('overlay: beside the page', () => {

@@ -10,6 +10,7 @@ import {
 } from '@skylence-ai/liquidglass'
 import { useEffect, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ReactElement, type Ref } from 'react'
 
+import { useKeptFocus } from './kept-focus.ts'
 import { useMenu, type MenuState } from './menu-context.ts'
 import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
 
@@ -72,10 +73,14 @@ function coreOptions(trigger: HTMLElement, look: Look, over: MenuState['over'], 
 }
 
 /** The core menu on the element, for as long as it is mounted; shown and closed with `menu.open`. */
+// (One line over the limit with the focus it keeps while it is made again.)
+// oxlint-disable-next-line eslint/max-lines-per-function
 function useSurface(element: { current: HTMLDivElement | null }, menu: MenuState, look: Look, dropdown: boolean): void {
   const controller = useRef<Controller | null>(null)
   // What the menu calls back into is the latest render's.
   const latest = useRef({ menu })
+  const kept = useKeptFocus()
+
   useLayoutEffect(() => {
     latest.current = { menu }
   })
@@ -90,8 +95,9 @@ function useSurface(element: { current: HTMLDivElement | null }, menu: MenuState
     const made = node === null || trigger === null ? null : make(node, coreOptions(trigger, look, over, latest))
     controller.current = made
     if (latest.current.menu.open) made?.show(latest.current.menu.focus.current)
+    kept.give(node)
     return () => {
-      made?.destroy()
+      kept.destroy(node, made)
       controller.current = null
     }
     // `look` as a whole changes every render: what it holds is listed.

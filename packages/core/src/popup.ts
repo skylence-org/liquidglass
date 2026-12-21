@@ -101,6 +101,9 @@ export function ensureId(element: HTMLElement, kind: string, restore: (() => voi
   return element.id
 }
 
+/** The inline properties the popup writes while it is open (its placement, and a select list's width). */
+const PLACED = ['position', 'inset', 'margin', 'left', 'top', 'right', 'bottom', 'min-width'] as const
+
 export class Popup {
   readonly #element: HTMLElement
   readonly #options: PopupOptions
@@ -109,6 +112,8 @@ export class Popup {
   #glass: Glass | null = null
   #follow: Follow | null = null
   #destroyed = false
+  /** What the page had set of `PLACED` before the popup first wrote them (name, value, priority). */
+  #placed: [string, string, string][] | null = null
   /** Whether the element had a `style` attribute of its own. */
   readonly #styled: boolean
 
@@ -139,8 +144,13 @@ export class Popup {
 
   show(): void {
     if (this.#destroyed || this.#overlay.open) return
-    this.#overlay.show()
     const element = this.#element
+    this.#placed ??= PLACED.map((name) => [
+      name,
+      element.style.getPropertyValue(name),
+      element.style.getPropertyPriority(name),
+    ])
+    this.#overlay.show()
     element.dataset['state'] = 'open'
     const { trigger, matchWidth } = this.#options
     if (matchWidth === true) element.style.minWidth = `${trigger.getBoundingClientRect().width}px`
@@ -182,7 +192,11 @@ export class Popup {
     this.#glass = null
     for (const restore of this.#restore.toReversed()) restore()
     const { style } = this.#element
-    for (const name of ['position', 'inset', 'margin', 'left', 'top', 'min-width']) style.removeProperty(name)
+    // What it wrote comes off; what the page had set before it first wrote goes back (an element never shown wrote nothing).
+    if (this.#placed !== null) {
+      for (const name of PLACED) style.removeProperty(name)
+      for (const [name, value, priority] of this.#placed) if (value !== '') style.setProperty(name, value, priority)
+    }
     for (const name of ['--glass-anchor-width', '--glass-anchor-height', '--glass-available-height', '--glass-origin'])
       style.removeProperty(name)
     delete this.#element.dataset['state']
