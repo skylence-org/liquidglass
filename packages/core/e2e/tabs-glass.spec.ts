@@ -151,6 +151,30 @@ test.describe('the lens of tabs', () => {
     expect(await p.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['month'])
   })
 
+  test('vertical: the lens rests under a finger held between two tabs, not on the nearer one (their #93)', async ({
+    page: p,
+  }) => {
+    await open(p, { orientation: 'vertical' })
+    const [x, y] = await centre(p, 'week')
+    const [, toY] = await centre(p, 'month')
+    // The lens's centre down its canvas, in CSS px (dpr 1), as it was drawn last.
+    const lensY = (): Promise<number> =>
+      p.evaluate(() => {
+        const last = (window as unknown as TabsWindow).drawn.frames.at(-1)!
+        return (last['uCenter'] as number[])[1]! * (last['uUnit'] as number)
+      })
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await run(p, 800)
+    const from = await lensY()
+    await p.mouse.move(x, y + (toY - y) * 0.4, { steps: 4 })
+    await run(p, 800)
+    expect((await lensY()) - from).toBeCloseTo((toY - y) * 0.4, 0)
+    await p.mouse.up()
+    await run(p, 1500)
+    expect(await selected(p)).toBe('week')
+  })
+
   test('vertical: dragging up the list chooses the tab above', async ({ page: p }) => {
     await open(p, { orientation: 'vertical' })
     const [x, y] = await centre(p, 'week')
