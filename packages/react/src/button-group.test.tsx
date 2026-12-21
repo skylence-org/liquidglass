@@ -11,6 +11,12 @@ import {
   GlassButtonGroupSeparator,
   GlassButtonGroupText,
 } from './button-group.tsx'
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger,
+} from './dropdown-menu.tsx'
 import { frames } from './test-helpers.ts'
 
 const STYLES = new URL('../../core/glass.css', import.meta.url).href
@@ -92,6 +98,12 @@ const grouped = (material?: 'clear' | 'tinted'): string =>
     </GlassButtonGroup>,
   )
 
+/** What a menu row looks like of what the group's item rules would change: alignment, type, width, cursor. */
+const look = (row: HTMLElement): Record<string, string> => {
+  const { justifyContent, fontSize, lineHeight, fontWeight, minWidth, cursor } = getComputedStyle(row)
+  return { justifyContent, fontSize, lineHeight, fontWeight, minWidth, cursor }
+}
+
 /** A group its owner controls, which takes the change it is told of or not. */
 function Owner({ accept }: { accept: boolean }): ReactNode {
   const [value, setValue] = useState<readonly string[]>(['a'])
@@ -151,6 +163,39 @@ describe('GlassButtonGroup', () => {
       </GlassButtonGroup>,
     )
     expect(frame.match(/data-glass-material/gu)).toHaveLength(1)
+  })
+
+  it("leaves the rows of a menu in it their own alignment and type, not an item's centred text", async () => {
+    await render(
+      <>
+        <GlassButtonGroup tier="css" aria-label="Message">
+          <GlassDropdownMenu defaultOpen>
+            <GlassDropdownMenuTrigger asChild>
+              <GlassButtonGroupItem aria-label="More">...</GlassButtonGroupItem>
+            </GlassDropdownMenuTrigger>
+            <GlassDropdownMenuContent>
+              <GlassDropdownMenuItem id="read">Mark as read</GlassDropdownMenuItem>
+            </GlassDropdownMenuContent>
+          </GlassDropdownMenu>
+        </GlassButtonGroup>
+        <GlassDropdownMenu defaultOpen>
+          <GlassDropdownMenuTrigger>Outside</GlassDropdownMenuTrigger>
+          <GlassDropdownMenuContent>
+            <GlassDropdownMenuItem id="alone">Mark as read</GlassDropdownMenuItem>
+          </GlassDropdownMenuContent>
+        </GlassDropdownMenu>
+      </>,
+    )
+    const [nested, alone] = [one('#read'), one('#alone')]
+    // A row in the group's menu is the row of the same menu outside it: no centring, no item type.
+    expect(look(nested)).toEqual(look(alone))
+    expect(getComputedStyle(nested).justifyContent).not.toBe('center')
+    // The text starts at the row's 14 px of padding, not in the middle of 11rem.
+    const text = document.createRange()
+    text.selectNodeContents(nested)
+    expect(text.getBoundingClientRect().left - nested.getBoundingClientRect().left).toBeCloseTo(14, 0)
+    // And an item of the group is still centred.
+    expect(getComputedStyle(one('button[aria-label="More"]')).justifyContent).toBe('center')
   })
 
   it('has one tab stop, and the arrow keys, Home and End move between the buttons, not the text', async () => {
