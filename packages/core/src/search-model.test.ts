@@ -107,6 +107,7 @@ function remoteLayer(answers: Record<string, SearchItem[] | Error>, log: string[
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((done) => {
+    // real-time: the model's layers answer on timers of their own; follow-up: step them by hand (#113)
     setTimeout(done, ms)
   })
 const settled = (ms = 20): Promise<void> => sleep(ms)

@@ -78,6 +78,7 @@ const front = (): HTMLElement => {
 
 const wait = (ms: number): Promise<void> =>
   new Promise<void>((resolve) => {
+    // real-time: the stack's own timers (arrival, rest, dismiss); follow-up: step them by hand (#113)
     setTimeout(resolve, ms)
   })
 const noop = (): void => {}

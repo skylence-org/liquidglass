@@ -356,6 +356,7 @@ async function against(p: Page, tier: string): Promise<{ pane: Rect; max: number
   await p.waitForSelector('body[data-ready]', { state: 'attached' })
   await p.click('#trigger', { force: true })
   const pane = await box(p, '#content')
+  // real-time: the pane's open animation runs on the real clock
   await p.waitForTimeout(500)
   const words = await p.evaluate(() =>
     [...document.querySelectorAll('#content > *')].map((e) => {

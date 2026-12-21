@@ -97,6 +97,7 @@ async function place(from: number, to: number): Promise<void> {
   t.dispatchEvent(new PointerEvent('pointerdown', { ...at(from), button: 0, pointerType: 'mouse' }))
   t.dispatchEvent(new PointerEvent('pointermove', { ...at(to), pointerType: 'mouse' }))
   await new Promise((resolve) => {
+    // real-time: the gap between two moves is read from the events' own times; follow-up: give them timestamps (#113)
     setTimeout(resolve, 120)
   })
   t.dispatchEvent(new PointerEvent('pointermove', { ...at(to), pointerType: 'mouse' }))

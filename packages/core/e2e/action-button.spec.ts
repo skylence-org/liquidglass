@@ -110,6 +110,7 @@ async function make(page: Page, tier?: 'css'): Promise<void> {
       onAction: () => {
         w.actions++
         return new Promise<void>((resolve, reject) => {
+          // page-clock: the page's clock stands still (installed before the page, paused once ready); only `run` moves it
           setTimeout(() => {
             if (w.fail) reject(new Error('no'))
             else resolve()

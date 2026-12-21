@@ -163,6 +163,7 @@ describe('GlassCheckbox', () => {
     const empty = painted()
     // Let the glass come to rest first: while it is still settling, every frame looks at the input again.
     await new Promise<void>((resolve) => {
+      // real-time: a rest, not a race (a longer one is harmless); follow-up: step the glass by hand (#113)
       setTimeout(resolve, 2500)
     })
     root?.render(<GlassCheckbox checked onCheckedChange={() => {}} />)

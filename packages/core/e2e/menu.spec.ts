@@ -149,6 +149,7 @@ test.describe('menu: opening and moving', () => {
     await p.keyboard.press('ArrowDown')
     await p.keyboard.type('pa')
     expect(await focused(p)).toBe('paste')
+    // real-time: the type-ahead buffer runs out (500 ms) before the next key
     await p.waitForTimeout(600)
     await p.keyboard.type('d')
     expect(await focused(p)).toBe('delete')

@@ -300,7 +300,6 @@ test.describe('a badge as an element', () => {
       })
     })
     await serve(p, page({ label: 'New' }))
-    await p.waitForTimeout(300)
     await expect(p.locator('#badge')).toHaveAttribute('data-glass-tier', 'css')
     const box = await p.locator('#badge').boundingBox()
     expect(box).toMatchObject({ width: 64, height: 22 })

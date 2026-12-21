@@ -1,3 +1,24 @@
+import { afterEach } from 'vite-plus/test'
+
+/**
+ * Whatever a test left faked (its `stop` was never reached: a timeout, a failed expect before its `finally`) is put back by
+ * the `afterEach` below, so the next test does not run on the last one's clock.
+ */
+const faked = new Set<() => void>()
+afterEach(() => {
+  for (const stop of faked) stop()
+})
+
+/** Puts what a test faked back, once: the `stop` of a helper, which the `afterEach` above calls if the test did not. */
+function undoing(restore: () => void): () => void {
+  const stop = (): void => {
+    faked.delete(stop)
+    restore()
+  }
+  faked.add(stop)
+  return stop
+}
+
 /**
  * Waits this many animation frames: for what must not happen, so the wait follows the page's own
  * pace and not a guess in milliseconds. What must happen is polled for instead.
@@ -22,32 +43,42 @@ export function frames(count = 1): Promise<void> {
  * (a software GL under load) every draw costs, and a wait of so many seconds for its light to fade is a wait
  * on the machine. The clock never runs behind the page's own, so a frame the page ran itself is not stepped back.
  * A step runs 90 frames at most (`most`): a glass that does not rest fails the test on its count, not on its timeout.
+ * The frames get ids of their own, so a `cancelAnimationFrame` cancels the frame it was given and no other.
  */
 export function byHand(): { step(most?: number): number; stop(): void } {
   // Kept to be called with the window as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
-  const real = window.requestAnimationFrame
-  let queue: FrameRequestCallback[] = []
+  const { requestAnimationFrame: real, cancelAnimationFrame: cancel } = window
+  let queue = new Map<number, FrameRequestCallback>()
+  let ids = 1_000_000_000
   let now = performance.now()
-  window.requestAnimationFrame = (callback) => queue.push(callback)
+  window.requestAnimationFrame = (callback) => {
+    queue.set(++ids, callback)
+    return ids
+  }
+  window.cancelAnimationFrame = (id) => {
+    queue.delete(id)
+  }
+  // What was still asked for goes to the real frames, so the loop is not left waiting for one that never comes.
+  const stop = undoing(() => {
+    window.requestAnimationFrame = real
+    window.cancelAnimationFrame = cancel
+    for (const callback of queue.values()) real.call(window, callback)
+    queue.clear()
+  })
   return {
     step(most = 90) {
       let ran = 0
-      while (queue.length > 0 && ran < most) {
-        const due = queue
-        queue = []
+      while (queue.size > 0 && ran < most) {
+        const due = [...queue.values()]
+        queue = new Map()
         now = Math.max(now + 1000 / 30, performance.now())
         for (const callback of due) callback(now)
         ran++
       }
       return ran
     },
-    // What was still asked for goes to the real frames, so the loop is not left waiting for one that never comes.
-    stop() {
-      window.requestAnimationFrame = real
-      for (const callback of queue) real.call(window, callback)
-      queue = []
-    },
+    stop,
   }
 }
 
@@ -55,7 +86,8 @@ export function byHand(): { step(most?: number): number; stop(): void } {
  * The page's clock and its frames, both run by hand, for what times itself with `performance.now()` and not with the
  * frame's stamp (a drum, a glide, the speed of a flick): `frame` moves the clock one frame on (1/60 s) and runs the
  * frames asked for, and nothing else moves it, so no result depends on how fast the machine is. `until` runs frames
- * until `done` holds, and fails on the count if it never does (`most` frames), not on a timeout. `stop` gives the page
+ * until `done` holds (a macrotask between frames lets what is not a frame run: React's scheduler, a timer at 0), and fails
+ * on the count if it never does (`most` frames), not on a timeout. `stop` gives the page
  * its own clock and frames back, and hands on what was still asked for.
  */
 export function onClock(): {
@@ -77,6 +109,13 @@ export function onClock(): {
     queue.delete(id)
   }
   Object.defineProperty(performance, 'now', { value: () => now, configurable: true })
+  const stop = undoing(() => {
+    Reflect.deleteProperty(performance, 'now')
+    window.requestAnimationFrame = ask
+    window.cancelAnimationFrame = cancel
+    for (const callback of queue.values()) ask.call(window, callback)
+    queue.clear()
+  })
   const frame = (count = 1): void => {
     for (let i = 0; i < count; i++) {
       now += 1000 / 60
@@ -87,7 +126,6 @@ export function onClock(): {
   }
   return {
     frame,
-    // A macrotask between frames lets what is not a frame (React's scheduler, a timer at 0) run.
     async until(done, most = 600) {
       for (let ran = 0; ran <= most; ran++) {
         if (done()) return ran
@@ -99,12 +137,6 @@ export function onClock(): {
       }
       throw new Error(`still not there after ${most} frames`)
     },
-    stop() {
-      Reflect.deleteProperty(performance, 'now')
-      window.requestAnimationFrame = ask
-      window.cancelAnimationFrame = cancel
-      for (const callback of queue.values()) ask.call(window, callback)
-      queue.clear()
-    },
+    stop,
   }
 }

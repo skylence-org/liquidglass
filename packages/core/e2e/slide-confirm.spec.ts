@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { frames } from './backdrop-page.ts'
+
 // createSlideToConfirm: its behaviour, a native slider's, and what it does where Liquid Glass UI's
 // GlassSlideToConfirm fails (findings/review/original-repo-code-review.md, 6): under reduced motion
 // one tap of Space or Enter confirmed at once. The css tier here: the glass is slide-glass.spec.ts.
@@ -63,35 +65,31 @@ async function drag(p: Page, to: number, release = true): Promise<void> {
 }
 
 /**
- * Drags to `to` of the travel in `moves` moves `gap` ms apart, and lets go: from inside the page, where the
- * gaps are exact (a flick is read from the events' own timestamps; a round trip to the test is not steady).
+ * Drags to `to` of the travel in `moves` moves `gap` ms apart, and lets go: from inside the page. A flick is read from
+ * the events' own timestamps, so the events are given them (`gap` apart, to the millisecond) and fired at once: no
+ * timer stands between two moves for a slow runner to stretch.
  */
 async function swipe(p: Page, to: number, moves: number, gap: number): Promise<void> {
   await p.evaluate(
-    async ([x, y, travel, share, n, wait]) => {
+    ([x, y, travel, share, n, wait]) => {
       const el = document.querySelector<HTMLElement>('#s')!
-      const fire = (type: string, cx: number): void => {
-        el.dispatchEvent(
-          new PointerEvent(type, {
-            pointerId: 9,
-            pointerType: 'mouse',
-            isPrimary: true,
-            button: 0,
-            clientX: cx,
-            clientY: y!,
-            bubbles: true,
-          }),
-        )
-      }
-      fire('pointerdown', x!)
-      for (let i = 1; i <= n!; i++) {
-        // oxlint-disable-next-line no-await-in-loop
-        await new Promise<void>((done) => {
-          setTimeout(done, wait)
+      const began = performance.now()
+      const fire = (type: string, cx: number, at: number): void => {
+        const event = new PointerEvent(type, {
+          pointerId: 9,
+          pointerType: 'mouse',
+          isPrimary: true,
+          button: 0,
+          clientX: cx,
+          clientY: y!,
+          bubbles: true,
         })
-        fire('pointermove', x! + (travel! * share! * i) / n!)
+        Object.defineProperty(event, 'timeStamp', { value: began + at })
+        el.dispatchEvent(event)
       }
-      fire('pointerup', x! + travel! * share!)
+      fire('pointerdown', x!, 0)
+      for (let i = 1; i <= n!; i++) fire('pointermove', x! + (travel! * share! * i) / n!, wait! * i)
+      fire('pointerup', x! + travel! * share!, wait! * n!)
     },
     [THUMB.x, THUMB.y, TRAVEL, to, moves, gap],
   )
@@ -122,7 +120,8 @@ test.describe('markup and semantics', () => {
     await open(page, '{ disabled: true }')
     await expect(page.locator('#s input')).toBeDisabled()
     await drag(page, TRAVEL + 10)
-    await page.waitForTimeout(300)
+    // Nothing is to happen: twenty frames (about 300 ms on a fast machine, more on a slow one), not a window in milliseconds.
+    await frames(page, 20)
     expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(0)
     expect(await state(page)).toBe('idle')
   })
@@ -172,7 +171,8 @@ test.describe('the pointer', () => {
     await page.mouse.down()
     await page.mouse.move(TRACK.x + 300, THUMB.y, { steps: 4 })
     await page.mouse.up()
-    await page.waitForTimeout(300)
+    // Nothing is to happen: twenty frames (about 300 ms on a fast machine, more on a slow one), not a window in milliseconds.
+    await frames(page, 20)
     expect(await value(page)).toBe(0)
   })
 
@@ -265,7 +265,8 @@ test.describe('the keys', () => {
     await open(page)
     await page.locator('#s input').focus()
     await page.keyboard.press('Space')
-    await page.waitForTimeout(300)
+    // Nothing is to happen: twenty frames (about 300 ms on a fast machine, more on a slow one), not a window in milliseconds.
+    await frames(page, 20)
     expect(await state(page)).toBe('idle')
     await page.keyboard.down('Space')
     await expect.poll(() => state(page), { timeout: 3000 }).toBe('success')
@@ -277,7 +278,8 @@ test.describe('the keys', () => {
     await open(page)
     await page.locator('#s input').focus()
     await page.keyboard.press('Enter')
-    await page.waitForTimeout(300)
+    // Nothing is to happen: twenty frames (about 300 ms on a fast machine, more on a slow one), not a window in milliseconds.
+    await frames(page, 20)
     expect(await state(page)).toBe('idle')
     expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(0)
     await page.keyboard.down('Enter')

@@ -143,6 +143,7 @@ test('it goes up and out of a blur after hideAfter (2000 ms), in 300 ms, and the
 test('hideAfter: 0 keeps the pill while the value is wrong, and a right value takes it away', async ({ page: p }) => {
   await open(p, { options: 'hideAfter: 0' })
   await p.locator('#submit').click()
+  // real-time: the pill must outlast the default hide delay (2 s, the browser's clock) to show it is kept
   await p.waitForTimeout(2300)
   expect((await probe(p)).pills).toHaveLength(1)
   await p.locator('input').fill('someone@example.com')
@@ -165,6 +166,7 @@ test('a second failed submit replaces the pill', async ({ page: p, browserName }
   await open(p, { options: 'hideAfter: 0' })
   await submit(p)
   expect((await probe(p)).pills).toHaveLength(1)
+  // real-time: a pause between two submits, left as it was (no state of the pill to wait for)
   await p.waitForTimeout(200)
   await submit(p)
   expect((await probe(p)).pills).toHaveLength(2)
