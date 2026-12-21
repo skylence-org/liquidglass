@@ -60,6 +60,9 @@ const option = (text: string): HTMLElement => {
   return found
 }
 
+const rowTexts = (): string[] =>
+  [...document.querySelectorAll('[data-glass-select-option]')].map((row) => row.textContent ?? '')
+
 const OPTIONS: GlassSelectProps['options'] = [
   { value: 'admin', label: 'Admin' },
   { value: 'editor', label: 'Editor' },
@@ -143,6 +146,44 @@ describe('GlassSelect', () => {
     await frames(2)
     expect(trigger().textContent).toBe('Guest')
     expect(native().value).toBe('guest')
+  })
+
+  it('lists the options and leaves the placeholder out of the list', async () => {
+    await render(<GlassSelect label="Role" placeholder="Pick a role" options={OPTIONS} />)
+    trigger().click()
+    await frames(2)
+    expect(rowTexts()).toEqual(['Admin', 'Editor', 'Viewer', 'Guest'])
+    // (The native select keeps it: nothing chosen is the value '', and a form sends that.)
+    expect(native().value).toBe('')
+    expect(trigger().textContent).toBe('Pick a role')
+  })
+
+  it('opens on its first option when there is no placeholder, not on an empty row', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    trigger().click()
+    await frames(2)
+    expect(rowTexts()).toEqual(['Admin', 'Editor', 'Viewer', 'Guest'])
+    expect(document.activeElement).toBe(option('Admin'))
+  })
+
+  it('is as tall as its options: four options, four rows of height, placeholder or not', async () => {
+    const four = [
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B' },
+      { value: 'c', label: 'C' },
+      { value: 'd', label: 'D' },
+    ]
+    const rowsHigh = async (placeholder?: string): Promise<number> => {
+      root?.unmount()
+      host?.remove()
+      await render(<GlassSelect label="Role" placeholder={placeholder} options={four} />)
+      trigger().click()
+      await frames(2)
+      const row = option('A').getBoundingClientRect().height
+      return Math.round(get('[data-glass-select-list]').getBoundingClientRect().height / row)
+    }
+    expect(await rowsHigh('Pick one')).toBe(4)
+    expect(await rowsHigh()).toBe(4)
   })
 
   it('disabled turns the button off and keeps the list shut', async () => {
