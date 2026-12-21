@@ -210,6 +210,27 @@ describe('GlassPopover closeOnOutsidePress={false}', () => {
     await frames(2)
     expect(shown()).toBe(false)
   })
+  it('leaves focus where the visitor took it when Escape closes it from the page (as a native popover does)', async () => {
+    await render(<Between closeOnOutsidePress={false} />)
+    // (A real press: the trigger has focus when it opens, as it does for a visitor.)
+    await userEvent.click(trigger())
+    await frames(2)
+    expect(shown()).toBe(true)
+    await userEvent.click(byId('after'))
+    expect(document.activeElement).toBe(byId('after'))
+    await userEvent.keyboard('{Escape}')
+    await frames(2)
+    expect(shown()).toBe(false)
+    expect(document.activeElement).toBe(byId('after'))
+    // With focus in it, Escape still sends focus back to the trigger.
+    await userEvent.click(trigger())
+    await frames(2)
+    byId('first').focus()
+    await userEvent.keyboard('{Escape}')
+    await frames(2)
+    expect(shown()).toBe(false)
+    expect(document.activeElement).toBe(trigger())
+  })
 
   it('closes on focus leaving, a press outside and Tab out when it is left alone (as the original does)', async () => {
     await render(<Between />)
