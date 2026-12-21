@@ -337,7 +337,7 @@ class BackdropGlass {
     let shaped: LookInput['field']
     if (field !== undefined && pose !== undefined) ({ look: shaped, pose } = this.#field!.frame(field, pose, height))
     const { refraction, tint, shadow } = this.#options
-    const radius = this.#styles.radius(width, height)
+    const { radius, corners } = this.#styles.shape(width, height)
     const dpr = this.#win.devicePixelRatio
     const badge = this.#options.badge
     const look = {
@@ -345,6 +345,7 @@ class BackdropGlass {
       height,
       dpr,
       radius,
+      corners,
       surface,
       refraction,
       tint,

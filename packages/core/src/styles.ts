@@ -1,4 +1,4 @@
-import { parseRadius } from './displacement.ts'
+import { cornersOf } from './displacement.ts'
 import type { Rgb } from './look.ts'
 import { contentRect, onPage, type Box, type Size } from './mapping.ts'
 import type { BackdropSource } from './webgl.ts'
@@ -25,7 +25,10 @@ export class StyleCache {
   readonly #element: HTMLElement
   readonly #source: BackdropSource | null
   readonly #view: Window
-  #radius: string | null = null
+  #corners: Pick<
+    CSSStyleDeclaration,
+    'borderTopLeftRadius' | 'borderTopRightRadius' | 'borderBottomRightRadius' | 'borderBottomLeftRadius'
+  > | null = null
   #surface: Rgb | null = null
   #paint: Paint | null = null
   #fit: { fit: string; position: string; insets: [number, number, number, number] } | null = null
@@ -38,7 +41,7 @@ export class StyleCache {
 
   /** The glass's own class or style changed: its corner, its fill and the colour it sits on are read again. */
   glassChanged(): void {
-    this.#radius = null
+    this.#corners = null
     this.#surface = null
     this.#paint = null
   }
@@ -98,10 +101,18 @@ export class StyleCache {
     return paint
   }
 
-  /** The corner radius of glass this size, in px. */
-  radius(width: number, height: number): number {
-    this.#radius ??= this.#view.getComputedStyle(this.#element).borderTopLeftRadius
-    return parseRadius(this.#radius, width, height)
+  /** The corner radius of glass this size, in px, and its four corners where they differ (see `cornersOf`). */
+  shape(width: number, height: number): ReturnType<typeof cornersOf> {
+    if (this.#corners === null) {
+      const style = this.#view.getComputedStyle(this.#element)
+      this.#corners = {
+        borderTopLeftRadius: style.borderTopLeftRadius,
+        borderTopRightRadius: style.borderTopRightRadius,
+        borderBottomRightRadius: style.borderBottomRightRadius,
+        borderBottomLeftRadius: style.borderBottomLeftRadius,
+      }
+    }
+    return cornersOf(this.#corners, width, height)
   }
 
   /** The colour the glass sits on: the first ancestor with a painted background, else the page's. */
