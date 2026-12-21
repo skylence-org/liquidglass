@@ -125,6 +125,50 @@ test.describe('the lens of tabs', () => {
     expect(await p.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['month'])
   })
 
+  // Their #93: a vertical tab list (aria-orientation=vertical, one tab above the other): the lens follows the
+  // finger up and down, and the release chooses the tab under it.
+  test('vertical: dragging the lens down the list and letting go chooses the tab under it (their #93)', async ({
+    page: p,
+  }) => {
+    await open(p, { orientation: 'vertical' })
+    expect(await p.locator('#tabs').getAttribute('aria-orientation')).toBe('vertical')
+    expect(await p.locator('#tabs').evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-x')
+    const [x, y] = await centre(p, 'week')
+    const [, toY] = await centre(p, 'month')
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await run(p, 64)
+    for (let i = 1; i <= 10; i++) {
+      // oxlint-disable-next-line no-await-in-loop
+      await p.mouse.move(x, y + ((toY - y) * i) / 10)
+      // oxlint-disable-next-line no-await-in-loop
+      await run(p, 32)
+    }
+    expect(await flag(p, 'data-glass-moving')).toBe(true)
+    await p.mouse.up()
+    await run(p, 1500)
+    expect(await selected(p)).toBe('month')
+    expect(await p.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['month'])
+  })
+
+  test('vertical: dragging up the list chooses the tab above', async ({ page: p }) => {
+    await open(p, { orientation: 'vertical' })
+    const [x, y] = await centre(p, 'week')
+    const [, upY] = await centre(p, 'day')
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await run(p, 64)
+    for (let i = 1; i <= 10; i++) {
+      // oxlint-disable-next-line no-await-in-loop
+      await p.mouse.move(x + i * 2, y + ((upY - y) * i) / 10)
+      // oxlint-disable-next-line no-await-in-loop
+      await run(p, 32)
+    }
+    await p.mouse.up()
+    await run(p, 1500)
+    expect(await selected(p)).toBe('day')
+  })
+
   test('the tabs use the one WebGL2 context of the page', async ({ page: p }) => {
     await open(p)
     await p.mouse.move(...(await centre(p, 'week')))
