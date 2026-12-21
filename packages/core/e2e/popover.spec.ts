@@ -119,6 +119,21 @@ test.describe('popover: opening and placing', () => {
     expect(await log(p)).toEqual([{ reason: 'close', returnValue: '' }])
   })
 
+  test('lies against the trigger as laid out, not as swollen by a hover or pulled by a press', async ({ page: p }) => {
+    await serve(p)
+    // What the glass does to a hovered host: CSS scale about its centre (and translate for a pull).
+    await p.evaluate(() => {
+      const trigger = document.querySelector('#trigger') as HTMLElement
+      trigger.style.scale = '1.05'
+      trigger.style.translate = '3px 2px'
+    })
+    await p.click('#trigger')
+    const c = await box(p, '#content')
+    // The trigger lies at 300, 200 and is 100 x 40: the popover is 8 px below it, centred on it.
+    expect(c.y).toBeCloseTo(200 + 40 + 8, 0)
+    expect(c.x + c.width / 2).toBeCloseTo(300 + 50, 0)
+  })
+
   test('says what it is to assistive technology, and what it is for from its title and description', async ({
     page: p,
   }) => {

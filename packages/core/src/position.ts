@@ -123,6 +123,52 @@ export function place(anchor: Box, size: Size, view: Size, options: PlaceOptions
   return { x, y, side, align: alignment, availableHeight: Math.max(0, availableHeight), origin }
 }
 
+/** What the glass writes on a host that swells or is pulled: the CSS `scale` and `translate`, and where they turn from. */
+export type Swell = {
+  scale: { x: number; y: number }
+  translate: { x: number; y: number }
+  /** The transform origin, in px from the box's top left corner. */
+  origin: { x: number; y: number }
+}
+
+/**
+ * The box a swollen (scaled, pulled) element has in its layout: `box` is what `getBoundingClientRect()` gave, with the
+ * scale and the translate in it. A popup lies against that one, so it does not move with a hover that swells its
+ * trigger by a pixel or two (the original holds the trigger still while its popup is open).
+ */
+export function unswollen(box: Box, { scale, translate, origin }: Swell): Box {
+  const sx = scale.x === 0 ? 1 : scale.x
+  const sy = scale.y === 0 ? 1 : scale.y
+  return {
+    left: box.left - translate.x - origin.x * (1 - sx),
+    top: box.top - translate.y - origin.y * (1 - sy),
+    width: box.width / sx,
+    height: box.height / sy,
+  }
+}
+
+const number = (word: string | undefined, fallback: number): number => {
+  const value = Number(word === undefined ? Number.NaN : word.replace('px', ''))
+  return Number.isFinite(value) ? value : fallback
+}
+
+/** The box `anchor` has in its layout, without the scale and the translate the glass puts on it for a hover or a press. */
+export function restBox(anchor: Element): Box {
+  const rect = anchor.getBoundingClientRect()
+  const box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+  const style = anchor.ownerDocument.defaultView?.getComputedStyle(anchor)
+  if (style === undefined) return box
+  const scale = style.scale.split(' ')
+  const translate = style.translate.split(' ')
+  const origin = style.transformOrigin.split(' ')
+  const sx = number(scale[0], 1)
+  return unswollen(box, {
+    scale: { x: sx, y: number(scale[1], sx) },
+    translate: { x: number(translate[0], 0), y: number(translate[1], 0) },
+    origin: { x: number(origin[0], 0), y: number(origin[1], 0) },
+  })
+}
+
 export type Follow = {
   /** Places it again now (the content changed size). */
   update(): void
@@ -142,7 +188,7 @@ export function follow(anchor: Element, popup: HTMLElement, options: PlaceOption
   let frame = 0
   const apply = (): void => {
     frame = 0
-    const box = anchor.getBoundingClientRect()
+    const box = restBox(anchor)
     const size = { width: popup.offsetWidth, height: popup.offsetHeight }
     const view = { width: popup.ownerDocument.documentElement.clientWidth, height: win.innerHeight }
     const rtl = win.getComputedStyle(popup).direction === 'rtl'

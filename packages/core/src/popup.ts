@@ -19,7 +19,7 @@ import { type GlassOptics } from './card.ts'
 import { PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
-import { follow, type Follow, type PlaceOptions } from './position.ts'
+import { follow, restBox, type Follow, type PlaceOptions } from './position.ts'
 import type { GlassTier } from './tier.ts'
 import type { BackdropSource } from './webgl.ts'
 
@@ -153,7 +153,7 @@ export class Popup {
     this.#overlay.show()
     element.dataset['state'] = 'open'
     const { trigger, matchWidth } = this.#options
-    if (matchWidth === true) element.style.minWidth = `${trigger.getBoundingClientRect().width}px`
+    if (matchWidth === true) element.style.minWidth = `${restBox(trigger).width}px`
     this.#stop()
     this.#follow = follow(trigger, element, this.#options)
     // The glass is made once the popup is laid out, and taken off when it has gone: a shut popup costs nothing.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { place, type Box } from './position.ts'
+import { place, unswollen, type Box } from './position.ts'
 
 const view = { width: 800, height: 600 }
 const size = { width: 200, height: 100 }
@@ -64,5 +64,34 @@ describe('place', () => {
     expect(place(middle, size, view, { align: 'start' }).origin).toEqual({ x: 50, y: -8 })
     expect(place(middle, size, view, { side: 'top', align: 'start' }).origin).toEqual({ x: 50, y: 108 })
     expect(place(middle, size, view, { over: 'center' }).origin).toEqual({ x: 100, y: 50 })
+  })
+})
+
+describe('unswollen', () => {
+  /** What the glass does to a host on hover: CSS `scale` about its centre, and `translate` for a pull. */
+  const rest: Box = { left: 100, top: 50, width: 100, height: 40 }
+  const origin = { x: 50, y: 20 }
+
+  it('is the box itself when nothing scales or moves it', () => {
+    expect(unswollen(rest, { scale: { x: 1, y: 1 }, translate: { x: 0, y: 0 }, origin })).toEqual(rest)
+  })
+
+  it('takes a scale about the centre off: the layout box, not the swollen one', () => {
+    const swollen: Box = { left: 98.5, top: 49.4, width: 103, height: 41.2 }
+    const box = unswollen(swollen, { scale: { x: 1.03, y: 1.03 }, translate: { x: 0, y: 0 }, origin })
+    expect(box.left).toBeCloseTo(100, 6)
+    expect(box.top).toBeCloseTo(50, 6)
+    expect(box.width).toBeCloseTo(100, 6)
+    expect(box.height).toBeCloseTo(40, 6)
+  })
+
+  it('takes a scale about another origin and a translate off', () => {
+    // Scaled 1.1 about the top left corner, then moved by 3, -2.
+    const swollen: Box = { left: 103, top: 48, width: 110, height: 44 }
+    const box = unswollen(swollen, { scale: { x: 1.1, y: 1.1 }, translate: { x: 3, y: -2 }, origin: { x: 0, y: 0 } })
+    expect(box.left).toBeCloseTo(100, 6)
+    expect(box.top).toBeCloseTo(50, 6)
+    expect(box.width).toBeCloseTo(100, 6)
+    expect(box.height).toBeCloseTo(40, 6)
   })
 })
