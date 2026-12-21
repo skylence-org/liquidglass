@@ -280,7 +280,7 @@ class ActionView implements GlassActionButton {
       }
       this.#live.onActionError?.(error)
     }
-    settle(work, { land, fail, turn: turnOf(this.#live.sweep), button: this.#element, clear: this.#clear })
+    settle(work, { land, fail, current, turn: turnOf(this.#live.sweep), button: this.#element, clear: this.#clear })
   }
 }
 

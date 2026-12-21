@@ -78,12 +78,15 @@ export function settle(
   {
     land,
     fail,
+    current,
     turn,
     button,
     clear,
   }: {
     land: () => void
     fail: (error: unknown) => void
+    /** False once a reset has cut the action off: what it settles to reaches nothing, the caller's change included. */
+    current: () => boolean
     turn: GlassActionSweep | null
     button: HTMLElement
     clear: boolean
@@ -95,6 +98,7 @@ export function settle(
   }
   // The success lands inside the sweep's change, with the caller's own, so that it is behind the band and not ahead of it.
   const change = (): unknown => {
+    if (!current()) return undefined
     land()
     return turn.change?.()
   }
