@@ -35,6 +35,8 @@ export type GlassSelectProps = {
   name?: string | undefined
   /** The list opened or closed. */
   onOpenChange?: ((open: boolean) => void) | undefined
+  /** The gap between the button and the list, in px (default 12). */
+  sideOffset?: number | undefined
   /** The glass's tint (0 to 1, default 0.6). */
   tint?: number | undefined
   /** The glass's frost in CSS px (default 10.25). */
@@ -48,7 +50,7 @@ export type GlassSelectProps = {
   ref?: Ref<HTMLSelectElement> | undefined
 }
 
-type Look = Pick<GlassSelectProps, 'tint' | 'blur' | 'backdrop' | 'live' | 'tier' | 'onOpenChange'>
+type Look = Pick<GlassSelectProps, 'sideOffset' | 'tint' | 'blur' | 'backdrop' | 'live' | 'tier' | 'onOpenChange'>
 
 function isGroup(entry: GlassSelectOption | GlassSelectGroup): entry is GlassSelectGroup {
   return 'options' in entry
@@ -84,7 +86,7 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
   useLayoutEffect(() => {
     latest.current = look.onOpenChange
   })
-  const { tint, blur, live, tier } = look
+  const { sideOffset, tint, blur, live, tier } = look
   const source = sourceOf(look.backdrop)
   useEffect(() => {
     const node = element.current
@@ -92,6 +94,7 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
       node === null
         ? null
         : createSelect(node, {
+            ...(sideOffset === undefined ? {} : { sideOffset }),
             ...(tint === undefined ? {} : { tint }),
             ...(blur === undefined ? {} : { blur }),
             ...(source === undefined ? {} : { backdrop: source }),
@@ -106,7 +109,7 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
       made?.destroy()
       controller.current = null
     }
-  }, [element, tint, blur, source, live, tier])
+  }, [element, sideOffset, tint, blur, source, live, tier])
   // The select's value is React's, set from outside the core's view: it reads it again.
   useEffect(() => {
     controller.current?.sync()
@@ -130,6 +133,7 @@ export function GlassSelect({
   required,
   name,
   onOpenChange,
+  sideOffset,
   tint,
   blur,
   backdrop,
@@ -140,7 +144,7 @@ export function GlassSelect({
 }: GlassSelectProps): ReactElement {
   const id = useId()
   const element = useRef<HTMLSelectElement | null>(null)
-  useCoreSelect(element, { tint, blur, backdrop, live, tier, onOpenChange })
+  useCoreSelect(element, { sideOffset, tint, blur, backdrop, live, tier, onOpenChange })
   const chosen = value === undefined ? { defaultValue: defaultValue ?? '' } : { value }
   return (
     <div data-glass-select="" className={className}>

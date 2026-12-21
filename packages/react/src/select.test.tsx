@@ -70,6 +70,18 @@ const OPTIONS: GlassSelectProps['options'] = [
   { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
 ]
 
+async function gapBelow(sideOffset?: number): Promise<number> {
+  root?.unmount()
+  host?.remove()
+  await render(<GlassSelect label="Role" options={OPTIONS} sideOffset={sideOffset} />)
+  trigger().click()
+  await frames(2)
+  // (Once its opening spring has settled: until then the box is scaled.)
+  const popup = get('[data-glass-popup]')
+  await Promise.all(popup.getAnimations().map((animation) => animation.finished))
+  return popup.getBoundingClientRect().top - trigger().getBoundingClientRect().bottom
+}
+
 describe('GlassSelect', () => {
   it('shows the placeholder, then the value chosen from the list (uncontrolled)', async () => {
     const seen: string[] = []
@@ -184,6 +196,11 @@ describe('GlassSelect', () => {
     }
     expect(await rowsHigh('Pick one')).toBe(4)
     expect(await rowsHigh()).toBe(4)
+  })
+
+  it('lies 12px below the button, as the original does, and sideOffset moves it', async () => {
+    expect(await gapBelow()).toBeCloseTo(12, 0)
+    expect(await gapBelow(20)).toBeCloseTo(20, 0)
   })
 
   it('disabled turns the button off and keeps the list shut', async () => {

@@ -63,6 +63,8 @@ class SelectView implements GlassSelect {
       trigger: this.trigger,
       align: 'start',
       matchWidth: true,
+      // Theirs lies 12px from the button (glass-select.tsx: SelectContent sideOffset={12}).
+      sideOffset: 12,
       ...options,
       onHidden: this.#hidden,
       initialFocus: this.#initial,
