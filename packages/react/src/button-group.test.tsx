@@ -84,6 +84,14 @@ function Row({ selection }: { selection?: 'none' | 'single' | 'multiple' }): Rea
   )
 }
 
+/** The markup of a one-button group with this material, as a server renders it. */
+const grouped = (material?: 'clear' | 'tinted'): string =>
+  renderToString(
+    <GlassButtonGroup material={material}>
+      <GlassButtonGroupItem value="a">A</GlassButtonGroupItem>
+    </GlassButtonGroup>,
+  )
+
 /** A group its owner controls, which takes the change it is told of or not. */
 function Owner({ accept }: { accept: boolean }): ReactNode {
   const [value, setValue] = useState<readonly string[]>(['a'])
@@ -129,6 +137,20 @@ describe('GlassButtonGroup', () => {
     expect(html).not.toContain('data-glass-tier')
     expect(html).not.toContain('tabindex')
     expect(renderToString(<Row selection="single" />)).toContain('role="radiogroup"')
+  })
+
+  it('is tinted glass unless it asks for clear, and a frame of groups has no material', () => {
+    expect(grouped()).toContain('data-glass-material="tinted"')
+    expect(grouped('tinted')).toContain('data-glass-material="tinted"')
+    expect(grouped('clear')).not.toContain('data-glass-material')
+    const frame = renderToString(
+      <GlassButtonGroup>
+        <GlassButtonGroup>
+          <GlassButtonGroupItem value="a">A</GlassButtonGroupItem>
+        </GlassButtonGroup>
+      </GlassButtonGroup>,
+    )
+    expect(frame.match(/data-glass-material/gu)).toHaveLength(1)
   })
 
   it('has one tab stop, and the arrow keys, Home and End move between the buttons, not the text', async () => {

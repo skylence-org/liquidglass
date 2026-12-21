@@ -3,6 +3,9 @@
 //
 //   node button-group.mjs <theirs|ours> <out.png> [rest|press|focus|reveal|drag] [dpr] [light|dark]
 //
+// MATERIAL=tinted without FILL is their default group (white tinted glass: the group-default-* pictures); without MATERIAL
+// both are clear glass (the group-rest-*, press, focus, drag pictures).
+//
 // theirs: Liquid Glass UI's GlassButtonGroup from the harness (HARNESS=, default http://localhost:5199, its
 // button-group.html). ours: createButtonGroup from packages/core/dist (npm run build first), on the
 // same four squares drawn into a canvas, and the same three icons.
@@ -20,6 +23,7 @@ const HARNESS = process.env.HARNESS ?? 'http://localhost:5199'
 const size = process.env.SIZE ?? 'md'
 const vertical = process.env.ORIENT === 'vertical'
 const tinted = process.env.MATERIAL === 'tinted'
+// (Ours is tinted by default: the clear pictures ask for clear, as theirs does, whose harness is clear without `?material=tinted`.)
 const fill = process.env.FILL
 const words = process.env.WORDS === '1'
 const x = Number(process.env.X ?? 80)
@@ -72,7 +76,7 @@ ${icon('<path d="M8 2 L14 13 L2 13 Z" fill="currentColor"/>', 'Triangle')}
   createButtonGroup(document.getElementById('g'), {
     backdrop: document.getElementById('scene'),
     orientation: '${vertical ? 'vertical' : 'horizontal'}',
-    ${tinted ? "material: 'tinted'," : ''}
+    ${tinted ? "material: 'tinted'" : "material: 'clear'"},
   })
 </script></body></html>`,
     }),

@@ -15,7 +15,7 @@
  */
 
 import { itemsOf, keysOf, marks, stepTo, unusable, valueOf, type Marks } from './button-group-dom.ts'
-import { createGlass, type Glass, type GlassOptions } from './glass.ts'
+import { createGlass, type Glass, type GlassMaterial, type GlassOptions } from './glass.ts'
 import { watchReveal } from './button-group-reveal.ts'
 
 export type ButtonGroupOrientation = 'horizontal' | 'vertical'
@@ -24,8 +24,10 @@ export type ButtonGroupSelection = 'none' | 'single' | 'multiple'
 
 export type GlassButtonGroupOptions = Pick<
   GlassOptions,
-  'refraction' | 'bevel' | 'tint' | 'material' | 'backdrop' | 'live' | 'interactive' | 'pull' | 'tier'
+  'refraction' | 'bevel' | 'tint' | 'backdrop' | 'live' | 'interactive' | 'pull' | 'tier'
 > & {
+  /** `tinted` (the default: white, or the group's own background colour) or `clear`, which bends and tints the backdrop. */
+  material?: GlassMaterial
   /** Side by side (default) or stacked: which arrow keys move. */
   orientation?: ButtonGroupOrientation
   /** What the items are. Default `none`. */
@@ -280,7 +282,8 @@ function glassOptions(options: GlassButtonGroupOptions): GlassOptions {
     ...(refraction === undefined ? {} : { refraction }),
     ...(bevel === undefined ? {} : { bevel }),
     ...(tint === undefined ? {} : { tint }),
-    ...(material === undefined ? {} : { material }),
+    // (Theirs is tinted unless it is asked for clear: white, or the group's own colour.)
+    material: material ?? 'tinted',
     ...(backdrop === undefined ? {} : { backdrop }),
     ...(live === undefined ? {} : { live }),
     // The glass sizes its shadow by its height: a stack is several buttons tall, and has about one button's.
