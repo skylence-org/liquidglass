@@ -10,6 +10,7 @@
  * the shader takes them (Pose).
  */
 
+import { dropletShape, type Drop, type Dropped } from './droplet.ts'
 import { pressOn, type Pressable } from './interaction.ts'
 import { badgeRoomOf } from './badge-look.ts'
 import { CARD_ROOM, drawnHalf, type Rgb, type Room } from './look.ts'
@@ -42,6 +43,10 @@ export type Pose = {
   /** Where the rim light comes from (a unit vector) and how much the rim leans to it. */
   lightDir: readonly [number, number]
   lightMix: number
+  /** How far the body's centre is from the glass's (px, stretched): it pulls back for a droplet. Default 0. */
+  bodyX?: number | undefined
+  /** A droplet beside the body (droplet.ts), as the shader takes it. Default: none. */
+  drop?: Drop | undefined
 }
 
 /** The cursor light comes in (and goes) at this rate, per second. */
@@ -58,6 +63,9 @@ export type Body = {
   room: Room
   stretch: readonly [number, number]
   pulled: { x: number; top: number } | undefined
+  /** A droplet pulls the body back (px); the plain body has none. */
+  bodyX?: number | undefined
+  drop?: Drop | undefined
 }
 
 /**
@@ -66,22 +74,30 @@ export type Body = {
  * beside it and 10 above, more whenever the swell reaches past that, and below for its shadow.
  * While a pull stretches it (`stretch`, along each axis), the canvas keeps room for the longest a
  * pull can make it, taken once: a canvas that changed size on every frame would be painted from
- * scratch each time.
+ * scratch each time. A droplet out (`dropped`, droplet.ts) pulls the body's end back, and the canvas keeps room for it.
  */
 export function bodyOf(
   motion: Motion,
   width: number,
   height: number,
   stretch: readonly [number, number] = [1, 1],
+  dropped?: Dropped,
 ): Body {
   const p = clamp(motion.press.x, -0.12, 1.15)
   const s = Math.max(0.5, motion.scale.x)
   const k = lerp(1, Math.min(PRESS_SCALE, maxScale(width)), p) / s
   const grow = (height * HOVER_GROW) / s
-  const hx = (width / 2) * k + grow * motion.growX.x
+  const wide = (width / 2) * k + grow * motion.growX.x
   const hy = (height / 2) * k + grow * motion.growY.x
+  const shape =
+    dropped === undefined
+      ? undefined
+      : dropletShape(dropped, { width, height }, { k, grow, growX: motion.growX.x, growY: motion.growY.x }, stretch)
+  const hx = wide - (shape?.pull ?? 0) * (k / 2)
   const most = stretch[0] === 1 && stretch[1] === 1 ? 0 : mostStretch(width, height)
-  const beside = (by: number): number => Math.max(8, Math.ceil(Math.max(hx, 0) * (1 + by) - width / 2 + 2))
+  // (The canvas reaches as far as the body does, or the droplet, whichever is further.)
+  const reach = Math.max(wide, shape?.reach ?? 0)
+  const beside = (by: number): number => Math.max(8, Math.ceil(Math.max(reach, 0) * (1 + by) - width / 2 + 2))
   const above = (by: number): number => Math.max(10, Math.ceil(hy * (1 + by) - height / 2 + 2))
   return {
     half: [hx, hy],
@@ -89,6 +105,8 @@ export function bodyOf(
     stretch,
     // The room a pull takes is for the glass alone: the shadow ends where it did before the pull.
     pulled: most === 0 ? undefined : { x: beside(most) - beside(0), top: above(most) - above(0) },
+    bodyX: shape?.bodyX ?? 0,
+    drop: shape?.drop,
   }
 }
 
@@ -139,6 +157,8 @@ export function poseOf(
     light: lightOf(motion, Math.max(hx, hy), surface),
     lightDir: dir,
     lightMix: mix,
+    bodyX: body.bodyX,
+    drop: body.drop,
   }
 }
 
