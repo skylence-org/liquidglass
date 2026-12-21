@@ -10,6 +10,7 @@
  * the shader takes them (Pose).
  */
 
+import { dropletShape, type Drop, type Dropped } from './droplet.ts'
 import { pressOn, type Pressable } from './interaction.ts'
 import { badgeRoomOf } from './badge-look.ts'
 import { CARD_ROOM, drawnHalf, type Rgb, type Room } from './look.ts'
@@ -42,6 +43,10 @@ export type Pose = {
   /** Where the rim light comes from (a unit vector) and how much the rim leans to it. */
   lightDir: readonly [number, number]
   lightMix: number
+  /** How far the body's centre is from the glass's (px, stretched): it pulls back for a droplet. Default 0. */
+  bodyX?: number | undefined
+  /** A droplet beside the body (droplet.ts), as the shader takes it. Default: none. */
+  drop?: Drop | undefined
 }
 
 /** The cursor light comes in (and goes) at this rate, per second. */
@@ -58,6 +63,9 @@ export type Body = {
   room: Room
   stretch: readonly [number, number]
   pulled: { x: number; top: number } | undefined
+  /** A droplet pulls the body back (px); the plain body has none. */
+  bodyX?: number | undefined
+  drop?: Drop | undefined
 }
 
 /**
@@ -66,22 +74,30 @@ export type Body = {
  * beside it and 10 above, more whenever the swell reaches past that, and below for its shadow.
  * While a pull stretches it (`stretch`, along each axis), the canvas keeps room for the longest a
  * pull can make it, taken once: a canvas that changed size on every frame would be painted from
- * scratch each time.
+ * scratch each time. A droplet out (`dropped`, droplet.ts) pulls the body's end back, and the canvas keeps room for it.
  */
 export function bodyOf(
   motion: Motion,
   width: number,
   height: number,
   stretch: readonly [number, number] = [1, 1],
+  dropped?: Dropped,
 ): Body {
   const p = clamp(motion.press.x, -0.12, 1.15)
   const s = Math.max(0.5, motion.scale.x)
   const k = lerp(1, Math.min(PRESS_SCALE, maxScale(width)), p) / s
   const grow = (height * HOVER_GROW) / s
-  const hx = (width / 2) * k + grow * motion.growX.x
+  const wide = (width / 2) * k + grow * motion.growX.x
   const hy = (height / 2) * k + grow * motion.growY.x
+  const shape =
+    dropped === undefined
+      ? undefined
+      : dropletShape(dropped, { width, height }, { k, grow, growX: motion.growX.x, growY: motion.growY.x }, stretch)
+  const hx = wide - (shape?.pull ?? 0) * (k / 2)
   const most = stretch[0] === 1 && stretch[1] === 1 ? 0 : mostStretch(width, height)
-  const beside = (by: number): number => Math.max(8, Math.ceil(Math.max(hx, 0) * (1 + by) - width / 2 + 2))
+  // (The canvas reaches as far as the body does, or the droplet, whichever is further.)
+  const reach = Math.max(wide, shape?.reach ?? 0)
+  const beside = (by: number): number => Math.max(8, Math.ceil(Math.max(reach, 0) * (1 + by) - width / 2 + 2))
   const above = (by: number): number => Math.max(10, Math.ceil(hy * (1 + by) - height / 2 + 2))
   return {
     half: [hx, hy],
@@ -89,6 +105,8 @@ export function bodyOf(
     stretch,
     // The room a pull takes is for the glass alone: the shadow ends where it did before the pull.
     pulled: most === 0 ? undefined : { x: beside(most) - beside(0), top: above(most) - above(0) },
+    bodyX: shape?.bodyX ?? 0,
+    drop: shape?.drop,
   }
 }
 
@@ -139,6 +157,8 @@ export function poseOf(
     light: lightOf(motion, Math.max(hx, hy), surface),
     lightDir: dir,
     lightMix: mix,
+    bodyX: body.bodyX,
+    drop: body.drop,
   }
 }
 
@@ -171,13 +191,21 @@ function lightOf(motion: Motion, side: number, surface: Rgb): [number, number, n
  */
 export function framePose(
   motion: Motion,
-  glass: { width: number; height: number; surface: Rgb; stretch?: readonly [number, number] | undefined },
+  glass: {
+    width: number
+    height: number
+    surface: Rgb
+    stretch?: readonly [number, number] | undefined
+    dropped?: Dropped | undefined
+  },
   cursor: { dx: number; dy: number; mix: number },
   press: { dx: number; dy: number } | null,
 ): { pose: Pose; relit: boolean } {
-  const body = bodyOf(motion, glass.width, glass.height, glass.stretch)
+  const body = bodyOf(motion, glass.width, glass.height, glass.stretch, glass.dropped)
   const [hx, hy] = drawnHalf(body.half, body.stretch)
-  const relit = press !== null && !motion.light.press && Math.abs(press.dx) <= hx && Math.abs(press.dy) <= hy
+  // (A press is on the body measured from the body's own centre: a droplet out pulls it back by bodyX.)
+  const bodyX = body.bodyX ?? 0
+  const relit = press !== null && !motion.light.press && Math.abs(press.dx - bodyX) <= hx && Math.abs(press.dy) <= hy
   if (relit) motion.lightAt(press.dx, press.dy)
   return { pose: poseOf(motion, body, glass.surface, cursor), relit }
 }
@@ -210,6 +238,7 @@ export function pressedPose(
   cursor: Cursor,
   box: { x: number; y: number; width: number; height: number },
   surface: Rgb,
+  dropped?: Dropped,
 ): { pose: Pose; relit: boolean } {
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const toCursor = { dx: cursor.x - centre.x, dy: cursor.y - centre.y, mix: cursor.mix }
@@ -219,7 +248,7 @@ export function pressedPose(
     const room = glass.badge === true ? badgeRoomOf(box.height) : CARD_ROOM
     return surfacePose(glass.motion, box, surface, pressOn(glass, centre), room, lean)
   }
-  const shape = { width: box.width, height: box.height, surface, stretch: glass.pull?.stretch }
+  const shape = { width: box.width, height: box.height, surface, stretch: glass.pull?.stretch, dropped }
   return framePose(glass.motion, shape, toCursor, pressOn(glass, centre))
 }
 

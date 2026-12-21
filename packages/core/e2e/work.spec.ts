@@ -268,6 +268,7 @@ async function measure(
     fields = 0,
     tabs = 0,
     popover = false,
+    actions = 0,
   }: {
     skipDraws: boolean
     switches?: number
@@ -280,6 +281,7 @@ async function measure(
     dialog?: boolean
     popover?: boolean
     groups?: number
+    actions?: number
   },
 ): Promise<{ rest: Tally[]; moving: Tally[] }> {
   if (skip) await skipDraws(page)
@@ -296,6 +298,7 @@ async function measure(
   if (fields > 0) await addFields(page, fields)
   if (tabs > 0) await addTabs(page, tabs)
   if (popover) await addPopover(page)
+  if (actions > 0) await addActions(page, actions)
   await observed(page)
   await run(page, 500)
   await take(page)
@@ -495,6 +498,36 @@ async function addTabs(page: Page, n: number): Promise<void> {
     }
   }, n)
   await run(page, 700)
+}
+
+/** Puts `n` action buttons (createActionButton, with their droplets) in a row below the groups, a0 first, and waits until each has drawn and its droplet has split off. */
+async function addActions(page: Page, n: number): Promise<void> {
+  await page.evaluate((many) => {
+    const w = window as unknown as TestWindow
+    const backdrop = document.querySelector<HTMLCanvasElement>('#scene')
+    if (backdrop === null) throw new Error('missing scene')
+    for (let i = 0; i < many; i++) {
+      const element = document.createElement('button')
+      element.id = `a${i}`
+      element.type = 'button'
+      element.textContent = 'Save'
+      element.style.cssText = `position:absolute;left:${40 + i * 220}px;top:540px`
+      document.body.append(element)
+      w.lg.createActionButton(element, {
+        backdrop,
+        pendingLabel: 'Saving',
+        successLabel: 'Saved',
+        onAction: () =>
+          new Promise<void>((resolve) => {
+            // page-clock: the page's clock stands still (installed before the page); only `run` moves it
+            setTimeout(resolve, 300)
+          }),
+      })
+    }
+  }, n)
+  // The droplet splits off on its spring: three seconds is long past it.
+  await run(page, 3000)
+  expect(await page.locator('[data-glass-action-button][data-glass-tier="webgl2"]').count()).toBe(n)
 }
 
 /** Makes a popover (createPopover, over the page's backdrop) against a button of its own, on a page that has none open. */
@@ -1142,4 +1175,39 @@ test('twelve glasses and a tab list: the glass does the same work as alone, the 
   // (At most one a frame of the page: the lens, and the glasses lit by the cursor on its way.)
   expect(sum(chosen, 'drawImage')).toBeGreaterThanOrEqual(sum(chosen, 'glass passes'))
   for (const what of COUNTED) expect(sum(after, what)).toBe(0)
+})
+
+test('twelve glasses and an action button: the glass does the same work as alone, and the button, droplet and all, is one glass pass a frame', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, actions: 1 })
+  // Pressed, the droplet melts in (a spring of its own on the same glass); the press is done 300 ms later, and the check swells it.
+  await take(page)
+  // (By the keyboard: a mouse over the page brings the cursor light in on every glass, which is not the droplet's work.)
+  await page.focus('#a0')
+  await page.keyboard.press('Enter')
+  await run(page, 3500)
+  const melting = await take(page)
+  const body = [
+    table('at rest, the droplet out', rest),
+    table('hover and press of one glass', moving),
+    table('the button pressed: pending, success, the droplet in', melting),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and an action button\n${body}\n`)
+  await info.attach('twelve glasses and an action button', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  // A button is a glass like the twelve: the mouse leans its rim too, one pass a frame at most, and the others do their work as alone.
+  expect(sum(moving, 'late hand-offs')).toBe(sum(without.moving, 'late hand-offs'))
+  expect(sum(moving, 'glass passes') - sum(without.moving, 'glass passes')).toBeLessThanOrEqual(moving.length)
+  // The droplet is drawn by the button's own pass: one glass pass a frame, never one more for the droplet.
+  expect(Math.max(...melting.map((f) => f['glass passes'] ?? 0))).toBe(1)
+  expect(sum(melting, 'drawImage')).toBe(sum(melting, 'glass passes'))
+  expect(sum(melting, 'late hand-offs')).toBe(0)
+  expect(sum(melting, 'glass passes')).toBeGreaterThan(20)
 })

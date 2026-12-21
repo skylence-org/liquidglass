@@ -108,7 +108,7 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   success and the picture of the track it refracts.
 - packages/core/src/action-button.ts, action-markup.ts, action-sweep.ts and pulse.ts, the action button section of
   packages/core/glass.css and packages/react/src/action-button.tsx: its GlassActionButton
-  (src/components/liquid-glass/glass-action-button.tsx, without its droplet) and
+  (src/components/liquid-glass/glass-action-button.tsx) and
   the `pulse` of its GlassLayer (glass-layer.tsx): the label's letters, the pending and success
   timings, the drawn check, and the glass's swell, light at its centre and bend of the content.
 - packages/core/src/button-group.ts, button-group-dom.ts, button-group-reveal.ts and shadow-look.ts, the

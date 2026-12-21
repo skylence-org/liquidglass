@@ -90,6 +90,12 @@ export type GlassOptions = {
    * as ever, and the keys move nothing. Under reduced motion nothing is pulled. Default false.
    */
   pull?: boolean
+  /**
+   * Button glass with a droplet beside it, as the action button has: the host's direct `data-glass-drop` child is a round
+   * droplet that the glass splits off from its body (`data-glass-droplet="apart"` on the host) and melts back in
+   * (`merged`), on springs, the glass nodding once as it does. With `interactive`. Default false.
+   */
+  droplet?: boolean
   /** The highest tier to use. Default webgl2 (with a backdrop, or tinted), else svg. */
   tier?: GlassTier
 }
@@ -223,6 +229,7 @@ class GlassView implements Glass {
         card: card ? new CardGlass(optics, tint, blur) : null,
         field: field ? new FieldGlass(optics, tint, blur, this.#settings.restHeight) : null,
         badge,
+        droplet: this.#settings.droplet === true,
         onDrawn: (drawn) => {
           this.#drawn = drawn
           this.#apply()

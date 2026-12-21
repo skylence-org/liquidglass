@@ -11,6 +11,7 @@ import {
   release,
   type BackdropOptions,
 } from './canvas.ts'
+import { Droplet } from './droplet.ts'
 import { FieldDriver } from './field.ts'
 import { loopOf, type FrameLoop, type Ticker } from './frames.ts'
 import { interact, type Pressable } from './interaction.ts'
@@ -74,6 +75,9 @@ class BackdropGlass {
   readonly #around = new Around()
   /** Field glass: its droplets and its look (field.ts). */
   readonly #field: FieldDriver | null
+  /** Button glass with a droplet beside it (droplet.ts), and whether the host has the markup for one now. */
+  readonly #droplet: Droplet | null
+  #hasDroplet = false
 
   constructor(
     element: HTMLElement,
@@ -92,6 +96,7 @@ class BackdropGlass {
     this.#styles = new StyleCache(element, source, win)
     this.#tinted = source === null ? new TintedColour() : null
     this.#field = options.field === null ? null : new FieldDriver(options.field)
+    this.#droplet = options.droplet && options.interactive ? new Droplet() : null
     this.#pressable = options.interactive
       ? {
           element,
@@ -194,6 +199,7 @@ class BackdropGlass {
     }
     const fading = this.#tinted?.step(dt, still) === true
     const budding = this.#field?.step(this.#element, dt, still) === true
+    const dropping = this.#stepDroplet(dt, still)
     const live = this.#options.live && this.#source !== null
     if (live && this.#source !== null) {
       this.#renderer.invalidate(this.#source)
@@ -208,7 +214,34 @@ class BackdropGlass {
       this.#rest()
       return false
     }
-    return moving || fading || budding || relit || recoloured || this.#around.held || (live && result === 'drawn')
+    return (
+      moving ||
+      fading ||
+      budding ||
+      dropping ||
+      relit ||
+      recoloured ||
+      this.#around.held ||
+      (live && result === 'drawn')
+    )
+  }
+
+  /** The droplet on this frame: out or in as the host says (`data-glass-droplet`), nothing without its `data-glass-drop` child. True while it moves. */
+  #stepDroplet(dt: number, still: boolean): boolean {
+    const droplet = this.#droplet
+    const glass = this.#pressable
+    if (droplet === null || glass === null) return false
+    const mode = this.#element.dataset['glassDroplet']
+    const apart = mode === 'apart'
+    const has = (apart || mode === 'merged') && this.#element.querySelector(':scope > [data-glass-drop]') !== null
+    // Springs step before shapes are read: one more frame lets a droplet that has just come begin to move.
+    if (has !== this.#hasDroplet) {
+      this.#hasDroplet = has
+      this.#wake()
+    }
+    if (!has) return false
+    droplet.mode(apart ? 'apart' : 'merged', glass.motion)
+    return droplet.step(dt, { wants: apart, pressed: glass.motion.pressed }, still, glass.motion)
   }
 
   #show(drawn: boolean): void {
@@ -297,7 +330,8 @@ class BackdropGlass {
     let relit = false
     if (this.#pressable !== null) {
       const box = { x: left, y: top, width, height }
-      ;({ pose, relit } = pressedPose(this.#pressable, this.#loop.cursor, box, surface))
+      const dropped = this.#hasDroplet ? this.#droplet?.dropped : undefined
+      ;({ pose, relit } = pressedPose(this.#pressable, this.#loop.cursor, box, surface, dropped))
     }
     if (this.#tinted?.unpaintable === true) return { look: null, left, top, relit, recoloured }
     let shaped: LookInput['field']

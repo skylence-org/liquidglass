@@ -512,6 +512,42 @@ describe('sweep', () => {
     expect(change).toHaveBeenCalledTimes(1)
   })
 
+  // v3.4.21 of theirs ("Change resetKey while an action is pending or while the wave gathers"): the old action's
+  // success no longer takes the page anywhere. What a reset cut off reaches nothing, the caller's change included.
+  it("drops the caller's change of an action that a new resetKey cut off while the wave gathers", async () => {
+    const run = pending()
+    const change = vi.fn<() => string>(() => 'turned')
+    const element = (key: number): ReactNode =>
+      make({ onAction: run.work, ...labels, sweep: { change }, resetKey: key })
+    await render(element(0))
+    await userEvent.click(button())
+    rerender(element(1))
+    await expect.poll(() => button().dataset['state']).toBe('idle')
+    run.resolve()
+    await frames()
+    // The band is still crossing the page: its change comes, and does nothing.
+    expect(turned().change()).toBeUndefined()
+    await frames(3)
+    expect(change).not.toHaveBeenCalled()
+    expect(button().dataset['state']).toBe('idle')
+  })
+
+  it("drops the caller's change of an action that a new resetKey cut off where no sweep can play", async () => {
+    effects.sweepPage.mockReturnValue(false)
+    const run = pending()
+    const change = vi.fn<() => string>(() => 'turned')
+    const element = (key: number): ReactNode =>
+      make({ onAction: run.work, ...labels, sweep: { change }, resetKey: key })
+    await render(element(0))
+    await userEvent.click(button())
+    rerender(element(1))
+    await expect.poll(() => button().dataset['state']).toBe('idle')
+    run.resolve()
+    await frames(4)
+    expect(change).not.toHaveBeenCalled()
+    expect(button().dataset['state']).toBe('idle')
+  })
+
   it('a failed action lets the page go: the button is told, change is never called', async () => {
     const run = pending()
     const failed = vi.fn<(error: unknown) => void>()

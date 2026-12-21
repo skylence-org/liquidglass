@@ -103,6 +103,11 @@ export default defineConfig({
         rules: { 'eslint/max-lines': 'off' },
       },
       {
+        // The glass's options and the springs of interactive glass each took the droplet's few lines past the limit they stood at.
+        files: ['packages/core/src/glass.ts', 'packages/core/src/motion.ts'],
+        rules: { 'eslint/max-lines': 'off' },
+      },
+      {
         // One class for one button (the label's letters, the swell, the press, the page's turn on a success): the sweep's
         // few lines take it past the limit it stood at (296).
         files: ['packages/core/src/action-button.ts'],

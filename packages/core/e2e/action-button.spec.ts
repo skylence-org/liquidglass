@@ -41,6 +41,28 @@ function instrument(): void {
     if (name !== undefined) w.glass[name] = [...value]
     set.call(this, at, value)
   }
+  // The droplet's centre, radius and bridge (uDrop, a vec3) and the body's shift (uBodyX, a float).
+  // oxlint-disable-next-line typescript/unbound-method
+  const set3 = P.uniform3fv
+  P.uniform3fv = function (this: WebGL2RenderingContext, at: WebGLUniformLocation | null, value: Float32List) {
+    const name = at === null ? undefined : names.get(at)
+    if (name !== undefined) w.glass[name] = [...value]
+    set3.call(this, at, value)
+  }
+  // oxlint-disable-next-line typescript/unbound-method
+  const set2 = P.uniform2fv
+  P.uniform2fv = function (this: WebGL2RenderingContext, at: WebGLUniformLocation | null, value: Float32List) {
+    const name = at === null ? undefined : names.get(at)
+    if (name !== undefined) w.glass[name] = [...value]
+    set2.call(this, at, value)
+  }
+  // oxlint-disable-next-line typescript/unbound-method
+  const set1 = P.uniform1f
+  P.uniform1f = function (this: WebGL2RenderingContext, at: WebGLUniformLocation | null, value: number) {
+    const name = at === null ? undefined : names.get(at)
+    if (name !== undefined) w.glass[name] = [value]
+    set1.call(this, at, value)
+  }
 }
 
 /** The scene, a form with an action button (it runs 300 ms), and a button after it to move the focus to. */
@@ -102,7 +124,7 @@ async function make(page: Page, tier?: 'css'): Promise<void> {
     const b = document.querySelector<HTMLButtonElement>('#b')
     const scene = document.querySelector<HTMLCanvasElement>('#scene')
     if (b === null || scene === null) throw new Error('setup')
-    w.lg.createActionButton(b, {
+    const handle = w.lg.createActionButton(b, {
       ...(t === undefined ? { backdrop: scene } : { tier: t }),
       pendingLabel: 'Saving',
       successLabel: 'Saved',
@@ -118,6 +140,7 @@ async function make(page: Page, tier?: 'css'): Promise<void> {
         })
       },
     })
+    ;(w as unknown as { handle: unknown }).handle = handle
   }, tier)
   await page.waitForFunction(
     (t) => document.querySelector<HTMLElement>('#b')?.dataset['glassTier'] === (t ?? 'webgl2'),
@@ -231,4 +254,95 @@ test('with no WebGL2 the button works the same, and the success swells it with a
     ['1', '1.06', '1.06', '1'],
   ])
   expect([await count(page, 'actions'), await count(page, 'submits')]).toEqual([1, 1])
+})
+
+/** The button's own size, and where its droplet is meant to sit (design units: 1 is a 120th of its height). */
+const plan = (page: Page): Promise<{ width: number; height: number }> =>
+  page.evaluate(() => {
+    const b = document.querySelector<HTMLElement>('#b')
+    return { width: b?.offsetWidth ?? 0, height: b?.offsetHeight ?? 0 }
+  })
+
+/** The `content` of the button's `::after`: glass.css's divider where the droplet is apart and nothing draws it. */
+const divider = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const b = document.querySelector('#b')
+    return b === null ? '' : getComputedStyle(b, '::after').content
+  })
+
+test('the droplet: apart at rest it is drawn beside the body, as tall as the button, with the body pulled back for it', async ({
+  page,
+}) => {
+  await mount(page)
+  await make(page)
+  await run(page, 3000)
+  const { width, height } = await plan(page)
+  const unit = height / 120
+  // The body pulls back 1.25 of the height, the droplet sits at the host's end, round, as tall as the body.
+  expect((await uniform(page, 'uBodyX'))[0]).toBeCloseTo((-height * 1.25) / 2 / unit, 1)
+  const drop = await uniform(page, 'uDrop')
+  expect(drop[0]).toBeCloseTo((width / 2 - height / 2) / unit, 1)
+  expect(drop[1]).toBeCloseTo(height / 2 / unit, 1)
+  expect(drop[2]).toBeCloseTo(0, 1)
+  const half = await uniform(page, 'uHalf')
+  expect(half[0]).toBeCloseTo((width / 2 - (height * 1.25) / 2) / unit, 1)
+  // The glass draws the droplet, so the divider glass.css stands in with is gone.
+  expect(await divider(page)).toBe('none')
+})
+
+test('the droplet melts into the body while the action runs, and stays merged once it is done', async ({ page }) => {
+  await mount(page)
+  await make(page)
+  await run(page, 3000)
+  await page.focus('#b')
+  await page.keyboard.press('Enter')
+  await run(page, 100)
+  expect(await look(page)).toMatchObject({ state: 'pending' })
+  await run(page, 300)
+  await run(page, 3000)
+  expect(await look(page)).toMatchObject({ state: 'success' })
+  expect(await uniform(page, 'uDrop')).toEqual([0, 0, 0])
+  expect(await uniform(page, 'uBodyX')).toEqual([0])
+})
+
+test('the droplet splits off again on a reset, and the glass nods once as it does', async ({ page }) => {
+  await mount(page)
+  await make(page)
+  await run(page, 3000)
+  await page.focus('#b')
+  await page.keyboard.press('Enter')
+  await run(page, 3500)
+  expect(await uniform(page, 'uDrop')).toEqual([0, 0, 0])
+  await page.evaluate(() => {
+    const b = document.querySelector<HTMLElement>('#b')
+    if (b === null) throw new Error('setup')
+    ;(window as unknown as TestWindow & { handle: { reset(): void } }).handle.reset()
+  })
+  await run(page, 150)
+  // The droplet is on its way out, and the glass is swollen for the nod.
+  expect((await uniform(page, 'uDrop'))[1]).toBeGreaterThan(0)
+  expect(await scaleOf(page)).toBeGreaterThan(1)
+  await run(page, 3000)
+  expect(await scaleOf(page)).toBe(1)
+  expect((await uniform(page, 'uDrop'))[0]).toBeGreaterThan(0)
+})
+
+test('under reduced motion the droplet is out or in at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mount(page)
+  await make(page)
+  await run(page, 100)
+  expect((await uniform(page, 'uDrop'))[1]).toBeGreaterThan(0)
+  await page.focus('#b')
+  await page.keyboard.press('Enter')
+  await run(page, 20)
+  expect(await uniform(page, 'uDrop')).toEqual([0, 0, 0])
+})
+
+test('with no WebGL2 the droplet stays the one glass.css draws', async ({ page }) => {
+  await mount(page, { webgl2: false })
+  await make(page, 'css')
+  expect(await page.evaluate(() => document.querySelector<HTMLElement>('#b')?.dataset['glassDroplet'])).toBe('apart')
+  expect(await uniform(page, 'uDrop')).toEqual([])
+  expect(await divider(page)).toBe('""')
 })

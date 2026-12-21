@@ -166,7 +166,9 @@ function useActionButton(
  * glass from a `backdrop`, tinted glass with none), and is plain CSS before that and where that cannot
  * draw (`glass.css`, `data-glass-action-button`). `sweep` turns the page on a success: the page leans in
  * while the action runs, a band of colour crosses the screen, and the success (with your `change`) lands behind
- * it. The droplet is not part of it yet: `data-glass-droplet` says where it is (`apart` at rest, `merged`).
+ * it. The droplet beside the label splits off at rest and melts in while it runs, on the same glass (no second
+ * canvas); `data-glass-droplet` says where it is (`apart` at rest, `merged`), and glass.css draws a divider there
+ * where the glass does not.
  */
 export function GlassActionButton({ icon, type = 'button', ref, ...rest }: GlassActionButtonProps): ReactElement {
   const element = useRef<HTMLButtonElement | null>(null)
