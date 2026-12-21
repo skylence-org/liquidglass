@@ -179,7 +179,38 @@ describe('GlassPopover closeOnOutsidePress={false}', () => {
   })
 })
 
+function Styled(props: { tint: number }): ReactNode {
+  return (
+    <GlassPopover>
+      <GlassPopoverTrigger>Remind me</GlassPopoverTrigger>
+      <GlassPopoverContent tint={props.tint} style={{ margin: '3px', minWidth: '123px' }}>
+        <GlassPopoverTitle>Remind me</GlassPopoverTitle>
+      </GlassPopoverContent>
+    </GlassPopover>
+  )
+}
 describe('GlassPopover', () => {
+  it('leaves the inline style the page set on it when it is made again', async () => {
+    await render(<Styled tint={0.5} />)
+    // Made again with another tint, never shown: what the page set is still on it.
+    root?.render(<Styled tint={0.6} />)
+    await frames(3)
+    expect(content().style.margin).toBe('3px')
+    expect(content().style.minWidth).toBe('123px')
+    // Shown and shut (the popover placed itself: position and offsets were its own meanwhile), then made again.
+    trigger().click()
+    await frames(2)
+    expect(content().style.position).toBe('fixed')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await frames(2)
+    expect(shown()).toBe(false)
+    root?.render(<Styled tint={0.7} />)
+    await frames(3)
+    expect(content().style.margin).toBe('3px')
+    expect(content().style.minWidth).toBe('123px')
+    expect(content().style.position).toBe('')
+  })
+
   it('is rendered shut, opens on a press of the trigger and shuts on Escape (uncontrolled)', async () => {
     await render(<Menu />)
     expect(shown()).toBe(false)
