@@ -3,6 +3,7 @@ import { useRef, useState, type ComponentPropsWithoutRef, type ReactElement, typ
 
 import { RootContext, type Root } from './accordion-context.ts'
 import { useAccordion, type Setup } from './use-accordion.ts'
+import { useGlassTempo } from './use-glass-tempo.ts'
 import { useRefs, type UseGlassOptions } from './use-glass.ts'
 
 /** The same tint and frost in CSS, until the glass draws (and where it cannot). */
@@ -88,6 +89,7 @@ function split({
 export function GlassAccordion(props: GlassAccordionProps): ReactElement {
   const [setup, { value: controlled, defaultValue, onValueChange, style, ref, children, ...rest }] = split(props)
   const root = useRef<HTMLDivElement | null>(null)
+  const quick = useGlassTempo(setup.tempo) === 'quick'
   const [own, setOwn] = useState<string[]>(defaultValue ?? [])
   const value = controlled ?? own
   const { made, entries } = useAccordion(root, setup, value, (next) => {
@@ -106,7 +108,7 @@ export function GlassAccordion(props: GlassAccordionProps): ReactElement {
       <div
         data-glass-accordion=""
         data-glass-variant={setup.variant}
-        data-glass-tempo={setup.tempo === 'quick' ? 'quick' : undefined}
+        data-glass-tempo={quick ? 'quick' : undefined}
         style={{ ...lookOf(setup.tint, setup.blur), ...style }}
         {...rest}
         ref={useRefs(root, ref)}
