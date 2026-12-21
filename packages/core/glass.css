@@ -2422,6 +2422,15 @@
     }
   }
 
+  /* (The page's own theme wins over the system, as it does for the trigger and the other controls.) */
+  :where(.dark, [data-theme='dark']) :where([data-glass-select-name]) {
+    color: #fff;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-select-name]) {
+    color: #171717;
+  }
+
   :where([data-glass-popup='select']) {
     min-width: 8rem;
   }
