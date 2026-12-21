@@ -6,17 +6,18 @@
 /** What a frame of a slide's glass thumb is drawn from, and its look on that frame (slide-look.ts). */
 
 import { pressOn, type Pressable } from './interaction.ts'
+import type { Region, RenderJob } from './render-job.ts'
 import type { Cursor } from './pose.ts'
 import type { LookInput, Rgb } from './look.ts'
 import { clamp, lerp, type Motion } from './motion.ts'
 import { poseOf } from './pose.ts'
 import { HALO } from './slide-flash.ts'
-import { slideHeight } from './slide-look.ts'
+import { slideHeight, type SlideLook } from './slide-look.ts'
 import { SWELL, type Geometry, type Slide, type SlideState } from './slide-motion.ts'
 import { OVERFLOW, type Frame } from './slide-shape.ts'
 import { resolveRgba } from './styles.ts'
 
-export type Room = { x: number; top: number; bottom: number }
+export type Room = { x: number; right: number; top: number; bottom: number }
 
 /** What a frame of the glass is drawn from. */
 export type GlassFrame = {
@@ -36,11 +37,17 @@ export type Colours = { color: Rgb; fill: Rgb; surface: Rgb }
 /** The room the canvas keeps beyond that, once the slide has ended: for the success light, which fades over some 70 px. */
 const SPILL = 72
 
-/** The room the canvas keeps around the track: for the swollen thumb, its shadow, and (after a success) its light. */
-export function roomOf(d: number, state: SlideState): Room {
+/**
+ * The room the canvas keeps around the track: for the swollen thumb, its shadow, and (after a success) its light.
+ * On the right it keeps no more than `space` (px from the track to the page's edge): nothing there can be seen, and
+ * a canvas that reached past the edge would widen the page.
+ */
+export function roomOf(d: number, state: SlideState, space: number): Room {
   const spill = state === 'idle' ? 0 : SPILL
+  const x = Math.round(d * 0.75 + 12) + OVERFLOW + spill
   return {
-    x: Math.round(d * 0.75 + 12) + OVERFLOW + spill,
+    x,
+    right: Math.max(0, Math.min(x, Math.floor(space))),
     top: Math.round(d * 0.3 + 6) + spill,
     bottom: Math.round(d * 1.1 + 8) + spill,
   }
@@ -82,6 +89,8 @@ export type Making = {
   motion: Motion
   pressable: Pressable
   glow: readonly [number, number, number, number] | undefined
+  /** With `mirror` and once its picture is taken: the page around the track, as the rim mirrors it. */
+  around?: SlideLook['around']
 }
 
 /** The look of the thumb on this frame, and whether the light under a press has just come on. */
@@ -104,7 +113,12 @@ export function lookOf(m: Making): { look: LookInput; relit: boolean } {
     ...poseOf(motion, body, colours.surface, toCursor),
     press: clamp(slide.press.x),
     glow,
-    room: { x: room.x, top: room.top, bottom: geo.height + room.top + room.bottom - tall - room.top },
+    room: {
+      x: room.x,
+      right: room.right,
+      top: room.top,
+      bottom: geo.height + room.top + room.bottom - tall - room.top,
+    },
   }
   const mix = clamp(frame.dissolve)
   const colour: Rgb = [
@@ -112,9 +126,24 @@ export function lookOf(m: Making): { look: LookInput; relit: boolean } {
     lerp(colours.color[1], colours.fill[1], mix),
     lerp(colours.color[2], colours.fill[2], mix),
   ]
-  const thumb = { cx, cy, color: colour, halo: glow === undefined ? 0 : HALO }
+  const thumb = { cx, cy, color: colour, halo: glow === undefined ? 0 : HALO, around: m.around }
   return {
     look: { width: geo.width, height: tall, dpr: m.dpr, radius: 999, surface: colours.surface, pose, slide: thumb },
     relit,
   }
+}
+
+/** What the renderer draws: the track's picture beneath the thumb, and (with `mirror`) the page around it, a picture of its own. */
+export function jobOf(
+  look: LookInput,
+  width: number,
+  height: number,
+  around: Making['around'],
+  source: HTMLCanvasElement,
+): RenderJob {
+  const whole = { x: 0, y: 0, width: 1, height: 1 }
+  const region = (w: number, h: number): Region => ({ window: whole, visible: whole, width: w, height: h })
+  const job: RenderJob = { back: region(width, height), look }
+  if (around !== undefined) Object.assign(job, { around: region(around.width, around.height), aroundSource: source })
+  return job
 }

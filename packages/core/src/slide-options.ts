@@ -41,6 +41,8 @@ export type GlassSlideToConfirmOptions = {
   ink?: string | undefined
   /** false leaves the track bare: the thumb pulls no fill behind it, and `color` colours the success alone. Default true. */
   fill?: boolean | undefined
+  /** The held thumb's rim mirrors the page around the track: a colourful neighbour lights the rim that faces it, and the icon glows. Default false. */
+  mirror?: boolean | undefined
   /** Disables the slide: it cannot be moved or focused, and reads as disabled. */
   disabled?: boolean | undefined
   /** The thumb's idle icon (default: a chevron). It fades to the check instead of bending into it. */

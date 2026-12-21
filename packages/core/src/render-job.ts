@@ -11,6 +11,8 @@ export type Region = { window: Box; visible: Box; width: number; height: number 
 export type RenderJob = {
   back?: Region | undefined
   around?: Region | undefined
+  /** The picture `around` windows into, where it is not the one `back` windows into (a slide's mirror: the page around its track, painted by itself). */
+  aroundSource?: HTMLCanvasElement | undefined
   /** A lens's second picture, of what rides on the glass (its own canvas, which no other glass reads): drawn over the glass, where it is frosted. */
   front?: { source: HTMLCanvasElement; region: Region } | undefined
   look: LookInput

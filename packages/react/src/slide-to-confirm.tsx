@@ -39,6 +39,8 @@ export type GlassSlideToConfirmProps = Omit<ComponentPropsWithoutRef<'div'>, 'ch
   ink?: string | undefined
   /** false leaves the track bare: the thumb pulls no fill behind it, and `color` colours the success alone. */
   fill?: boolean | undefined
+  /** The held thumb's rim mirrors the page around the track: a colourful neighbour lights the rim that faces it, and the icon glows. Default false. */
+  mirror?: boolean | undefined
   disabled?: boolean | undefined
   /** The highest tier to use: `webgl2` (the default) or `css`. */
   tier?: 'css' | 'webgl2' | undefined
@@ -93,6 +95,7 @@ const SETTABLE = [
   'color',
   'ink',
   'fill',
+  'mirror',
   'disabled',
 ] as const
 

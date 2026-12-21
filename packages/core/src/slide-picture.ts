@@ -10,14 +10,20 @@
  * a slide to confirm does not carry it: until it has loaded the thumb is the css tier's.
  */
 
-type Paint = (typeof import('./page-picture/dom-snapshot.ts'))['drawDom']
+import { reachOfLens } from './lens-look.ts'
+import { AROUND_SCALE } from './look.ts'
+import type { GlassFrame, Making, Room } from './slide-lookof.ts'
 
-let loading: Promise<Paint> | undefined
+type Snapshot = typeof import('./page-picture/dom-snapshot.ts')
+type Paint = Snapshot['drawDom']
+type Around = Snapshot['drawAround']
 
-/** The painter, loaded once. */
-export function loadPainter(): Promise<Paint> {
+let loading: Promise<{ paint: Paint; around: Around }> | undefined
+
+/** The painter, and the one of the page around a box (what the rim mirrors), loaded once. */
+export function loadPainter(): Promise<{ paint: Paint; around: Around }> {
   loading ??= import('./page-picture/dom-snapshot.ts').then(
-    (module) => module.drawDom,
+    (module) => ({ paint: module.drawDom, around: module.drawAround }),
     (error: unknown) => {
       // (Asked for again by the next slide: a chunk that failed to load may load later.)
       loading = undefined
@@ -25,6 +31,92 @@ export function loadPainter(): Promise<Paint> {
     },
   )
   return loading
+}
+
+/** What the picture of the page around a slide needs of its slide: which elements it leaves out, and what to do when it is out of date or has been painted. */
+export type AroundHooks = { leave: Element[]; wake: () => void; painted: () => void }
+
+/**
+ * The page around a slide's track, painted into a canvas of its own for the rim of the held thumb to
+ * mirror (`mirror`): the track's canvas and `reach` px past it, at AROUND_SCALE. It is taken as a hold
+ * begins and again when the canvas changes size or the colours are read again. Only clear glass
+ * mirrors, so nothing is painted until the thumb is held.
+ */
+export class AroundPicture {
+  readonly canvas: HTMLCanvasElement
+  readonly #hooks: AroundHooks
+  #taken: Making['around']
+  #key = ''
+  #stale = false
+  #held = false
+
+  constructor(doc: Document, hooks: AroundHooks) {
+    this.canvas = doc.createElement('canvas')
+    this.#hooks = hooks
+  }
+
+  /** What it shows may have changed: it is painted again at the next frame that needs it. */
+  refresh(): void {
+    this.#stale = true
+  }
+
+  /** The slide does not mirror (any more). */
+  clear(): void {
+    this.#taken = undefined
+  }
+
+  /** What the rim mirrors on this frame: the picture of the page around the canvas (`box`, with its `room`), painted if it is due. */
+  take(paint: Around, g: GlassFrame, box: DOMRect, room: Room, width: number, height: number): Making['around'] {
+    const held = g.slide.press.x > 0.05
+    const begun = held && !this.#held
+    this.#held = held
+    const key = `${width}x${height}`
+    if (!held || !(begun || key !== this.#key || this.#stale)) return this.#taken
+    const reach = reachOfLens(g.geo.d)
+    const at = { left: box.left - room.x, top: box.top - room.top, width, height }
+    const ctx = this.canvas.getContext('2d')
+    this.#key = key
+    this.#stale = false
+    if (ctx === null) return this.#taken
+    const w = Math.max(2, Math.ceil((width + 2 * reach) * AROUND_SCALE))
+    const h = Math.max(2, Math.ceil((height + 2 * reach) * AROUND_SCALE))
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w
+      this.canvas.height = h
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, w, h)
+    // (The painter draws from the box's corner: the reach lies to its left and above.)
+    ctx.setTransform(AROUND_SCALE, 0, 0, AROUND_SCALE, reach * AROUND_SCALE, reach * AROUND_SCALE)
+    const skip = (el: Element): boolean =>
+      this.#hooks.leave.includes(el) || (el instanceof HTMLElement && el.dataset['glassSkip'] !== undefined)
+    const onStale = (): void => {
+      this.#stale = true
+      this.#hooks.wake()
+    }
+    paint(ctx, this.canvas.ownerDocument.body, at, reach, { skip, onStale })
+    this.#taken = { reach, width: w / AROUND_SCALE, height: h / AROUND_SCALE, scale: AROUND_SCALE }
+    this.#hooks.painted()
+    return this.#taken
+  }
+}
+
+/** Paints the track beneath a thumb (`leave`: the thumb and its canvas) into `picture`, the size of its canvas (CSS px) at `dpr`, `left` and `top` in from its corner. */
+export function paintTrack(
+  paint: Paint,
+  picture: HTMLCanvasElement,
+  root: HTMLElement,
+  size: { width: number; height: number; dpr: number; left: number; top: number },
+  hooks: { leave: Element[]; stale: () => void },
+): boolean {
+  const device = {
+    ...size,
+    width: Math.max(1, Math.round(size.width * size.dpr)),
+    height: Math.max(1, Math.round(size.height * size.dpr)),
+  }
+  const skip = (el: Element): boolean =>
+    hooks.leave.includes(el) || (el instanceof HTMLElement && el.dataset['glassSlide'] === 'band')
+  return paintPicture(paint, picture, device, root, { skip, stale: hooks.stale })
 }
 
 export type PictureOptions = {
