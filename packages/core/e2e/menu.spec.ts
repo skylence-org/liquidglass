@@ -123,6 +123,38 @@ test.describe('menu: opening and moving', () => {
     expect(opacity).toBe('0')
   })
 
+  test('a menu out of an item of a button group takes the whole group away while open, as the original does', async ({
+    page: p,
+  }) => {
+    await serve(p)
+    // The trigger is an item of a glass button group (GlassMenuTrigger asChild on a GlassButtonGroupItem): the group's
+    // glass is the one that grows into the menu, so the group goes, not the item alone (which left an empty pill).
+    await p.evaluate(() => {
+      const trigger = document.querySelector('#trigger') as HTMLElement
+      const group = document.createElement('div')
+      group.id = 'group'
+      group.dataset['glass'] = ''
+      group.dataset['glassButtonGroup'] = ''
+      group.style.cssText = 'position:absolute;left:300px;top:100px'
+      trigger.replaceWith(group)
+      trigger.removeAttribute('style')
+      trigger.dataset['glassItem'] = ''
+      group.append(trigger)
+    })
+    const opacity = (selector: string): Promise<string> =>
+      p.evaluate(async (s) => {
+        await Promise.allSettled(document.getAnimations().map((a) => a.finished))
+        return getComputedStyle(document.querySelector(s) as Element).opacity
+      }, selector)
+    await p.click('#trigger')
+    expect(await isOpen(p)).toBe(true)
+    expect(await opacity('#group')).toBe('0')
+    expect(await opacity('#trigger')).toBe('1')
+    await p.keyboard.press('Escape')
+    await expect.poll(() => isOpen(p)).toBe(false)
+    await expect.poll(() => opacity('#group')).toBe('1')
+  })
+
   test('ArrowDown on the trigger opens it on the first item, ArrowUp on the last', async ({ page: p }) => {
     await serve(p)
     await p.focus('#trigger')

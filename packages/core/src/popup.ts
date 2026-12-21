@@ -121,6 +121,8 @@ export class Popup {
   readonly #styled: boolean
   /** Why it was last asked to close, until it has closed. */
   #reason: OverlayReason | null = null
+  /** What `#cover` took away while it is open: the trigger, or the button group it is an item of. */
+  #covered: HTMLElement | null = null
 
   constructor(element: HTMLElement, kind: string, options: PopupOptions) {
     this.#element = element
@@ -237,11 +239,19 @@ export class Popup {
   /**
    * A popup that grows out of its trigger takes the trigger away while it is open (`data-glass-covered`, glass.css):
    * one that lies `over` it, and a menu, which the original grows out of its button. Else the trigger would stay in
-   * view under the panel with its own glass beneath it.
+   * view under the panel with its own glass beneath it. A trigger that is an item of a button group takes the group.
    */
   #cover(on: boolean): void {
-    if (!(this.#options.cover ?? this.#options.over !== undefined)) return
-    this.#options.trigger.toggleAttribute('data-glass-covered', on)
+    if (!on) {
+      if (this.#covered !== null) delete this.#covered.dataset['glassCovered']
+      this.#covered = null
+    } else if (this.#options.cover ?? this.#options.over !== undefined) {
+      // An item of a glass button group: the group's glass is what the popup grows out of, so the group goes.
+      const { trigger } = this.#options
+      const item = Object.hasOwn(trigger.dataset, 'glassItem')
+      this.#covered = (item ? trigger.closest<HTMLElement>('[data-glass][data-glass-button-group]') : null) ?? trigger
+      this.#covered.dataset['glassCovered'] = ''
+    }
   }
 
   /** The attributes the CSS and the browser's accessibility tree read. */
