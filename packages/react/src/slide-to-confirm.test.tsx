@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 import { GlassSlideToConfirm } from './slide-to-confirm.tsx'
-import { frames } from './test-helpers.ts'
+import { frames, onClock } from './test-helpers.ts'
 
 const STYLES = new URL('../../core/glass.css', import.meta.url).href
 
@@ -116,10 +116,13 @@ describe('GlassSlideToConfirm', () => {
   })
 
   it('confirms when the thumb is dragged to the end, with the labels', async () => {
+    // The action settles when the test says so, and the thumb's spring runs on frames of a clock run by hand: neither
+    // depends on the pace of the page.
+    const settle: (() => void)[] = []
     const onConfirm = vi.fn<() => Promise<void>>(
       () =>
         new Promise<void>((done) => {
-          setTimeout(done, 400)
+          settle.push(done)
         }),
     )
     await render(
@@ -127,22 +130,18 @@ describe('GlassSlideToConfirm', () => {
         Slide to send $240
       </GlassSlideToConfirm>,
     )
-    drag(END + 10)
-    await vi.waitFor(
-      () => {
-        expect(slide().dataset['state']).toBe('pending')
-      },
-      { timeout: 4000 },
-    )
-    expect(part('live').textContent).toBe('Sending')
-    await vi.waitFor(
-      () => {
-        expect(slide().dataset['state']).toBe('success')
-      },
-      { timeout: 4000 },
-    )
-    expect(part('live').textContent).toBe('Sent')
-    expect(onConfirm).toHaveBeenCalledTimes(1)
+    const by = onClock()
+    try {
+      drag(END + 10)
+      await by.until(() => slide().dataset['state'] === 'pending')
+      expect(part('live').textContent).toBe('Sending')
+      settle[0]?.()
+      await by.until(() => slide().dataset['state'] === 'success')
+      expect(part('live').textContent).toBe('Sent')
+      expect(onConfirm).toHaveBeenCalledTimes(1)
+    } finally {
+      by.stop()
+    }
   })
 
   it('calls the latest onConfirm and onConfirmError, without making the glass again', async () => {
@@ -280,13 +279,15 @@ describe('GlassSlideToConfirm', () => {
       </StrictMode>,
     )
     expect(slide().querySelectorAll('input')).toHaveLength(1)
-    drag(END + 10)
-    await vi.waitFor(
-      () => {
-        expect(onConfirm).toHaveBeenCalledTimes(1)
-      },
-      { timeout: 5000 },
-    )
+    // The thumb's spring to the end runs on frames of a clock run by hand: how many it takes does not depend on the page.
+    const by = onClock()
+    try {
+      drag(END + 10)
+      await by.until(() => onConfirm.mock.calls.length > 0)
+      expect(onConfirm).toHaveBeenCalledTimes(1)
+    } finally {
+      by.stop()
+    }
   })
 
   it('leaves its element as React made it when unmounted', async () => {

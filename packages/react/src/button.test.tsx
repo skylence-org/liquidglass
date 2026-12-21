@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import { GlassButton } from './button.tsx'
-import { frames } from './test-helpers.ts'
+import { byHand, frames } from './test-helpers.ts'
 import { useGlass } from './use-glass.ts'
 
 // The material and the button's look, as a page that imports glass.css has them.
@@ -144,14 +144,23 @@ describe('GlassButton', () => {
     const b = button()
     const { right, top, height } = b.getBoundingClientRect()
     const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, button: 0, pointerId: 7 }
-    b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
-    b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
-    await expect.poll(() => Number(b.style.translate.split('px')[0])).toBeGreaterThan(2)
-    // Stretched along the pull: wider than it is tall.
-    const [sx = 1, sy = 1] = b.style.scale.split(' ').map(Number)
-    expect(sx).toBeGreaterThan(sy)
-    b.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: right + 36, pointerType: 'mouse' }))
-    await expect.poll(() => b.style.translate, { timeout: 6000 }).toBe('')
+    // The pull is a spring that steps by the time between frames, 1/30 s at most: on a slow page the seconds of
+    // waiting are not its frames. Its frames run by hand from here, so the test counts them and not the seconds.
+    const by = byHand()
+    try {
+      b.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse' }))
+      b.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: right + 36, pointerType: 'mouse' }))
+      // A frame a poll: the glass asks for its first by its own, so nothing is queued to step before the page has run it.
+      await expect.poll(() => (by.step(1), Number(b.style.translate.split('px')[0]))).toBeGreaterThan(2)
+      // Stretched along the pull: wider than it is tall.
+      const [sx = 1, sy = 1] = b.style.scale.split(' ').map(Number)
+      expect(sx).toBeGreaterThan(sy)
+      b.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: right + 36, pointerType: 'mouse' }))
+      // It swings back and rests within 3 s of frames: the frames it asks for are run, up to 90 a poll.
+      await expect.poll(() => (by.step(), b.style.translate)).toBe('')
+    } finally {
+      by.stop()
+    }
   })
 
   it('stays in its place with pull={false}', async () => {
@@ -280,13 +289,19 @@ describe('GlassButton', () => {
       const b = button()
       b.focus()
       expect(document.activeElement).toBe(b)
-      b.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
-      // Polled, not waited for: on CI's software GL a frame takes longer than on a laptop.
-      await expect.poll(() => Number(given['uGlow']?.[3])).toBeGreaterThan(0)
-      await expect.poll(() => given['uLight']?.[3]).toBeCloseTo(0.3, 2)
-      b.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }))
-      await expect.poll(() => given['uGlow'], { timeout: 6000 }).toEqual([0, 0, 0, 0])
-      await expect.poll(() => given['uLight']?.[3]).toBe(0)
+      const by = byHand()
+      try {
+        b.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+        // A frame a poll, run by hand: a frame steps the glow by the time between frames, 1/30 s at most, so on a slow
+        // page the seconds of waiting are not its frames.
+        await expect.poll(() => (by.step(1), Number(given['uGlow']?.[3]))).toBeGreaterThan(0)
+        await expect.poll(() => (by.step(1), given['uLight']?.[3])).toBeCloseTo(0.3, 2)
+        b.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }))
+        await expect.poll(() => (by.step(), given['uGlow']), { timeout: 6000 }).toEqual([0, 0, 0, 0])
+        await expect.poll(() => (by.step(), given['uLight']?.[3])).toBe(0)
+      } finally {
+        by.stop()
+      }
     })
   }
 

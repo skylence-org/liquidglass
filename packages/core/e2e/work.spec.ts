@@ -190,6 +190,24 @@ const take = (page: Page): Promise<Tally[]> =>
 
 const sum = (frames: Tally[], what: string): number => frames.reduce((n, f) => n + (f[what] ?? 0), 0)
 
+/**
+ * Waits, in real time, until the page has delivered what its observers were waiting to say. A control draws its first
+ * frame when its IntersectionObserver says it is on screen, and that is told on the browser's own rendering, not on the
+ * page's clock: on a slow machine it comes after the clock has run on past the settling time, and the one draw lands in
+ * the frames counted as rest. A probe made now is told after every observer made before it, in the same step.
+ */
+const observed = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const probe = new IntersectionObserver(() => {
+          probe.disconnect()
+          resolve()
+        })
+        probe.observe(document.body)
+      }),
+  )
+
 /** What was counted outside the frames so far (a copy). */
 const outside = (page: Page): Promise<Pick<WorkWindow['work'], 'outside' | 'emptied' | 'surface'>> =>
   page.evaluate(() => {
@@ -278,6 +296,7 @@ async function measure(
   if (fields > 0) await addFields(page, fields)
   if (tabs > 0) await addTabs(page, tabs)
   if (popover) await addPopover(page)
+  await observed(page)
   await run(page, 500)
   await take(page)
   await run(page, 1000)

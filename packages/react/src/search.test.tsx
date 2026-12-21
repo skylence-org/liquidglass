@@ -203,15 +203,27 @@ describe('GlassSearch', () => {
   })
 
   it('empties the field once the action has settled, and not under what was typed since (their review 24)', async () => {
-    const onAction = vi.fn<() => Promise<void>>(() => sleep(120))
+    // Each action settles when the test says so, not after a time: what was typed meanwhile is typed before it does.
+    const settle: (() => void)[] = []
+    const onAction = vi.fn<() => Promise<void>>(
+      () =>
+        new Promise<void>((done) => {
+          settle.push(done)
+        }),
+    )
     await render(<GlassSearch tier="css" layers={layers} label="Search" onAction={onAction} />)
     await userEvent.type(input(), 'not')
     await userEvent.keyboard('{Enter}')
-    await expect.poll(() => input().value, { timeout: 2000 }).toBe('')
+    expect(onAction).toHaveBeenCalledTimes(1)
+    settle[0]?.()
+    await expect.poll(() => input().value).toBe('')
     await userEvent.type(input(), 'not')
     await userEvent.keyboard('{Enter}')
     await userEvent.type(input(), 'e')
-    await sleep(300)
+    expect(onAction).toHaveBeenCalledTimes(2)
+    settle[1]?.()
+    // The settled action has had its say by the next frames: the field is as it was typed.
+    await frames(3)
     expect(input().value).toBe('note')
   })
 
@@ -309,7 +321,8 @@ describe('GlassSearch', () => {
 
   it('lets its layers out under focus once it has been waited on, and takes them back in when typed in', async () => {
     await render(<GlassSearch tier="css" layers={layers} label="Search" layersAfter={30} />)
-    expect(droplets().map((d) => d.getAttribute('aria-label'))).toEqual(['Apps', 'Files', 'People'])
+    // The droplets are put in by an effect after the first frame: waited for, not read the moment the glass is up.
+    await expect.poll(() => droplets().map((d) => d.getAttribute('aria-label'))).toEqual(['Apps', 'Files', 'People'])
     expect(hidden()).toEqual(['true', 'true', 'true'])
     input().focus()
     await expect.poll(apart).toBe(true)

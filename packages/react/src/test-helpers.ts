@@ -50,3 +50,61 @@ export function byHand(): { step(most?: number): number; stop(): void } {
     },
   }
 }
+
+/**
+ * The page's clock and its frames, both run by hand, for what times itself with `performance.now()` and not with the
+ * frame's stamp (a drum, a glide, the speed of a flick): `frame` moves the clock one frame on (1/60 s) and runs the
+ * frames asked for, and nothing else moves it, so no result depends on how fast the machine is. `until` runs frames
+ * until `done` holds, and fails on the count if it never does (`most` frames), not on a timeout. `stop` gives the page
+ * its own clock and frames back, and hands on what was still asked for.
+ */
+export function onClock(): {
+  frame(count?: number): void
+  until(done: () => boolean, most?: number): Promise<number>
+  stop(): void
+} {
+  // Kept to be called with the window as `this` below.
+  // oxlint-disable-next-line typescript/unbound-method
+  const { requestAnimationFrame: ask, cancelAnimationFrame: cancel } = window
+  const queue = new Map<number, FrameRequestCallback>()
+  let ids = 1_000_000_000
+  let now = performance.now()
+  window.requestAnimationFrame = (callback) => {
+    queue.set(++ids, callback)
+    return ids
+  }
+  window.cancelAnimationFrame = (id) => {
+    queue.delete(id)
+  }
+  Object.defineProperty(performance, 'now', { value: () => now, configurable: true })
+  const frame = (count = 1): void => {
+    for (let i = 0; i < count; i++) {
+      now += 1000 / 60
+      const due = [...queue.values()]
+      queue.clear()
+      for (const callback of due) callback(now)
+    }
+  }
+  return {
+    frame,
+    // A macrotask between frames lets what is not a frame (React's scheduler, a timer at 0) run.
+    async until(done, most = 600) {
+      for (let ran = 0; ran <= most; ran++) {
+        if (done()) return ran
+        frame()
+        // oxlint-disable-next-line no-await-in-loop
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+      }
+      throw new Error(`still not there after ${most} frames`)
+    },
+    stop() {
+      Reflect.deleteProperty(performance, 'now')
+      window.requestAnimationFrame = ask
+      window.cancelAnimationFrame = cancel
+      for (const callback of queue.values()) ask.call(window, callback)
+      queue.clear()
+    },
+  }
+}
