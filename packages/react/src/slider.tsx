@@ -42,7 +42,7 @@ export type GlassSliderProps = Omit<
 
 /** The glass of the track, made again when one of its options changes. */
 function useSlider(track: RefObject<HTMLSpanElement | null>, options: GlassSliderOptions): void {
-  const { size, color, restFrost, lensScale, refraction, tier } = options
+  const { size, color, restFrost, lensScale, refraction, pressSpeed, pressBounce, tier } = options
   useEffect(() => {
     const node = track.current
     const made =
@@ -54,12 +54,14 @@ function useSlider(track: RefObject<HTMLSpanElement | null>, options: GlassSlide
             ...(restFrost === undefined ? {} : { restFrost }),
             ...(lensScale === undefined ? {} : { lensScale }),
             ...(refraction === undefined ? {} : { refraction }),
+            ...(pressSpeed === undefined ? {} : { pressSpeed }),
+            ...(pressBounce === undefined ? {} : { pressBounce }),
             ...(tier === undefined ? {} : { tier }),
           })
     return () => {
       made?.destroy()
     }
-  }, [track, size, color, restFrost, lensScale, refraction, tier])
+  }, [track, size, color, restFrost, lensScale, refraction, pressSpeed, pressBounce, tier])
 }
 
 /** The value on its drums, following the input: its own moves, and a new `value` on each render. */
@@ -137,6 +139,8 @@ export function GlassSlider({
   restFrost,
   lensScale,
   refraction,
+  pressSpeed,
+  pressBounce,
   tier,
   label,
   showValue = false,
@@ -154,8 +158,7 @@ export function GlassSlider({
   const input = useRef<HTMLInputElement | null>(null)
   const counter = useRef<HTMLSpanElement | null>(null)
   const own = useId()
-  const inputId = id ?? own
-  useSlider(track, { size, color, restFrost, lensScale, refraction, tier })
+  useSlider(track, { size, color, restFrost, lensScale, refraction, pressSpeed, pressBounce, tier })
   useCounter(counter, input, showValue)
   const changed = (event: ChangeEvent<HTMLInputElement>): void => {
     onChange?.(event)
@@ -164,13 +167,13 @@ export function GlassSlider({
   return (
     <div data-glass-slider-field="" className={className} style={style}>
       {(label !== undefined || showValue) && (
-        <Head label={label} inputId={inputId} showValue={showValue} first={value ?? defaultValue} counter={counter} />
+        <Head label={label} inputId={id ?? own} showValue={showValue} first={value ?? defaultValue} counter={counter} />
       )}
       <span data-glass-slider="" data-glass-size={size} style={tint(color)} ref={track}>
         <input
           type="range"
           {...props}
-          id={inputId}
+          id={id ?? own}
           {...(value === undefined ? {} : { value })}
           {...(defaultValue === undefined ? {} : { defaultValue })}
           onChange={changed}

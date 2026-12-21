@@ -14,6 +14,7 @@
  */
 
 import { clamp, lerp, stepSpring, type Spring } from './motion.ts'
+import { PRESS_DEFAULTS, pressSpring, type PressOptions } from './press-spring.ts'
 import type { Lens } from './switch-lens.ts'
 import { pill } from './switch-look.ts'
 
@@ -31,8 +32,6 @@ const MIN_LENS = REST.h / LENS.h
 export const MARGIN: { x: number; top: number; bottom: number } = { x: 80, top: 80, bottom: 220 }
 /** The track's height in CSS px. */
 export const HEIGHTS: Record<SliderSize, number> = { sm: 8, md: 12, lg: 18, xl: 26 }
-/** The press spring: pressSpeed 16, pressBounce 0.4. */
-const PRESS = { omega: 16, zeta: 0.6 }
 /** How fast the thumb follows the value, and how much its speed stretches it. */
 const SMOOTHING = 30
 const STRETCH = 3
@@ -44,6 +43,10 @@ export type SliderOptions = {
   lensScale: number
   /** How far the held lens's edge reads into it, in design units. Default 37. */
   refraction: number
+  /** How fast the press spring arrives, in rad/s. Default 16. */
+  pressSpeed: number
+  /** How much the press overshoots, 0 (none) to 1. Default 0.4. */
+  pressBounce: number
 }
 
 export type GlassSliderOptions = {
@@ -57,17 +60,23 @@ export type GlassSliderOptions = {
   lensScale?: number | undefined
   /** How far the held lens's edge reads into it, in units of 1/32 of the track's height. Default 37. */
   refraction?: number | undefined
+  /** How fast the press arrives, in rad/s (a larger number is quicker). Default 16. */
+  pressSpeed?: number | undefined
+  /** How much the press overshoots before it settles, 0 (none) to 1. Default 0.4. */
+  pressBounce?: number | undefined
   /** The highest tier to use: `webgl2` (the default) or `css`. */
   tier?: 'css' | 'webgl2' | undefined
 }
 
-export const DEFAULTS: SliderOptions = { restFrost: 1, lensScale: 1, refraction: 37 }
+export const DEFAULTS: SliderOptions = { restFrost: 1, lensScale: 1, refraction: 37, ...PRESS_DEFAULTS }
 
 /** The options given, the defaults for the rest. */
 export const optionsOf = (o: GlassSliderOptions): SliderOptions => ({
   restFrost: o.restFrost ?? DEFAULTS.restFrost,
   lensScale: o.lensScale ?? DEFAULTS.lensScale,
   refraction: o.refraction ?? DEFAULTS.refraction,
+  pressSpeed: o.pressSpeed ?? DEFAULTS.pressSpeed,
+  pressBounce: o.pressBounce ?? DEFAULTS.pressBounce,
 })
 
 /** Where the thumb is (0 to 1 of the track), how far it is pressed, its stretch, and whether a pointer holds it. */
@@ -82,10 +91,17 @@ export const fractionOf = (value: number, min: number, max: number): number =>
   max > min ? clamp((value - min) / (max - min)) : 0
 
 /**
- * Advances the thumb by `dt` seconds toward `fraction` of a track `length` units long. True
- * while it moves.
+ * Advances the thumb by `dt` seconds toward `fraction` of a track `length` units long, its press on
+ * the spring `press` names (pressSpeed, pressBounce). True while it moves.
  */
-export function stepSlider(s: SliderState, fraction: number, length: number, dt: number, reduced: boolean): boolean {
+export function stepSlider(
+  s: SliderState,
+  fraction: number,
+  length: number,
+  dt: number,
+  reduced: boolean,
+  press: PressOptions = PRESS_DEFAULTS,
+): boolean {
   const pressTarget = s.pressed ? 1 : 0
   if (reduced) {
     s.value = { x: fraction, v: 0 }
@@ -98,8 +114,7 @@ export function stepSlider(s: SliderState, fraction: number, length: number, dt:
   const speed = s.value.v * length
   const stretch = Math.max(-0.04, Math.min(0.04, speed * 3e-5 * STRETCH))
   s.stretch += (stretch - s.stretch) * Math.min(1, dt * 18)
-  const zeta = Math.min(1, Math.max(0.05, 1 - (1 - PRESS.zeta)))
-  const pressing = stepSpring(s.press, pressTarget, { omega: Math.max(PRESS.omega, 0.01), zeta }, dt)
+  const pressing = stepSpring(s.press, pressTarget, pressSpring(press), dt)
   return moving || pressing || Math.abs(s.stretch) > 1e-4
 }
 

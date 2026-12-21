@@ -58,7 +58,7 @@ Props: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `icon`, 
 </label>
 ```
 
-Props: `size` (`sm`, `md`, `lg`: 22 to 36 px high, default `md`), `color`, `lensScale`, `refraction`, `knobBounce`, `tier`, `onCheckedChange`; `className` and `style` go to the track, everything else to the `<input>`, `ref` included.
+Props: `size` (`sm`, `md`, `lg`: 22 to 36 px high, default `md`), `color`, `lensScale`, `refraction`, `knobBounce`, `pressSpeed`, `pressBounce`, `tier`, `onCheckedChange`; `className` and `style` go to the track, everything else to the `<input>`, `ref` included.
 
 `<GlassSlider>` is Liquid Glass UI's RangeSlider, a real `<input type="range">` inside a glass track. Use it controlled (`value` with `onChange` or `onValueChange`) or not (`defaultValue`); `min`, `max`, `step` and `name` are the input's. `label` and `showValue` add their row above the track: the label, and the value on rolling drums.
 
@@ -66,7 +66,7 @@ Props: `size` (`sm`, `md`, `lg`: 22 to 36 px high, default `md`), `color`, `lens
 <GlassSlider label="Volume" showValue value={volume} onValueChange={setVolume} name="volume" />
 ```
 
-Props: `size` (`sm`, `md`, `lg`, `xl`: an 8 to 26 px track, default `md`), `color`, `restFrost`, `lensScale`, `refraction`, `tier`, `label`, `showValue`, `onValueChange`; `className` and `style` go to the slider's column, everything else to the `<input>`, `ref` included.
+Props: `size` (`sm`, `md`, `lg`, `xl`: an 8 to 26 px track, default `md`), `color`, `restFrost`, `lensScale`, `refraction`, `pressSpeed`, `pressBounce`, `tier`, `label`, `showValue`, `onValueChange`; `className` and `style` go to the slider's column, everything else to the `<input>`, `ref` included.
 
 `<GlassCheckbox>` is Liquid Glass UI's Checkbox, a real `<input type="checkbox">` covering a box under a glass cap. Use it controlled (`checked` with `onChange` or `onCheckedChange`) or not (`defaultChecked`); `name` and `value` submit with a form while it is checked.
 
@@ -77,7 +77,7 @@ Props: `size` (`sm`, `md`, `lg`, `xl`: an 8 to 26 px track, default `md`), `colo
 </label>
 ```
 
-Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` or `circle`), `color`, `swell`, `tier`, `onCheckedChange`; `className` and `style` go to the box, everything else to the `<input>`, `ref` included.
+Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` or `circle`), `color`, `swell`, `pressSpeed`, `pressBounce`, `tier`, `onCheckedChange`; `className` and `style` go to the box, everything else to the `<input>`, `ref` included.
 
 `<GlassSlideToConfirm>` is Liquid Glass UI's slide to confirm: drag the thumb to the end to run `onConfirm` (a promise keeps the track pending), let go early and it springs back. Its text is the instruction and the slider's name; a native range input inside it takes focus and the keys (arrows in tenths, Home, End, a held Space or Enter). `pendingLabel`, `successLabel`, `errorLabel`, `threshold`, `resetAfter`, `hint`, `shimmer`, `icon`, `size`, `color`, `ink`, `fill`, `mirror` and `disabled` are the options of `createSlideToConfirm`; the latest `onConfirm` and `onConfirmError` are called, without making the glass again. Until it is on the page the instruction is its text. The thumb is glass where WebGL2 draws, with the memory and the painter chunk the core README states, and `glass.css`'s white disc where not.
 

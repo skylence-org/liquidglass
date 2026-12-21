@@ -91,7 +91,13 @@ async function serve(p: Page, body: string): Promise<void> {
   await p.goto(`${ORIGIN}/`)
 }
 
-type Options = { size?: 'sm' | 'md' | 'lg'; shape?: 'circle'; color?: string }
+type Options = {
+  size?: 'sm' | 'md' | 'lg'
+  shape?: 'circle'
+  color?: string
+  pressSpeed?: number
+  pressBounce?: number
+}
 
 /** Serves a checkbox (from packages/core/dist) at 40, 40 and opens it on a stopped clock once it has drawn, at rest. */
 async function open(
@@ -538,4 +544,39 @@ test('a press cancelled by the browser lets the cap go back to rest', async ({ p
   await run(p, 1500)
   const half = ((await lastBlock(p))?.['uHalf'] ?? []) as number[]
   expect(half.map((v, i) => Math.abs(v - (REST_HALF[i] ?? 0)) < 0.01)).toEqual([true, true])
+})
+
+// Their #87: pressSpeed and pressBounce set the press spring, on the checkbox as on the slider (16 and 0.4 by default).
+// The lens's half width, a frame at a time, from a press held on the box.
+const settled = (v: number[]): number => v.at(-1) ?? 0
+async function swell(p: Page, options: string, ms: number): Promise<number[]> {
+  await open(p, { options: JSON.parse(options) as Options })
+  await p.evaluate(() => ((window as unknown as LensWindow).lens.frames = []))
+  await p.mouse.move(BOX.x, BOX.y)
+  await p.mouse.down()
+  await run(p, ms)
+  const frames = await p.evaluate(() => (window as unknown as LensWindow).lens.frames)
+  return frames.flatMap((f) => (f === null ? [] : [(f['uHalf'] as number[])[0] ?? 0]))
+}
+
+test.describe('pressSpeed and pressBounce (their #87)', () => {
+  test.beforeEach(({ browserName }) => {
+    test.skip(browserName !== 'chromium', 'The lens block is read back from the GPU draws in Chromium.')
+  })
+
+  test('a higher pressSpeed swells the lens sooner, a lower one later', async ({ page: p, browser }) => {
+    const quick = await swell(p, '{"pressSpeed":40}', 96)
+    const usual = await swell(await browser.newPage(), '{}', 96)
+    const slow = await swell(await browser.newPage(), '{"pressSpeed":6}', 96)
+    expect(quick[3]).toBeGreaterThan(usual[3] ?? 0)
+    expect(slow[3]).toBeLessThan(usual[3] ?? 0)
+  })
+
+  test('pressBounce makes the lens overshoot its size, and 0 does not', async ({ page: p, browser }) => {
+    const bouncy = await swell(p, '{"pressBounce":0.9}', 1200)
+    const usual = await swell(await browser.newPage(), '{}', 1200)
+    const flat = await swell(await browser.newPage(), '{"pressBounce":0}', 1200)
+    expect(Math.max(...bouncy) - settled(bouncy)).toBeGreaterThan(Math.max(...usual) - settled(usual))
+    expect(Math.max(...flat)).toBeLessThanOrEqual(settled(flat) + 1e-6)
+  })
 })

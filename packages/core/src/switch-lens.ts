@@ -12,6 +12,7 @@
  */
 
 import { clamp, lerp, stepSpring, type Spring } from './motion.ts'
+import { PRESS_DEFAULTS, pressSpring, type PressOptions } from './press-spring.ts'
 
 export type SwitchSize = 'sm' | 'md' | 'lg'
 
@@ -27,8 +28,7 @@ export const TRAVEL: number = TRACK.w - KNOB.w - PAD * 2
 export const HEIGHTS: Record<SwitchSize, number> = { sm: 22, md: 28, lg: 36 }
 /** A flick: let go while the knob still moves at least `speed` px per ms (over the last `window` ms), and it goes the way it was flicked. */
 export const FLICK: { speed: number; window: number } = { speed: 0.11, window: 80 }
-/** The springs: the press (the slider's), the knob dragged, and the knob let go (its bounce: 1 - zeta). */
-const PRESS = { omega: 16, zeta: 0.6 }
+/** The springs: the knob dragged, and the knob let go (its bounce: 1 - zeta). The press is pressSpring's. */
 const DRAGGED = { omega: 40, zeta: 1 }
 const KNOB_OMEGA = 15
 
@@ -39,6 +39,10 @@ export type SwitchOptions = {
   refraction: number
   /** How much the knob bounces when let go (0 none, kept below 0.9). Default 0.3. */
   knobBounce: number
+  /** How fast the press arrives, in rad/s. Default 16. */
+  pressSpeed: number
+  /** How much the press overshoots, 0 (none) to 1. Default 0.4. */
+  pressBounce: number
 }
 
 export type GlassSwitchOptions = {
@@ -52,11 +56,15 @@ export type GlassSwitchOptions = {
   refraction?: number | undefined
   /** How much the knob bounces when it lands, 0 (none) to 0.9. Default 0.3. */
   knobBounce?: number | undefined
+  /** How fast the press arrives, in rad/s (a larger number is quicker), as on the slider. Default 16. */
+  pressSpeed?: number | undefined
+  /** How much the press overshoots before it settles, 0 (none) to 1, as on the slider. Default 0.4. */
+  pressBounce?: number | undefined
   /** The highest tier to use: `webgl2` (the default) or `css`. */
   tier?: 'css' | 'webgl2' | undefined
 }
 
-export const DEFAULTS: SwitchOptions = { lensScale: 1.55, refraction: 26, knobBounce: 0.3 }
+export const DEFAULTS: SwitchOptions = { lensScale: 1.55, refraction: 26, knobBounce: 0.3, ...PRESS_DEFAULTS }
 
 /** Where the knob is (0 off, 1 on), how far it is pressed, whether a pointer holds it, and where a drag holds it (null: none). */
 export type SwitchState = { pos: Spring; press: Spring; pressed: boolean; dragPos: number | null }
@@ -65,8 +73,15 @@ export function switchState(on: boolean): SwitchState {
   return { pos: { x: on ? 1 : 0, v: 0 }, press: { x: 0, v: 0 }, pressed: false, dragPos: null }
 }
 
-/** Advances the knob by `dt` seconds toward `on` (or the drag). True while it moves. */
-export function stepSwitch(s: SwitchState, on: boolean, dt: number, reduced: boolean, knobBounce: number): boolean {
+/** Advances the knob by `dt` seconds toward `on` (or the drag), its press on the spring `press` names (pressSpeed, pressBounce). True while it moves. */
+export function stepSwitch(
+  s: SwitchState,
+  on: boolean,
+  dt: number,
+  reduced: boolean,
+  knobBounce: number,
+  press: PressOptions = PRESS_DEFAULTS,
+): boolean {
   const target = s.dragPos ?? (on ? 1 : 0)
   if (reduced) {
     s.pos = { x: target, v: 0 }
@@ -79,7 +94,7 @@ export function stepSwitch(s: SwitchState, on: boolean, dt: number, reduced: boo
     s.dragPos === null
       ? stepSpring(s.pos, target, { omega: KNOB_OMEGA, zeta: 1 - clamp(knobBounce, 0, 0.9) }, dt)
       : stepSpring(s.pos, target, DRAGGED, dt)
-  const b = stepSpring(s.press, s.pressed || travelling ? 1 : 0, PRESS, dt)
+  const b = stepSpring(s.press, s.pressed || travelling ? 1 : 0, pressSpring(press), dt)
   return a || b
 }
 

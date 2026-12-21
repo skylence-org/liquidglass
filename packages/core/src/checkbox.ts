@@ -59,7 +59,14 @@ type Drawing = { renderer: Renderer; loop: FrameLoop; canvas: HTMLCanvasElement;
 class CheckboxView implements GlassCheckbox, Lit {
   readonly #element: HTMLElement
   readonly #input: HTMLInputElement
-  readonly #options: { size: cap.CheckboxSize; shape: cap.CheckboxShape; color: string | undefined; swell: number }
+  readonly #options: {
+    size: cap.CheckboxSize
+    shape: cap.CheckboxShape
+    color: string | undefined
+    swell: number
+    pressSpeed: number
+    pressBounce: number
+  }
   readonly #allowed: boolean
   readonly #frame: { width: number; height: number; unit: number }
   readonly #state
@@ -89,6 +96,8 @@ class CheckboxView implements GlassCheckbox, Lit {
       shape: ownOf(element, 'glassShape', ['rounded', 'circle'], options.shape ?? 'rounded'),
       color: options.color,
       swell: options.swell ?? cap.DEFAULTS.swell,
+      pressSpeed: options.pressSpeed ?? cap.DEFAULTS.pressSpeed,
+      pressBounce: options.pressBounce ?? cap.DEFAULTS.pressBounce,
     }
     this.#allowed = options.tier !== 'css'
     this.#frame = cap.frameOf(this.#options.size)
@@ -205,7 +214,7 @@ class CheckboxView implements GlassCheckbox, Lit {
     const drawing = this.#drawing
     if (this.#destroyed || drawing === null) return false
     const { loop, canvas } = drawing
-    const moving = cap.stepCheckbox(this.#state, this.#input.checked, dt, loop.still)
+    const moving = cap.stepCheckbox(this.#state, this.#input.checked, dt, loop.still, this.#options)
     if (!this.#visible) return moving
     const { hx, hy } = this.#lens
     const dark = themeOf(canvas) === 'dark'

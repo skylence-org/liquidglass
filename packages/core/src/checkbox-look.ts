@@ -13,6 +13,7 @@
  */
 
 import { clamp, lerp, stepSpring, type Spring } from './motion.ts'
+import { PRESS_DEFAULTS, pressSpring, type PressOptions } from './press-spring.ts'
 import type { Lens } from './switch-lens.ts'
 
 export type CheckboxSize = 'sm' | 'md' | 'lg'
@@ -29,9 +30,8 @@ export const RADII: Record<CheckboxShape, number> = { rounded: 30, circle: BOX /
 /** The cap overhangs the box and bends it at rest too, so the glass always reads as glass. */
 const CAP = 1.2
 const REST_BEND = 0.55
-/** The springs: the fill (critically damped) and the press (the slider's). */
+/** The fill's spring (critically damped); the press is pressSpring's. */
 const FILL = { omega: 18, zeta: 1 }
-const PRESS = { omega: 16, zeta: 0.6 }
 
 export type GlassCheckboxOptions = {
   /** The box's side: `sm` 18, `md` 22 (the default) or `lg` 28 px. */
@@ -42,11 +42,15 @@ export type GlassCheckboxOptions = {
   color?: string | undefined
   /** How much the cap swells under a press, as a share of its size at rest. Default 1.18. */
   swell?: number | undefined
+  /** How fast the press arrives, in rad/s (a larger number is quicker), as on the slider. Default 16. */
+  pressSpeed?: number | undefined
+  /** How much the press overshoots before it settles, 0 (none) to 1, as on the slider. Default 0.4. */
+  pressBounce?: number | undefined
   /** The highest tier to use: `webgl2` (the default) or `css`. */
   tier?: 'css' | 'webgl2' | undefined
 }
 
-export const DEFAULTS: { swell: number } = { swell: 1.18 }
+export const DEFAULTS: { swell: number } & PressOptions = { swell: 1.18, ...PRESS_DEFAULTS }
 
 /** How far the box is filled (0 unchecked, 1 checked), how far the cap is pressed, and whether a pointer holds it. */
 export type CheckboxState = { fill: Spring; press: Spring; pressed: boolean }
@@ -55,15 +59,21 @@ export function checkboxState(on: boolean): CheckboxState {
   return { fill: { x: on ? 1 : 0, v: 0 }, press: { x: 0, v: 0 }, pressed: false }
 }
 
-/** Advances the fill by `dt` seconds toward `on`, and the press toward the pointer. True while either moves. */
-export function stepCheckbox(s: CheckboxState, on: boolean, dt: number, reduced: boolean): boolean {
+/** Advances the fill by `dt` seconds toward `on`, and the press toward the pointer on the spring `press` names (pressSpeed, pressBounce). True while either moves. */
+export function stepCheckbox(
+  s: CheckboxState,
+  on: boolean,
+  dt: number,
+  reduced: boolean,
+  press: PressOptions = PRESS_DEFAULTS,
+): boolean {
   if (reduced) {
     s.fill = { x: on ? 1 : 0, v: 0 }
     s.press = { x: s.pressed ? 1 : 0, v: 0 }
     return false
   }
   const a = stepSpring(s.fill, on ? 1 : 0, FILL, dt)
-  const b = stepSpring(s.press, s.pressed ? 1 : 0, PRESS, dt)
+  const b = stepSpring(s.press, s.pressed ? 1 : 0, pressSpring(press), dt)
   return a || b
 }
 
