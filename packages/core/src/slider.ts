@@ -228,7 +228,7 @@ class SliderView implements GlassSlider, Lit {
     if (this.#destroyed || drawing === null) return false
     const { loop, canvas } = drawing
     const units = Math.max(this.#length / this.#unit, 1)
-    const moving = thumb.stepSlider(this.#state, fractionNow(this.#input), units, dt, loop.still)
+    const moving = thumb.stepSlider(this.#state, fractionNow(this.#input), units, dt, loop.still, this.#options)
     if (!this.#visible) return moving
     const { hx, hy } = this.#lens
     const dark = themeOf(canvas) === 'dark'

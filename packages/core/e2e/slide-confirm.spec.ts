@@ -128,6 +128,46 @@ test.describe('markup and semantics', () => {
 })
 
 test.describe('the pointer', () => {
+  // Their 3.4.20: a track disabled while it is held lets the thumb go, and what the finger does after is nothing.
+  test('disabled during a drag: the thumb goes back and the end it is then taken to confirms nothing', async ({
+    page,
+  }) => {
+    await open(page)
+    await drag(page, TRAVEL / 2, false)
+    await page.evaluate(() => {
+      ;(window as unknown as { slide: { set(o: { disabled: boolean }): void } }).slide.set({ disabled: true })
+    })
+    await page.mouse.move(THUMB.x + TRAVEL + 10, THUMB.y, { steps: 4 })
+    await page.mouse.up()
+    await frames(page, 40)
+    expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(0)
+    expect(await state(page)).toBe('idle')
+    expect(await value(page)).toBe(0)
+  })
+
+  test('disabled once let go at the end, before the thumb is there: it goes back and confirms nothing', async ({
+    page,
+  }) => {
+    await open(page)
+    // Taken past the end and disabled in one task: the thumb has been let go there, and no frame has carried it yet.
+    await page.evaluate(
+      ([x, y, travel]) => {
+        const el = document.querySelector<HTMLElement>('#s')!
+        const fire = (type: string, clientX: number): void => {
+          el.dispatchEvent(new PointerEvent(type, { pointerId: 9, button: 0, clientX, clientY: y!, bubbles: true }))
+        }
+        fire('pointerdown', x!)
+        fire('pointermove', x! + travel! + 10)
+        ;(window as unknown as Probe).slide.set({ disabled: true })
+      },
+      [THUMB.x, THUMB.y, TRAVEL],
+    )
+    await frames(page, 40)
+    expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(0)
+    expect(await state(page)).toBe('idle')
+    await expect.poll(() => value(page)).toBe(0)
+  })
+
   test('dragged to the end it confirms, pending then success, and stays confirmed', async ({ page }) => {
     // The action waits for the test to release it, so "pending" lasts as long as the assertions need on any runner.
     await open(page, '{}', '() => { window.confirmed++; return new Promise((done) => { window.release = done }) }')
@@ -289,6 +329,32 @@ test.describe('the keys', () => {
     await page.keyboard.down('Enter')
     await expect.poll(() => state(page), { timeout: 3000 }).toBe('success')
     await page.keyboard.up('Enter')
+  })
+
+  test('disabled right after End, before the thumb is there: it goes back and confirms nothing', async ({ page }) => {
+    await open(page)
+    await page.evaluate(() => {
+      document.querySelector('#s input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+      ;(window as unknown as Probe).slide.set({ disabled: true })
+    })
+    await frames(page, 40)
+    expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(0)
+    expect(await state(page)).toBe('idle')
+    await expect.poll(() => value(page)).toBe(0)
+  })
+
+  test('disabled while Space is held: the thumb goes back', async ({ page }) => {
+    await open(page)
+    await page.locator('#s input').focus()
+    await page.keyboard.down('Space')
+    await expect.poll(() => value(page)).toBeGreaterThan(5)
+    await page.evaluate(() => {
+      ;(window as unknown as Probe).slide.set({ disabled: true })
+    })
+    await expect.poll(() => value(page)).toBe(0)
+    await page.keyboard.up('Space')
+    expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(0)
+    expect(await state(page)).toBe('idle')
   })
 
   test('a slider adjusted by assistive technology (an input event on the range) moves it, and its end confirms', async ({

@@ -5,6 +5,8 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
+import { SEARCH_HEIGHT } from '@skylence-ai/liquidglass'
+
 import { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from './search.tsx'
 import { frames } from './test-helpers.ts'
 
@@ -113,6 +115,7 @@ const field = (): HTMLElement => {
   if (found === null || found === undefined) throw new Error('no glass')
   return found
 }
+const rule = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-glass-rule]')
 const all = (selector: string): HTMLElement[] => [...(host?.querySelectorAll<HTMLElement>(selector) ?? [])]
 const texts = (selector: string): string[] => all(selector).map((el) => el.textContent)
 const options = (): string[] => texts('[role="option"] [data-glass-label]')
@@ -233,6 +236,28 @@ describe('GlassSearch', () => {
     expect(input().value).toBe('note')
   })
 
+  // Their 3.4.22 counts what the user does, not the text: a new search is left alone even when it reads the same.
+  it('leaves a new search alone when it reads the same as the one acted on, or only its layer is new', async () => {
+    const settle: (() => void)[] = []
+    const onAction = (): Promise<void> =>
+      new Promise<void>((done) => {
+        settle.push(done)
+      })
+    await render(<GlassSearch tier="css" layers={layers} label="Search" onAction={onAction} />)
+    await userEvent.type(input(), 'not')
+    await userEvent.keyboard('{Enter}{Backspace}t')
+    settle[0]?.()
+    await frames(3)
+    expect(input().value).toBe('not')
+    await userEvent.keyboard('{Enter}')
+    all('[data-glass-chips] button').at(-1)?.click()
+    await frames(1)
+    settle[1]?.()
+    await frames(3)
+    expect(settle).toHaveLength(2)
+    expect(input().value).toBe('not')
+  })
+
   it('keeps the text of an action that failed', async () => {
     const onAction = vi.fn<() => Promise<never>>(() => Promise.reject(new Error('no')))
     await render(<GlassSearch tier="css" layers={layers} label="Search" onAction={onAction} />)
@@ -351,6 +376,21 @@ describe('GlassSearch', () => {
     const search = document.querySelector<HTMLElement>('[data-glass-search]')
     await expect.poll(() => search?.dataset['open'], { timeout: 2000 }).toBeUndefined()
     expect(document.querySelector('[data-glass-leaving]')).toBeNull()
+  })
+
+  // Their 3.4.24: the line under the field fades out (200 ms, opacity only) as the last letter goes, not when the glass has shut.
+  // (Here the field shuts in under 200 ms, so what is read is that it is going, not that it is gone.)
+  it('fades the line under the field as soon as the field is emptied', async () => {
+    await render(<GlassSearch tier="css" layers={layers} label="Search" layersAfter={30} />)
+    await userEvent.type(input(), 'n')
+    // The field has grown over its results (else it shuts at once and nothing is left to fade).
+    await expect.poll(() => field().offsetHeight).toBeGreaterThan(SEARCH_HEIGHT + 0.5)
+    expect(getComputedStyle(rule()!).opacity).toBe('1')
+    await userEvent.keyboard('{Backspace}')
+    // The glass is still shutting over the results (the line is there), and the line is already going.
+    await frames(2)
+    expect(rule()).not.toBeNull()
+    expect(Number(getComputedStyle(rule()!).opacity)).toBeLessThan(1)
   })
 
   it('looks in a layer when its droplet is pressed', async () => {

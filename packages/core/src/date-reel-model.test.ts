@@ -203,6 +203,17 @@ describe('one reel turning', () => {
     expect(landed).toEqual([12])
   })
 
+  // Their 3.4.23: under reduced motion the wheel still adds small turns up, and the value is taken once it has stopped.
+  it('adds small wheel turns up under reduced motion, and lands once the wheel has stopped', () => {
+    const reel = day(10)
+    for (let i = 0; i < 4; i++) {
+      wheel(reel, 0.3)
+      expect(stepReel(reel, 1 / 60, true).landed).toBeNull()
+    }
+    const landed = Array.from({ length: 30 }, () => stepReel(reel, 1 / 60, true).landed).filter((l) => l !== null)
+    expect(landed).toEqual([11])
+  })
+
   it('turns a tap above or below the band into rows of the round drum', () => {
     expect(tapRows(0)).toBe(0)
     // A row's height up the drum is less than a row of its arc: asin(36 / 120.96) / 20°.

@@ -12,6 +12,7 @@ import {
   type CSSProperties,
   type ReactElement,
   type Ref,
+  type RefObject,
 } from 'react'
 
 import { useRefs } from './use-glass.ts'
@@ -33,6 +34,29 @@ export type GlassCheckboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' 
   style?: CSSProperties | undefined
 } & Omit<GlassCheckboxOptions, 'size' | 'shape' | 'color'>
 
+/** The glass of the box, made again when one of its options changes. */
+function useCheckbox(box: RefObject<HTMLSpanElement | null>, options: GlassCheckboxOptions): void {
+  const { size, shape, color, swell, pressSpeed, pressBounce, tier } = options
+  useEffect(() => {
+    const node = box.current
+    const made =
+      node === null
+        ? null
+        : createCheckbox(node, {
+            ...(size === undefined ? {} : { size }),
+            ...(shape === undefined ? {} : { shape }),
+            ...(color === undefined ? {} : { color }),
+            ...(swell === undefined ? {} : { swell }),
+            ...(pressSpeed === undefined ? {} : { pressSpeed }),
+            ...(pressBounce === undefined ? {} : { pressBounce }),
+            ...(tier === undefined ? {} : { tier }),
+          })
+    return () => {
+      made?.destroy()
+    }
+  }, [box, size, shape, color, swell, pressSpeed, pressBounce, tier])
+}
+
 /**
  * A checkbox made of glass, after Liquid Glass UI's Checkbox: a real `<input type="checkbox">`
  * covering its box, so focus, Space, labels (`id` and a `<label htmlFor>`, or a label around it),
@@ -46,6 +70,8 @@ export function GlassCheckbox({
   shape = 'rounded',
   color,
   swell,
+  pressSpeed,
+  pressBounce,
   tier,
   className,
   style,
@@ -56,22 +82,7 @@ export function GlassCheckbox({
 }: GlassCheckboxProps): ReactElement {
   const box = useRef<HTMLSpanElement | null>(null)
   const input = useRef<HTMLInputElement | null>(null)
-  useEffect(() => {
-    const node = box.current
-    const made =
-      node === null
-        ? null
-        : createCheckbox(node, {
-            size,
-            shape,
-            ...(color === undefined ? {} : { color }),
-            ...(swell === undefined ? {} : { swell }),
-            ...(tier === undefined ? {} : { tier }),
-          })
-    return () => {
-      made?.destroy()
-    }
-  }, [size, shape, color, swell, tier])
+  useCheckbox(box, { size, shape, color, swell, pressSpeed, pressBounce, tier })
   const changed = (event: ChangeEvent<HTMLInputElement>): void => {
     onChange?.(event)
     onCheckedChange?.(event.currentTarget.checked)

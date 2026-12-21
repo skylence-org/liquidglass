@@ -40,6 +40,8 @@ export function GlassSwitch({
   lensScale,
   refraction,
   knobBounce,
+  pressSpeed,
+  pressBounce,
   tier,
   className,
   style,
@@ -61,12 +63,14 @@ export function GlassSwitch({
             ...(lensScale === undefined ? {} : { lensScale }),
             ...(refraction === undefined ? {} : { refraction }),
             ...(knobBounce === undefined ? {} : { knobBounce }),
+            ...(pressSpeed === undefined ? {} : { pressSpeed }),
+            ...(pressBounce === undefined ? {} : { pressBounce }),
             ...(tier === undefined ? {} : { tier }),
           })
     return () => {
       made?.destroy()
     }
-  }, [size, color, lensScale, refraction, knobBounce, tier])
+  }, [size, color, lensScale, refraction, knobBounce, pressSpeed, pressBounce, tier])
   const changed = (event: ChangeEvent<HTMLInputElement>): void => {
     onChange?.(event)
     onCheckedChange?.(event.currentTarget.checked)

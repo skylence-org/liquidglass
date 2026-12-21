@@ -66,6 +66,8 @@ class SwitchView implements GlassSwitch, Lit {
     lensScale: number
     refraction: number
     knobBounce: number
+    pressSpeed: number
+    pressBounce: number
   }
   readonly #allowed: boolean
   readonly #frame: { width: number; height: number; unit: number }
@@ -97,6 +99,8 @@ class SwitchView implements GlassSwitch, Lit {
       lensScale: options.lensScale ?? knob.DEFAULTS.lensScale,
       refraction: options.refraction ?? knob.DEFAULTS.refraction,
       knobBounce: options.knobBounce ?? knob.DEFAULTS.knobBounce,
+      pressSpeed: options.pressSpeed ?? knob.DEFAULTS.pressSpeed,
+      pressBounce: options.pressBounce ?? knob.DEFAULTS.pressBounce,
     }
     this.#allowed = options.tier !== 'css'
     this.#frame = look.frameOf(this.#options.size)
@@ -215,7 +219,14 @@ class SwitchView implements GlassSwitch, Lit {
     const drawing = this.#drawing
     if (this.#destroyed || drawing === null) return false
     const { loop, canvas } = drawing
-    const moving = knob.stepSwitch(this.#state, this.#input.checked, dt, loop.still, this.#options.knobBounce)
+    const moving = knob.stepSwitch(
+      this.#state,
+      this.#input.checked,
+      dt,
+      loop.still,
+      this.#options.knobBounce,
+      this.#options,
+    )
     if (!this.#visible) return moving
     const { hx, hy } = this.#lens
     const dark = themeOf(canvas) === 'dark'

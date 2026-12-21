@@ -111,7 +111,7 @@ export function Results({
   const { leaving, shown } = m
   return (
     <div ref={m.body} data-glass-body="">
-      {(open || leaving) && <div aria-hidden data-glass-rule="" />}
+      {(open || leaving) && <div aria-hidden data-glass-rule="" data-glass-fading={open ? undefined : ''} />}
       {(open || leaving) && <Chips layers={shown.chips} open={open} onPick={s.pick} />}
       <div
         role="listbox"
