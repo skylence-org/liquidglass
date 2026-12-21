@@ -326,8 +326,9 @@ describe('GlassSelect trigger glass (#114, #116)', () => {
     // Nothing between the list and the page locks it: no ancestor clips scrolling with overflow hidden in the way of the list itself.
     expect(getComputedStyle(list).overflowY).toMatch(/^(auto|scroll)$/u)
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight)
-    list.scrollTop = 120
-    expect(list.scrollTop).toBeGreaterThan(0)
+    // A real wheel over the list, as the visitor turns it: the browser's own scroll, which nothing may hold back.
+    await userEvent.wheel(list, { delta: { y: 120 } })
+    await expect.poll(() => list.scrollTop).toBeGreaterThan(0)
     // The keys: End goes to the last option and brings it into view.
     await userEvent.keyboard('{End}')
     await frames(1)
