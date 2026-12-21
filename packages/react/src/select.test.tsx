@@ -368,4 +368,21 @@ describe('GlassSelect look against the original (#114)', () => {
       expect(s.backdropFilter).toBe('none')
     },
   )
+
+  it("highlights the option under focus as the original's select does: black at 8% in the light, white at 12% in the dark", async () => {
+    // Theirs (glass-select.tsx SelectItem): data-[highlighted]:bg-black/8 dark:data-[highlighted]:bg-white/12, a colour of
+    // its own where their menus take bg-current/10.
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    trigger().click()
+    await frames(2)
+    const row = document.activeElement as HTMLElement
+    expect(row.textContent).toBe('Admin')
+    expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0.08)')
+    document.documentElement.classList.add('dark')
+    try {
+      expect(getComputedStyle(row).backgroundColor).toBe('rgba(255, 255, 255, 0.12)')
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
+  })
 })

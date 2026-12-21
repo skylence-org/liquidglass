@@ -2436,9 +2436,28 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Theirs highlights a select's option in a colour of its own (black at 8%, white at 12% in the dark), where their
+     menus take 10% of the text colour. */
   :where([data-glass-select-option]:focus),
   :where([data-glass-select-option]:hover:not([data-disabled])) {
-    background: var(--glass-popup-quiet);
+    background: rgb(0 0 0 / 0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-select-option]:focus),
+    :where([data-glass-select-option]:hover:not([data-disabled])) {
+      background: rgb(255 255 255 / 0.12);
+    }
+  }
+
+  :where(.dark, [data-theme='dark'])
+    :where([data-glass-select-option]:focus, [data-glass-select-option]:hover:not([data-disabled])) {
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  :where(.light, [data-theme='light'])
+    :where([data-glass-select-option]:focus, [data-glass-select-option]:hover:not([data-disabled])) {
+    background: rgb(0 0 0 / 0.08);
   }
 
   :where([data-glass-select-option][aria-selected='true']) {
