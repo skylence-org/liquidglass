@@ -2321,7 +2321,7 @@
    * its look, the rules here its size and layout) and shows its value over a chevron; its list is a
    * `data-glass-select-list` in a popup (`data-glass-popup='select'`), as wide as the button, scrolling inside at 18rem. Rows are
    * `data-glass-select-option` (`aria-selected` is bold, `data-disabled` dim); `data-glass-select-group` and
-   * `-label` name a group. An unchosen select shows its empty option's words dimmed (`data-placeholder`).
+   * `-label` name a group. An unchosen select shows its empty option's words (`data-placeholder`) as a chosen one's.
    */
   [data-glass-select-native] {
     position: absolute;
@@ -2348,6 +2348,7 @@
     font: inherit;
     font-size: 15px;
     font-weight: 500;
+    line-height: 1.5;
     text-align: start;
     white-space: nowrap;
     cursor: pointer;
@@ -2383,10 +2384,6 @@
     text-overflow: ellipsis;
   }
 
-  :where([data-glass-select-value][data-placeholder]) {
-    opacity: 0.6;
-  }
-
   :where([data-glass-select]) {
     display: flex;
     flex-direction: column;
@@ -2396,6 +2393,7 @@
 
   :where([data-glass-select-name]) {
     font-size: 14px;
+    line-height: 1.25rem;
     font-weight: 500;
     color: #171717;
   }

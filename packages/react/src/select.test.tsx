@@ -336,3 +336,18 @@ describe('GlassSelect trigger glass (#114, #116)', () => {
     expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(list.scrollHeight - 2)
   })
 })
+
+describe('GlassSelect look against the original (#114)', () => {
+  it('lays the label out on 20px of line and the button on 22.5px (15px at 1.5), as the original does', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} />)
+    expect(getComputedStyle(get('[data-glass-select-name]')).lineHeight).toBe('20px')
+    expect(getComputedStyle(trigger()).lineHeight).toBe('22.5px')
+  })
+
+  it('shows the placeholder in the full text colour, as the original does', async () => {
+    await render(<GlassSelect label="Role" options={OPTIONS} placeholder="Pick a role" />)
+    const value = get('[data-glass-select-value]')
+    expect(Object.hasOwn(value.dataset, 'placeholder')).toBe(true)
+    expect(getComputedStyle(value).opacity).toBe('1')
+  })
+})
