@@ -14,7 +14,9 @@
  *
  * The markup is yours: a `<dialog>` holding `data-glass-dialog-title`, `data-glass-dialog-description`, a
  * `data-glass-dialog-footer` of buttons and any `data-glass-dialog-close` that should close it (its `value` is what
- * `returnValue` reports). Title and description name and describe it for assistive technology.
+ * `returnValue` reports). Title and description name and describe it for assistive technology. On the way in focus goes to
+ * the `autofocus` element, else the first field (a text field has its text selected), else the dialog; an alert's goes to its
+ * first close part. (React's `autoFocus` writes no attribute: it takes effect only on the first field.)
  */
 
 import { type GlassOptics } from './card.ts'
