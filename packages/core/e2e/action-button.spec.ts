@@ -263,6 +263,13 @@ const plan = (page: Page): Promise<{ width: number; height: number }> =>
     return { width: b?.offsetWidth ?? 0, height: b?.offsetHeight ?? 0 }
   })
 
+/** The `content` of the button's `::after`: glass.css's divider where the droplet is apart and nothing draws it. */
+const divider = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const b = document.querySelector('#b')
+    return b === null ? '' : getComputedStyle(b, '::after').content
+  })
+
 test('the droplet: apart at rest it is drawn beside the body, as tall as the button, with the body pulled back for it', async ({
   page,
 }) => {
@@ -279,6 +286,8 @@ test('the droplet: apart at rest it is drawn beside the body, as tall as the but
   expect(drop[2]).toBeCloseTo(0, 1)
   const half = await uniform(page, 'uHalf')
   expect(half[0]).toBeCloseTo((width / 2 - (height * 1.25) / 2) / unit, 1)
+  // The glass draws the droplet, so the divider glass.css stands in with is gone.
+  expect(await divider(page)).toBe('none')
 })
 
 test('the droplet melts into the body while the action runs, and stays merged once it is done', async ({ page }) => {
@@ -335,4 +344,5 @@ test('with no WebGL2 the droplet stays the one glass.css draws', async ({ page }
   await make(page, 'css')
   expect(await page.evaluate(() => document.querySelector<HTMLElement>('#b')?.dataset['glassDroplet'])).toBe('apart')
   expect(await uniform(page, 'uDrop')).toEqual([])
+  expect(await divider(page)).toBe('""')
 })

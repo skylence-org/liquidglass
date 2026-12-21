@@ -298,8 +298,8 @@ class ActionView implements GlassActionButton {
  *
  * Pending and done, a press does nothing (the button is `aria-disabled`, and keeps focus). A label
  * that changes does it letter by letter, each out of a blur and the dark, after the first press.
- * The element gets `data-state` and, for what draws the droplet (`data-glass-droplet`: `apart` at
- * rest, `merged` otherwise). The markup is built from the button's text, or it is the markup
+ * The element gets `data-state` and `data-glass-droplet` (`apart` at rest, `merged` otherwise): the glass
+ * draws the droplet from it, as the one droplet of its own pass. The markup is built from the button's text, or it is the markup
  * GlassActionButton renders (React): see action-markup.ts. glass.css lays it out
  * (`data-glass-action-button`).
  */

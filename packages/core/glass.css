@@ -272,8 +272,8 @@
    * only the icon's slot is left), and the icon of the state shows in the corner: the arrow at rest,
    * a spinner while it runs, a check that draws itself once it is done. What a swap shows
    * (`data-glass-touched`, from the first press) rises from a soft blur, and a label changes letter by
-   * letter, at the quick tempo (250 ms on a strong ease-out). The droplet itself is not drawn
-   * here: until the layer that draws it is on the button, a thin divider marks where it is.
+   * letter, at the quick tempo (250 ms on a strong ease-out). The droplet itself is drawn by the glass
+   * (webgl2 tier); where nothing draws it, a thin divider marks where it is.
    */
   :where([data-glass-action-button]) {
     --glass-drop: 2.5rem;
@@ -400,9 +400,9 @@
     display: flex;
   }
 
-  /* Until the layer that draws the droplet is on the button: a thin divider where it will be. */
-  :where([data-glass-action-button][data-glass-droplet='apart'])::after,
-  :where([data-glass-action-button]:not([data-state]))::after {
+  /* Where nothing draws the droplet (the css tier, or before the glass is on the button): a thin divider where it is. */
+  :where([data-glass-action-button][data-glass-droplet='apart']:not([data-glass-tier='webgl2']))::after,
+  :where([data-glass-action-button]:not([data-state]):not([data-glass-tier='webgl2']))::after {
     content: '';
     position: absolute;
     top: 0.5rem;
