@@ -119,6 +119,54 @@ async function openPinned(): Promise<void> {
   expect(shown()).toBe(true)
 }
 
+function Tinted(props: { tint: number }): ReactNode {
+  return (
+    <GlassPopover>
+      <GlassPopoverTrigger>Remind me</GlassPopoverTrigger>
+      <GlassPopoverContent tint={props.tint}>
+        <GlassPopoverTitle>Remind me</GlassPopoverTitle>
+        <GlassPopoverClose id="first">First</GlassPopoverClose>
+        <GlassPopoverClose id="last">Last</GlassPopoverClose>
+      </GlassPopoverContent>
+    </GlassPopover>
+  )
+}
+describe('GlassPopover look change', () => {
+  it('keeps focus on the control that had it when a look prop changes while it is open', async () => {
+    await render(<Tinted tint={0.5} />)
+    trigger().click()
+    await frames(2)
+    byId('last').focus()
+    root?.render(<Tinted tint={0.7} />)
+    await frames(3)
+    expect(shown()).toBe(true)
+    expect(document.activeElement).toBe(byId('last'))
+  })
+})
+
+describe('GlassPopover keyboard order', () => {
+  it('Shift+Tab from its first control lands on the trigger, as a native Tab order does', async () => {
+    await render(<Between />)
+    trigger().click()
+    await frames(2)
+    byId('first').focus()
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await frames(2)
+    expect(document.activeElement).toBe(trigger())
+  })
+
+  it('Tab from its last control goes on to the next control of the page, and the popover closes', async () => {
+    await render(<Between />)
+    trigger().click()
+    await frames(2)
+    byId('last').focus()
+    await userEvent.keyboard('{Tab}')
+    await frames(2)
+    expect(document.activeElement).toBe(byId('after'))
+    expect(shown()).toBe(false)
+  })
+})
+
 describe('GlassPopover closeOnOutsidePress={false}', () => {
   it('stays open when a press lands on the page, on nothing', async () => {
     await openPinned()

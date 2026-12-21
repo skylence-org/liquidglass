@@ -85,7 +85,30 @@ function Edit(props: {
   )
 }
 
+function Tinted(props: { tint: number }): ReactNode {
+  return (
+    <GlassMenu>
+      <GlassMenuTrigger>Edit</GlassMenuTrigger>
+      <GlassMenuContent tint={props.tint}>
+        <GlassMenuItem id="copy">Copy</GlassMenuItem>
+        <GlassMenuItem id="paste">Paste</GlassMenuItem>
+      </GlassMenuContent>
+    </GlassMenu>
+  )
+}
+
 describe('GlassMenu', () => {
+  it('keeps focus on the item that had it when a look prop changes while it is open', async () => {
+    await render(<Tinted tint={0.5} />)
+    key(trigger(), 'ArrowDown')
+    await frames(2)
+    get('#paste').focus()
+    root?.render(<Tinted tint={0.7} />)
+    await frames(3)
+    expect(shown()).toBe(true)
+    expect(document.activeElement?.id).toBe('paste')
+  })
+
   it('is rendered shut, opens on a press of the trigger and shuts on Escape (uncontrolled)', async () => {
     await render(<Edit />)
     expect(shown()).toBe(false)

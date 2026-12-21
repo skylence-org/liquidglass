@@ -9,6 +9,7 @@ import {
 } from '@skylence-ai/liquidglass'
 import { useEffect, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ReactElement, type Ref } from 'react'
 
+import { useKeptFocus } from './kept-focus.ts'
 import { usePopover, type PopoverState } from './popover-context.ts'
 import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
 
@@ -77,6 +78,8 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
   const controller = useRef<Controller | null>(null)
   // What the popover calls back into is the latest render's.
   const latest = useRef({ popover })
+  const kept = useKeptFocus()
+
   useLayoutEffect(() => {
     latest.current = { popover }
   })
@@ -89,8 +92,9 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
     const made = node === null || trigger === null ? null : createPopover(node, coreOptions(trigger, look, latest))
     controller.current = made
     if (latest.current.popover.open) made?.show()
+    kept.give(node)
     return () => {
-      made?.destroy()
+      kept.destroy(node, made)
       controller.current = null
     }
     // `look` as a whole changes every render: what it holds is listed.
