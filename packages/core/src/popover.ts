@@ -35,7 +35,10 @@ export type GlassPopoverOptions = PopupGlassOptions & {
   over?: 'edge' | 'center'
   /** Escape asks to close (default true). */
   closeOnEscape?: boolean
-  /** A press outside asks to close (default true). */
+  /**
+   * A press outside, focus moving to another control and Tab out of the popover ask to close it (default true).
+   * `false` leaves it open through all three (a popover beside a page that stays in use); Escape still closes it.
+   */
   closeOnOutsidePress?: boolean
   /** The visitor asked to close it: return `false` to keep it open (a controlled component). */
   onDismiss?: (dismissal: Dismissal) => boolean | void
@@ -153,6 +156,7 @@ class PopoverView implements GlassPopover {
     }
     // Focus that leaves the popover for somewhere else on the page closes it, as it does a menu.
     const onFocusOut = (event: FocusEvent): void => {
+      if (this.#options.closeOnOutsidePress === false) return
       const next = event.relatedTarget
       if (!(next instanceof Node) || element.contains(next) || trigger.contains(next)) return
       this.#popup.dismiss('outside')
@@ -179,7 +183,7 @@ class PopoverView implements GlassPopover {
 
   /** Tab at either end of the popover leaves it, and so closes it (the focus then goes on from the trigger). */
   readonly #keydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Tab') return
+    if (event.key !== 'Tab' || this.#options.closeOnOutsidePress === false) return
     const nodes = tabbables(this.#element)
     const active = this.#element.ownerDocument.activeElement
     const leaving = event.shiftKey ? active === nodes[0] || active === this.#element : active === nodes.at(-1)

@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 
 import { GlassPopoverContent } from './popover-content.tsx'
 import {
@@ -79,6 +80,104 @@ function Menu(props: {
     </GlassPopover>
   )
 }
+
+/** The popover between two buttons of the page, to move focus and presses to. */
+function Between(props: { closeOnOutsidePress?: boolean }): ReactNode {
+  return (
+    <>
+      <button type="button" id="before">
+        before
+      </button>
+      <GlassPopover>
+        <GlassPopoverTrigger>Remind me</GlassPopoverTrigger>
+        <GlassPopoverContent closeOnOutsidePress={props.closeOnOutsidePress}>
+          <GlassPopoverTitle>Remind me</GlassPopoverTitle>
+          <GlassPopoverClose id="first">First</GlassPopoverClose>
+          <GlassPopoverClose id="last">Last</GlassPopoverClose>
+        </GlassPopoverContent>
+      </GlassPopover>
+      {/* (Away from the popover, which lies under its trigger: a press here is a press outside.) */}
+      <button type="button" id="after" style={{ position: 'fixed', bottom: 20, left: 20 }}>
+        after
+      </button>
+      <p id="blank" style={{ position: 'fixed', bottom: 80, left: 20, margin: 0, padding: 20 }}>
+        nothing here
+      </p>
+    </>
+  )
+}
+const byId = (id: string): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(`#${id}`)
+  if (found === null) throw new Error(`no #${id}`)
+  return found
+}
+
+async function openPinned(): Promise<void> {
+  await render(<Between closeOnOutsidePress={false} />)
+  trigger().click()
+  await frames(2)
+  expect(shown()).toBe(true)
+}
+
+describe('GlassPopover closeOnOutsidePress={false}', () => {
+  it('stays open when a press lands on the page, on nothing', async () => {
+    await openPinned()
+    await userEvent.click(byId('blank'))
+    await frames(2)
+    expect(shown()).toBe(true)
+  })
+
+  it('stays open when a press lands on another control of the page', async () => {
+    await openPinned()
+    await userEvent.click(byId('after'))
+    await frames(2)
+    expect(document.activeElement).toBe(byId('after'))
+    expect(shown()).toBe(true)
+  })
+
+  it('stays open when focus goes to another control of the page', async () => {
+    await openPinned()
+    byId('after').focus()
+    await frames(2)
+    expect(document.activeElement).toBe(byId('after'))
+    expect(shown()).toBe(true)
+  })
+
+  it('stays open when Tab leaves its last control, and when Shift+Tab leaves its first', async () => {
+    await openPinned()
+    byId('last').focus()
+    await userEvent.keyboard('{Tab}')
+    await frames(2)
+    expect(shown()).toBe(true)
+    byId('first').focus()
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await frames(2)
+    expect(shown()).toBe(true)
+  })
+
+  it('still closes on Escape', async () => {
+    await openPinned()
+    byId('after').focus()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await frames(2)
+    expect(shown()).toBe(false)
+  })
+
+  it('closes on focus leaving, a press outside and Tab out when it is left alone (as the original does)', async () => {
+    await render(<Between />)
+    trigger().click()
+    await frames(2)
+    byId('after').focus()
+    await frames(2)
+    expect(shown()).toBe(false)
+    trigger().click()
+    await frames(2)
+    expect(shown()).toBe(true)
+    await userEvent.click(byId('blank'))
+    await frames(2)
+    expect(shown()).toBe(false)
+  })
+})
 
 describe('GlassPopover', () => {
   it('is rendered shut, opens on a press of the trigger and shuts on Escape (uncontrolled)', async () => {

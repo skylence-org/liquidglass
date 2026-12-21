@@ -32,6 +32,7 @@ export type GlassPopoverContentProps = {
   /** Lies over the trigger instead of beside it: `edge` or `center`. */
   over?: 'edge' | 'center' | undefined
   closeOnEscape?: boolean | undefined
+  /** A press outside, focus moving on and Tab out ask to close it (default true); `false` keeps it open through all three. */
   closeOnOutsidePress?: boolean | undefined
   ref?: Ref<HTMLDivElement> | undefined
 } & ComponentPropsWithoutRef<'div'>
