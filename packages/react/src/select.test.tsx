@@ -350,4 +350,22 @@ describe('GlassSelect look against the original (#114)', () => {
     expect(Object.hasOwn(value.dataset, 'placeholder')).toBe(true)
     expect(getComputedStyle(value).opacity).toBe('1')
   })
+
+  it.each(['css', 'svg'] as const)(
+    'where the glass does not draw (%s tier) the button is the original plain pill: its border and fill, no shadow, no blur',
+    async (tier) => {
+      // Theirs (glass-select.tsx SelectTrigger): border-black/10 bg-white/60 and nothing else; the shadow-sm and the
+      // backdrop-blur-md are their GlassButton fallback's, not the select's.
+      await render(<GlassSelect label="Role" options={OPTIONS} tier={tier} />)
+      await expect.poll(() => trigger().dataset['glassTier']).toBe(tier)
+      const s = getComputedStyle(trigger())
+      expect([s.backgroundColor, s.borderColor, s.borderWidth]).toEqual([
+        'rgba(255, 255, 255, 0.6)',
+        'rgba(0, 0, 0, 0.1)',
+        '1px',
+      ])
+      expect(s.boxShadow).toBe('none')
+      expect(s.backdropFilter).toBe('none')
+    },
+  )
 })
