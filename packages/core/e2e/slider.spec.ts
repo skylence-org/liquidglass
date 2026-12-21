@@ -558,7 +558,7 @@ test('the css tier takes the color option, and a data-theme on the slider itself
   expect(await track('#dark')).toContain('rgb(52, 53, 59)')
 })
 
-// Their #87: pressSpeed and pressBounce set the press spring, on the slider as on the slider (16 and 0.4 by default).
+// Their #87: pressSpeed and pressBounce set the press spring of the slider (16 and 0.4 by default).
 // The lens's half width, a frame at a time, from a press held on the thumb.
 const settled = (v: number[]): number => v.at(-1) ?? 0
 async function swell(p: Page, options: string, ms: number): Promise<number[]> {
