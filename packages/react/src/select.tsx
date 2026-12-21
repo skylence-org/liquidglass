@@ -106,7 +106,6 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
             ...(source === undefined ? {} : { backdrop: source }),
             ...(live === undefined ? {} : { live }),
             ...(tier === undefined ? {} : { tier }),
-            ...(tempo === undefined ? {} : { tempo }),
             onOpenChange: (open) => {
               latest.current?.(open)
             },
@@ -116,10 +115,11 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
       made?.destroy()
       controller.current = null
     }
-  }, [element, sideOffset, tint, blur, source, live, tier, tempo])
-  // The select's value is React's, set from outside the core's view: it reads it again.
+  }, [element, sideOffset, tint, blur, source, live, tier])
+  // The select's value is React's, set from outside the core's view: it reads it again. (A new tempo leaves an open list open.)
   useEffect(() => {
     controller.current?.sync()
+    controller.current?.setTempo(tempo)
   })
 }
 

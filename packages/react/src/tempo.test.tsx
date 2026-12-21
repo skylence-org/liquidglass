@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
-import { setGlassTempo } from '@skylence-ai/liquidglass'
+import { createMenu, setGlassTempo } from '@skylence-ai/liquidglass'
 
 import {
   GlassAccordion,
@@ -293,6 +293,65 @@ describe.each(POPUPS)('$name and the tempo', ({ make, open }) => {
   })
 })
 
+describe('a popup inside other glass', () => {
+  it("opens in the page's tempo inside a popover that has its own", async () => {
+    await render(
+      <GlassPopover defaultOpen tempo="quick">
+        <GlassPopoverTrigger>Share</GlassPopoverTrigger>
+        <GlassPopoverContent>
+          <GlassSelect label="Role" options={OPTIONS} />
+        </GlassPopoverContent>
+      </GlassPopover>,
+    )
+    get('[data-glass-select-trigger]').click()
+    await frames(2)
+    expect(opensIn(get('[data-glass-popup="popover"]'))).toBe(250)
+    expect(opensIn(get('[data-glass-popup="select"]'))).toBe(400)
+  })
+
+  it("opens in the page's tempo inside a button group that has its own", async () => {
+    await setPageTempo('quick')
+    await render(
+      <GlassButtonGroup tempo="default">
+        <GlassMenu defaultOpen>
+          <GlassMenuTrigger>Edit</GlassMenuTrigger>
+          <GlassMenuContent>
+            <GlassMenuItem>Copy</GlassMenuItem>
+          </GlassMenuContent>
+        </GlassMenu>
+      </GlassButtonGroup>,
+    )
+    expect(opensIn(popup())).toBe(250)
+  })
+})
+
+describe.each(POPUPS)('$name, open, given another tempo of its own', ({ make, open }) => {
+  it('takes it without shutting', async () => {
+    await render(make('default'))
+    await open()
+    const shown = popup()
+    const toggles: string[] = []
+    shown.addEventListener('beforetoggle', (event) => {
+      toggles.push(event.newState)
+    })
+    flushSync(() => {
+      root?.render(make('quick'))
+    })
+    await frames(2)
+    expect(popup()).toBe(shown)
+    expect(shown.matches(':popover-open')).toBe(true)
+    expect(toggles).toEqual([])
+    expect(opensIn(shown)).toBe(250)
+    // Without one it is the page's again.
+    flushSync(() => {
+      root?.render(make())
+    })
+    await frames(2)
+    expect(toggles).toEqual([])
+    expect(opensIn(shown)).toBe(400)
+  })
+})
+
 describe('a submenu and the tempo', () => {
   it("opens in its menu's own tempo", async () => {
     await render(
@@ -316,6 +375,40 @@ describe('a submenu and the tempo', () => {
     const sub = get('#sub')
     expect(sub.matches(':popover-open')).toBe(true)
     expect(opensIn(sub)).toBe(250)
+  })
+})
+
+describe('a core menu and the tempo', () => {
+  it('takes it as an option, its submenu too, and leaves no mark once destroyed', async () => {
+    await render(
+      <>
+        <button type="button" id="trigger">
+          More
+        </button>
+        <div id="menu">
+          <div data-glass-menu-sub="">
+            <button type="button" id="row" data-glass-menu-sub-trigger="">
+              Share
+            </button>
+            <div id="sub" data-glass-menu-sub-content="" data-glass-menu="">
+              <button type="button" data-glass-menu-item="">
+                Mail
+              </button>
+            </div>
+          </div>
+        </div>
+      </>,
+    )
+    const menu = createMenu(get('#menu'), { trigger: get('#trigger'), tier: 'css', tempo: 'quick' })
+    menu.show('first')
+    get('#row').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await frames(2)
+    expect(get('#sub').matches(':popover-open')).toBe(true)
+    expect(opensIn(get('#menu'))).toBe(250)
+    expect(opensIn(get('#sub'))).toBe(250)
+    menu.destroy()
+    expect(marked(get('#menu'))).toBeUndefined()
+    expect(marked(get('#sub'))).toBeUndefined()
   })
 })
 

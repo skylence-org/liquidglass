@@ -1,5 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactElement } from 'react'
 
+import { useMenu } from './menu-context.ts'
+
 /** Items that belong together, named by a GlassMenuLabel inside. */
 export function GlassMenuGroup(props: ComponentPropsWithoutRef<'div'>): ReactElement {
   return <div data-glass-menu-group="" {...props} />
@@ -44,5 +46,6 @@ export function GlassMenuSubTrigger({
 
 /** The submenu: a card of the same glass beside its row. The core makes it a popup when its row opens it. */
 export function GlassMenuSubContent(props: ComponentPropsWithoutRef<'div'>): ReactElement {
-  return <div data-glass-menu-sub-content="" data-glass-menu="" tabIndex={-1} {...props} />
+  const { tempo } = useMenu()
+  return <div data-glass-menu-sub-content="" data-glass-menu="" data-glass-tempo={tempo} tabIndex={-1} {...props} />
 }

@@ -188,6 +188,12 @@ export class Popup {
     this.#overlay.hide()
   }
 
+  /** Its own tempo, over the page's (glass.css times its opening by it), or none: the page's. It may change while open. */
+  setTempo(tempo: GlassTempo | undefined): void {
+    if (tempo === undefined) delete this.#element.dataset['glassTempo']
+    else this.#element.dataset['glassTempo'] = tempo
+  }
+
   /** Asks to close it as a visitor would: `onDismiss` runs, and it closes unless that returns `false`. */
   dismiss(reason: OverlayReason): void {
     this.#overlay.dismiss(reason)
@@ -269,7 +275,6 @@ export class Popup {
       setAttribute(element, 'data-state', 'closed'),
     )
     if (!element.hasAttribute('tabindex')) this.#restore.push(setAttribute(element, 'tabindex', '-1'))
-    // Its own tempo, over the page's: the nearest `data-glass-tempo` sets the time it opens in (glass.css).
     if (tempo !== undefined) this.#restore.push(setAttribute(element, 'data-glass-tempo', tempo))
     // (The tint and frost of the css tier, until the glass draws.)
     const look: Record<string, string> = {}
