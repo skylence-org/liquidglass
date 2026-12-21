@@ -119,6 +119,8 @@ export class Popup {
   #placed: [string, string, string][] | null = null
   /** Whether the element had a `style` attribute of its own. */
   readonly #styled: boolean
+  /** Why it was last asked to close, until it has closed. */
+  #reason: OverlayReason | null = null
 
   constructor(element: HTMLElement, kind: string, options: PopupOptions) {
     this.#element = element
@@ -130,7 +132,10 @@ export class Popup {
       ...(options.closeOnOutsidePress === undefined ? {} : { closeOnOutsidePress: options.closeOnOutsidePress }),
       ignore: () => [options.trigger, ...(options.ignore?.() ?? [])],
       ...(options.initialFocus === undefined ? {} : { initialFocus: options.initialFocus }),
-      ...(options.onDismiss === undefined ? {} : { onDismiss: options.onDismiss }),
+      onDismiss: (dismissal) => {
+        this.#reason = dismissal.reason
+        return options.onDismiss?.(dismissal)
+      },
       onHidden: this.#hidden,
     })
     this.#mark(kind)
@@ -153,8 +158,6 @@ export class Popup {
       element.style.getPropertyValue(name),
       element.style.getPropertyPriority(name),
     ])
-    // Safari on macOS gives a pressed button no focus: the trigger is where focus goes back to when this closes.
-    if (focused(element.ownerDocument) === null) this.#options.trigger.focus({ preventScroll: true })
     this.#overlay.show()
     element.dataset['state'] = 'open'
     const { trigger, matchWidth } = this.#options
@@ -216,6 +219,12 @@ export class Popup {
   readonly #hidden = (): void => {
     if (this.#destroyed) return
     this.#element.dataset['state'] = 'closed'
+    // Safari on macOS gives a pressed button no focus, so the overlay had no opener to give it back to: the trigger is
+    // where it goes (but not on a Tab out, which goes on from where it is).
+    const active = focused(this.#element.ownerDocument)
+    if (this.#reason !== 'outside' && (active === null || this.#element.contains(active)))
+      this.#options.trigger.focus({ preventScroll: true })
+    this.#reason = null
     this.#release()
     this.#options.onHidden?.()
   }
