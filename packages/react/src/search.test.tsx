@@ -137,6 +137,11 @@ function Kept(): ReactNode {
   return <GlassSearch tier="css" layers={layers} label="Search" query={query} onQueryChange={setQuery} />
 }
 
+/** A field that lets its layers out once it has been waited on for `after` ms. */
+const waited = (after: number): ReactNode => (
+  <GlassSearch tier="css" layers={layers} label="Search" layersAfter={after} />
+)
+
 /** What the remote layer answers: foo.txt to "f", and a failure to anything typed after it. */
 const answer = (query: string): Promise<GlassSearchItem[]> =>
   query === 'f' ? Promise.resolve([item('foo.txt')]) : Promise.reject(new Error('down'))
@@ -320,11 +325,16 @@ describe('GlassSearch', () => {
   })
 
   it('lets its layers out under focus once it has been waited on, and takes them back in when typed in', async () => {
-    await render(<GlassSearch tier="css" layers={layers} label="Search" layersAfter={30} />)
+    // Waited on for ten minutes to begin with: no timer can have run out when the droplets are read, however slow
+    // the frames are. Then the wait is cut to 30 ms, and under focus the layers come out once it is over.
+    await render(waited(600_000))
     // The droplets are put in by an effect after the first frame: waited for, not read the moment the glass is up.
     await expect.poll(() => droplets().map((d) => d.getAttribute('aria-label'))).toEqual(['Apps', 'Files', 'People'])
-    expect(hidden()).toEqual(['true', 'true', 'true'])
     input().focus()
+    await frames(3)
+    expect(apart()).toBe(false)
+    expect(hidden()).toEqual(['true', 'true', 'true'])
+    commit(waited(30))
     await expect.poll(apart).toBe(true)
     expect(hidden()).toEqual([null, null, null])
     await userEvent.type(input(), 'n')
