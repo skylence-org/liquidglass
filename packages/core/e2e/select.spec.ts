@@ -287,6 +287,7 @@ test.describe('select: keys', () => {
     await p.keyboard.type('e')
     expect(await value(p)).toBe('editor')
     expect(await isOpen(p)).toBe(false)
+    // real-time: the type-ahead buffer runs out (500 ms) before the next key
     await p.waitForTimeout(600)
     await p.keyboard.type('g')
     expect(await value(p)).toBe('guest')

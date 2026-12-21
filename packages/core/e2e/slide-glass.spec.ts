@@ -108,6 +108,7 @@ async function open(p: Page, { size = 'md', fill = true, scheme = 'light' }: Opt
   import { createSlideToConfirm } from '/core.mjs'
   window.slideUnderTest = createSlideToConfirm(document.getElementById('s'), {
     size: '${size}', fill: ${String(fill)}, shimmer: false, hint: false, pendingLabel: 'Sending', successLabel: 'Sent',
+    // page-clock: the page's clock is paused once the glass has drawn; the frames stepped by run() move it
     onConfirm: () => new Promise((done) => setTimeout(done, 600)),
   })
 </script></body></html>`,
@@ -116,6 +117,7 @@ async function open(p: Page, { size = 'md', fill = true, scheme = 'light' }: Opt
   // Animations that run on the real clock (a swapped label's rise, the spinner's turn) end where they end.
   await p.addStyleTag({ content: '[data-glass-in], [data-glass-spin] { animation: none !important }' })
   // (Its first frames, the painter and the picture, take their time: real time, which the clock does not move.)
+  // real-time: the painter and the picture of the track are made on the browser's own time, before the clock is stopped
   await p.waitForTimeout(1500)
   await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
   await p.clock.runFor(500)
@@ -198,6 +200,7 @@ async function play(p: Page, sequence: Sequence): Promise<(Draw | null)[]> {
 /** How far the page's top left (420 × 160 px) is from a reference picture: the largest difference of a channel, and how many are over 1. */
 async function difference(p: Page, reference: string): Promise<{ max: number; over: number }> {
   // The thumb's colour is a CSS transition, which runs on the real clock.
+  // real-time: the transition runs on the real clock
   await p.waitForTimeout(500)
   const shot = await p.screenshot({ clip: { x: 0, y: 0, width: 420, height: 160 } })
   const expected = readFileSync(new URL(`reference/${reference}`, import.meta.url))

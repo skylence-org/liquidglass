@@ -20,6 +20,7 @@ const held = (): { promise: Promise<void>; release: () => void } => {
 
 const wait = (ms: number): Promise<void> =>
   new Promise<void>((resolve) => {
+    // real-time: the sweep's own timers; follow-up: step them by hand (#113)
     setTimeout(resolve, ms)
   })
 

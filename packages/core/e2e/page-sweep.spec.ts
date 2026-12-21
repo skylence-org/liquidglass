@@ -16,6 +16,9 @@ type SweepWindow = EffectsWindow & {
   release?: () => void
   fail?: (reason: unknown) => void
   bitmaps: number
+  /** How many of the held pictures were made (see holdBitmaps). */
+  settled: number
+  releaseBitmaps: (stop?: boolean) => void
   /** How many capture listeners for the events that end a transition (pointerdown, wheel, keydown) are on the window. */
   inputs: () => number
   /** Unhandled promise rejections the page saw. */
@@ -31,6 +34,41 @@ type Sweep = {
   work?: 'now' | 'held' | 'fails'
   /** The page takes this long (ms) to change: `change` returns a promise that settles then. */
   slow?: number | 'never'
+}
+
+/**
+ * The page's `createImageBitmap` for the sweep's picture (an ImageData), held: it is made when the test says
+ * (`releaseBitmaps`), so the sweep can be ended while it waits and no timer decides how long that is. `settled` counts
+ * the pictures made. `releaseBitmaps(true)` also lets every later one through at once.
+ */
+function holdBitmaps(): void {
+  const w = window as unknown as SweepWindow
+  w.bitmaps = 0
+  w.settled = 0
+  let holding = true
+  const held: (() => void)[] = []
+  const make = window.createImageBitmap.bind(window)
+  const counted = (): void => {
+    w.settled++
+  }
+  window.createImageBitmap = (...args: unknown[]) => {
+    const picture = (): Promise<ImageBitmap> => {
+      const made = make(...(args as [ImageBitmapSource]))
+      made.then(counted, counted)
+      return made
+    }
+    if (!holding || !(args[0] instanceof ImageData)) return picture()
+    w.bitmaps++
+    return new Promise<ImageBitmap>((resolve) => {
+      held.push(() => {
+        resolve(picture())
+      })
+    })
+  }
+  w.releaseBitmaps = (stop = false) => {
+    if (stop) holding = false
+    for (const release of held.splice(0)) release()
+  }
 }
 
 /** Every WebGL context the page is given and every view transition it starts, and which of them runs `change`. */
@@ -106,6 +144,7 @@ const sweep = (page: Page, options: Sweep = {}): Promise<boolean> =>
         return o.slow === undefined
           ? undefined
           : new Promise<void>((resolve) => {
+              // real-time: the page must outlast the transition's own wait for it (200 ms, the browser's clock)
               if (o.slow !== 'never') setTimeout(resolve, o.slow)
             })
       },
@@ -235,6 +274,7 @@ test.describe('a wave', () => {
     // (Frames of the crossing are taken one after the other, in time.)
     /* oxlint-disable-next-line eslint/no-await-in-loop */
     for (let i = 0; i < 6; i++) {
+      // real-time: the crossing is on the compositor's clock; a frame of it is taken every 250 ms
       /* oxlint-disable-next-line eslint/no-await-in-loop */
       await page.waitForTimeout(250)
       /* oxlint-disable-next-line eslint/no-await-in-loop */
@@ -249,7 +289,8 @@ test.describe('a wave', () => {
   test('waits for the work, and nothing turns when the work fails', async ({ page }) => {
     await mount(page)
     expect(await sweep(page, { work: 'held' })).toBe(true)
-    await page.waitForTimeout(600)
+    // Nothing is to happen while the work is held: thirty-six frames (about 600 ms on a fast machine), not a window in ms.
+    await frames(page, 36)
     expect(await changes(page)).toEqual([])
     expect(await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)).toBe(false)
     await page.evaluate(() => {
@@ -473,27 +514,27 @@ test.describe('a wave', () => {
   }) => {
     // Only WebKit's page picture is an ImageData (read back slowly), which `createImageBitmap` turns into a picture.
     test.skip(browserName !== 'webkit', 'the picture is never made into a bitmap here')
-    await page.addInitScript(() => {
-      const w = window as unknown as SweepWindow
-      w.bitmaps = 0
-      const make = window.createImageBitmap.bind(window)
-      // (Slowed down, so that the sweep can be ended while it waits for it.)
-      window.createImageBitmap = (...args: unknown[]) => {
-        w.bitmaps++
-        return new Promise<ImageBitmap>((resolve) => {
-          setTimeout(() => {
-            resolve(make(...(args as [ImageBitmapSource])))
-          }, 400)
-        })
-      }
-    })
+    // (Held, so that the sweep can be ended while it waits for the picture.)
+    await page.addInitScript(holdBitmaps)
     await mount(page, true)
     expect(await sweep(page)).toBe(true)
     await page.waitForFunction(() => (window as unknown as SweepWindow).bitmaps > 0, undefined, { timeout: 15_000 })
     await page.evaluate(() => {
       ;(window as unknown as EffectsWindow).fx.endSweep()
     })
-    await page.waitForTimeout(2500)
+    // The picture is made only now, after the end, and what is left is looked at once it is made and the page has had frames to act on it.
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).releaseBitmaps(true)
+    })
+    await page.waitForFunction(
+      () => {
+        const w = window as unknown as SweepWindow
+        return w.settled >= w.bitmaps
+      },
+      undefined,
+      { timeout: 15_000 },
+    )
+    await frames(page, 30)
     expect(await waves(page)).toBe(0)
     expect(await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)).toBe(false)
     expect(await layers(page)).toBe(0)
@@ -511,18 +552,9 @@ test.describe('a wave', () => {
     browserName,
   }) => {
     test.skip(browserName !== 'webkit', 'the picture is never made into a bitmap here')
+    await page.addInitScript(holdBitmaps)
     await page.addInitScript(() => {
       const w = window as unknown as SweepWindow
-      w.bitmaps = 0
-      const make = window.createImageBitmap.bind(window)
-      window.createImageBitmap = (...args: unknown[]) => {
-        w.bitmaps++
-        return new Promise<ImageBitmap>((resolve) => {
-          setTimeout(() => {
-            resolve(make(...(args as [ImageBitmapSource])))
-          }, 400)
-        })
-      }
       // The capture listeners the window has for what ends a transition.
       const live: { type: string; listener: unknown }[] = []
       // (This function is run in the page: it cannot be taken out of here.)
@@ -552,12 +584,28 @@ test.describe('a wave', () => {
     // (The page has some of its own.)
     const before = await page.evaluate(() => (window as unknown as SweepWindow).inputs())
     expect(await sweep(page)).toBe(true)
+    // The first bitmap is the old page's: made when it is let go, and then the new page's is asked for.
+    await page.waitForFunction(() => (window as unknown as SweepWindow).bitmaps >= 1, undefined, { timeout: 15_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).releaseBitmaps()
+    })
     // The second bitmap is the new page's: asked for once the transition's pictures are up.
     await page.waitForFunction(() => (window as unknown as SweepWindow).bitmaps >= 2, undefined, { timeout: 15_000 })
     await page.evaluate(() => {
       ;(window as unknown as EffectsWindow).fx.endSweep()
     })
-    await page.waitForTimeout(2500)
+    await page.evaluate(() => {
+      ;(window as unknown as SweepWindow).releaseBitmaps(true)
+    })
+    await page.waitForFunction(
+      () => {
+        const w = window as unknown as SweepWindow
+        return w.settled >= w.bitmaps
+      },
+      undefined,
+      { timeout: 15_000 },
+    )
+    await frames(page, 30)
     expect(await page.evaluate(() => (window as unknown as SweepWindow).inputs())).toBe(before)
     expect(await waves(page)).toBe(0)
     expect(await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)).toBe(false)
@@ -704,14 +752,17 @@ test.describe('where the wave cannot play', () => {
         const w = window as unknown as SweepWindow
         const control = document.querySelector<HTMLElement>('#glass')
         if (control === null) throw new Error('missing control')
-        return w.fx.turnTheme('dark', control, (theme) => {
+        const turned = w.fx.turnTheme('dark', control, (theme) => {
           w.changes.push(w.vt.inside)
           document.documentElement.dataset['theme'] = theme
         })
+        // The page hides in the same task, before the sweep has taken its first picture: no wait decides whether the
+        // transition has started by then (waiting for it to begin was too late in WebKit: its update had run).
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+        document.dispatchEvent(new Event('visibilitychange'))
+        return turned
       }),
     ).toBe(true)
-    await page.waitForTimeout(200)
-    await hide(page)
     // Set once (outside a transition: none was started), though the band never turned the page.
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset['theme'] ?? null)).toBe('dark')
     await frames(page, 4)

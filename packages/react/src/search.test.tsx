@@ -148,6 +148,7 @@ const answer = (query: string): Promise<GlassSearchItem[]> =>
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((done) => {
+    // real-time: the layers answer on timers of their own; follow-up: step them by hand (#113)
     setTimeout(done, ms)
   })
 

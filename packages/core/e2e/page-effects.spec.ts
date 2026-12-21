@@ -382,6 +382,7 @@ test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
     for (let attempt = 0; attempt < 4; attempt++) {
       // oxlint-disable-next-line no-await-in-loop
       await page.mouse.move(600, 420)
+      // real-time: the light eases in on the browser's clock
       // oxlint-disable-next-line no-await-in-loop
       await page.waitForTimeout(300)
       // oxlint-disable-next-line no-await-in-loop
@@ -389,6 +390,7 @@ test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
       // oxlint-disable-next-line no-await-in-loop
       let last = await page.screenshot({ clip })
       for (let i = 0; i < 20; i++) {
+        // real-time: read once two shots 250 ms apart agree
         // oxlint-disable-next-line no-await-in-loop
         await page.waitForTimeout(250)
         // oxlint-disable-next-line no-await-in-loop
@@ -405,6 +407,7 @@ test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
   // The light is on the glass at all: without it the two readings below are alike by default.
   expect(await channelsOver(page, unlit, before, 0)).toBeGreaterThan(1000)
   await page.mouse.move(300, 100)
+  // real-time: the light eases out on the browser's clock
   await page.waitForTimeout(300)
   expect(await start(page, 2)).toBe(true)
   const after = await lit()
@@ -548,15 +551,15 @@ test('the picture is taken again while something in the field moves, and not oth
   const pictures = (): Promise<number> => page.evaluate(() => (window as unknown as { pictures: number }).pictures)
   // Still page: the one picture of the start, and no more.
   expect(await start(page, 1)).toBe(true)
-  await page.waitForTimeout(600)
+  // Nothing moves, so no second picture: thirty-six frames (about 600 ms on a fast machine), not a window in ms.
+  await frames(page, 36)
   expect(await pictures()).toBe(1)
   // Something running in the field: a picture every 120 ms or so.
   await page.evaluate(() => {
     const mover = document.querySelector<HTMLElement>('#mover')
     if (mover !== null) mover.style.display = 'block'
   })
-  await page.waitForTimeout(800)
-  expect(await pictures()).toBeGreaterThan(3)
+  await expect.poll(pictures, { timeout: 15_000 }).toBeGreaterThan(3)
 })
 
 test('a lean taken over in its release goes on from where the page is when its field goes on', async ({ page }) => {
@@ -592,7 +595,16 @@ test('a lean taken over in its release goes on from where the page is when its f
     w.slow = true
     w.fx.gatherPage({ x: 400, y: 300 }, { span: 200 })
   })
-  await page.waitForTimeout(700)
+  // The new lean has begun (a frame no lower than the one before, from the call on) and has drawn a few frames.
+  await expect
+    .poll(
+      async () => {
+        const drawn = await gathers(page)
+        return drawn.length > at + 3 && drawn.some((value, index) => index >= at && value >= (drawn[index - 1] ?? 0))
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
   const series = await gathers(page)
   // The old lean kept drawing while the picture was taken, and the new one begins where the page was at the
   // swap. The swap is the first frame from the call on that is no lower than the one before (the release
@@ -609,17 +621,21 @@ test('a lean taken over after the lean before has ended begins flat', async ({ p
   const at = await page.evaluate(async () => {
     const w = window as unknown as GatherWindow
     const stop = w.fx.gatherPage({ x: 400, y: 300 }, { span: 200 })
+    // The first has come up (the lean it draws is well off flat), whatever the pace of the machine.
     await new Promise<void>((resolve) => {
-      setTimeout(resolve, 250)
+      const look = (): void => {
+        if (w.gathers.some((gather) => gather > 0.3)) resolve()
+        else requestAnimationFrame(look)
+      }
+      look()
     })
     // The second asks for its picture, the first ends before it is in.
     w.fx.gatherPage({ x: 400, y: 300 }, { span: 200 })
     stop?.()
     return w.gathers.length
   })
-  await page.waitForTimeout(300)
+  await expect.poll(async () => (await gathers(page)).length, { timeout: 15_000 }).toBeGreaterThan(at)
   const series = await gathers(page)
-  expect(series.length).toBeGreaterThan(at)
   expect(series[at] ?? 1).toBeLessThan(0.1)
 })
 
@@ -675,8 +691,14 @@ for (const snapshot of [false, true]) {
         w.lean = old
         await old.ready
         old.lean(2)
+        // The old one runs on for six frames (about 100 ms on a fast machine) before the new one asks for its picture.
         await new Promise<void>((resolve) => {
-          setTimeout(resolve, 100)
+          let left = 6
+          const step = (): void => {
+            if (--left <= 0) resolve()
+            else requestAnimationFrame(step)
+          }
+          requestAnimationFrame(step)
         })
         // The picture of the new one throws: its skip test is asked of every element it takes.
         const next = w.fx.leanPage(point, {
@@ -748,16 +770,14 @@ test('a toast gathers the page as it arrives, waits for it, and the GPU is given
       drop(texture)
     }
   })
-  // The toaster loads the page effects by itself (a module of their own): given a moment to arrive.
-  await page.evaluate(async () => {
+  // The toaster loads the page effects by itself (a module of their own).
+  await page.evaluate(() => {
     const w = window as unknown as EffectsWindow & { toaster: ReturnType<EffectsWindow['lg']['createToaster']> }
     w.toaster = w.lg.createToaster({ side: 'top', align: 'end' })
-    await new Promise<void>((resolve) => {
-      setTimeout(() => {
-        resolve()
-      }, 300)
-    })
   })
+  // (The module is the page's own already, the same URL: what the toaster does when it arrives is a few microtasks, and
+  // the frames wait for those.)
+  await frames(page, 3)
   const toastShown = (): Promise<boolean> =>
     page.evaluate(() => {
       const w = window as unknown as { toaster: { show: (title: string) => string } }
