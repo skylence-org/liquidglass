@@ -34,6 +34,7 @@ function shapeOf(node: Node): Shape {
     .toSorted(([a], [b]) => a.localeCompare(b))
   // What an input shows is not in its attributes.
   if (node instanceof HTMLInputElement) attributes.push(['(value)', node.value], ['(checked)', String(node.checked)])
+  if (node instanceof HTMLSelectElement) attributes.push(['(value)', node.value])
   return { name: node.localName, attributes, children: shapes(node) }
 }
 
@@ -66,16 +67,23 @@ export function alike(name: string, react: () => ReactNode, vue: () => VNode | V
     const reactHost = document.createElement('div')
     document.body.append(reactHost)
     const root = createRoot(reactHost)
+    // One after the other, in the same place: a popup says where it lies, and opening a second one closes the first.
+    let expected: Shape[]
     try {
       flushSync(() => {
         root.render(react())
       })
-      const vueHost = await mount(vue)
-      await frames(2)
-      expect(shapes(vueHost)).toEqual(shapes(reactHost))
+      await frames(3)
+      expected = shapes(reactHost)
     } finally {
       root.unmount()
       reactHost.remove()
+    }
+    try {
+      const vueHost = await mount(vue)
+      await frames(2)
+      expect(shapes(vueHost)).toEqual(expected)
+    } finally {
       cleanup()
     }
   })

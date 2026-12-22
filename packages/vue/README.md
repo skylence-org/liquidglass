@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-vue
 
-Vue binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. `<GlassAccordion>`, `<GlassButtonGroup>`, `<GlassActionButton>`, `<GlassDialog>`, `<GlassSearch>` and `<GlassToaster>` are put together from them. It needs Vue 3.5 or later.
+Vue binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. `<GlassAccordion>`, `<GlassButtonGroup>`, `<GlassActionButton>`, `<GlassDialog>`, `<GlassSearch>` and `<GlassToaster>` are put together from them, and `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>` open, turn and slide. It needs Vue 3.5 or later.
 
 ```sh
 npm install @skylence-ai/liquidglass-vue
@@ -40,7 +40,7 @@ Tinted, it needs no backdrop: the glass is the button's own background colour.
 <GlassButton material="tinted" class="bg-blue-500 text-white">Save</GlassButton>
 ```
 
-Props: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `iconPosition` (`start` or `end`, default `end`), `material` (`clear` or `tinted`, default `clear`), `backdrop`, `interactive` (default true), `pull` (hold and drag: it follows the pointer a little way, stretches along the pull and swings back when let go; default true, as theirs), `tint`, `refraction`, `tier`, `live`; everything else (`class`, `style`, `disabled`, `type`, listeners) goes to the `<button>`.
+Props: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `iconPosition` (`start` or `end`, default `end`), `material` (`clear` or `tinted`, default `clear`), `backdrop`, `interactive` (default true), `pull` (hold and drag: it follows the pointer a little way, stretches along the pull and swings back when let go; default true, as theirs), `tint`, `refraction`, `tier`, `live`, `tempo` (marked on the button, for your own CSS); everything else (`class`, `style`, `disabled`, `type`, listeners) goes to the `<button>`.
 
 `<GlassCard>` is a `<div data-glass-card>` your content sits on, after Liquid Glass UI's GlassCard: it frosts and tints what lies behind it (`backdrop`) and its rim pulls it in; `material="tinted"` is the card's own background colour. It stays still under the pointer; a press only lights it. Props: `material`, `tint` (default 0.85, 0.62 on a dark page), `blur` (the frost, default 3 px), `live`, `optics` (lines along the rim, frost mix, bend, saturation), `backdrop`, `tier`; everything else goes to the `<div>`. Size and padding are yours. The content is the default slot.
 
@@ -252,6 +252,132 @@ A search field that looks in several layers at once and grows over its results: 
 The `icon` slot draws the icon of a layer, and of a result when it is given the `item` too. The `empty` slot (or prop) is what shows when nothing matches.
 
 Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `query` (with `@query-change` or `v-model:query`), `defaultQuery`, `layer` (with `@layer-change` or `v-model:layer`), `defaultLayer`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop`, `tier`. A promise returned from `@action` keeps the text until it settles.
+
+## Popups, reels and slides
+
+A popover, a menu and a dropdown menu each have a root that holds whether they are open: `open` (with `@open-change`, which is also given `{ reason }`, or `v-model:open`) or `defaultOpen`, and `tempo` (see [Tempo](#tempo)). Their trigger is a `GlassButton` with its props, or, with `as-child`, the one element in its slot. Their content is a card of glass in the browser's top layer, placed against the trigger and flipped when there is no room. It takes `side`, `align`, `sideOffset`, `alignOffset`, `closeOnEscape`, `closeOnOutsidePress` (`false` also keeps it open when focus moves on), `tint`, `blur`, `optics`, `backdrop`, `live` and `tier`. Do not make the content itself a scroll box: put long content in an element of its own inside.
+
+### GlassPopover
+
+```vue
+<GlassPopover>
+  <GlassPopoverTrigger>Remind me</GlassPopoverTrigger>
+  <GlassPopoverContent>
+    <GlassPopoverTitle>Remind me</GlassPopoverTitle>
+    <GlassPopoverDescription>About this message.</GlassPopoverDescription>
+    <GlassPopoverClose variant="solid" @click="remind(60)">In an hour</GlassPopoverClose>
+  </GlassPopoverContent>
+</GlassPopover>
+```
+
+The content is 18rem wide until a class or a style says otherwise, and `over` (`edge` or `center`) lays it over the trigger. `GlassPopoverClose` takes `variant` (`quiet` or `solid`); your `@click` runs first, and `event.preventDefault()` in it keeps the popover open.
+
+### GlassMenu
+
+The items take focus one at a time: the arrow keys, Home, End, or typing the start of a word.
+
+```vue
+<GlassMenu>
+  <GlassMenuTrigger>View</GlassMenuTrigger>
+  <GlassMenuContent>
+    <GlassMenuItem @select="copy">Copy <GlassMenuShortcut>⌘C</GlassMenuShortcut></GlassMenuItem>
+    <GlassMenuCheckboxItem v-model:checked="grid">Grid</GlassMenuCheckboxItem>
+    <GlassMenuSeparator />
+    <GlassMenuGroup>
+      <GlassMenuLabel>Align</GlassMenuLabel>
+      <GlassMenuRadioGroup v-model:value="align">
+        <GlassMenuRadioItem value="left">Left</GlassMenuRadioItem>
+        <GlassMenuRadioItem value="right">Right</GlassMenuRadioItem>
+      </GlassMenuRadioGroup>
+    </GlassMenuGroup>
+    <GlassMenuSub>
+      <GlassMenuSubTrigger>Share</GlassMenuSubTrigger>
+      <GlassMenuSubContent>
+        <GlassMenuItem>Mail</GlassMenuItem>
+      </GlassMenuSubContent>
+    </GlassMenuSub>
+    <GlassMenuItem destructive>Delete</GlassMenuItem>
+  </GlassMenuContent>
+</GlassMenu>
+```
+
+An item emits `select` and the menu closes; `event.preventDefault()` keeps it open. An item takes `value` (told as `event.detail.value`), `disabled` and `destructive`. A checkbox item has `checked` (with `@checked-change` or `v-model:checked`) or `defaultChecked`, a radio group `value` (with `@value-change` or `v-model:value`) or `defaultValue`. A press on either leaves the menu open, unless the item has `data-close-on-select`. `GlassMenuContent` also takes `loop` (default true).
+
+### GlassDropdownMenu
+
+The same menu, centred on its button and 12 px clear of it. `over="edge"` or `over="center"` on `GlassDropdownMenu` lays it over the button.
+
+```vue
+<GlassDropdownMenu>
+  <GlassDropdownMenuTrigger>Options</GlassDropdownMenuTrigger>
+  <GlassDropdownMenuContent>
+    <GlassDropdownMenuItem @select="rename">Rename</GlassDropdownMenuItem>
+    <GlassDropdownMenuSeparator />
+    <GlassDropdownMenuItem destructive @select="remove">Delete</GlassDropdownMenuItem>
+  </GlassDropdownMenuContent>
+</GlassDropdownMenu>
+```
+
+### GlassSelect
+
+A native `<select>` with a glass button and list in front of it, so the form, the label, `required` and `disabled` are the browser's.
+
+```vue
+<GlassSelect
+  v-model:value="role"
+  label="Role"
+  placeholder="Pick a role"
+  name="role"
+  :options="[
+    { value: 'admin', label: 'Admin' },
+    { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
+  ]"
+/>
+```
+
+Props: `options` (`value`, `label`, `disabled`, or groups of them), `label` (or the `label` slot), `value` (with `@value-change` or `v-model:value`), `defaultValue`, `placeholder`, `name`, `required`, `disabled`, `sideOffset` (default 12), `tempo`, `tint`, `blur`, `backdrop`, `live`, `tier`. `@open-change` hears the list open and close. Attributes go to the wrapper, and a template ref has the select as `ref.value.select`.
+
+### GlassDateReel
+
+Date and time on reels that turn, each with a number input over it. It is no glass, so it is the same with WebGL2 off. The reels are made in the browser: the server's markup does not depend on the date or the language.
+
+```vue
+<GlassDateReel v-model:value="when" aria-label="Send at" min="2026-12-01T00:00" :minute-step="5" name="when" />
+```
+
+Props: `mode` (both by default, or `date`, `time`), `value` (an ISO string such as `2026-12-10T09:00`, with `@value-change` or `v-model:value`), `defaultValue`, `min`, `max`, `hourCycle` (12 or 24), `locale`, `minuteStep` (1, 5, 10, 15 or 30), `intro` (default true), `disabled`, `readOnly`, `name`, `form`.
+
+### GlassSlideToConfirm
+
+Drag the thumb to the end to run `@confirm`; let go early and it springs back. Return a promise and the track stays pending until that settles. A rejection sends the thumb back with `errorLabel` and emits `confirmError`. As with `GlassActionButton`, pass the function itself or an arrow that returns its promise.
+
+```vue
+<GlassSlideToConfirm
+  pending-label="Sending"
+  success-label="Sent"
+  @confirm="send"
+>Slide to send $240</GlassSlideToConfirm>
+```
+
+The default slot is the instruction, as text, and the slider's name. The `icon` slot is the thumb's icon at rest.
+
+Props: `size` (`sm`, `md`, `lg`, `xl`: 40 to 96 px high, default `md`), `pendingLabel`, `successLabel`, `errorLabel`, `threshold` (default 0.9), `resetAfter` (ms), `hint` and `shimmer` (default true), `color`, `ink`, `fill` (default true), `mirror`, `disabled`, `tier`.
+
+## Tempo
+
+`setGlassTempo('quick')` plays the motion of the whole page faster: a popup opens in 250 ms, not 400. A `tempo` prop on a component is over the page's. `useGlassTempo()` is the page's tempo as a computed ref, for motion of your own, and takes a getter for a tempo that is over it.
+
+```vue
+<script setup lang="ts">
+import { setGlassTempo, useGlassTempo } from '@skylence-ai/liquidglass-vue'
+
+const tempo = useGlassTempo()
+</script>
+
+<template>
+  <button @click="setGlassTempo(tempo === 'quick' ? 'default' : 'quick')">Tempo: {{ tempo }}</button>
+</template>
+```
 
 ## The backdrop
 
