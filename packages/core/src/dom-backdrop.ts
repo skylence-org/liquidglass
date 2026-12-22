@@ -79,6 +79,20 @@ function isPicture(record: MutationRecord): boolean {
   return record.type === 'childList' && moved.every((node) => isOwn(node))
 }
 
+/**
+ * Whether a change is a glass's canvas given a drawing buffer (its `width` or `height`): a glass at rest is drawn once
+ * more into a new one (pictures.ts) and shows what it did. Heard as a change, two such glasses had each other painted
+ * again for ever, every half second. (What a glass comes to show that is new, `redrawn` says.)
+ */
+function isBuffer(record: MutationRecord): boolean {
+  const { target, attributeName } = record
+  return (
+    (attributeName === 'width' || attributeName === 'height') &&
+    target instanceof HTMLCanvasElement &&
+    'glassCanvas' in target.dataset
+  )
+}
+
 type Painter = Awaited<ReturnType<typeof loadPainter>>
 
 /** Paints `root` behind `element` into `canvas`, over the glass and what its rim reaches. */
@@ -117,7 +131,7 @@ function paintBehind(
 function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () => void): () => void {
   const mutations = new MutationObserver((records) => {
     // (What the glass writes on itself is not in the picture.)
-    if (records.some((record) => !element.contains(record.target) && !isPicture(record))) dirty()
+    if (records.some((record) => !element.contains(record.target) && !isPicture(record) && !isBuffer(record))) dirty()
   })
   mutations.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
   const resize = new ResizeObserver(dirty)
