@@ -40,6 +40,7 @@ import {
 import { ITEM, has, jump, part, same, writeItem } from './accordion-parts.ts'
 import { Pills } from './accordion-pills.ts'
 import { Tiles } from './accordion-tiles.ts'
+import { markTempo, tempoOf } from './tempo.ts'
 
 const accordions = new WeakMap<HTMLElement, GlassAccordion>()
 let made = 0
@@ -68,6 +69,7 @@ class AccordionView implements GlassAccordion {
   readonly #pills = new Pills()
   readonly #tiles = new Tiles()
   readonly #observer: MutationObserver
+  readonly #unmarkTempo: () => void
   #value: string[]
   #reported = ''
   #destroyed = false
@@ -83,7 +85,7 @@ class AccordionView implements GlassAccordion {
     this.#value = options.value ?? options.defaultValue ?? []
     root.dataset['glassAccordion'] = ''
     root.dataset['glassVariant'] = this.#variant
-    if (options.tempo === 'quick') root.dataset['glassTempo'] = 'quick'
+    this.#unmarkTempo = markTempo(root, options.tempo)
     root.addEventListener('click', this.#click)
     root.addEventListener('keydown', this.#keydown)
     this.#observer = new MutationObserver(this.#changed)
@@ -127,7 +129,7 @@ class AccordionView implements GlassAccordion {
     for (const item of this.#items()) this.#clear(item)
     delete this.#root.dataset['glassAccordion']
     delete this.#root.dataset['glassVariant']
-    delete this.#root.dataset['glassTempo']
+    this.#unmarkTempo()
   }
 
   // ── The DOM ──
@@ -257,7 +259,7 @@ class AccordionView implements GlassAccordion {
   }
 
   #feel(): { k: number; c: number } {
-    const spring = this.#options.tempo === 'quick' ? motion.SPRING_QUICK : motion.SPRING
+    const spring = tempoOf(this.#options.tempo) === 'quick' ? motion.SPRING_QUICK : motion.SPRING
     return { k: spring.stiffness, c: this.#options.bounce === false ? spring.flat : spring.bounce }
   }
 
@@ -270,7 +272,7 @@ class AccordionView implements GlassAccordion {
     let moving: boolean
     if (this.#variant === 'tiles') moving = this.#tiles.aim(items, instant)
     else {
-      const changed = this.#pills.aim(items, instant, this.#options.tempo === 'quick')
+      const changed = this.#pills.aim(items, instant, tempoOf(this.#options.tempo) === 'quick')
       this.#follow(changed.opened, changed.closed, items)
       moving = changed.moving
     }

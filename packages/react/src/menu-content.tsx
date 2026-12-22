@@ -158,6 +158,7 @@ export function MenuSurface({
       data-glass-popup={dropdown ? 'dropdown-menu' : 'menu'}
       data-glass-menu=""
       data-glass-card=""
+      data-glass-tempo={menu.tempo}
       tabIndex={-1}
       {...props}
       ref={useRefs(element, ref)}

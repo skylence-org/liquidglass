@@ -130,6 +130,10 @@ class SelectView implements GlassSelect {
     if (this.#popup.open) this.#rebuild()
   }
 
+  setTempo(tempo: GlassSelectOptions['tempo']): void {
+    this.#popup.setTempo(tempo)
+  }
+
   destroy(): void {
     if (this.#destroyed) return
     this.#destroyed = true

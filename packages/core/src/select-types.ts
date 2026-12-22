@@ -1,5 +1,6 @@
 import type { PopupGlassOptions } from './popup.ts'
 import type { Align, Side } from './position.ts'
+import type { GlassTempo } from './tempo.ts'
 import type { GlassTier } from './tier.ts'
 
 export type GlassSelectOptions = PopupGlassOptions & {
@@ -31,6 +32,8 @@ export type GlassSelect = {
    * markup are seen on their own; call this after setting `select.value` or `select.selectedIndex` from a script.
    */
   sync(): void
+  /** Gives it a tempo of its own, or takes it off (`undefined`: the page's). An open list stays open. */
+  setTempo(tempo: GlassTempo | undefined): void
   /** Takes everything off: the button, the list, the listeners, and the attributes set on the `<select>`. Safe to call twice. */
   destroy(): void
 }

@@ -108,6 +108,11 @@ export default defineConfig({
         rules: { 'eslint/max-lines': 'off' },
       },
       {
+        // The tempo (a component's own, and the page's kept up as it changes) takes these past the limit they stood at (300).
+        files: ['packages/core/src/accordion.ts', 'packages/core/src/popup.ts'],
+        rules: { 'eslint/max-lines': 'off' },
+      },
+      {
         // One class for one button (the label's letters, the swell, the press, the page's turn on a success): the sweep's
         // few lines take it past the limit it stood at (296).
         files: ['packages/core/src/action-button.ts'],

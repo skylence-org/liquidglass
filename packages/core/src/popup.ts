@@ -21,6 +21,7 @@ import { focused } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
 import { follow, restBox, type Follow, type PlaceOptions } from './position.ts'
+import type { GlassTempo } from './tempo.ts'
 import type { GlassTier } from './tier.ts'
 import type { BackdropSource } from './webgl.ts'
 
@@ -38,6 +39,8 @@ export type PopupGlassOptions = {
   live?: boolean
   /** The highest tier to use. */
   tier?: GlassTier
+  /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings). Default: the page's tempo (`setGlassTempo`). */
+  tempo?: GlassTempo
 }
 
 export type PopupOptions = PlaceOptions &
@@ -64,7 +67,7 @@ export type PopupOptions = PlaceOptions &
 
 /** The glass options that were given (a popup that looks as another does, as a submenu does, passes these on). */
 export function glassOptionsOf(options: PopupGlassOptions): PopupGlassOptions {
-  const { tint, blur, optics, backdrop, live, tier } = options
+  const { tint, blur, optics, backdrop, live, tier, tempo } = options
   return {
     ...(tint === undefined ? {} : { tint }),
     ...(blur === undefined ? {} : { blur }),
@@ -72,6 +75,7 @@ export function glassOptionsOf(options: PopupGlassOptions): PopupGlassOptions {
     ...(backdrop === undefined ? {} : { backdrop }),
     ...(live === undefined ? {} : { live }),
     ...(tier === undefined ? {} : { tier }),
+    ...(tempo === undefined ? {} : { tempo }),
   }
 }
 
@@ -184,6 +188,12 @@ export class Popup {
     this.#overlay.hide()
   }
 
+  /** Its own tempo, over the page's (glass.css times its opening by it), or none: the page's. It may change while open. */
+  setTempo(tempo: GlassTempo | undefined): void {
+    if (tempo === undefined) delete this.#element.dataset['glassTempo']
+    else this.#element.dataset['glassTempo'] = tempo
+  }
+
   /** Asks to close it as a visitor would: `onDismiss` runs, and it closes unless that returns `false`. */
   dismiss(reason: OverlayReason): void {
     this.#overlay.dismiss(reason)
@@ -257,7 +267,7 @@ export class Popup {
   /** The attributes the CSS and the browser's accessibility tree read. */
   #mark(kind: string): void {
     const element = this.#element
-    const { tint, blur } = this.#options
+    const { tint, blur, tempo } = this.#options
     this.#restore.push(
       setAttribute(element, 'popover', 'manual'),
       setAttribute(element, 'data-glass-popup', kind),
@@ -265,6 +275,7 @@ export class Popup {
       setAttribute(element, 'data-state', 'closed'),
     )
     if (!element.hasAttribute('tabindex')) this.#restore.push(setAttribute(element, 'tabindex', '-1'))
+    if (tempo !== undefined) this.#restore.push(setAttribute(element, 'data-glass-tempo', tempo))
     // (The tint and frost of the css tier, until the glass draws.)
     const look: Record<string, string> = {}
     if (tint !== undefined) {

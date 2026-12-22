@@ -336,12 +336,17 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'displacementAt',
     'dropletsFit',
     'fold',
+    'glassTempo',
     'insideDistance',
     'listenSelect',
+    'markTempo',
     'neighbourOf',
+    'onGlassTempo',
     'redrawBackdrop',
     'rowsOf',
+    'setGlassTempo',
     'settle',
+    'tempoOf',
     'variantOf',
   ])
   expect(effects).toEqual([

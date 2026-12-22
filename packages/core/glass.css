@@ -1983,6 +1983,8 @@
     --glass-popup-solid-text: #fff;
     --glass-popup-solid-hover: #262626;
     --glass-popup-danger: #dc2626;
+    /* How long it takes to open: the page's tempo, whatever glass it sits in (below, its own). */
+    --glass-popup-open: var(--glass-page-popup-open, 0.4s);
 
     position: fixed;
     display: none;
@@ -2014,7 +2016,7 @@
     scale: 1;
     transition:
       opacity 0.15s ease-out,
-      scale 0.4s
+      scale var(--glass-popup-open)
         linear(
           0,
           0.094,
@@ -2047,6 +2049,22 @@
       opacity: 0;
       scale: 0.9;
     }
+  }
+
+  /*
+   * The tempo (tempo.ts): how long a popup takes to open, the same motion played faster. It is the popup's own (its `tempo`),
+   * else the page's (`<html data-glass-tempo>`, from `setGlassTempo`); never that of a popover or a button group round it.
+   */
+  :where(:root[data-glass-tempo='quick']) {
+    --glass-page-popup-open: 0.25s;
+  }
+
+  :where([data-glass-popup][data-glass-tempo='quick']) {
+    --glass-popup-open: 0.25s;
+  }
+
+  :where([data-glass-popup][data-glass-tempo='default']) {
+    --glass-popup-open: 0.4s;
   }
 
   /* The trigger of a popup that lies over it (`over`) goes while the popup is open: the panel grows out of it. */

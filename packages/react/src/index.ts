@@ -114,4 +114,7 @@ export { GlassSlideToConfirm, type GlassSlideToConfirmProps } from './slide-to-c
 export { GlassSwitch, type GlassSwitchProps } from './switch.tsx'
 export { GlassTabPanel, GlassTabs, type GlassTabOption, type GlassTabPanelProps, type GlassTabsProps } from './tabs.tsx'
 export { useGlass, type UseGlassOptions } from './use-glass.ts'
+export { useGlassTempo } from './use-glass-tempo.ts'
+// The page's tempo is core's: one import for a React page.
+export { glassTempo, setGlassTempo, type GlassTempo } from '@skylence-ai/liquidglass'
 export { useSweepNavigate, type SweepNavigateOptions } from './use-sweep-navigate.ts'

@@ -14,6 +14,7 @@ import { useSearchMotion } from './search-motion.ts'
 import { FieldRow, Results } from './search-field.tsx'
 import { Droplet } from './search-parts.tsx'
 import { useSearchState } from './search-state.ts'
+import { useGlassTempo } from './use-glass-tempo.ts'
 import { useGlass, type UseGlassOptions } from './use-glass.ts'
 
 export type { GlassSearchItem, GlassSearchLayer } from './search-hooks.ts'
@@ -119,7 +120,7 @@ export function GlassSearch(props: GlassSearchProps): ReactElement {
     defaultLayer,
     onLayerChange,
   })
-  const quick = tempo === 'quick'
+  const quick = useGlassTempo(tempo) === 'quick'
   const m = useSearchMotion(layers, {
     active: s.active,
     open: s.open,

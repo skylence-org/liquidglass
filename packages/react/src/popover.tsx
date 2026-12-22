@@ -1,3 +1,4 @@
+import type { GlassTempo } from '@skylence-ai/liquidglass'
 import {
   Children,
   cloneElement,
@@ -28,6 +29,8 @@ export type GlassPopoverProps = {
   defaultOpen?: boolean | undefined
   /** It wants to open or close: the trigger, Escape, a press outside, a close part. */
   onOpenChange?: ((open: boolean, details: GlassPopoverChange) => void) | undefined
+  /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
+  tempo?: GlassTempo | undefined
 }
 
 /**
@@ -43,7 +46,13 @@ export type GlassPopoverProps = {
  *       </GlassPopoverContent>
  *     </GlassPopover>
  */
-export function GlassPopover({ children, open, defaultOpen = false, onOpenChange }: GlassPopoverProps): ReactElement {
+export function GlassPopover({
+  children,
+  open,
+  defaultOpen = false,
+  onOpenChange,
+  tempo,
+}: GlassPopoverProps): ReactElement {
   const state = useOpenState<GlassPopoverChange>({ open, defaultOpen, onOpenChange })
   const id = useId()
   const [trigger, setTrigger] = useState<HTMLElement | null>(null)
@@ -59,8 +68,8 @@ export function GlassPopover({ children, open, defaultOpen = false, onOpenChange
     [],
   )
   const value = useMemo<PopoverState>(
-    () => ({ open: state.open, id, trigger, triggerRef, change: state.change, dismiss: state.dismiss }),
-    [state.open, id, trigger, triggerRef, state.change, state.dismiss],
+    () => ({ open: state.open, id, trigger, triggerRef, tempo, change: state.change, dismiss: state.dismiss }),
+    [state.open, id, trigger, triggerRef, tempo, state.change, state.dismiss],
   )
   return <PopoverContext value={value}>{children}</PopoverContext>
 }

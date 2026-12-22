@@ -260,9 +260,18 @@ test('the card glass draws over a backdrop, and the items keep their shape under
 })
 
 test('glass draws nothing at rest, and only while a tile moves', async ({ page: p }) => {
+  // Every frame here is stepped by hand, and CI's software GL takes a while over each.
+  test.setTimeout(90_000)
+  await p.clock.install()
   await p.addInitScript(() => {
-    const w = window as unknown as { draws: number }
+    const w = window as unknown as { draws: number; asked: number }
     w.draws = 0
+    w.asked = 0
+    const frame = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (callback) => {
+      w.asked++
+      return frame(callback)
+    }
     const P = WebGL2RenderingContext.prototype
     for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced'] as const) {
       // oxlint-disable-next-line typescript/no-explicit-any
@@ -284,25 +293,50 @@ test('glass draws nothing at rest, and only while a tile moves', async ({ page: 
     '{ variant: "tiles", backdrop: document.getElementById("scene") }',
   )
   await expect(p.locator('#a')).toHaveAttribute('data-glass-tier', 'webgl2', { timeout: 15_000 })
-  const draws = (): Promise<number> => p.evaluate(() => (window as unknown as { draws: number }).draws)
-  /** Waits until a whole second passes without a draw, and returns the count. (Times out if the glass never rests.) */
-  const still = async (): Promise<number> => {
-    let last = -1
+  await pause(p)
+  const count = (what: 'draws' | 'asked'): Promise<number> =>
+    p.evaluate((name) => (window as unknown as Record<typeof name, number>)[name], what)
+  /** Hears what the page's observers have to say (they speak on the browser's own frames), then runs `ms` of the clock. */
+  const run = async (ms: number): Promise<void> => {
+    await p.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const probe = new IntersectionObserver(() => {
+            probe.disconnect()
+            resolve()
+          })
+          probe.observe(document.body)
+        }),
+    )
+    await p.clock.runFor(ms)
+  }
+  /** Until no frame is asked for, then past the last draw into a new buffer and the rest (pictures.ts: 4 s at most). */
+  const settle = async (): Promise<void> => {
     await expect
       .poll(
         async () => {
-          const was = last
-          last = await draws()
-          return last === was
+          const was = await count('asked')
+          await run(100)
+          return (await count('asked')) - was
         },
-        { intervals: [1000], timeout: 20_000 },
+        { timeout: 60_000 },
       )
-      .toBe(true)
-    return last
+      .toBe(0)
+    await run(5000)
   }
-  // At rest nothing draws: CI's software GL takes a while to get there, so this waits for it, not for a set time.
-  const before = await still()
-  await p.locator('#b [data-glass-accordion-trigger]').click()
-  await expect.poll(draws).toBeGreaterThan(before)
-  await still()
+  await settle()
+  const before = await count('draws')
+  await run(5000)
+  expect(await count('draws')).toBe(before)
+
+  // (By the mouse itself: a locator's click waits for the page's frames, and these stand still.)
+  const trigger = await p.locator('#b [data-glass-accordion-trigger]').boundingBox()
+  if (trigger === null) throw new Error('the trigger of #b is not on the page')
+  await p.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2)
+  await run(100)
+  expect(await count('draws')).toBeGreaterThan(before)
+  await settle()
+  const after = await count('draws')
+  await run(5000)
+  expect(await count('draws')).toBe(after)
 })

@@ -1,4 +1,4 @@
-import { createSelect, type GlassSelect as Controller } from '@skylence-ai/liquidglass'
+import { createSelect, type GlassSelect as Controller, type GlassTempo } from '@skylence-ai/liquidglass'
 import { useEffect, useId, useLayoutEffect, useRef, type ReactElement, type ReactNode, type Ref } from 'react'
 
 import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
@@ -46,12 +46,17 @@ export type GlassSelectProps = {
   backdrop?: UseGlassOptions['backdrop']
   live?: boolean | undefined
   tier?: UseGlassOptions['tier']
+  /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
+  tempo?: GlassTempo | undefined
   /** On the wrapper. */
   className?: string | undefined
   ref?: Ref<HTMLSelectElement> | undefined
 }
 
-type Look = Pick<GlassSelectProps, 'sideOffset' | 'tint' | 'blur' | 'backdrop' | 'live' | 'tier' | 'onOpenChange'>
+type Look = Pick<
+  GlassSelectProps,
+  'sideOffset' | 'tint' | 'blur' | 'backdrop' | 'live' | 'tier' | 'tempo' | 'onOpenChange'
+>
 
 function isGroup(entry: GlassSelectOption | GlassSelectGroup): entry is GlassSelectGroup {
   return 'options' in entry
@@ -87,7 +92,7 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
   useLayoutEffect(() => {
     latest.current = look.onOpenChange
   })
-  const { sideOffset, tint, blur, live, tier } = look
+  const { sideOffset, tint, blur, live, tier, tempo } = look
   const source = sourceOf(look.backdrop)
   useEffect(() => {
     const node = element.current
@@ -111,9 +116,10 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
       controller.current = null
     }
   }, [element, sideOffset, tint, blur, source, live, tier])
-  // The select's value is React's, set from outside the core's view: it reads it again.
+  // The select's value is React's, set from outside the core's view: it reads it again. (A new tempo leaves an open list open.)
   useEffect(() => {
     controller.current?.sync()
+    controller.current?.setTempo(tempo)
   })
 }
 
@@ -140,12 +146,13 @@ export function GlassSelect({
   backdrop,
   live,
   tier,
+  tempo,
   className,
   ref,
 }: GlassSelectProps): ReactElement {
   const id = useId()
   const element = useRef<HTMLSelectElement | null>(null)
-  useCoreSelect(element, { sideOffset, tint, blur, backdrop, live, tier, onOpenChange })
+  useCoreSelect(element, { sideOffset, tint, blur, backdrop, live, tier, tempo, onOpenChange })
   const chosen = value === undefined ? { defaultValue: defaultValue ?? '' } : { value }
   return (
     <div data-glass-select="" className={className}>

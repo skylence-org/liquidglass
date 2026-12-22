@@ -127,6 +127,8 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
  * itself (the glass is drawn a little past its edge): long content scrolls in an element of its own inside. It is
  * rendered shut and shown by the browser (the top layer) when the popover opens.
  */
+// (One line over the limit with its tempo.)
+// oxlint-disable-next-line eslint/max-lines-per-function
 export function GlassPopoverContent({
   children,
   tint,
@@ -168,6 +170,7 @@ export function GlassPopoverContent({
       popover="manual"
       data-glass-popup="popover"
       data-glass-card=""
+      data-glass-tempo={popover.tempo}
       role="dialog"
       tabIndex={-1}
       {...props}
