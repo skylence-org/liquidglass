@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type
 
 import { useKeptFocus } from './kept-focus.ts'
 import { useMenu, type MenuState } from './menu-context.ts'
-import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
+import { sourceOf, useRefs, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
 
 export type GlassMenuContentProps = {
   /** The glass's tint (0 to 1, default 0.6). */
@@ -21,7 +21,7 @@ export type GlassMenuContentProps = {
   blur?: number | undefined
   optics?: GlassOptics | undefined
   /** The picture of the page behind it (the webgl2 tier); without one it is the css material. */
-  backdrop?: UseGlassOptions['backdrop']
+  backdrop?: SourceBackdrop
   live?: boolean | undefined
   tier?: UseGlassOptions['tier']
   /** Which side of the button it lies on (default `bottom`); it flips when there is no room. */

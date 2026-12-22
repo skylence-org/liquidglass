@@ -538,6 +538,48 @@ test.describe('GlassDialog inline and beside the page', () => {
     expect(await p.evaluate(() => document.querySelectorAll('[data-glass-dialog-dim]').length)).toBe(0)
   })
 
+  // Theirs' backdrop takes the pointer: the button that opened the dialog is under it, so it is no longer hovered
+  // while the dialog is open (#114: ours stayed swollen and lit under the dim).
+  test('the dim of an inline dialog lies over its trigger: the trigger lets go of the pointer', async ({ page: p }) => {
+    await serve(p, { backdrop: false })
+    await p.evaluate((frame) => {
+      const w = window as unknown as DialogWindow
+      // (After the scene canvas, so that the frame lies over it.)
+      document.body.insertAdjacentHTML('beforeend', frame)
+      const host = document.querySelector<HTMLElement>('#frame') as HTMLElement
+      const d = document.querySelector<HTMLElement>('#d') as HTMLDialogElement
+      w.dlg.destroy()
+      host.insertAdjacentHTML(
+        'beforeend',
+        '<button id="open" style="position:absolute;left:220px;bottom:20px;width:160px;height:48px">Share album</button>',
+      )
+      host.append(d)
+      const open = document.querySelector<HTMLElement>('#open') as HTMLElement
+      w.lg.createGlass(open, {
+        backdrop: document.querySelector<HTMLCanvasElement>('#scene') as HTMLCanvasElement,
+        interactive: true,
+      })
+      w.dlg = w.lg.createDialog(d, { inline: true, ignore: () => [open] })
+      open.addEventListener('click', () => {
+        w.dlg.show()
+      })
+    }, FRAME)
+    const swollen = (): Promise<string> =>
+      p.evaluate(() => document.querySelector<HTMLElement>('#open')?.style.scale ?? '')
+    const open = await box(p, '#open')
+    const at = { x: open.x + open.width / 2, y: open.y + open.height / 2 }
+    await p.mouse.move(at.x, at.y)
+    await expect.poll(swollen).not.toBe('')
+    await p.mouse.down()
+    await p.mouse.up()
+    expect(await dialog(p, 'd.open')).toBe(true)
+    expect(await p.evaluate((o) => document.elementFromPoint(o.x, o.y)?.matches('[data-glass-dialog-dim]'), at)).toBe(
+      true,
+    )
+    await p.mouse.move(at.x + 1, at.y)
+    await expect.poll(swollen, { timeout: 20000 }).toBe('')
+  })
+
   test('beside the page, a press outside closes it, and it has no dim', async ({ page: p }) => {
     await serve(p, { backdrop: false, options: { modal: false } })
     await show(p)

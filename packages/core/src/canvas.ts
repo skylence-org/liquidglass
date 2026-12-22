@@ -141,6 +141,16 @@ export function listen(
     target.removeEventListener(type, handler, options)
   }
 }
+
+/** What hears a glass come to show something new (a picture of the page that has it in it is painted again). */
+export const redrawn: Set<(canvas: HTMLCanvasElement) => void> = new Set()
+
+/**
+ * The pictures of the page (dom-backdrop.ts) last painted again only because glass in them had been drawn again. Glass
+ * drawn from one tells nobody: two pictures of each other would never rest.
+ */
+export const echoes: WeakSet<BackdropSource> = new WeakSet()
+
 /** The glass drawn from each backdrop: what each does when that backdrop's pixels change (redrawBackdrop). */
 const drawnFrom = new WeakMap<BackdropSource, Set<() => void>>()
 

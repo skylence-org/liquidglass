@@ -17,12 +17,13 @@ import {
   type RefObject,
 } from 'react'
 
-import { sourceOf, type UseGlassOptions } from './use-glass.ts'
+import { sourceOf, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
 
 export type GlassButtonGroupSize = 'sm' | 'md' | 'lg'
 
 export type GlassButtonGroupProps = Omit<ComponentPropsWithoutRef<'div'>, 'defaultValue'> &
-  Pick<UseGlassOptions, 'refraction' | 'bevel' | 'tint' | 'backdrop' | 'live' | 'interactive' | 'pull' | 'tier'> & {
+  Pick<UseGlassOptions, 'refraction' | 'bevel' | 'tint' | 'live' | 'interactive' | 'pull' | 'tier'> & {
+    backdrop?: SourceBackdrop
     /** `tinted` (the default: white, or the group's own background colour) or `clear`, which bends and tints the backdrop. */
     material?: GlassMaterial | undefined
     ref?: Ref<HTMLDivElement> | undefined

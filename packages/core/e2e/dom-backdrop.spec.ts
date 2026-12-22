@@ -1,0 +1,243 @@
+import { readdirSync } from 'node:fs'
+
+import { expect, test, type Page } from '@playwright/test'
+
+import { dominant, mount, pixel, tierOf, type TestWindow } from './backdrop-page.ts'
+
+// A CSS selector as the backdrop, as Liquid Glass UI's GlassLayer takes it: the glass pictures what its closest ancestor
+// that matches holds behind it (the middle chip of their date reel shows the tinted chips beside it, #114).
+
+/** A stage with a green block in it, and #glass over the block, after both in the document. */
+async function stage(page: Page): Promise<void> {
+  // The painter is a chunk of its own.
+  const chunks = readdirSync('packages/core/dist').filter((file) => /^dom-snapshot-.*\.mjs$/u.test(file))
+  await Promise.all(
+    chunks.map((name) =>
+      page.route(`https://liquidglass.test/${name}`, (route) =>
+        route.fulfill({ path: `packages/core/dist/${name}`, contentType: 'text/javascript' }),
+      ),
+    ),
+  )
+  await mount(page)
+  await page.evaluate(() => {
+    document.querySelector('#scene')?.remove()
+    document.querySelector('#foreign')?.remove()
+    document.body.insertAdjacentHTML(
+      'afterbegin',
+      '<div id="stage" style="position:absolute;left:0;top:0;width:400px;height:400px;background:#fff">' +
+        '<div id="block" style="position:absolute;left:80px;top:80px;width:240px;height:240px;background:#00ff00"></div></div>',
+    )
+    const glass = document.querySelector<HTMLElement>('#glass')
+    if (glass === null) throw new Error('missing element')
+    document.querySelector('#stage')?.append(glass)
+  })
+}
+
+const glassOverStage = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const w = window as unknown as TestWindow
+    const glass = document.querySelector<HTMLElement>('#glass')
+    if (glass === null) throw new Error('missing element')
+    w.glass = w.lg.createGlass(glass, { backdrop: '#stage' })
+  })
+
+/** What the middle of the glass shows. */
+const middle = async (page: Page): Promise<string> => dominant(await pixel(page, 200, 200))
+
+/** What #glass's picture of the page (the first one made) holds at a point of the page. */
+const pictured = (page: Page, x: number, y: number): Promise<number[]> =>
+  page.evaluate(
+    ([px, py]) => {
+      const picture = document.querySelector<HTMLCanvasElement>('canvas[data-glass-backdrop]')
+      const ctx = picture?.getContext('2d')
+      if (picture === null || ctx === null || ctx === undefined || picture.width === 0) return []
+      const box = picture.getBoundingClientRect()
+      const scale = picture.width / box.width
+      return [...ctx.getImageData((px - box.x) * scale, (py - box.y) * scale, 1, 1).data].slice(0, 3)
+    },
+    [x, y] as const,
+  )
+
+test('a selector backdrop shows what the DOM holds behind the glass, and follows it', async ({ page }) => {
+  await stage(page)
+  await glassOverStage(page)
+  await expect.poll(() => tierOf(page)).toBe('webgl2')
+  await expect.poll(() => middle(page)).toBe('green')
+  await page.evaluate(() => {
+    const block = document.querySelector<HTMLElement>('#block')
+    if (block !== null) block.style.background = '#0000ff'
+  })
+  await expect.poll(() => middle(page)).toBe('blue')
+})
+
+test('a selector backdrop shows the glass beside it, drawn after it', async ({ page }) => {
+  await stage(page)
+  await glassOverStage(page)
+  await expect.poll(() => tierOf(page)).toBe('webgl2')
+  await expect.poll(() => middle(page)).toBe('green')
+  // Tinted glass under the glass: its colour is on its canvas alone (its own fill is hidden once it draws).
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow
+    const beside = document.createElement('div')
+    beside.style.cssText =
+      'position:absolute;left:120px;top:160px;width:160px;height:80px;border-radius:40px;background:#ff0000'
+    document.querySelector('#block')?.after(beside)
+    w.lg.createGlass(beside, { material: 'tinted' })
+  })
+  await expect.poll(() => middle(page)).toBe('red')
+})
+
+test('the picture leaves the glass itself out, and goes with the glass', async ({ page }) => {
+  await stage(page)
+  await page.evaluate(() => {
+    document
+      .querySelector('#glass')
+      ?.insertAdjacentHTML('beforeend', '<span style="display:block;height:200px;background:#ff00ff"></span>')
+  })
+  await glassOverStage(page)
+  await expect.poll(async () => (await pictured(page, 200, 200)).join()).toBe('0,255,0')
+  await page.evaluate(() => {
+    ;(window as unknown as TestWindow).glass?.destroy()
+  })
+  expect(await page.locator('canvas[data-glass-backdrop]').count()).toBe(0)
+})
+
+test('two such glasses side by side come to rest: nothing is painted while the page is still', async ({ page }) => {
+  // The clock is the test's: a glass is drawn once more into a new buffer 500 ms after its last draw (pictures.ts), and
+  // a few frames on a fast machine end before that.
+  await page.clock.install()
+  await stage(page)
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow
+    const glass = document.querySelector<HTMLElement>('#glass')
+    if (glass === null) throw new Error('missing element')
+    const beside = document.createElement('div')
+    beside.style.cssText = 'position:absolute;left:100px;top:250px;width:200px;height:60px;border-radius:30px'
+    glass.after(beside)
+    w.lg.createGlass(glass, { backdrop: '#stage' })
+    w.lg.createGlass(beside, { backdrop: '#stage' })
+  })
+  await expect.poll(() => middle(page)).toBe('green')
+  // Counts what is painted into the pictures from here on.
+  await page.evaluate(() => {
+    for (const picture of document.querySelectorAll<HTMLCanvasElement>('canvas[data-glass-backdrop]')) {
+      const ctx = picture.getContext('2d')
+      if (ctx === null) continue
+      const fill = ctx.fillRect.bind(ctx)
+      ctx.fillRect = (...box) => {
+        document.body.dataset['paints'] = String(Number(document.body.dataset['paints'] ?? 0) + 1)
+        fill(...box)
+      }
+    }
+  })
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  /** What is painted while the clock runs `ms`. */
+  const painted = async (ms: number): Promise<number> => {
+    const count = (): Promise<number> => page.evaluate(() => Number(document.body.dataset['paints'] ?? 0))
+    const before = await count()
+    await page.clock.runFor(ms)
+    return (await count()) - before
+  }
+  // (A loop between the two paints in every second: each glass's new buffer had the other's picture painted again.)
+  await expect.poll(() => painted(1000)).toBe(0)
+  // Past the rest of both (4 s at most).
+  expect(await painted(5000)).toBe(0)
+})
+
+/** Stops the page's clock and runs it until every glass rests: drawn into its new buffer, its pictures given back (4 s at most). */
+async function rest(page: Page): Promise<void> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.clock.runFor(5000)
+}
+
+/** #glass made 80 px tall, and an element put below it on the stage, clear of it, around (200, 240). */
+const besideGlass = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const glass = document.querySelector<HTMLElement>('#glass')
+    if (glass === null) throw new Error('missing element')
+    glass.style.height = '80px'
+    const beside = document.createElement('div')
+    beside.id = 'beside'
+    beside.style.cssText =
+      'position:absolute;left:120px;top:200px;width:160px;height:80px;--glass-blur:0px;--glass-tint:transparent;--glass-shadow:none'
+    glass.after(beside)
+  })
+
+test('the glass beside it whose own backdrop is painted anew is pictured anew', async ({ page }) => {
+  await page.clock.install()
+  await stage(page)
+  await besideGlass(page)
+  await glassOverStage(page)
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow & { paint: (colour: number[]) => void }
+    const beside = document.querySelector<HTMLElement>('#beside')
+    if (beside === null) throw new Error('missing element')
+    const picture = new ImageData(400, 400)
+    w.paint = (colour) => {
+      for (let i = 0; i < picture.data.length; i += 4) picture.data.set(colour, i)
+      w.lg.redrawBackdrop(picture)
+    }
+    w.paint([255, 0, 0, 255])
+    w.lg.createGlass(beside, { backdrop: picture })
+  })
+  await expect.poll(async () => dominant(await pictured(page, 200, 240))).toBe('red')
+  await rest(page)
+  // The same glass in the same place, over other pixels: nothing in the document changes.
+  await page.evaluate(() => {
+    ;(window as unknown as { paint: (colour: number[]) => void }).paint([0, 0, 255, 255])
+  })
+  await page.clock.runFor(5000)
+  expect(dominant(await pixel(page, 200, 240))).toBe('blue')
+  expect(dominant(await pictured(page, 200, 240))).toBe('blue')
+})
+
+test('the glass beside it with such a backdrop too is pictured as it is once the page has changed', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await stage(page)
+  await besideGlass(page)
+  await glassOverStage(page)
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow
+    const beside = document.querySelector<HTMLElement>('#beside')
+    if (beside === null) throw new Error('missing element')
+    w.lg.createGlass(beside, { backdrop: '#stage' })
+  })
+  await expect.poll(async () => dominant(await pixel(page, 200, 240))).toBe('green')
+  await rest(page)
+  await page.evaluate(() => {
+    const block = document.querySelector<HTMLElement>('#block')
+    if (block !== null) block.style.background = '#0000ff'
+  })
+  await page.clock.runFor(5000)
+  expect(dominant(await pixel(page, 200, 240))).toBe('blue')
+  expect(dominant(await pictured(page, 200, 240))).toBe('blue')
+})
+
+test('the thumb of a slide beside it is pictured as it is once its light has gone out', async ({ page }) => {
+  await page.clock.install()
+  await stage(page)
+  await besideGlass(page)
+  await glassOverStage(page)
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow
+    const beside = document.querySelector<HTMLElement>('#beside')
+    if (beside === null) throw new Error('missing element')
+    beside.textContent = 'Slide'
+    w.lg.createSlideToConfirm(beside, { hint: false, shimmer: false, onConfirm: () => {} })
+  })
+  await expect(page.locator('#beside')).toHaveAttribute('data-glass-tier', 'webgl2')
+  await page.locator('#beside input').focus()
+  await rest(page)
+  const { x, y } = await page.locator('#beside [data-glass-slide="thumb"]').evaluate((thumb) => {
+    const box = thumb.getBoundingClientRect()
+    return { x: box.x + box.width / 4, y: box.y + box.height / 2 }
+  })
+  const before = await pictured(page, x, y)
+  await page.keyboard.down(' ')
+  await page.clock.runFor(100)
+  await page.keyboard.up(' ')
+  await page.clock.runFor(8000)
+  expect(await pictured(page, x, y)).toEqual(before)
+})
