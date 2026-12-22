@@ -1,6 +1,7 @@
 import { endSweep } from '@skylence-ai/liquidglass/page-effects'
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vite-plus/test'
 
+import { FREEZE } from '../../core/src/page-effects/sweep-dom.ts'
 import { sweepNavigate } from '../src/index.ts'
 import { frames } from './support.ts'
 
@@ -18,10 +19,23 @@ const held = (): { promise: Promise<void>; release: () => void } => {
   }
 }
 
-const wait = (ms: number): Promise<void> =>
+/**
+ * A sweep lets go of a route that is not there after FREEZE ms, inside a transition that paints no frame: held for
+ * this test, so the transition's callback settles when the router does, however slow the machine is, or not at all.
+ */
+function holdFreeze(): void {
+  const real = window.setTimeout
+  window.setTimeout = ((run: TimerHandler, ms?: number): number =>
+    ms === FREEZE ? 0 : real(run, ms)) as typeof window.setTimeout
+  onTestFinished(() => {
+    window.setTimeout = real
+  })
+}
+
+/** Lets every promise that can settle do so, with no wait on the clock (and no frame: a transition paints none). */
+const flush = (): Promise<void> =>
   new Promise<void>((resolve) => {
-    // real-time: the sweep's own timers; follow-up: step them by hand (#113)
-    setTimeout(resolve, ms)
+    setTimeout(resolve, 0)
   })
 
 let button: HTMLButtonElement | null = null
@@ -31,15 +45,16 @@ const events: string[] = []
 let settledAt = 0
 let routedAt = Infinity
 
-const routerTaking = (ms: number) => ({
+/** A router that is done when `done` has settled. */
+const routerTaking = (done: Promise<void> = Promise.resolve()) => ({
   async push(to: string): Promise<void> {
     events.push('push ' + to)
-    await wait(ms)
+    await done
     routedAt = performance.now()
     events.push('routed')
   },
 })
-const router = routerTaking(80)
+const router = routerTaking()
 
 beforeEach(() => {
   button = document.createElement('button')
@@ -72,10 +87,16 @@ const control = (): HTMLButtonElement => {
 
 describe('sweepNavigate', () => {
   it('pushes inside the transition, and lets it take its picture once the router is done', async () => {
-    expect(await sweepNavigate(router, '/next', control())).toBe(true)
+    holdFreeze()
+    const routing = held()
+    expect(await sweepNavigate(routerTaking(routing.promise), '/next', control())).toBe(true)
     // Not before the wave starts: the page is still the page it was.
     expect(events).toEqual([])
-    await expect.poll(() => settledAt, { timeout: 15_000 }).toBeGreaterThan(0)
+    await expect.poll(() => events, { timeout: 15_000 }).toEqual(['push /next'])
+    await flush()
+    expect(settledAt).toBe(0)
+    routing.release()
+    await expect.poll(() => settledAt, { timeout: 5000 }).toBeGreaterThan(0)
     expect(events).toEqual(['push /next', 'routed'])
     expect(settledAt).toBeGreaterThanOrEqual(routedAt)
     await expect.poll(() => document.documentElement.dataset['sweep'], { timeout: 30_000 }).toBeUndefined()
@@ -83,16 +104,22 @@ describe('sweepNavigate', () => {
   })
 
   it('arms the hook of the framework before the push, and waits for it', async () => {
+    holdFreeze()
+    const commit = held()
     expect(
-      await sweepNavigate(routerTaking(0), '/next', control(), {
+      await sweepNavigate(router, '/next', control(), {
         committed: async () => {
           events.push('armed')
-          await wait(120)
+          await commit.promise
           events.push('committed')
         },
       }),
     ).toBe(true)
-    await expect.poll(() => settledAt, { timeout: 15_000 }).toBeGreaterThan(0)
+    await expect.poll(() => events, { timeout: 15_000 }).toEqual(['armed', 'push /next', 'routed'])
+    await flush()
+    expect(settledAt).toBe(0)
+    commit.release()
+    await expect.poll(() => settledAt, { timeout: 5000 }).toBeGreaterThan(0)
     expect(events).toEqual(['armed', 'push /next', 'routed', 'committed'])
     await expect.poll(() => document.documentElement.dataset['sweep'], { timeout: 30_000 }).toBeUndefined()
   })
@@ -103,11 +130,11 @@ describe('sweepNavigate', () => {
     expect(events).toEqual([])
     // A page that hides, or endSweep: the page was asked to turn, and does, once its work is done.
     endSweep()
-    await wait(300)
+    await frames(3)
     expect(events).toEqual([])
     release()
     await expect.poll(() => events, { timeout: 5000 }).toEqual(['push /next', 'routed'])
-    await wait(300)
+    await frames(3)
     expect(events.filter((event) => event.startsWith('push'))).toEqual(['push /next'])
   })
 
@@ -119,7 +146,7 @@ describe('sweepNavigate', () => {
     // The user went somewhere else meanwhile (a plain navigation): the deferred push is stale.
     current.value = { path: '/other' }
     release()
-    await wait(300)
+    await frames(3)
     expect(events).toEqual([])
   })
 

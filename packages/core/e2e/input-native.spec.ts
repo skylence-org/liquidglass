@@ -51,6 +51,29 @@ ${fieldset ? '<fieldset id="set" style="border:0;padding:0;margin:0">' : ''}${wr
 const field = (p: Page): ReturnType<Page['locator']> => p.locator('#field')
 const clearButton = (p: Page): ReturnType<Page['locator']> => p.locator('#field [data-glass-clear]')
 
+/**
+ * Presses Send and resolves to how many animations each of `selectors` runs as the input hears its `invalid`: counted
+ * in that event, after the glass's own listener, as Firefox can send it after the click has resolved and a 200 ms shake
+ * can be over before a later look.
+ */
+async function shaken(p: Page, ...selectors: string[]): Promise<number[]> {
+  const heard = p.locator('input').evaluate(
+    (input, targets) =>
+      new Promise<number[]>((resolve) => {
+        input.addEventListener(
+          'invalid',
+          () => {
+            resolve(targets.map((target) => document.querySelector(target)?.getAnimations().length ?? -1))
+          },
+          { once: true },
+        )
+      }),
+    selectors,
+  )
+  await p.locator('#submit').click()
+  return heard
+}
+
 /** Whether the clear button is out for the user (not aria-hidden, in the tab order). */
 const out = (p: Page): Promise<boolean> =>
   p.evaluate(() => {
@@ -187,32 +210,30 @@ test('the focus ring is on the field while the text has the focus, and the text 
 test('a failed submit shakes the field, and so does aria-invalid coming on', async ({ page: p }) => {
   await open(p, { attrs: 'required' })
   expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(0)
-  await p.locator('#submit').click()
-  expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(1)
+  expect(await shaken(p, '#field')).toEqual([1])
   // Its 200 ms are the browser's own time, which a busy machine stretches: it ends, however long that takes.
   await expect.poll(() => field(p).evaluate((e) => e.getAnimations().length)).toBe(0)
-  await p.locator('input').evaluate((e) => {
+  // Counted in the same step, a microtask on: after the one that tells the glass of the attribute.
+  const marked = await p.locator('input').evaluate(async (e) => {
     e.setAttribute('aria-invalid', 'true')
+    await Promise.resolve()
+    return document.querySelector('#field')?.getAnimations().length
   })
-  expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(1)
+  expect(marked).toBe(1)
 })
 
 test('what shakes is the nearest data-glass-shake, and not under reduced motion', async ({ page: p }) => {
   await open(p, { attrs: 'required', wrap: 'id="group" data-glass-shake' })
-  await p.locator('#submit').click()
-  expect(await p.locator('#group').evaluate((e) => e.getAnimations().length)).toBe(1)
-  expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(0)
+  expect(await shaken(p, '#group', '#field')).toEqual([1, 0])
   await p.unrouteAll()
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await open(p, { attrs: 'required' })
-  await p.locator('#submit').click()
-  expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(0)
+  expect(await shaken(p, '#field')).toEqual([0])
 })
 
 test('shake: false never shakes', async ({ page: p }) => {
   await open(p, { attrs: 'required', options: 'shake: false' })
-  await p.locator('#submit').click()
-  expect(await field(p).evaluate((e) => e.getAnimations().length)).toBe(0)
+  expect(await shaken(p, '#field')).toEqual([0])
 })
 
 test('destroy leaves the element as it was, and the clear button does nothing more', async ({ page: p }) => {

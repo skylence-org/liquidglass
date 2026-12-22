@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import { GlassCheckbox } from './checkbox.tsx'
-import { frames } from './test-helpers.ts'
+import { byHand, frames } from './test-helpers.ts'
 
 const STYLES = new URL('../../core/glass.css', import.meta.url).href
 
@@ -30,7 +30,7 @@ beforeAll(async () => {
 let root: Root | null = null
 let host: HTMLElement | null = null
 
-async function render(node: ReactNode, into: Document = document): Promise<HTMLElement> {
+function mount(node: ReactNode, into: Document = document): HTMLElement {
   host = into.createElement('div')
   host.style.cssText = 'position:absolute;left:100px;top:100px'
   into.body.append(host)
@@ -39,8 +39,13 @@ async function render(node: ReactNode, into: Document = document): Promise<HTMLE
   flushSync(() => {
     mounted.render(node)
   })
-  await frames()
   return host
+}
+
+async function render(node: ReactNode, into: Document = document): Promise<HTMLElement> {
+  const made = mount(node, into)
+  await frames()
+  return made
 }
 
 afterEach(() => {
@@ -157,21 +162,22 @@ describe('GlassCheckbox', () => {
   })
 
   it('the glass follows the checked its owner passes, as well as the input (webgl2 tier)', async () => {
-    await render(<GlassCheckbox checked={false} onCheckedChange={() => {}} />)
-    await expect.poll(() => box().dataset['glassTier']).toBe('webgl2')
-    await expect.poll(painted).toBeGreaterThan(0)
+    // The glass's frames are run by hand (from before it asks for its first), so it rests when it asks for no more,
+    // on any machine.
+    const by = byHand()
+    mount(<GlassCheckbox checked={false} onCheckedChange={() => {}} />)
+    await expect.poll(() => (by.step(), box().dataset['glassTier'])).toBe('webgl2')
+    await expect.poll(() => (by.step(), painted())).toBeGreaterThan(0)
+    // Come to rest first: while it is still settling, every frame looks at the input again.
+    await expect.poll(() => by.step()).toBe(0)
     const empty = painted()
-    // Let the glass come to rest first: while it is still settling, every frame looks at the input again.
-    await new Promise<void>((resolve) => {
-      // real-time: a rest, not a race (a longer one is harmless); follow-up: step the glass by hand (#113)
-      setTimeout(resolve, 2500)
-    })
     root?.render(<GlassCheckbox checked onCheckedChange={() => {}} />)
     await expect.poll(() => input().checked).toBe(true)
-    await expect.poll(() => empty - painted(), { timeout: 3000 }).toBeGreaterThan(40)
+    await expect.poll(() => (by.step(), empty - painted())).toBeGreaterThan(40)
     root?.render(<GlassCheckbox checked={false} onCheckedChange={() => {}} />)
     await expect.poll(() => input().checked).toBe(false)
-    await expect.poll(() => Math.abs(painted() - empty), { timeout: 3000 }).toBeLessThan(20)
+    await expect.poll(() => (by.step(), Math.abs(painted() - empty))).toBeLessThan(20)
+    by.stop()
   })
 
   it('submits its name and value with the form while checked, and a reset puts it back', async () => {

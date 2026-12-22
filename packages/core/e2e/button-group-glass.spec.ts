@@ -232,9 +232,11 @@ test("a group a neighbour's growth has moved is drawn where it now is", async ({
   await moved.clock.runFor(500)
   const before = await shotOf(moved)
   await moved.mouse.move(40 + 4 + 16, 160 + 4 + 16)
-  // The word opens by a CSS transition (320 ms, on the real clock); the glass is drawn on the page's frames.
-  // real-time: the transition is CSS, on the real clock
-  await moved.waitForTimeout(700)
+  // The word opens by a CSS transition (320 ms, on the real clock), waited to its end; the glass is drawn on the
+  // page's frames.
+  await moved.evaluate(async () => {
+    await Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
+  })
   await moved.clock.runFor(800)
   const after = await shotOf(moved)
   const settled = await (await browser.newContext()).newPage()

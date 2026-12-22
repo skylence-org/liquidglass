@@ -116,9 +116,23 @@ async function open(p: Page, { size = 'md', fill = true, scheme = 'light' }: Opt
   await p.waitForFunction(() => document.querySelector<HTMLElement>('#s')?.dataset['glassTier'] === 'webgl2')
   // Animations that run on the real clock (a swapped label's rise, the spinner's turn) end where they end.
   await p.addStyleTag({ content: '[data-glass-in], [data-glass-spin] { animation: none !important }' })
-  // (Its first frames, the painter and the picture, take their time: real time, which the clock does not move.)
-  // real-time: the painter and the picture of the track are made on the browser's own time, before the clock is stopped
-  await p.waitForTimeout(1500)
+  // (Its first frames, the painter and the picture, take their time: real time, which still moves the clock here.
+  // At rest it draws no more: none in ten frames, once the fonts are in.)
+  await p.evaluate(async () => {
+    await document.fonts.ready
+    const { draws } = (window as unknown as GlassWindow).lens
+    for (let last = -1, still = 0; still < 10;) {
+      // One frame after the other.
+      // oxlint-disable-next-line no-await-in-loop
+      await new Promise<void>((done) => {
+        requestAnimationFrame(() => {
+          done()
+        })
+      })
+      still = draws.length === last ? still + 1 : 0
+      last = draws.length
+    }
+  })
   await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
   await p.clock.runFor(500)
   await p.evaluate(() => {
@@ -199,9 +213,10 @@ async function play(p: Page, sequence: Sequence): Promise<(Draw | null)[]> {
 
 /** How far the page's top left (420 × 160 px) is from a reference picture: the largest difference of a channel, and how many are over 1. */
 async function difference(p: Page, reference: string): Promise<{ max: number; over: number }> {
-  // The thumb's colour is a CSS transition, which runs on the real clock.
-  // real-time: the transition runs on the real clock
-  await p.waitForTimeout(500)
+  // The thumb's colour is a CSS transition, which runs on the real clock: waited to its end.
+  await p.evaluate(async () => {
+    await Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
+  })
   const shot = await p.screenshot({ clip: { x: 0, y: 0, width: 420, height: 160 } })
   const expected = readFileSync(new URL(`reference/${reference}`, import.meta.url))
   return p.evaluate(

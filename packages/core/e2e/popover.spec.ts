@@ -389,8 +389,17 @@ async function against(p: Page, tier: string): Promise<{ pane: Rect; max: number
   await p.waitForSelector('body[data-ready]', { state: 'attached' })
   await p.click('#trigger', { force: true })
   const pane = await box(p, '#content')
-  // real-time: the pane's open animation runs on the real clock
-  await p.waitForTimeout(500)
+  // The pane's opening is over (a transition, on the real clock), and two frames have drawn what it left.
+  await p.evaluate(async () => {
+    await Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
+    await new Promise<void>((done) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          done()
+        })
+      })
+    })
+  })
   const words = await p.evaluate(() =>
     [...document.querySelectorAll('#content > *')].map((e) => {
       const r = e.getBoundingClientRect()

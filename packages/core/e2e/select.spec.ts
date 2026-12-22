@@ -282,13 +282,15 @@ test.describe('select: keys', () => {
   })
 
   test('typing on the shut button chooses what it finds, as a native select does', async ({ page: p }) => {
+    await p.clock.install()
     await serve(p)
     await p.focus(trigger)
+    // The page's clock stands still from here: the 500 ms the typed word is kept are counted in its time alone.
+    await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
     await p.keyboard.type('e')
     expect(await value(p)).toBe('editor')
     expect(await isOpen(p)).toBe(false)
-    // real-time: the type-ahead buffer runs out (500 ms) before the next key
-    await p.waitForTimeout(600)
+    await p.clock.runFor(600)
     await p.keyboard.type('g')
     expect(await value(p)).toBe('guest')
     expect((await log(p)).filter((entry) => entry.startsWith('change'))).toEqual(['change:editor', 'change:guest'])

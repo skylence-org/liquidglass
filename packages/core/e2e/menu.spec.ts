@@ -207,13 +207,15 @@ test.describe('menu: opening and moving', () => {
   })
 
   test('typing a word goes to the item that starts with it', async ({ page: p }) => {
+    await p.clock.install()
     await serve(p)
     await p.focus('#trigger')
     await p.keyboard.press('ArrowDown')
+    // The page's clock stands still from here: the 500 ms the typed word is kept are counted in its time alone.
+    await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
     await p.keyboard.type('pa')
     expect(await focused(p)).toBe('paste')
-    // real-time: the type-ahead buffer runs out (500 ms) before the next key
-    await p.waitForTimeout(600)
+    await p.clock.runFor(600)
     await p.keyboard.type('d')
     expect(await focused(p)).toBe('delete')
   })

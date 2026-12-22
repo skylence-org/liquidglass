@@ -62,7 +62,7 @@ test("a failed submit brings the pill in on their spring, and the message is the
 }) => {
   await open(p)
   expect(await probe(p)).toMatchObject({ pills: [], hidden: true, describedby: null })
-  await p.locator('#submit').click()
+  await submit(p)
   const shown = await probe(p)
   expect(shown.pills).toHaveLength(1)
   expect(shown.pills[0]?.text).toBe('Enter your email.')
@@ -115,7 +115,7 @@ test('it goes up and out of a blur after hideAfter (2000 ms), in 300 ms, and the
   await open(p)
   // The page's clock stands still from here: the 2000 ms are counted in its time alone.
   await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
-  await p.locator('#submit').click()
+  await submit(p)
   await p.clock.runFor(1990)
   expect((await probe(p)).pills).toHaveLength(1)
   expect(await p.evaluate(() => (window as unknown as { shownLog: boolean[] }).shownLog)).toEqual([true])
@@ -153,7 +153,7 @@ test('hideAfter: 0 keeps the pill while the value is wrong, and a right value ta
 
 test('the same submit sending invalid twice brings one pill', async ({ page: p }) => {
   await open(p, { options: 'hideAfter: 0' })
-  await p.locator('#submit').click()
+  await submit(p)
   await p.locator('input').evaluate((e) => {
     e.dispatchEvent(new Event('invalid'))
   })

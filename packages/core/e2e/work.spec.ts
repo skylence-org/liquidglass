@@ -208,6 +208,24 @@ const observed = (page: Page): Promise<void> =>
       }),
   )
 
+/**
+ * Steps frames until half a second of them is asked for by no glass: at rest, however long this machine took over the
+ * observers' notices and the first draws. (Times out if the glass never rests.)
+ */
+const atRest = async (page: Page): Promise<void> => {
+  await expect
+    .poll(
+      async () => {
+        await observed(page)
+        await take(page)
+        await run(page, 500)
+        return (await take(page)).length
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(0)
+}
+
 /** What was counted outside the frames so far (a copy). */
 const outside = (page: Page): Promise<Pick<WorkWindow['work'], 'outside' | 'emptied' | 'surface'>> =>
   page.evaluate(() => {
@@ -299,9 +317,12 @@ async function measure(
   if (tabs > 0) await addTabs(page, tabs)
   if (popover) await addPopover(page)
   if (actions > 0) await addActions(page, actions)
-  await observed(page)
-  await run(page, 500)
-  await take(page)
+  // (A flowing badge never rests: a page with one is given its settling time instead.)
+  if (badges > 0) {
+    await observed(page)
+    await run(page, 500)
+    await take(page)
+  } else await atRest(page)
   await run(page, 1000)
   const rest = await take(page)
   const [x, y, w, h] = layout['g4'] ?? [0, 0, 0, 0]
@@ -690,8 +711,7 @@ test('six cards: no work at all at rest, and a press lights the card under it al
   await page.addInitScript(count)
   await mount(page, CARDS)
   await glass(page, Object.keys(CARDS), { kind: 'card' })
-  await run(page, 500)
-  await take(page)
+  await atRest(page)
   await run(page, 1000)
   const rest = await take(page)
   // Over c1, then held down: a card does not swell under a hover, and takes the light under a press.

@@ -54,6 +54,7 @@ function rerender(node: ReactNode): void {
 }
 
 afterEach(async () => {
+  vi.useRealTimers()
   // The real pointer stays where a click left it: put it back, or the next toaster starts out hovered (its timers wait).
   await userEvent.unhover(document.body)
   root?.unmount()
@@ -76,11 +77,10 @@ const front = (): HTMLElement => {
   return found
 }
 
-const wait = (ms: number): Promise<void> =>
-  new Promise<void>((resolve) => {
-    // real-time: the stack's own timers (arrival, rest, dismiss); follow-up: step them by hand (#113)
-    setTimeout(resolve, ms)
-  })
+/** The toasts' own time (their timers, and the clock they keep what is left by), in the test's hands from here. */
+const holdTime = (): void => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+}
 const noop = (): void => {}
 const text = (el: Element | undefined, part: string): string | null | undefined =>
   el?.querySelector(`[data-glass-toast-${part}]`)?.textContent
@@ -329,10 +329,12 @@ describe('GlassToaster', () => {
     // (The pointer is on the stack from the moment it is there, with no wait for the toast's arrival to settle (force): that
     // wait is on the page's own pace, and a slow page let the time run out first. A real pointer still, so the stack is hit.)
     await mount(<Toaster duration={1500} />)
+    holdTime()
     toast('Waiting')
     await frames()
     await userEvent.hover(front(), { force: true })
-    await wait(2000)
+    vi.advanceTimersByTime(2000)
+    await frames(2)
     expect(standing()).toHaveLength(1)
     await userEvent.unhover(front(), { force: true })
     await vi.waitFor(
@@ -345,10 +347,12 @@ describe('GlassToaster', () => {
 
   it('keeps its time while the keyboard focus is in the stack', async () => {
     await mount(<Toaster duration={500} />)
+    holdTime()
     toast({ title: 'Focus me', action: { label: 'Undo', onAction: noop } })
     await frames()
     front().querySelector<HTMLElement>('[data-glass-toast-action]')?.focus()
-    await wait(900)
+    vi.advanceTimersByTime(900)
+    await frames(2)
     expect(standing()).toHaveLength(1)
     document.querySelector<HTMLElement>('[data-glass-toast-action]')?.blur()
     await vi.waitFor(
