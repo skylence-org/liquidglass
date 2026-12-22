@@ -26,7 +26,15 @@ export function useControlled(
     if (typeof value !== 'boolean') writeValue(node, String(value))
     else if (node.checked !== value) node.checked = value
   }
-  onMounted(write)
+  onMounted(() => {
+    write()
+    // The text came as an attribute, which leaves the caret before it: written once, it is after it, as in any other input.
+    const node = input.value
+    if (node === null || node.selectionStart === null || node.ownerDocument.activeElement === node) return
+    const { value } = node
+    node.value = ''
+    node.value = value
+  })
   onUpdated(write)
   return async () => {
     await nextTick()

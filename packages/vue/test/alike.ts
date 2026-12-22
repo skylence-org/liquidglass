@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createElement, type FunctionComponent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { renderToString as renderReact } from 'react-dom/server'
@@ -11,7 +11,7 @@ import { cleanup, frames, mount } from './support.ts'
 export type Shape = string | { name: string; attributes: [string, string][]; children: Shape[] }
 
 /** The ids each framework makes (useId) and the ones the glass package counts, all written the same. */
-const GENERATED = /«r[0-9a-z]+»|:r[0-9a-z]+:|_[rR]_[0-9a-z]+_|\bv-\d+(?:-\d+)*|\b(?<=glass-[a-z-]+-)\d+\b/gu
+const GENERATED = /«r[0-9a-z]+»|:r[0-9a-z]+:|_[rR]_[0-9a-z]+_|\bv-\d+(?:-\d+)*|\b(?<=glass-(?:[a-z-]+-)?)\d+\b/gu
 
 /** The shapes of what is inside `node`: elements and text, with the comments and empty text nodes Vue puts around a fragment left out. */
 export function shapes(node: Node): Shape[] {
@@ -35,6 +35,17 @@ function shapeOf(node: Node): Shape {
   // What an input shows is not in its attributes.
   if (node instanceof HTMLInputElement) attributes.push(['(value)', node.value], ['(checked)', String(node.checked)])
   return { name: node.localName, attributes, children: shapes(node) }
+}
+
+/** A React element of a component, with its props typed by the component and its children given apart from them. */
+export function r<C extends (props: never) => ReactNode>(
+  component: C,
+  props: Omit<Parameters<C>[0], 'children'> & { key?: string },
+  ...children: ReactNode[]
+): ReactNode {
+  // The children are the component's own to require: they are given beside the props.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return createElement(component as unknown as FunctionComponent, props, ...children)
 }
 
 /** The DOM the server's markup parses to. */
