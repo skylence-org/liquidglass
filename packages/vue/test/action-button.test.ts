@@ -1,6 +1,7 @@
 import { h, nextTick, shallowRef } from 'vue'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { loadSweep } from '../../core/src/action-sweep.ts'
 import { GlassActionButton } from '../src/index.ts'
 import { cleanup, frames, mount, must, styled, unmount } from './support.ts'
 
@@ -141,7 +142,9 @@ describe('GlassActionButton', () => {
 })
 
 describe('sweep', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // A press before the page effects are in plays no sweep: they are in before the first one.
+    await loadSweep()
     effects.sweepFrom.mockReset()
     effects.sweepFrom.mockImplementation((el, from = 'top') => ({
       at: { x: 1, y: 2 },
