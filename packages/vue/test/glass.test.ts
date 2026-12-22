@@ -43,6 +43,15 @@ describe('Glass', () => {
     expect(filters()).toBe(0)
   })
 
+  it('refracts what the page holds behind it when the backdrop is a selector', async () => {
+    await mount(() =>
+      h('main', { style: { position: 'relative', width: '300px', height: '200px', background: '#00ff00' } }, [
+        h(Glass, { id: 'g', backdrop: 'main', style }),
+      ]),
+    )
+    await expect.poll(() => document.querySelector<HTMLElement>('#g')?.dataset['glassTier']).toBe('webgl2')
+  })
+
   it('makes no glass while rendering: only after the component has mounted', async () => {
     let tierWhileRendering: string | undefined = 'unset'
     const Probe = defineComponent({
