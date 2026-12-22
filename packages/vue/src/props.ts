@@ -4,9 +4,32 @@
 import type { GlassOptics, GlassOptions } from '@skylence-ai/liquidglass'
 import type { PropType } from 'vue'
 
-import type { UseGlassOptions } from './use-glass.ts'
+import type { SourceBackdrop, UseGlassOptions } from './use-glass.ts'
 
 export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
+
+/** A prop of type `T` that stays `undefined` when it is left out (a boolean too, which Vue would make `false`). */
+export const optional = <T>(type: PropType<unknown>): { type: PropType<T>; default: undefined } => ({
+  type: type as PropType<T>,
+  default: undefined,
+})
+
+/** A prop of type `T` that is `value` when it is left out. */
+export const withDefault = <T>(type: PropType<unknown>, value: T): { type: PropType<T>; default: T } => ({
+  type: type as PropType<T>,
+  default: value,
+})
+
+/** An event that carries a `T`, for `emits`. */
+export const carries =
+  // The type is all it is for.
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
+  <T>(): ((value: T) => boolean) =>
+    () =>
+      true
+
+/** A `backdrop` that is a picture (an image or canvas, or a ref to it), for the components that take no selector. */
+export const sourceBackdrop = { type: Object as PropType<SourceBackdrop>, default: undefined }
 
 /**
  * The glass options as component props. A boolean prop left out would be `false` in Vue, not
@@ -17,7 +40,8 @@ export const glassProps = {
   bevel: { type: Number, default: undefined },
   tint: { type: Number, default: undefined },
   material: { type: String as PropType<GlassOptions['material']>, default: undefined },
-  backdrop: { type: Object as PropType<UseGlassOptions['backdrop']>, default: undefined },
+  /** The image or canvas under the glass, a ref to it, or a CSS selector: what the DOM holds behind the glass, in the closest ancestor that matches. */
+  backdrop: { type: [Object, String] as PropType<UseGlassOptions['backdrop']>, default: undefined },
   live: { type: Boolean, default: undefined },
   interactive: { type: Boolean, default: undefined },
   pull: { type: Boolean, default: undefined },
@@ -36,7 +60,7 @@ export const cardProps = {
   live: glassProps.live,
   /** Fine-tuning of the glass: tint colour, lines along the rim, frost mix, bend and saturation. Merged over the card's own. */
   optics: { type: Object as PropType<GlassOptics>, default: undefined },
-  /** The image or canvas under the card, or a ref to it: the glass draws itself from it (the webgl2 tier). */
+  /** The image or canvas under the card, a ref to it, or a CSS selector of an ancestor whose content the glass refracts (the webgl2 tier). */
   backdrop: glassProps.backdrop,
   /** The highest tier to use. */
   tier: glassProps.tier,

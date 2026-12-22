@@ -92,6 +92,11 @@ export default defineConfig({
         rules: { 'eslint/max-lines-per-function': 'off' },
       },
       {
+        // A Vue component is one function: its setup, with its state, and the render function it returns, with its markup.
+        files: ['packages/vue/src/*.ts'],
+        rules: { 'eslint/max-lines-per-function': 'off' },
+      },
+      {
         // The webgl2 tier of every kind of glass (button, card, tinted, field): one frame loop, so one file.
         files: ['packages/core/src/backdrop.ts'],
         rules: { 'eslint/max-lines': 'off', 'import/max-dependencies': 'off' },

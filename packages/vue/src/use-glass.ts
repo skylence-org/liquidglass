@@ -1,23 +1,33 @@
 import { createGlass, type BackdropSource, type GlassOptics, type GlassOptions } from '@skylence-ai/liquidglass'
 import { computed, isRef, onMounted, toValue, watchEffect, type MaybeRefOrGetter, type Ref } from 'vue'
 
+/** A picture to draw the glass from: an image, canvas or ImageData, or a ref to it. */
+export type SourceBackdrop = Readonly<Ref<BackdropSource | null | undefined>> | BackdropSource | null | undefined
+
 /** What `useGlass` takes: `createGlass`'s options, with the backdrop also as a ref. */
 export type UseGlassOptions = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?: GlassOptions[K] | undefined } & {
   /**
-   * The image or canvas under the glass, or a ref to it. Where WebGL2 is available the glass then
+   * The image, canvas or ImageData under the glass, or a ref to it. Where WebGL2 is available the glass then
    * draws itself from it (the webgl2 tier). A ref is read once the glass has mounted, and the glass
-   * is made again if the ref later points at another element.
+   * is made again if the ref later points at another element. A string is a CSS selector, as Liquid Glass
+   * UI's `backdrop` is: the glass refracts what the DOM holds behind it, in the closest ancestor that
+   * matches (`createGlass` says how and what it costs).
    */
-  backdrop?: Readonly<Ref<BackdropSource | null | undefined>> | BackdropSource | null | undefined
+  backdrop?: SourceBackdrop | string
 }
 
-function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
+export function sourceOf(backdrop: SourceBackdrop): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined
   return isRef(backdrop) ? (backdrop.value ?? undefined) : backdrop
 }
 
+/** What `createGlass` takes of a `backdrop`: a selector as it is, else the picture (a ref's, once it is set). */
+export function pictureOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | string | undefined {
+  return typeof backdrop === 'string' ? backdrop : sourceOf(backdrop)
+}
+
 /** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */
-function sortKeys(_key: string, value: unknown): unknown {
+export function sortKeys(_key: string, value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
   return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
 }
@@ -44,10 +54,10 @@ export function useGlass(
     watchEffect(
       (onCleanup) => {
         const node = toValue(target)
-        const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur } =
+        const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, restHeight } =
           toValue(options)
         const shown = optics.value
-        const source = sourceOf(backdrop)
+        const source = pictureOf(backdrop)
         if (node === null || node === undefined) return
         const glass = createGlass(node, {
           ...(refraction === undefined ? {} : { refraction }),
@@ -61,6 +71,7 @@ export function useGlass(
           ...(tier === undefined ? {} : { tier }),
           ...(kind === undefined ? {} : { kind }),
           ...(blur === undefined ? {} : { blur }),
+          ...(restHeight === undefined ? {} : { restHeight }),
           // The optics given, read back from what the effect hangs on.
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion
           ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),
