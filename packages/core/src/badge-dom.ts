@@ -28,7 +28,6 @@ export function buildParts(element: HTMLElement): Parts {
   const flow = doc.createElement('span')
   const still = doc.createElement('span')
   const picture = doc.createElement('canvas')
-  text.dataset['glassBadgeText'] = ''
   for (const span of [flow, still]) {
     span.dataset['glassFallback'] = ''
     span.setAttribute('aria-hidden', 'true')
@@ -37,18 +36,20 @@ export function buildParts(element: HTMLElement): Parts {
   still.dataset['glassBadgeStill'] = ''
   picture.dataset['glassBadgePicture'] = ''
   picture.setAttribute('aria-hidden', 'true')
-  if (adopted === null) element.append(text)
+  if (adopted === null) {
+    text.dataset['glassBadgeText'] = ''
+    element.append(text)
+  }
   element.append(flow, still, picture)
   return { text, ownsText: adopted === null, flow, still, picture }
 }
 
-/** Takes a badge's parts out again (the text only where the badge made it). */
+/** Takes a badge's parts out again. A text it found stays, mark and all: the next badge made here finds it by that. */
 export function dropParts({ text, ownsText, flow, still, picture }: Parts): void {
   flow.remove()
   still.remove()
   picture.remove()
   if (ownsText) text.remove()
-  else delete text.dataset['glassBadgeText']
 }
 
 /** The CSS badge's flowing row: four times "text ▪", moving half of its length in a loop. */
