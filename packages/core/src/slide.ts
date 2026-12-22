@@ -40,7 +40,7 @@ export type GlassSlideToConfirm = {
   readonly state: SlideState
   /** Opens the track again after a success (as `resetAfter` does), and sends the thumb home. */
   reset(): void
-  /** Changes options: the callbacks, the labels, `threshold`, `resetAfter`, `hint`, `shimmer`, `size`, `color`, `ink`, `fill`, `mirror`, `disabled`, `text`. */
+  /** Changes options: the callbacks, the labels, `threshold`, `resetAfter`, `hint`, `shimmer`, `size`, `color`, `ink`, `fill`, `mirror`, `disabled`, `text`. (`icon` and `tier` are read once, as the slide is made.) */
   set(options: Partial<GlassSlideToConfirmOptions> & { text?: string }): void
   /** Takes it off: listeners, observers and the markup go, and the element is as it was. Safe to call twice. */
   destroy(): void
@@ -101,7 +101,10 @@ class SlideView implements GlassSlideToConfirm {
       () => this.#shimmers() && this.#visible && !this.#writer.faded && !this.#loop.still,
     )
     this.#gesture = new SlideGesture(element, this.#parts.input, this.#gestureHost())
-    this.#glass = SlideGlass.create(element, this.#parts, this.#loop, this.#wake, () => this.#options.mirror === true)
+    this.#glass =
+      options.tier === 'css'
+        ? null
+        : SlideGlass.create(element, this.#parts, this.#loop, this.#wake, () => this.#options.mirror === true)
     if (this.#glass !== null) this.#loop.lean(this.#tick)
     this.#io = new win.IntersectionObserver(([entry]) => {
       this.#visible = entry?.isIntersecting ?? true
