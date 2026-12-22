@@ -2,6 +2,7 @@ import {
   acquire,
   Around,
   canvasBox,
+  echoes,
   glassCanvas,
   hearBackdrop,
   listen,
@@ -65,6 +66,8 @@ class BackdropGlass {
   readonly #offs: (() => void)[]
   /** The backdrop's pixels changed (a load, a live frame, a context back): the next frame is drawn even if it reads the same. */
   #stale = true
+  /** Its pixels changed, and not as an echo of glass in it: the frame that shows them is told of (`redrawn`). */
+  #news = false
   #refused = false
   #shown: boolean | null = null
   /** What the canvas shows: the frame last drawn, as its job. */
@@ -177,7 +180,10 @@ class BackdropGlass {
   /** The backdrop itself changed (loaded, a new src, a new size): upload it again. */
   readonly #changed = (): void => {
     this.#refused = false
-    if (this.#source !== null) this.#renderer.invalidate(this.#source)
+    if (this.#source !== null) {
+      this.#renderer.invalidate(this.#source)
+      if (!echoes.has(this.#source)) this.#news = true
+    }
     this.#schedule()
   }
 
@@ -298,8 +304,10 @@ class BackdropGlass {
     if (!this.#stale && key === this.#last) return { result: 'same', relit, recoloured }
     this.#stale = false
     const result = this.#renderer.draw(this.#canvas, source, job)
-    // (The same job drawn again, as for a backdrop painted anew, shows nothing new: two pictures of each other rest.)
-    if (result === 'drawn' && key !== this.#last) for (const hear of redrawn) hear(this.#canvas)
+    if (result === 'drawn' && (this.#news || key !== this.#last)) {
+      this.#news = false
+      for (const hear of redrawn) hear(this.#canvas)
+    }
     this.#last = result === 'drawn' ? key : ''
     return { result, relit, recoloured }
   }

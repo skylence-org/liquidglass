@@ -7,12 +7,13 @@
  * (dom-snapshot.ts, a chunk of its own that loads when first asked for), painted here over this glass and what its rim
  * reaches, not over the viewport. It is painted again when something may have changed it: the ancestor's subtree, a
  * transition or an animation that ends in it, other glass in it drawing something new, a scroll, a resize or a change of
- * theme. That is at most once a frame, and nothing on a page at rest (`live`: on every frame). It does not see what
+ * theme. That is at most once a frame, and nothing on a page at rest (`live`: on every frame). Two such glasses in
+ * each other's picture are each painted once more for the other, and no further (`echoes`). It does not see what
  * changes without any of these, such as a playing video or a canvas of your own: take `live` for those.
  */
 
 import { attachBackdrop } from './backdrop.ts'
-import { listen, redrawBackdrop, redrawn, type BackdropOptions } from './canvas.ts'
+import { echoes, listen, redrawBackdrop, redrawn, type BackdropOptions } from './canvas.ts'
 import { reachOf } from './look-room.ts'
 import { loadPainter } from './slide-picture.ts'
 import { surfaceOf, watchTheme } from './styles.ts'
@@ -127,8 +128,8 @@ function paintBehind(
   redrawBackdrop(canvas)
 }
 
-/** Calls `dirty` for whatever may change what `root` shows behind `element`. Returns what stops. */
-function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () => void): () => void {
+/** Calls `dirty` for whatever may change what `root` shows behind `element`, `echo` for other glass in it drawn again. Returns what stops. */
+function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () => void, echo: () => void): () => void {
   const mutations = new MutationObserver((records) => {
     // (What the glass writes on itself is not in the picture.)
     if (records.some((record) => !element.contains(record.target) && !isPicture(record) && !isBuffer(record))) dirty()
@@ -138,7 +139,7 @@ function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () =
   resize.observe(root)
   resize.observe(element)
   const hear = (glass: HTMLCanvasElement): void => {
-    if (root.contains(glass) && !element.contains(glass)) dirty()
+    if (root.contains(glass) && !element.contains(glass)) echo()
   }
   redrawn.add(hear)
   const passive = { capture: true, passive: true }
@@ -169,15 +170,24 @@ function keepPainted(
   let painter: Painter | undefined
   let frame = 0
   let stopped = false
-  const dirty = (): void => {
+  /** The page changed since the last paint, not only other glass in the picture. */
+  let changed = false
+  const schedule = (): void => {
     if (frame === 0 && !stopped && painter !== undefined) frame = win.requestAnimationFrame(paint)
+  }
+  const dirty = (): void => {
+    changed = true
+    schedule()
   }
   const paint = (): void => {
     frame = 0
+    if (changed) echoes.delete(canvas)
+    else echoes.add(canvas)
+    changed = false
     if (painter !== undefined) paintBehind(painter, element, root, canvas, win, dirty)
-    if (live) dirty()
+    if (live) schedule()
   }
-  const unwatch = watch(element, root, win, dirty)
+  const unwatch = watch(element, root, win, dirty, schedule)
   loadPainter().then(
     (loaded) => {
       painter = loaded
