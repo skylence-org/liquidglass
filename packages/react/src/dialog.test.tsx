@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
+import { GlassButton } from './button.tsx'
 import {
   GlassDialog,
   GlassDialogClose,
@@ -290,6 +291,78 @@ function Fields(props: {
     </GlassDialog>
   )
 }
+
+/** A dialog whose footer holds one glass button, and the same button in a row of its own on the page. */
+function Footed({ scene }: { scene: HTMLCanvasElement }): ReactNode {
+  return (
+    <>
+      <GlassButton id="alone" backdrop={scene}>
+        Done
+      </GlassButton>
+      <GlassDialog>
+        <GlassDialogTrigger id="t">Open</GlassDialogTrigger>
+        <GlassDialogContent backdrop={scene}>
+          <GlassDialogTitle>Board saved</GlassDialogTitle>
+          <GlassDialogFooter>
+            <GlassButton id="done" backdrop={scene}>
+              Done
+            </GlassButton>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+    </>
+  )
+}
+
+const footed = (id: string): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(`#${id}`)
+  if (found === null) throw new Error(`no ${id}`)
+  return found
+}
+const canvasOf = (id: string): HTMLCanvasElement | null =>
+  footed(id).querySelector<HTMLCanvasElement>('canvas[data-glass-canvas]')
+/** The canvas's width less the button's as laid out: the room glass keeps round it, whatever its width. */
+const room = (id: string): number => {
+  const canvas = canvasOf(id)
+  return canvas === null ? Number.NaN : Math.round(canvas.offsetWidth - footed(id).offsetWidth)
+}
+/** The brightest channel in the middle of what the button's canvas shows. */
+const middle = (id: string): number => {
+  const canvas = canvasOf(id)
+  if (canvas === null) return 0
+  const seen = canvas.getContext('2d')?.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data
+  return Math.max(...(seen ?? [0]).slice(0, 3))
+}
+/** A yellow canvas as large as the window, for the glass to draw from. */
+function yellow(): HTMLCanvasElement {
+  const scene = document.createElement('canvas')
+  scene.width = innerWidth
+  scene.height = innerHeight
+  scene.style.cssText = 'position:fixed;left:0;top:0'
+  const ctx = scene.getContext('2d')
+  if (ctx === null) throw new Error('no 2d context')
+  ctx.fillStyle = '#f5d142'
+  ctx.fillRect(0, 0, scene.width, scene.height)
+  document.body.append(scene)
+  return scene
+}
+
+describe('GlassDialog (React), a glass button in the footer (their #156)', () => {
+  it('fills the row, and its canvas is as wide as it is and shows the backdrop, not black', async () => {
+    const scene = yellow()
+    try {
+      await render(<Footed scene={scene} />)
+      await expect.poll(() => footed('alone').dataset['glassTier']).toBe('webgl2')
+      press('#t')
+      await expect.poll(() => footed('done').dataset['glassTier']).toBe('webgl2')
+      expect(footed('done').offsetWidth).toBe(footed('done').parentElement?.clientWidth)
+      await expect.poll(() => room('done')).toBe(room('alone'))
+      await expect.poll(() => middle('done')).toBeGreaterThan(150)
+    } finally {
+      scene.remove()
+    }
+  })
+})
 
 describe('GlassDialog (React), focus on open', () => {
   it('focuses the first field and selects its text, as the original does', async () => {

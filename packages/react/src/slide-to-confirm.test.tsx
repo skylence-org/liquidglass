@@ -307,6 +307,20 @@ describe('GlassSlideToConfirm', () => {
     }
   })
 
+  it('takes its glass off when it is unmounted (#115)', async () => {
+    await render(
+      <GlassSlideToConfirm {...quiet} onConfirm={() => 0}>
+        Slide
+      </GlassSlideToConfirm>,
+    )
+    const el = slide()
+    expect(el.querySelector('input')).not.toBeNull()
+    root?.unmount()
+    root = null
+    // What destroy() leaves: the instruction as React wrote it, and none of the glass's elements.
+    await expect.poll(() => el.innerHTML).toBe('Slide')
+  })
+
   it('leaves its element as React made it when unmounted', async () => {
     await render(
       <GlassSlideToConfirm {...quiet} onConfirm={() => 0}>
