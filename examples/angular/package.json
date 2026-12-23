@@ -1,0 +1,33 @@
+{
+  "name": "liquidglass-example-angular",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "ng build",
+    "dev": "ng serve",
+    "start": "node dist/server/server.mjs"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/platform-server": "22.3.4",
+    "@angular/router": "22.3.4",
+    "@angular/ssr": "22.3.2",
+    "@skylence-ai/liquidglass": "file:../../packages/core",
+    "@skylence-ai/liquidglass-angular": "file:../../packages/angular",
+    "express": "5.3.0",
+    "rxjs": "7.8.2",
+    "tslib": "2.8.1"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
+    "@angular/compiler-cli": "22.3.4",
+    "@types/express": "5.0.6",
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3"
+  }
+}

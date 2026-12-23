@@ -1,16 +1,17 @@
 # Example apps
 
-Three apps that use the published shape of the packages, the way an app of yours would:
+Four apps that use the published shape of the packages, the way an app of yours would:
 
-| App                    | Framework                        | Package                           |
-| ---------------------- | -------------------------------- | --------------------------------- |
-| [next](next)           | Next.js 16, App Router, React 19 | `@skylence-ai/liquidglass-react`  |
-| [nuxt](nuxt)           | Nuxt 4, Vue 3.5                  | `@skylence-ai/liquidglass-vue`    |
-| [sveltekit](sveltekit) | SvelteKit 3, Svelte 5            | `@skylence-ai/liquidglass-svelte` |
+| App                    | Framework                        | Package                            |
+| ---------------------- | -------------------------------- | ---------------------------------- |
+| [angular](angular)     | Angular 22, `@angular/ssr`       | `@skylence-ai/liquidglass-angular` |
+| [next](next)           | Next.js 16, App Router, React 19 | `@skylence-ai/liquidglass-react`   |
+| [nuxt](nuxt)           | Nuxt 4, Vue 3.5                  | `@skylence-ai/liquidglass-vue`     |
+| [sveltekit](sveltekit) | SvelteKit 3, Svelte 5            | `@skylence-ai/liquidglass-svelte`  |
 
 The pages are the same in every app: Glass, Button, Card, Switch, Components, Lean and Sweep.
 
-Each page has one component over its own backdrop: a canvas painted in the page (Glass, Button, Card), or a flat colour (Switch, which draws no backdrop). Components has one of each of the others, over one canvas. The apps share the layout idea: a header with the links between pages, which is a client-side navigation (`<Link>` in Next, `<NuxtLink>` in Nuxt, a plain `<a>` in SvelteKit). The server renders the CSS material (`glass.css`, `data-glass`); the glass draws in the browser once the page has hydrated.
+Each page has one component over its own backdrop: a canvas painted in the page (Glass, Button, Card), or a flat colour (Switch, which draws no backdrop). Components has one of each of the others, over one canvas. The apps share the layout idea: a header with the links between pages, which is a client-side navigation (`<Link>` in Next, `<NuxtLink>` in Nuxt, a plain `<a>` in SvelteKit, `routerLink` in Angular). The server renders the CSS material (`glass.css`, `data-glass`); the glass draws in the browser once the page has hydrated.
 
 ## Run one
 
@@ -51,6 +52,6 @@ npm run test:examples             # from the repository root, with every app bui
 EXAMPLE=next npm run test:examples   # one app
 ```
 
-Every app has a theme toggle in the shared header (`turnTheme`): it turns the page into the other theme behind a wave, and keeps the theme in `localStorage` (`liquidglass-theme`); a script in the document head puts it back on `<html data-theme>` before first paint, so a reload shows no flash of the other theme. The Sweep page has a glass button that navigates to Card behind a wave (`useSweepNavigate` in Next, `sweepNavigate` in Nuxt, which waits for `page:finish`, and the core's `sweepPage` with `change: () => goto('/card')` in SvelteKit). The smoke spec checks that the wave is on the page while the theme turns and the new theme is set, that the wave and its WebGL context are gone afterwards with the glass still drawn and no canvas left over, that reduced motion cross-fades with no wave, that the Sweep button changes the route as a client-side navigation, and that the theme stays across a reload (read on `<html>` before hydration), also with storage blocked.
+Every app has a theme toggle in the shared header (`turnTheme`): it turns the page into the other theme behind a wave, and keeps the theme in `localStorage` (`liquidglass-theme`); a script in the document head puts it back on `<html data-theme>` before first paint, so a reload shows no flash of the other theme. The Sweep page has a glass button that navigates to Card behind a wave (`useSweepNavigate` in Next, `sweepNavigate` in Nuxt, which waits for `page:finish`, and the core's `sweepPage` with a `change` that awaits the router: `goto` in SvelteKit, `navigateByUrl` and then `ApplicationRef.whenStable` in Angular). The smoke spec checks that the wave is on the page while the theme turns and the new theme is set, that the wave and its WebGL context are gone afterwards with the glass still drawn and no canvas left over, that reduced motion cross-fades with no wave, that the Sweep button changes the route as a client-side navigation, and that the theme stays across a reload (read on `<html>` before hydration), also with storage blocked.
 
-CI runs one job per app (`examples` in `.github/workflows/ci.yml`). `tools/affected.ts` selects it when the core, the app's binding (React for Next, Vue for Nuxt, Svelte for SvelteKit) or the app's own files change, and every app when the smoke spec or its config change. A test that passed only on its retry is listed in the job summary, and a pull request that changes the smoke spec runs it five times more, without retries.
+CI runs one job per app (`examples` in `.github/workflows/ci.yml`). `tools/affected.ts` selects it when the core, the app's binding (React for Next, Vue for Nuxt, Svelte for SvelteKit, Angular for its own) or the app's own files change, and every app when the smoke spec or its config change. A test that passed only on its retry is listed in the job summary, and a pull request that changes the smoke spec runs it five times more, without retries.

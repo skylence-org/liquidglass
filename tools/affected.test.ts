@@ -103,7 +103,7 @@ describe('select', () => {
 })
 
 describe('select, example apps', () => {
-  const apps = ['next', 'nuxt', 'sveltekit']
+  const apps = ['angular', 'next', 'nuxt', 'sveltekit']
 
   it('runs every app for everything', () => {
     expect(pr('packages/core/src/glass.ts').examples).toEqual(apps)
@@ -126,6 +126,7 @@ describe('select, example apps', () => {
     expect(pr('packages/react/src/glass.tsx').examples).toEqual(['next'])
     expect(pr('packages/vue/src/glass.ts').examples).toEqual(['nuxt'])
     expect(pr('packages/svelte/src/Glass.svelte').examples).toEqual(['sveltekit'])
+    expect(pr('packages/angular/src/glass.ts').examples).toEqual(['angular'])
     expect(pr('packages/solid/src/glass.ts').examples).toEqual([])
   })
 

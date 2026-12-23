@@ -16,6 +16,7 @@ const apps = {
   next: { port: 3101, command: 'npx next start --port 3101' },
   nuxt: { port: 3102, command: 'node .output/server/index.mjs' },
   sveltekit: { port: 3103, command: 'node build' },
+  angular: { port: 3104, command: 'node dist/server/server.mjs' },
 }
 const only = process.env['EXAMPLE']
 const chosen = Object.entries(apps).filter(([name]) => only === undefined || only === '' || only === name)
