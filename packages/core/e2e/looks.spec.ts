@@ -238,7 +238,7 @@ test('a neighbour of a tile that opens at once has the corners it is given (redu
   await serve(
     p,
     `<canvas id="scene" width="240" height="240" style="position:absolute;left:0;top:0"></canvas>
-<div id="acc"<div id="acc" style="width:160px;margin:40px">${['a', 'b']
+<div id="acc" style="width:160px;margin:40px">${['a', 'b']
       .map(
         (
           v,
