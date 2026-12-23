@@ -639,6 +639,52 @@ test.describe('a wave', () => {
     expect(await waves(page)).toBe(0)
     expect(await red(page)).toBe(true)
   })
+
+  for (const { name, slow } of [
+    { name: 'a new page', slow: false },
+    { name: 'a new page that came too late for the transition', slow: true },
+  ]) {
+    test(`${name} whose picture cannot be made into a bitmap is turned to all the same, and no rejection is left (WebKit)`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'webkit', 'the picture is never made into a bitmap here')
+      await page.addInitScript(() => {
+        const w = window as unknown as SweepWindow
+        w.rejections = 0
+        w.bitmaps = 0
+        window.addEventListener('unhandledrejection', () => {
+          w.rejections++
+        })
+        const make = window.createImageBitmap.bind(window)
+        // (The old page's picture is made; the new page's, the second ImageData, is not.)
+        window.createImageBitmap = (...args: unknown[]) =>
+          args[0] instanceof ImageData && ++w.bitmaps > 1
+            ? Promise.reject(new Error('no bitmap'))
+            : make(...(args as [ImageBitmapSource]))
+      })
+      await mount(page, true)
+      expect(await sweep(page, slow ? { slow } : {})).toBe(true)
+      if (slow)
+        await page.waitForFunction(() => {
+          const w = window as unknown as SweepWindow
+          if (w.changes.length === 0 || w.vt.inside) return false
+          w.changed?.()
+          return true
+        })
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as SweepWindow).bitmaps), { timeout: 15_000 })
+        .toBe(2)
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as EffectsWindow).fx.canSweep()), { timeout: 30_000 })
+        .toBe(true)
+      await frames(page, 6)
+      expect(await changes(page)).toEqual([true])
+      expect(await page.evaluate(() => (window as unknown as SweepWindow).rejections)).toBe(0)
+      expect(await waves(page)).toBe(0)
+      expect(await red(page)).toBe(true)
+    })
+  }
 })
 
 test.describe('where the wave cannot play', () => {
