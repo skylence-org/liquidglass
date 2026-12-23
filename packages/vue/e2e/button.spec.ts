@@ -7,9 +7,8 @@ import { skipDraws } from '../../core/e2e/skip-draws.ts'
 // Clock-driven: once the glass has drawn, the page's clock stands still and each test moves it on.
 const ORIGIN = 'https://liquidglass.test'
 
-// The binding's button logic does not differ by engine, and core/e2e/button.spec.ts runs in all three:
-// these run in Chromium only, which saves the CI minutes of two more engines.
-test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only: core/e2e/button.spec.ts covers the engines')
+// In all three engines, for the built package as a whole (its modules, the framework's beside it): the one spec of the
+// binding that does. Its card spec runs in Chromium alone.
 
 /**
  * Serves the page: the four-colour scene, and a Vue app that mounts a GlassButton over it. The
