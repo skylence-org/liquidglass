@@ -113,6 +113,27 @@ test('a selector backdrop shows the glass beside it, drawn after it', async ({ p
   await expect.poll(() => middle(page)).toBe('red')
 })
 
+test('glass that CSS carries out of its picture is given the one of where it is, on the way', async ({ page }) => {
+  await stage(page)
+  await page.evaluate(() => {
+    Object.assign(document.querySelector<HTMLElement>('#glass')!.style, { left: '0', width: '40px', height: '40px' })
+  })
+  await glassOverStage(page)
+  await expect.poll(() => tierOf(page)).toBe('webgl2')
+  await expect.poll(async () => (await pictured(page, 20, 120)).join()).toBe('255,255,255')
+  expect(await pictured(page, 270, 120)).toEqual([0, 0, 0])
+  // Half way at once, and all but still there: 500 px in 1000 s.
+  await page.evaluate(() => {
+    const glass = document.querySelector<HTMLElement>('#glass')!
+    glass.style.transition = 'translate 1000s linear'
+    getComputedStyle(glass).getPropertyValue('translate')
+    glass.style.translate = '500px 0'
+    for (const animation of glass.getAnimations()) animation.currentTime = 500_000
+  })
+  await expect.poll(async () => (await pictured(page, 270, 120)).join()).toBe('0,255,0')
+  await expect.poll(async () => dominant(await pixel(page, 270, 120))).toBe('green')
+})
+
 test('the picture leaves the glass itself out, and goes with the glass', async ({ page }) => {
   await stage(page)
   await page.evaluate(() => {
