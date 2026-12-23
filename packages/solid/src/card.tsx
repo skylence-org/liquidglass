@@ -38,6 +38,8 @@ function styled(
  * CSS, and a soft drop shadow it keeps on every tier. Size and padding are yours.
  */
 export function GlassCard(props: GlassCardProps): JSX.Element {
+  // The null after the children, in the JSX below, makes Solid insert them before a marker, as in Glass: a lone child
+  // is put in place through the div's first child, which once the glass has drawn is its canvas.
   const [options, local, rest] = splitProps(props, cardKeys, ['ref', 'children', 'style'])
   let element: HTMLDivElement | undefined
   useGlass(() => element, mergeProps(options, { kind: 'card' } as const))

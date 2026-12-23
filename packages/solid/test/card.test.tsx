@@ -147,6 +147,22 @@ describe('GlassCard', () => {
     expect(card().style.getPropertyValue('--glass-card-tint')).toBe('60%')
   })
 
+  it('keeps its canvas when its text changes', async () => {
+    const backdrop = scene('#ff0000', 400, 400)
+    const [text, setText] = createSignal('Rain')
+    await mount(() => (
+      <GlassCard id="c" backdrop={backdrop} style={place}>
+        {text()}
+      </GlassCard>
+    ))
+    await drawn()
+    const canvas = card().querySelector('canvas[data-glass-canvas]')
+    expect(canvas).not.toBeNull()
+    setText('Sun')
+    expect(card().textContent).toBe('Sun')
+    expect(card().querySelector('canvas[data-glass-canvas]')).toBe(canvas)
+  })
+
   it('takes a style given as a string', async () => {
     await mount(() => (
       <GlassCard id="c" tint={0.5} style="width: 220px" tier="css">
