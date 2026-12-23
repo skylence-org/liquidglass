@@ -45,6 +45,9 @@ async function serve(p: Page, options = OPTIONS, attributes = ''): Promise<void>
   await p.waitForSelector('body[data-ready]', { state: 'attached' })
 }
 
+const optionsOf = (count: number): string =>
+  Array.from({ length: count }, (_, index) => `<option value="${index}">Option ${index}</option>`).join('')
+
 const trigger = '[data-glass-select-trigger]'
 const isOpen = (p: Page): Promise<boolean> =>
   p.evaluate(() => document.querySelector('[data-glass-popup="select"]')?.matches(':popover-open') ?? false)
@@ -53,6 +56,18 @@ const value = (p: Page): Promise<string> =>
   p.evaluate(() => (document.querySelector('#role') as HTMLSelectElement).value)
 const shown = (p: Page): Promise<string> =>
   p.evaluate((s) => document.querySelector(s)?.textContent?.trim() ?? '', trigger)
+/** When each option and the first group's name start to rise (ms after they were made), and what the list says of it. */
+const arrival = (p: Page): Promise<{ delays: number[]; name: number | null; rise: string | undefined }> =>
+  p.evaluate(() => {
+    const list = document.querySelector('[data-glass-select-list]') as HTMLElement
+    const [options, names] = ['[data-glass-select-option]', '[data-glass-select-label]'].map((kind) =>
+      [...list.querySelectorAll(kind)].map((row) => {
+        const { animationName, animationDelay } = getComputedStyle(row)
+        return animationName === 'none' ? 0 : Math.round(Number(animationDelay.replace('s', '')) * 1000)
+      }),
+    )
+    return { delays: options ?? [], name: names?.[0] ?? null, rise: list.dataset['glassRise'] }
+  })
 const log = (p: Page): Promise<string[]> => p.evaluate(() => (window as unknown as SelectWindow).log)
 
 test.describe('select: the native one stays', () => {
@@ -228,6 +243,83 @@ test.describe('select: the list', () => {
     await p.click(trigger)
     await p.getByRole('option', { name: 'Editor' }).click()
     expect((await log(p)).filter((entry) => !entry.startsWith('open'))).toEqual(['input:editor', 'change:editor'])
+  })
+})
+
+// Theirs since 3.4.25: the first eight options start one after another, the rest with the eighth, and then the list scrolls.
+test.describe('select: its options come in one after another', () => {
+  test('60 ms apart up to the eighth, the rest with it; a group name with its first option', async ({ page: p }) => {
+    await serve(p, `${optionsOf(3)}<optgroup label="More">${optionsOf(9)}</optgroup>`)
+    await p.click(trigger)
+    const { delays, name, rise } = await arrival(p)
+    // (The first when the popup is 85% open.)
+    expect(delays).toEqual([96, 156, 216, 276, 336, 396, 456, 516, 516, 516, 516, 516])
+    expect(name).toBe(276)
+    expect(rise).toBe('long')
+  })
+
+  test('hidden and 6 px low until then; a list that fits shows no scrollbar for them, a long one scrolls at once', async ({
+    page: p,
+  }) => {
+    await serve(p, optionsOf(4))
+    const first = await p.evaluate(() => {
+      // In one task: no time passes between the press and what is read.
+      ;(document.querySelector('[data-glass-select-trigger]') as HTMLElement).click()
+      const list = document.querySelector('[data-glass-select-list]') as HTMLElement
+      const { opacity, translate } = getComputedStyle(list.lastElementChild as HTMLElement)
+      return { opacity, translate, overflow: getComputedStyle(list).overflowY, rise: list.dataset['glassRise'] }
+    })
+    expect(first).toEqual({ opacity: '0', translate: '0px 6px', overflow: 'hidden', rise: 'fits' })
+    await expect
+      .poll(() =>
+        p.evaluate(() => {
+          const list = document.querySelector('[data-glass-select-list]') as HTMLElement
+          const { opacity, translate } = getComputedStyle(list.lastElementChild as HTMLElement)
+          return { opacity, translate, overflow: getComputedStyle(list).overflowY }
+        }),
+      )
+      .toEqual({ opacity: '1', translate: 'none', overflow: 'auto' })
+    await serve(p, optionsOf(40))
+    await p.click(trigger)
+    expect(
+      await p.evaluate(() => getComputedStyle(document.querySelector('[data-glass-select-list]') as Element).overflowY),
+    ).toBe('auto')
+  })
+
+  test('in 250 ms and less at the quick tempo', async ({ page: p }) => {
+    await serve(p, optionsOf(9))
+    await p.evaluate(() => {
+      ;(window as unknown as SelectWindow).sel.setTempo('quick')
+    })
+    await p.click(trigger)
+    const { delays } = await arrival(p)
+    expect(delays[0]).toBe(60)
+    expect((delays[7] ?? 0) - (delays[0] ?? 0)).toBe(198)
+    expect(delays[8]).toBe(delays[7])
+  })
+
+  test('there at once when a key opened it, and under reduced motion', async ({ page: p }) => {
+    await serve(p, optionsOf(9))
+    await p.focus(trigger)
+    await p.keyboard.press('Enter')
+    expect(await arrival(p)).toEqual({ delays: Array.from({ length: 9 }, () => 0), name: null, rise: undefined })
+    await p.keyboard.press('Escape')
+    await expect.poll(() => isOpen(p)).toBe(false)
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.click(trigger)
+    expect((await arrival(p)).delays).toEqual(Array.from({ length: 9 }, () => 0))
+  })
+
+  test('a list made again on the way goes on from where it was', async ({ page: p }) => {
+    await p.clock.install()
+    await serve(p, optionsOf(9))
+    await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 1000)
+    await p.click(trigger)
+    await p.clock.runFor(200)
+    await p.evaluate(() => {
+      ;(window as unknown as SelectWindow).sel.sync()
+    })
+    expect((await arrival(p)).delays.slice(0, 3)).toEqual([-104, -44, 16])
   })
 })
 

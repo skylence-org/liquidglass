@@ -142,7 +142,15 @@ class BackdropGlass {
       }),
     ]
     // Tinted glass shows nothing of what lies behind it: a scroll changes nothing it draws.
-    if (this.#source !== null) offs.push(hearBackdrop(this.#win, this.#source, this.#wake, this.#changed))
+    if (this.#source !== null) {
+      const doc = this.#element.ownerDocument
+      const passive = { passive: true }
+      offs.push(
+        hearBackdrop(this.#win, this.#source, this.#wake, this.#changed),
+        listen(doc, 'transitionend', this.#settled, passive),
+        listen(doc, 'animationend', this.#settled, passive),
+      )
+    }
     if (this.#droplet !== null) {
       const seen = new IntersectionObserver((entries) => {
         this.#visible = entries.at(-1)?.isIntersecting ?? true
@@ -191,6 +199,12 @@ class BackdropGlass {
     this.#styles.glassChanged()
     this.#styles.sourceChanged()
     this.#wake()
+  }
+
+  /** Something the glass stands in has come to rest, a panel that grew as it opened: the glass lies over another part of its backdrop. */
+  readonly #settled = (event: Event): void => {
+    const { target } = event
+    if (target instanceof Node && target !== this.#element && target.contains(this.#element)) this.#wake()
   }
 
   /** The backdrop itself changed (loaded, a new src, a new size): upload it again. */

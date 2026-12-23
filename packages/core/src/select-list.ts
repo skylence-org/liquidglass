@@ -26,7 +26,7 @@ export function chooseable(option: HTMLOptionElement): boolean {
 /** The `<option>` a row stands for. */
 export type Rows = WeakMap<HTMLElement, HTMLOptionElement>
 
-function rowOf(option: HTMLOptionElement, disabled: boolean, rows: Rows): HTMLElement {
+function rowOf(option: HTMLOptionElement, disabled: boolean, rows: Rows, place: number): HTMLElement {
   const row = option.ownerDocument.createElement('div')
   row.setAttribute('role', 'option')
   row.dataset['glassSelectOption'] = ''
@@ -39,6 +39,7 @@ function rowOf(option: HTMLOptionElement, disabled: boolean, rows: Rows): HTMLEl
     row.dataset['disabled'] = ''
   }
   row.textContent = optionLabel(option)
+  row.style.setProperty('--glass-i', String(place))
   rows.set(row, option)
   return row
 }
@@ -46,7 +47,8 @@ function rowOf(option: HTMLOptionElement, disabled: boolean, rows: Rows): HTMLEl
 /**
  * Fills `list` with a row for each option of `select` (grouped as its `<optgroup>`s are) and returns the rows in order.
  * A `hidden` option has none, as in a native list: a placeholder (`<option value="" disabled hidden>`) is shown by the
- * button, never listed.
+ * button, never listed. Each row carries its place (`--glass-i`), which the list's arrival goes by (glass.css); a group's
+ * name comes with its first option.
  */
 export function buildRows(select: HTMLSelectElement, list: HTMLElement, rows: Rows): HTMLElement[] {
   const made: HTMLElement[] = []
@@ -54,7 +56,7 @@ export function buildRows(select: HTMLSelectElement, list: HTMLElement, rows: Ro
   for (const child of select.children) {
     if (child instanceof HTMLOptionElement) {
       if (isHidden(child)) continue
-      const row = rowOf(child, child.disabled, rows)
+      const row = rowOf(child, child.disabled, rows, made.length)
       made.push(row)
       nodes.push(row)
     } else if (child instanceof HTMLOptGroupElement && !isHidden(child)) {
@@ -63,13 +65,14 @@ export function buildRows(select: HTMLSelectElement, list: HTMLElement, rows: Ro
       label.dataset['glassSelectLabel'] = ''
       label.id = freshId('select-group')
       label.textContent = child.label
+      label.style.setProperty('--glass-i', String(made.length))
       group.setAttribute('role', 'group')
       group.dataset['glassSelectGroup'] = ''
       group.setAttribute('aria-labelledby', label.id)
       group.append(label)
       for (const option of child.querySelectorAll('option')) {
         if (isHidden(option)) continue
-        const row = rowOf(option, option.disabled || child.disabled, rows)
+        const row = rowOf(option, option.disabled || child.disabled, rows, made.length)
         made.push(row)
         group.append(row)
       }

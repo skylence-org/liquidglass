@@ -350,6 +350,32 @@ test('capture lost mid-drag and let go off the switch: the knob rests and the ne
   await expect(input).toBeChecked()
 })
 
+test('disabled during a drag it keeps its value, and once enabled again it answers the first Space (their 3.4.28)', async ({
+  page: p,
+}) => {
+  await open(p)
+  const input = p.locator('#switch input')
+  const disable = (on: boolean): Promise<void> =>
+    input.evaluate((e, off) => {
+      ;(e as HTMLInputElement).disabled = off
+    }, on)
+  await p.mouse.move(KNOB_OFF.x, KNOB_OFF.y)
+  await p.mouse.down()
+  await p.mouse.move(KNOB_OFF.x + TRAVEL, KNOB_OFF.y)
+  await run(p, 32)
+  await disable(true)
+  await p.mouse.up()
+  await run(p, 1500)
+  await expect(input).not.toBeChecked()
+  // The knob is back where the value says.
+  const last = await p.evaluate(() => (window as unknown as LensWindow).lens.last)
+  expect(last?.['uCenter']).toEqual([105, 80])
+  await disable(false)
+  await input.focus()
+  await p.keyboard.press(' ')
+  await expect(input).toBeChecked()
+})
+
 test('inside a disabled fieldset a press neither swells the knob nor moves it (review F3)', async ({ page: p }) => {
   await p.clock.install()
   await p.addInitScript(record)

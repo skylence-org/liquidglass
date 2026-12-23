@@ -26,17 +26,21 @@ const html = `<!doctype html><html style="background:#fff"><head><link rel="styl
   document.body.dataset.ready = ''
 </script></body></html>`
 
-async function drawn(p: Page): Promise<void> {
+async function serve(p: Page, body: string): Promise<void> {
   await p.route(`${ORIGIN}/glass.css`, (route) =>
     route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
   )
   await p.route(`${ORIGIN}/core.mjs`, (route) =>
     route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
   )
-  await p.route(`${ORIGIN}/`, (route) => route.fulfill({ contentType: 'text/html', body: html }))
+  await p.route(`${ORIGIN}/`, (route) => route.fulfill({ contentType: 'text/html', body }))
   await p.setViewportSize({ width: 600, height: 400 })
   await p.goto(`${ORIGIN}/`)
   await p.waitForSelector('body[data-ready]', { state: 'attached' })
+}
+
+async function drawn(p: Page): Promise<void> {
+  await serve(p, html)
   await p.waitForFunction(() =>
     ['#plain', '#own'].every((s) => document.querySelector<HTMLElement>(s)?.dataset['glassTier'] === 'webgl2'),
   )
@@ -97,3 +101,112 @@ for (const selector of ['#plain', '#own']) {
     })
   })
 }
+
+/** A panel over a scene that differs at every pixel, with a button that opens a menu and a select in it, and their glass. */
+const panel = `<!doctype html><html style="background:#fff"><head><link rel="stylesheet" href="/glass.css"></head>
+<style>@keyframes grow { from { scale: 0.5 } }</style>
+<body style="margin:0;background:#fff;font-family:Arial,sans-serif">
+<canvas id="scene" width="600" height="400" style="position:absolute;left:0;top:0;width:600px;height:400px"></canvas>
+<div id="panel" style="animation:grow 0.2s both paused;position:absolute;left:100px;top:60px;width:400px;height:240px">
+<button id="plain" type="button" data-glass data-glass-button style="position:absolute;left:30px;top:30px;width:120px">Menu</button>
+<div style="position:absolute;left:30px;top:130px;width:220px"><select id="role" aria-label="Role"><option>Admin</option></select></div>
+</div>
+<div id="menu"><button data-glass-menu-item>Copy</button></div>
+<script type="module">
+  import * as lg from '/core.mjs'
+  const scene = document.getElementById('scene')
+  const ctx = scene.getContext('2d')
+  const across = ctx.createLinearGradient(0, 0, 600, 400)
+  across.addColorStop(0, '#ff0000')
+  across.addColorStop(0.5, '#00ff00')
+  across.addColorStop(1, '#0000ff')
+  ctx.fillStyle = across
+  ctx.fillRect(0, 0, 600, 400)
+  const at = (id) => document.getElementById(id)
+  window.make = () => {
+    const made = [
+      lg.createGlass(at('plain'), { backdrop: scene, interactive: true }),
+      lg.createMenu(at('menu'), { trigger: at('plain') }),
+      lg.createSelect(at('role'), { backdrop: scene }),
+    ]
+    return () => { for (const one of made) one.destroy() }
+  }
+  // (The panel, which grows as it opens, is held at its start.)
+  window.unmake = window.make()
+  document.body.dataset.ready = ''
+</script></body></html>`
+
+type PanelWindow = Window & { make: () => () => void; unmake: () => void }
+
+/** What the glass of both triggers shows, its size and where it lies in its trigger (px of the trigger's own box). */
+const glassOf = (p: Page): Promise<{ box: number[]; pixels: number[] }[]> =>
+  p.evaluate(() =>
+    ['#plain', '[data-glass-select-trigger]'].map((s) => {
+      const host = document.querySelector(s) as HTMLElement
+      const canvas = host.querySelector('canvas') as HTMLCanvasElement
+      const { data } = (canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      )
+      return {
+        box: [
+          canvas.width,
+          canvas.height,
+          canvas.offsetLeft,
+          canvas.offsetTop,
+          canvas.offsetWidth,
+          canvas.offsetHeight,
+        ],
+        pixels: [...data],
+      }
+    }),
+  )
+
+test('a trigger in a panel that grows as it opens has its glass at its own size, and as at rest once the panel is in (their 3.4.28)', async ({
+  page: p,
+}) => {
+  const ready = (): Promise<unknown> =>
+    p.waitForFunction(() =>
+      ['#plain', '[data-glass-select-trigger]'].every(
+        (s) => document.querySelector<HTMLElement>(s)?.dataset['glassTier'] === 'webgl2',
+      ),
+    )
+  await serve(p, panel)
+  await ready()
+  const small = await glassOf(p)
+  await p.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const grows = document.querySelector('#panel') as HTMLElement
+        grows.addEventListener('animationend', resolve, { once: true })
+        grows.style.animationPlayState = 'running'
+      }),
+  )
+  // What glass made at rest in the same place shows.
+  const settled = async (): Promise<{ box: number[]; pixels: number[] }[]> => {
+    await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(resolve)
+          })
+        }),
+    )
+    return glassOf(p)
+  }
+  const grown = await settled()
+  await p.evaluate(() => {
+    const w = window as unknown as PanelWindow
+    w.unmake()
+    w.unmake = w.make()
+  })
+  await ready()
+  const fresh = await settled()
+  expect(small.map(({ box }) => box)).toEqual(fresh.map(({ box }) => box))
+  const furthest = grown.map(({ pixels }, i) =>
+    pixels.reduce((most, value, at) => Math.max(most, Math.abs(value - (fresh[i]?.pixels[at] ?? 0))), 0),
+  )
+  for (const most of furthest) expect(most).toBeLessThanOrEqual(2)
+})

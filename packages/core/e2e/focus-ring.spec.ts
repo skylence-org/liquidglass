@@ -31,21 +31,20 @@ const html = `<!doctype html><html style="background:#fff"><head><link rel="styl
   document.body.dataset.ready = ''
 </script></body></html>`
 
-async function drawn(p: Page): Promise<void> {
+async function drawn(p: Page, body = html, glass = ['#plain', '#action', '#group']): Promise<void> {
   await p.route(`${ORIGIN}/glass.css`, (route) =>
     route.fulfill({ path: 'packages/core/glass.css', contentType: 'text/css' }),
   )
   await p.route(`${ORIGIN}/core.mjs`, (route) =>
     route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
   )
-  await p.route(`${ORIGIN}/`, (route) => route.fulfill({ contentType: 'text/html', body: html }))
+  await p.route(`${ORIGIN}/`, (route) => route.fulfill({ contentType: 'text/html', body }))
   await p.setViewportSize({ width: 600, height: 200 })
   await p.goto(`${ORIGIN}/`)
   await p.waitForSelector('body[data-ready]', { state: 'attached' })
-  await p.waitForFunction(() =>
-    ['#plain', '#action', '#group'].every(
-      (s) => document.querySelector<HTMLElement>(s)?.dataset['glassTier'] === 'webgl2',
-    ),
+  await p.waitForFunction(
+    (hosts) => hosts.every((s) => document.querySelector<HTMLElement>(s)?.dataset['glassTier'] === 'webgl2'),
+    glass,
   )
 }
 
@@ -82,6 +81,123 @@ async function ringPixels(p: Page, selector: string): Promise<number> {
     [plain.toString('base64'), focused.toString('base64')],
   )
 }
+
+const all = `<!doctype html><html><head><link rel="stylesheet" href="/glass.css"></head>
+<body style="margin:20px;background:#fff;font-family:Arial,sans-serif">
+<canvas id="scene" width="8" height="8"></canvas>
+<button id="button" type="button" data-glass data-glass-button>Button</button>
+<button id="action" type="button">Action</button>
+<div id="group" data-glass data-glass-button-group role="toolbar" aria-label="Shapes"><button id="item" type="button" data-glass-item>Item</button></div>
+<div id="slide" aria-label="Slide" style="width:300px"></div>
+<span id="switch" data-glass-switch><input type="checkbox"></span>
+<span id="checkbox" data-glass-checkbox><input type="checkbox"></span>
+<span id="slider" data-glass-slider style="width:200px"><input type="range"></span>
+<div id="input" data-glass-input><input id="field" aria-label="Email" value="a"><button id="clear" type="button" data-glass-clear aria-label="Clear">x</button></div>
+<select id="select" aria-label="Role"><option>One</option></select>
+<div id="tabs" data-glass-tabs aria-label="Range"><button id="tab" type="button" role="tab" data-value="day">Day</button><button type="button" role="tab" data-value="week">Week</button></div>
+${['pills', 'tiles']
+  .map(
+    (
+      variant,
+    ) => `<div id="${variant}" data-glass-accordion data-glass-variant="${variant}"><div data-glass-accordion-item data-value="a"><div data-glass-accordion-clip>
+<h3 data-glass-accordion-heading><button id="${variant}-trigger" type="button" data-glass-accordion-trigger>Label</button></h3><div data-glass-accordion-panel><div>Content</div></div></div></div></div>`,
+  )
+  .join('')}
+<div id="reel" aria-label="When"></div>
+<dialog id="dialog"><h2 data-glass-dialog-title>Rename</h2><button id="dialog-close" data-glass-dialog-close>Cancel</button></dialog>
+<div id="popover"><button id="popover-close" data-glass-popover-close>Later</button></div>
+<script type="module">
+  import * as lg from '/core.mjs'
+  const at = (id) => document.getElementById(id)
+  const backdrop = at('scene')
+  window.lg = lg
+  lg.createGlass(at('button'), { backdrop, interactive: true })
+  lg.createActionButton(at('action'), { backdrop, onAction: () => {} })
+  lg.createButtonGroup(at('group'), { backdrop })
+  lg.createSlideToConfirm(at('slide'), { label: 'Slide', onConfirm: () => {}, hint: false, shimmer: false })
+  lg.createSwitch(at('switch'))
+  lg.createCheckbox(at('checkbox'))
+  lg.createSlider(at('slider'))
+  lg.createInput(at('input'), { backdrop })
+  lg.createSelect(at('select'), { backdrop })
+  lg.createTabs(at('tabs'), {})
+  lg.createAccordion(at('pills'), { backdrop })
+  lg.createAccordion(at('tiles'), { backdrop })
+  lg.createDateReel(at('reel'), { mode: 'time' })
+  window.dialog = lg.createDialog(at('dialog'), { backdrop })
+  window.popover = lg.createPopover(at('popover'), { trigger: at('button'), backdrop })
+  window.toaster = lg.createToaster({ backdrop })
+  document.body.dataset.ready = ''
+</script></body></html>`
+
+/** What shows the keyboard's focus on `selector`: the outline of it, or of the control it is the input of. */
+const ring = (p: Page, selector: string): Promise<{ style: string; width: number; visible: boolean }> =>
+  p.evaluate((s) => {
+    const element = document.querySelector<HTMLElement>(s)
+    if (element === null) throw new Error(`no ${s}`)
+    element.focus({ focusVisible: true })
+    const own = getComputedStyle(element).outlineStyle === 'solid'
+    const of = own ? element : (element.parentElement ?? element)
+    const { outlineStyle, outlineWidth } = getComputedStyle(of)
+    return {
+      style: outlineStyle,
+      width: Number(outlineWidth.replace('px', '')),
+      visible: document.activeElement === element && element.matches(':focus-visible'),
+    }
+  }, selector)
+
+// Their 3.4.27 and 3.4.31: focus is an outline wherever glass is worn. (Forced colours draw no box-shadow.)
+test.describe('focus is an outline on every control', () => {
+  for (const forced of [false, true]) {
+    test(forced ? 'in forced colours' : 'as drawn', async ({ page: p }) => {
+      if (forced) await p.emulateMedia({ forcedColors: 'active' })
+      await drawn(p, all, [])
+      test.skip(
+        forced && !(await p.evaluate(() => matchMedia('(forced-colors: active)').matches)),
+        'No forced colours here.',
+      )
+      const page = [
+        '#button',
+        '#action',
+        // (These two have a box-shadow ring where there is one: a group's item wears no glass of its own, as theirs, and
+        // the picture the slide's glass thumb reads has no outlines.)
+        ...(forced ? ['#item', '#slide input'] : []),
+        '#switch input',
+        '#checkbox input',
+        '#slider input',
+        '#field',
+        '#clear',
+        '[data-glass-select-trigger]',
+        '#tab',
+        '#pills-trigger',
+        '#tiles-trigger',
+        '#reel input',
+      ]
+      const want = { style: 'solid', width: 2, visible: true }
+      const seen: Record<string, unknown> = {}
+      // One element has the focus at a time.
+      // oxlint-disable-next-line no-await-in-loop
+      for (const selector of page) seen[selector] = await ring(p, selector)
+      await p.evaluate(() => {
+        ;(window as unknown as { popover: { show(): void } }).popover.show()
+      })
+      seen['#popover-close'] = await ring(p, '#popover-close')
+      await p.evaluate(() => {
+        const w = window as unknown as {
+          dialog: { show(): void }
+          popover: { close(): void }
+          toaster: { toast(options: object): unknown }
+        }
+        w.popover.close()
+        w.dialog.show()
+      })
+      seen['#dialog-close'] = await ring(p, '#dialog-close')
+      expect(seen).toEqual(
+        Object.fromEntries([...page, '#popover-close', '#dialog-close'].map((selector) => [selector, want])),
+      )
+    })
+  }
+})
 
 test.describe('focus ring on drawn glass', () => {
   test('a plain glass button shows one', async ({ page: p }) => {
