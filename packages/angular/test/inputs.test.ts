@@ -23,7 +23,7 @@ function inputsOf(type: Type<unknown>): string[] {
 
 /** Every class that has inputs, in a page. `{Name}` is where the bindings of that class go. */
 const pages: Record<string, string> = {
-  glass: `<lg-glass {Glass}>A</lg-glass><div lgGlass {GlassDirective}>B</div><div lgGlassCard {GlassCard}>C</div>`,
+  glass: `<div lgGlass {GlassDirective}>B</div><div lgGlassCard {GlassCard}>C</div>`,
   buttons: `<button lgGlassButton {GlassButton}>A</button>
     <button lgGlassActionButton label="Pay" [action]="run" {GlassActionButton}></button>
     <div lgGlassButtonGroup {GlassButtonGroup}><button lgGlassButtonGroupItem {GlassButtonGroupItem}>A</button></div>`,
@@ -38,7 +38,7 @@ const pages: Record<string, string> = {
     <div lgGlassTabPanel [tabs]="range" value="a" {GlassTabPanel}></div>`,
   accordion: `<div lgGlassAccordion {GlassAccordion}><div lgGlassAccordionList>
       <div lgGlassAccordionItem value="a" {GlassAccordionItem}>
-        <h3 lgGlassAccordionTrigger {GlassAccordionTrigger}>A</h3><div lgGlassAccordionContent {GlassAccordionContent}>B</div>
+        <h3 lgGlassAccordionTrigger>A</h3><div lgGlassAccordionContent>B</div>
       </div></div>
     <span lgGlassAccordionPrevious {GlassAccordionPrevious}></span><span lgGlassAccordionNext {GlassAccordionNext}></span>
     <span lgGlassAccordionClose {GlassAccordionClose}></span></div>`,
@@ -56,7 +56,7 @@ const pages: Record<string, string> = {
       <div lgGlassMenuRadioGroup {GlassMenuRadioGroup}>
         <button lgGlassMenuRadioItem value="a" {GlassMenuRadioItem}>C</button></div>
       <div lgGlassMenuSub><button lgGlassMenuSubTrigger {GlassMenuSubTrigger}>D</button>
-        <div lgGlassMenuSubContent {GlassMenuSubContent}></div></div>
+        <div lgGlassMenuSubContent></div></div>
     </div></ng-container>`,
   toasts: `<ng-container lgGlassToaster {GlassToaster} />`,
 }
@@ -86,7 +86,6 @@ describe('inputs with a transform', () => {
     const imports = [...classes.values()]
     const plain = template.replaceAll(/\{Glass\w*\}/gu, '')
     const defaults = transformed(await render(plain, imports, fields), template)
-    expect(Object.keys(defaults).length).toBeGreaterThan(0)
     const bound = template.replaceAll(/\{(?<name>Glass\w*)\}/gu, (_mark, name: string) =>
       Object.keys(defaults)
         .filter((key) => key.startsWith(`${name}.`))

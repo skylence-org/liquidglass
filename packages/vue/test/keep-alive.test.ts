@@ -150,6 +150,8 @@ describe('Glass that KeepAlive puts away', () => {
     await frames(5)
     expect(given).toEqual({})
     await go(false)
+    // (Still glass has kept its picture: it draws once something of it changes.)
+    get('#g').style.width = '120px'
     await expect.poll(() => Object.keys(given).length).toBeGreaterThan(0)
     expect(get('#g').dataset['glassTier']).toBe('webgl2')
   })

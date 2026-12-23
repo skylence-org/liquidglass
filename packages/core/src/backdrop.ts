@@ -209,7 +209,8 @@ class BackdropGlass {
    */
   readonly #tick: Ticker = (dt) => {
     if (this.#canvas.parentElement !== this.#element) this.#element.prepend(this.#canvas)
-    if (this.#renderer.lost || this.#refused) {
+    // (Off the page nobody sees it, live glass too. It hears its size when it is back, and draws again.)
+    if (this.#renderer.lost || this.#refused || !this.#element.isConnected) {
       this.#rest()
       return false
     }
