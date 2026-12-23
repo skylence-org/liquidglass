@@ -138,6 +138,12 @@ class BackdropGlass {
         this.#styles.pageChanged()
         this.#wake()
       }),
+      // Glass that moved at a lower resolution shows something new once it rests, as on a frame (#frame): glass drawn
+      // from an echo tells nobody.
+      this.#renderer.copies.onSharpened((canvas) => {
+        if (canvas !== this.#canvas || (this.#source !== null && echoes.has(this.#source))) return
+        for (const hear of redrawn) hear(canvas)
+      }),
       this.#renderer.onContext((lost) => {
         if (lost) this.#show(false)
         else this.#changed()
