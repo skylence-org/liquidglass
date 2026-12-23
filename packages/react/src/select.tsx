@@ -94,10 +94,11 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
   useLayoutEffect(() => {
     latest.current = look.onOpenChange
   })
-  const { sideOffset, tint, blur, live, tier, tempo } = look
-  const source = sourceOf(look.backdrop)
+  const { sideOffset, tint, blur, backdrop, live, tier, tempo } = look
   useEffect(() => {
     const node = element.current
+    // Read here, not while rendering: a ref to a sibling is only set once React has committed.
+    const source = sourceOf(backdrop)
     const made =
       node === null
         ? null
@@ -119,7 +120,7 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
       made?.destroy()
       controller.current = null
     }
-  }, [element, sideOffset, tint, blur, source, live, tier])
+  }, [element, sideOffset, tint, blur, backdrop, live, tier])
   // The select's value is React's, set from outside the core's view: it reads it again. (A new tempo leaves an open list open.)
   useEffect(() => {
     controller.current?.sync()
