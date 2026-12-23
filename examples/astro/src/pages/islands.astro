@@ -1,0 +1,23 @@
+---
+import { LateDemo } from '../components/late-demo'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="Late islands · liquidglass">
+  <h1>Late islands</h1>
+  <p class="lede">
+    Two islands of React that hydrate after the page has loaded. Until then each is the server's markup, with the CSS
+    material: it looks like glass, and its button does nothing yet.
+  </p>
+  <LateDemo client:idle title="Idle">Hydrated once the browser has nothing else to do.</LateDemo>
+  <p class="below">Scroll on for the second one.</p>
+  <LateDemo client:visible title="Visible">Hydrated once it is scrolled into view.</LateDemo>
+</Layout>
+
+<style>
+  .below {
+    display: grid;
+    place-items: center;
+    height: 120vh;
+  }
+</style>

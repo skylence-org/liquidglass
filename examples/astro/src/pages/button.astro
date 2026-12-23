@@ -1,0 +1,47 @@
+---
+import Backdrop from '../components/Backdrop.astro'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="Button · liquidglass">
+  <h1>Button</h1>
+  <p class="lede">Glass buttons in their four sizes over the canvas, and a tinted one.</p>
+  <div class="stage" id="buttons">
+    <Backdrop />
+    <div class="row">
+      {
+        ['sm', 'md', 'lg', 'xl'].map((size) => (
+          <button type="button" data-glass data-glass-button data-glass-size={size}>
+            {size}
+          </button>
+        ))
+      }
+      <button
+        type="button"
+        data-glass
+        data-glass-button
+        data-glass-size="md"
+        data-glass-material="tinted"
+        style="background-color: #3b82f6; color: #fff">tinted</button
+      >
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import { createGlass } from '@skylence-ai/liquidglass'
+
+  import { paintedBackdrop } from '../scripts/backdrop'
+  import { onPage } from '../scripts/on-page'
+
+  onPage('#buttons', (root) => {
+    const backdrop = paintedBackdrop(root)
+    return [...root.querySelectorAll('button')].map((button) =>
+      createGlass(button, {
+        ...(button.dataset.glassMaterial === 'tinted' ? { material: 'tinted' } : { backdrop }),
+        interactive: true,
+        pull: true,
+      }),
+    )
+  })
+</script>

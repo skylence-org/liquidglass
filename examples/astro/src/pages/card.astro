@@ -1,0 +1,45 @@
+---
+import Backdrop from '../components/Backdrop.astro'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="Card · liquidglass">
+  <h1>Card</h1>
+  <p class="lede">Glass cards, clear over the canvas and tinted.</p>
+  <div class="stage" id="cards">
+    <Backdrop />
+    <div class="row">
+      <div data-glass data-glass-card class="card">
+        <h2>Clear card</h2>
+        <p>Frosts and tints the picture behind it, so the text stays readable.</p>
+      </div>
+      <div
+        data-glass
+        data-glass-card
+        data-glass-material="tinted"
+        class="card"
+        style="background-color: rgba(20, 22, 26, 0.55); color: #fff"
+      >
+        <h2>Tinted card</h2>
+        <p>Glass in the card's own colour, with no picture behind it.</p>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import { createGlass } from '@skylence-ai/liquidglass'
+
+  import { paintedBackdrop } from '../scripts/backdrop'
+  import { onPage } from '../scripts/on-page'
+
+  onPage('#cards', (root) => {
+    const backdrop = paintedBackdrop(root)
+    return [...root.querySelectorAll<HTMLElement>('.card')].map((card) =>
+      createGlass(card, {
+        ...(card.dataset.glassMaterial === 'tinted' ? { material: 'tinted' } : { backdrop }),
+        kind: 'card',
+      }),
+    )
+  })
+</script>
