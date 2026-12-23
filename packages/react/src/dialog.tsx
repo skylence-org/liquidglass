@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   type ComponentPropsWithRef,
-  type ComponentPropsWithoutRef,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -138,24 +137,24 @@ export function GlassDialogTrigger({
 }
 
 /** An icon over the title, at its leading edge, as a Mac shows the app's icon in an alert. */
-export function GlassDialogIcon(props: ComponentPropsWithoutRef<'div'>): ReactElement {
+export function GlassDialogIcon(props: ComponentPropsWithRef<'div'>): ReactElement {
   return <div aria-hidden data-glass-dialog-icon="" {...props} />
 }
 
 /** Names the dialog (an `h2`): what happened, in two lines at most. */
-export function GlassDialogTitle(props: ComponentPropsWithoutRef<'h2'>): ReactElement {
+export function GlassDialogTitle(props: ComponentPropsWithRef<'h2'>): ReactElement {
   return <h2 data-glass-dialog-title="" {...props} />
 }
 
 /** Says what the title cannot (a `p`): short, in whole sentences, and only when it adds something. */
-export function GlassDialogDescription(props: ComponentPropsWithoutRef<'p'>): ReactElement {
+export function GlassDialogDescription(props: ComponentPropsWithRef<'p'>): ReactElement {
   return <p data-glass-dialog-description="" {...props} />
 }
 
 export type GlassDialogFooterProps = {
   /** `true` stacks the answers always, `false` keeps them in a row. Default: stacked from three. */
   stack?: boolean | undefined
-} & ComponentPropsWithoutRef<'div'>
+} & ComponentPropsWithRef<'div'>
 
 /**
  * The answers, at the end of the pane, no more than three. Write them in the order of a row: Cancel first, the main
@@ -175,7 +174,7 @@ export type GlassDialogCloseProps = {
   variant?: 'quiet' | 'solid' | 'destructive' | undefined
   /** Runs when it is pressed; one that returns a Promise keeps the dialog open until it settles (the button is `data-pending`). */
   action?: ((event: MouseEvent<HTMLButtonElement>) => unknown) | undefined
-} & ComponentPropsWithoutRef<'button'>
+} & ComponentPropsWithRef<'button'>
 
 /**
  * A button that closes the dialog; `onClick` runs as it does (`preventDefault()` keeps it open). Its `value` is

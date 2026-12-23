@@ -6,7 +6,6 @@ import {
   useId,
   useMemo,
   useState,
-  type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
   type MouseEvent,
   type ReactElement,
@@ -100,19 +99,19 @@ export function GlassPopoverTrigger({
 }
 
 /** Names the popover (an `h2`). */
-export function GlassPopoverTitle(props: ComponentPropsWithoutRef<'h2'>): ReactElement {
+export function GlassPopoverTitle(props: ComponentPropsWithRef<'h2'>): ReactElement {
   return <h2 data-glass-popover-title="" {...props} />
 }
 
 /** Says what the popover is for (a `p`). */
-export function GlassPopoverDescription(props: ComponentPropsWithoutRef<'p'>): ReactElement {
+export function GlassPopoverDescription(props: ComponentPropsWithRef<'p'>): ReactElement {
   return <p data-glass-popover-description="" {...props} />
 }
 
 export type GlassPopoverCloseProps = {
   /** `quiet`: a soft button in the popover's own tone. `solid`: the main action. */
   variant?: 'quiet' | 'solid' | undefined
-} & ComponentPropsWithoutRef<'button'>
+} & ComponentPropsWithRef<'button'>
 
 /** A button that closes the popover; `onClick` runs first (`preventDefault()` keeps it open). */
 export function GlassPopoverClose({

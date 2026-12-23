@@ -1,15 +1,15 @@
-import { useContext, useId, type ComponentPropsWithoutRef, type ReactElement } from 'react'
+import { useContext, useId, type ComponentPropsWithRef, type ReactElement } from 'react'
 
 import { ItemContext, RootContext, type Item } from './accordion-context.ts'
 
-export type GlassAccordionListProps = ComponentPropsWithoutRef<'div'>
+export type GlassAccordionListProps = ComponentPropsWithRef<'div'>
 
 /** The pills, one under the other, each as wide as its own label. (The tiles need no list.) */
 export function GlassAccordionList(props: GlassAccordionListProps): ReactElement {
   return <div role="list" data-glass-accordion-list="" {...props} />
 }
 
-export type GlassAccordionItemProps = ComponentPropsWithoutRef<'div'> & {
+export type GlassAccordionItemProps = ComponentPropsWithRef<'div'> & {
   /** Names the item in the accordion's `value`. Without one it gets an id of its own, so the steps still reach it. */
   value?: string | undefined
   /** Its trigger cannot be pressed and the keys skip it. */
@@ -48,7 +48,7 @@ export function GlassAccordionItem({ value, disabled, children, ...props }: Glas
   )
 }
 
-export type GlassAccordionTriggerProps = ComponentPropsWithoutRef<'button'>
+export type GlassAccordionTriggerProps = ComponentPropsWithRef<'button'>
 
 const ICON = {
   'aria-hidden': true,
@@ -95,7 +95,7 @@ export function GlassAccordionTrigger({ children, ...props }: GlassAccordionTrig
   )
 }
 
-export type GlassAccordionContentProps = ComponentPropsWithoutRef<'div'>
+export type GlassAccordionContentProps = ComponentPropsWithRef<'div'>
 
 /** The content. It is out of the page (and the tab order) while closed. A card takes focus as it opens. */
 export function GlassAccordionContent({ children, ...props }: GlassAccordionContentProps): ReactElement {
