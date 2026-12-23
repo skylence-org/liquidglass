@@ -11,7 +11,8 @@
  * The markup is yours (the README lists its parts); roles are written where you left them out.
  */
 
-import { itemsOf, enabledItems, isDisabled, kindOf, labelOf, markMenu, menuOf, select } from './menu-items.ts'
+import { itemsOf, enabledItems, isDisabled, kindOf, labelOf, menuOf, select } from './menu-items.ts'
+import { markMenu, unmarkMenu } from './menu-marks.ts'
 import { matchLabel, stepTo, Typeahead } from './menu-nav.ts'
 import type { GlassMenu, GlassMenuOptions } from './menu-types.ts'
 import { ensureId, glassOptionsOf, Popup, setAttribute } from './popup.ts'
@@ -43,8 +44,6 @@ class MenuView implements GlassMenu {
   readonly #popup: Popup
   readonly #parent: MenuView | null
   readonly #restore: (() => void)[] = []
-  /** What takes the roles off, one for each time the menu was marked. */
-  readonly #unmark: (() => void)[] = []
   readonly #offs: (() => void)[] = []
   readonly #subs = new Map<HTMLElement, MenuView>()
   readonly #typed = new Typeahead()
@@ -80,7 +79,7 @@ class MenuView implements GlassMenu {
   show(focus: 'first' | 'last' | 'content' = 'content'): void {
     if (this.#destroyed || this.#popup.open) return
     this.#focus = focus
-    this.#unmark.push(markMenu(this.#element))
+    markMenu(this.#element)
     this.#popup.show()
     this.#options.trigger.setAttribute('aria-expanded', 'true')
   }
@@ -96,8 +95,9 @@ class MenuView implements GlassMenu {
     for (const sub of this.#subs.values()) sub.destroy()
     this.#popup.destroy()
     for (const off of this.#offs) off()
-    for (const restore of [...this.#unmark, ...this.#restore.toReversed()]) restore()
+    for (const restore of this.#restore.toReversed()) restore()
     menus.delete(this.#element)
+    unmarkMenu(this.#element, () => menus.has(this.#element))
   }
 
   /** It has closed, whoever closed it: its submenus go with it. */

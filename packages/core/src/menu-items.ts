@@ -61,6 +61,11 @@ export function kindOf(item: Element): ItemKind {
   return KINDS.find(([, selector]) => item.matches(selector))?.[0] ?? 'item'
 }
 
+/** The role of an item of this kind. */
+export function roleOf(kind: ItemKind): string {
+  return KINDS.find(([name]) => name === kind)?.[2] ?? 'menuitem'
+}
+
 export function isDisabled(item: HTMLElement): boolean {
   return item.getAttribute('aria-disabled') === 'true' || Object.hasOwn(item.dataset, 'disabled')
 }
@@ -73,40 +78,6 @@ export function enabledItems(menu: HTMLElement): HTMLElement[] {
 /** What typing finds an item by: its words. */
 export function labelOf(item: HTMLElement): string {
   return (item.textContent ?? '').replaceAll(/\s+/gu, ' ').trim()
-}
-
-/** Writes an attribute the page left out, and says how to take it off again. */
-function setMissing(undo: (() => void)[], node: Element, name: string, value: string): void {
-  if (node.hasAttribute(name)) return
-  node.setAttribute(name, value)
-  undo.push(() => {
-    node.removeAttribute(name)
-  })
-}
-
-/**
- * The roles a screen reader needs, written where the markup did not: what the page wrote stays. Returns what takes
- * what it wrote off again (run it once; marking twice writes only what is still missing).
- */
-export function markMenu(menu: HTMLElement): () => void {
-  const undo: (() => void)[] = []
-  setMissing(undo, menu, 'role', 'menu')
-  setMissing(undo, menu, 'aria-orientation', 'vertical')
-  for (const item of itemsOf(menu)) {
-    const kind = kindOf(item)
-    setMissing(undo, item, 'role', KINDS.find(([name]) => name === kind)?.[2] ?? 'menuitem')
-    setMissing(undo, item, 'tabindex', '-1')
-    if (kind === 'checkbox' || kind === 'radio') setMissing(undo, item, 'aria-checked', 'false')
-    if (kind === 'sub') setMissing(undo, item, 'aria-haspopup', 'menu')
-    if (isDisabled(item)) setMissing(undo, item, 'aria-disabled', 'true')
-  }
-  for (const group of menu.querySelectorAll('[data-glass-menu-group], [data-glass-menu-radio-group]'))
-    if (menuOf(group) === menu) setMissing(undo, group, 'role', 'group')
-  for (const separator of menu.querySelectorAll('[data-glass-menu-separator]'))
-    if (menuOf(separator) === menu) setMissing(undo, separator, 'role', 'separator')
-  return () => {
-    for (const off of undo.toReversed()) off()
-  }
 }
 
 /** Writes a checkbox's or a radio's state on it, and takes the other radios of its group off. */
