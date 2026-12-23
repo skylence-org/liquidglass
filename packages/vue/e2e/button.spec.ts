@@ -7,9 +7,8 @@ import { skipDraws } from '../../core/e2e/skip-draws.ts'
 // Clock-driven: once the glass has drawn, the page's clock stands still and each test moves it on.
 const ORIGIN = 'https://liquidglass.test'
 
-// The binding's button logic does not differ by engine, and core/e2e/button.spec.ts runs in all three:
-// these run in Chromium only, which saves the CI minutes of two more engines.
-test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only: core/e2e/button.spec.ts covers the engines')
+// In all three engines, for the built package as a whole (its modules, the framework's beside it): the one spec of the
+// binding that does. Its card spec runs in Chromium alone.
 
 /**
  * Serves the page: the four-colour scene, and a Vue app that mounts a GlassButton over it. The
@@ -98,9 +97,16 @@ test('the Vue button, tinted, draws with no backdrop', async ({ page }) => {
 test('unmounting the app takes the glass off the button', async ({ page }) => {
   await mount(page)
   await drawn(page)
-  await page.evaluate(() => {
+  // Read on the button itself, kept from before: off the page it takes its canvas along, whether or not the glass let go.
+  const left = await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>('#b')
+    if (button === null) throw new Error('no button')
     ;(window as unknown as { app: { unmount(): void } }).app.unmount()
+    return {
+      onPage: button.isConnected,
+      tier: button.dataset['glassTier'] ?? null,
+      canvases: button.querySelectorAll('canvas').length,
+    }
   })
-  expect(await page.locator('#b').count()).toBe(0)
-  expect(await page.locator('canvas[data-glass-canvas]').count()).toBe(0)
+  expect(left).toEqual({ onPage: false, tier: null, canvases: 0 })
 })

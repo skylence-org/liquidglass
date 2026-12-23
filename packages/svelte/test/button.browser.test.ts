@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 import OverCanvas from './fixtures/OverCanvas.svelte'
 import WrapButton from './fixtures/WrapButton.svelte'
-import { cleanup, frames, given, render, scene } from './helpers.ts'
+import { byHand, cleanup, frames, given, render, scene } from './helpers.ts'
 import { reactive } from './reactive.svelte.ts'
 
 // The material and the button's look, as a page that imports glass.css has them.
@@ -174,18 +174,26 @@ describe('GlassButton', () => {
     ['Enter', 'Enter'],
   ] as const) {
     it(`lights up while ${name} is held on the focused button, and lets go when it is up`, async () => {
-      render(WrapButton, { id: 'b', backdrop: scene(), style, text: 'Play' })
-      await drawn()
-      const b = button()
-      b.focus()
-      expect(document.activeElement).toBe(b)
-      b.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
-      // Polled, not waited for: on CI's software GL a frame takes longer than on a laptop.
-      await expect.poll(() => Number(given['uGlow']?.[3])).toBeGreaterThan(0)
-      await expect.poll(() => given['uLight']?.[3]).toBeCloseTo(0.3, 2)
-      b.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }))
-      await expect.poll(() => given['uGlow'], { timeout: 6000 }).toEqual([0, 0, 0, 0])
-      await expect.poll(() => given['uLight']?.[3]).toBe(0)
+      // The frames are run by hand, not waited for: on CI's software GL the light (1/30 s a frame at most) is still
+      // fading when a wait of so many seconds is up. See `byHand` in helpers.ts.
+      const by = byHand()
+      try {
+        render(WrapButton, { id: 'b', backdrop: scene(), style, text: 'Play' })
+        await expect.poll(() => (by.step(), button().dataset['glassTier'])).toBe('webgl2')
+        const b = button()
+        b.focus()
+        expect(document.activeElement).toBe(b)
+        b.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+        expect(by.step()).toBeLessThan(90)
+        expect(Number(given['uGlow']?.[3])).toBeGreaterThan(0)
+        expect(given['uLight']?.[3]).toBeCloseTo(0.3, 2)
+        b.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }))
+        expect(by.step()).toBeLessThan(90)
+        expect(given['uGlow']).toEqual([0, 0, 0, 0])
+        expect(given['uLight']?.[3]).toBe(0)
+      } finally {
+        by.stop()
+      }
     })
   }
 

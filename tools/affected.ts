@@ -113,7 +113,7 @@ export const select = (files: readonly string[], eventName: string): Selection =
     full: false,
     browserProjects: frameworks.map((name) => `browser:${name}`).join(' '),
     e2e: withE2e.length > 0,
-    // The binding e2e tests run in Chromium only: the engines are the core's concern.
+    // Chromium alone on a pull request: the merge queue runs the bindings' button specs in the other two engines.
     matrix:
       withE2e.length === 0
         ? []
