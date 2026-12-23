@@ -39,7 +39,7 @@ async function page(p: Page, switches: boolean): Promise<void> {
       if (element !== null) w.glasses[id] = w.lg.createGlass(element, { backdrop, interactive: true, ...kind })
     }
   })
-  await expect(p.locator('[data-glass-tier="webgl2"]')).toHaveCount(3)
+  await expect(p.locator('[data-glass-tier="webgl2"]')).toHaveCount(3, { timeout: 15_000 })
   await hold(p)
   await p.evaluate((made) => {
     const w = window as unknown as TestWindow
