@@ -32,6 +32,7 @@ const imports = {
       '@angular/common',
       '@angular/common/http',
       '@angular/compiler',
+      '@angular/forms',
       '@angular/platform-browser',
     ].map((name) => [name, resolved(name)]),
   ),

@@ -20,7 +20,7 @@ export class GlassDirective {
   readonly bevel = input(undefined, { transform: optionalNumber })
   readonly tint = input(undefined, { transform: optionalNumber })
   readonly material = input<GlassMaterial | undefined>()
-  readonly backdrop = input<GlassBackdrop>()
+  readonly backdrop = input<GlassBackdrop | string>()
   readonly live = input(undefined, { transform: optionalBoolean })
   readonly interactive = input(undefined, { transform: optionalBoolean })
   readonly pull = input(undefined, { transform: optionalBoolean })

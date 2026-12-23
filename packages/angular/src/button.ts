@@ -53,7 +53,7 @@ export class GlassButton {
   readonly bevel = input(undefined, { transform: optionalNumber })
   readonly tint = input(undefined, { transform: optionalNumber })
   readonly material = input<GlassMaterial | undefined>()
-  readonly backdrop = input<GlassBackdrop>()
+  readonly backdrop = input<GlassBackdrop | string>()
   readonly live = input(undefined, { transform: optionalBoolean })
   /** Swell under a hover and light under a press, on the webgl2 tier. Default true. */
   readonly interactive = input(undefined, { transform: optionalBoolean })
