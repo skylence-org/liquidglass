@@ -7,14 +7,16 @@
  * (dom-snapshot.ts, a chunk of its own that loads when first asked for), painted here over this glass and what its rim
  * reaches, not over the viewport. It is painted again when something may have changed it: the ancestor's subtree, a
  * transition or an animation that ends in it, other glass in it drawing something new, a scroll, a resize or a change of
- * theme. That is at most once a frame, nothing on a page at rest (`live`: on every frame), and nothing while the glass
- * is off screen. Two such glasses in each other's picture are each painted once more for the other, and no further
- * (`echoes`). It does not see what changes without any of these, such as a playing video or a canvas of your own: take
- * `live` for those.
+ * theme; and, while CSS moves the glass, whenever it leaves what the picture covers (or, where the DOM behind it moves
+ * too, on every frame of that). That is at most once a frame, nothing on a page at rest (`live`: on every frame), and
+ * nothing while the glass is off screen. Two such glasses in each other's picture are each painted once more for the
+ * other, and no further (`echoes`). It does not see what changes without any of these, such as a playing video or a
+ * canvas of your own: take `live` for those.
  */
 
 import { attachBackdrop } from './backdrop.ts'
 import { echoes, listen, redrawBackdrop, redrawn, type BackdropOptions } from './canvas.ts'
+import { followCss } from './css-motion.ts'
 import { reachOf } from './look-room.ts'
 import { loadPainter } from './slide-picture.ts'
 import { surfaceOf, watchTheme } from './styles.ts'
@@ -99,12 +101,12 @@ type Painter = Awaited<ReturnType<typeof loadPainter>>
 
 type Region = { left: number; top: number; right: number; bottom: number }
 
-/** What a picture for `element` covers, in the viewport: the glass and what its rim reaches. Null for glass without a size. */
-function regionOf(element: HTMLElement): Region | null {
+/** What a picture for `element` covers, in the viewport: the glass and what its rim reaches, and `spare` px. Null for glass without a size. */
+function regionOf(element: HTMLElement, spare = element.offsetHeight): Region | null {
   const rect = element.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return null
   // The glass's canvas (its shadow lies below, up to its own height) and what its rim reads past that.
-  const margin = reachOf(element.offsetHeight) + element.offsetHeight
+  const margin = reachOf(element.offsetHeight) + spare
   return {
     left: Math.floor(rect.left - margin),
     top: Math.floor(rect.top - margin),
@@ -127,18 +129,37 @@ function onScreen(region: Region, win: Window): boolean {
   )
 }
 
-/** Paints `root` behind the glass `element` into `canvas`, over `region`. */
+/**
+ * Whether the picture still holds what lies behind the glass once CSS has moved it: it covers the glass where it is now,
+ * and what moved (`movers`) is the glass alone, or something beside `root`, so that what it pictures has not moved.
+ */
+function holds(canvas: HTMLElement, element: HTMLElement, root: HTMLElement, movers: readonly Element[]): boolean {
+  if (movers.some((mover) => mover !== element && (root.contains(mover) || mover.contains(root)))) return false
+  const has = canvas.getBoundingClientRect()
+  const needs = regionOf(element, 0)
+  if (needs === null) return true
+  return has.left <= needs.left && has.top <= needs.top && has.right >= needs.right && has.bottom >= needs.bottom
+}
+
+/**
+ * Paints `root` behind the glass `element` into `canvas`; `changed`: for a change of the page, not only of other glass in
+ * the picture. False for glass off screen: what changed waits for the scroll, or whatever else is heard, that brings it
+ * back. (A page that scrolls asked for a picture of every such glass on every frame, wherever it was.)
+ */
 function paintBehind(
   painter: Painter,
   element: HTMLElement,
   root: HTMLElement,
   canvas: HTMLCanvasElement,
-  region: Region,
   win: Window,
+  changed: boolean,
   onStale: () => void,
-): void {
+): boolean {
+  const region = regionOf(element)
   const ctx = canvas.getContext('2d')
-  if (ctx === null) return
+  if (ctx === null || region === null || !onScreen(region, win)) return false
+  if (changed) echoes.delete(canvas)
+  else echoes.add(canvas)
   const { left, top } = region
   const width = region.right - left
   const height = region.bottom - top
@@ -153,6 +174,7 @@ function paintBehind(
   const skip = (el: Element): boolean => el === element || el.matches('[data-glass-skip]')
   painter.paint(ctx, root, { origin: region, region, skip, onStale })
   redrawBackdrop(canvas)
+  return true
 }
 
 /** Calls `dirty` for whatever may change what `root` shows behind `element`, `echo` for other glass in it drawn again. Returns what stops. */
@@ -207,20 +229,21 @@ function keepPainted(
     schedule()
   }
   const paint = (): void => {
+    win.cancelAnimationFrame(frame)
     frame = 0
-    const region = regionOf(element)
-    // Glass off screen is not painted for: what changed waits for the scroll, or whatever else is heard, that brings
-    // it back. (A page that scrolls asked for a picture of every such glass on every frame, wherever it was.)
-    if (painter !== undefined && region !== null && onScreen(region, win)) {
-      if (changed) echoes.delete(canvas)
-      else echoes.add(canvas)
-      changed = false
-      paintBehind(painter, element, root, canvas, region, win, dirty)
-    }
+    const was = changed
+    changed = false
+    if (painter === undefined || !paintBehind(painter, element, root, canvas, win, was, dirty)) changed = was
     // (Back on the page it is measured again, which asks for the next one.)
     if (live && element.isConnected) schedule()
   }
-  const unwatch = watch(element, root, win, dirty, schedule)
+  /** CSS moves the glass: painted now, not on the next frame, since the glass is drawn from it on this one. */
+  const moved = (movers: readonly Element[]): void => {
+    if (holds(canvas, element, root, movers)) return
+    changed = true
+    paint()
+  }
+  const offs = [watch(element, root, win, dirty, schedule), followCss(element, win, moved)]
   loadPainter().then(
     (loaded) => {
       painter = loaded
@@ -232,6 +255,6 @@ function keepPainted(
   return () => {
     stopped = true
     win.cancelAnimationFrame(frame)
-    unwatch()
+    for (const off of offs) off()
   }
 }

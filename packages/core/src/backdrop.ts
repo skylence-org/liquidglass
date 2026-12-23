@@ -13,6 +13,7 @@ import {
   release,
   type BackdropOptions,
 } from './canvas.ts'
+import { followCss } from './css-motion.ts'
 import { Droplet } from './droplet.ts'
 import { FieldDriver } from './field.ts'
 import { loopOf, type FrameLoop, type Ticker } from './frames.ts'
@@ -30,11 +31,12 @@ type Frame = { result: RenderResult | 'empty' | 'same'; relit: boolean; recolour
 
 /**
  * The webgl2 tier on one glass: a canvas inside the glass, drawn from the backdrop behind it and
- * redrawn when the page scrolls or resizes, the glass or the backdrop changes size, or an image
- * loads. Without a backdrop (`source` null) the glass is tinted: drawn in the element's own
- * background colour (tinted.ts), from its look alone. Interactive glass also swells under a hover
- * and a press, lights up under a press, and may follow a pointer that holds it, on the window's
- * frame loop, and stops asking for frames once it rests. Returns what takes it off, or null (no WebGL2).
+ * redrawn when the page scrolls or resizes, CSS moves the glass, the glass or the backdrop changes
+ * size, or an image loads. Without a backdrop (`source` null) the glass is tinted: drawn in the
+ * element's own background colour (tinted.ts), from its look alone. Interactive glass also swells
+ * under a hover and a press, lights up under a press, and may follow a pointer that holds it, on
+ * the window's frame loop, and stops asking for frames once it rests. Returns what takes it off, or
+ * null (no WebGL2).
  */
 export function attachBackdrop(
   element: HTMLElement,
@@ -143,12 +145,9 @@ class BackdropGlass {
     ]
     // Tinted glass shows nothing of what lies behind it: a scroll changes nothing it draws.
     if (this.#source !== null) {
-      const doc = this.#element.ownerDocument
-      const passive = { passive: true }
       offs.push(
         hearBackdrop(this.#win, this.#source, this.#wake, this.#changed),
-        listen(doc, 'transitionend', this.#settled, passive),
-        listen(doc, 'animationend', this.#settled, passive),
+        followCss(this.#element, this.#win, this.#wake),
       )
     }
     if (this.#droplet !== null) {
@@ -199,12 +198,6 @@ class BackdropGlass {
     this.#styles.glassChanged()
     this.#styles.sourceChanged()
     this.#wake()
-  }
-
-  /** The glass, or something it stands in (a panel that grew as it opened), has come to rest: it lies over another part of its backdrop. */
-  readonly #settled = (event: Event): void => {
-    const { target } = event
-    if (target instanceof Node && target.contains(this.#element)) this.#wake()
   }
 
   /** The backdrop itself changed (loaded, a new src, a new size): upload it again. */
