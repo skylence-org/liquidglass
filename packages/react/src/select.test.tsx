@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -271,6 +271,17 @@ function backdrop(): HTMLCanvasElement {
   return canvas
 }
 
+/** A select over a picture given as a ref. */
+function Pictured(): ReactNode {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  return (
+    <div>
+      <canvas ref={canvas} width={400} height={300} style={{ position: 'absolute', left: 0, top: 0 }} />
+      <GlassSelect label="Role" options={OPTIONS} backdrop={canvas} />
+    </div>
+  )
+}
+
 const LONG: GlassSelectProps['options'] = Array.from({ length: 40 }, (_, i) => ({
   value: `v${i}`,
   label: `Option ${i}`,
@@ -307,6 +318,13 @@ describe('GlassSelect trigger glass (#114, #116)', () => {
     await frames(2)
     expect(b.getAttribute('aria-expanded')).toBe('true')
     expect(get('[data-glass-popup]').matches(':popover-open')).toBe(true)
+  })
+
+  it('draws its list from a backdrop given as a ref too, the first time it opens', async () => {
+    await render(<Pictured />)
+    await expect.poll(() => trigger().dataset['glassTier']).toBe('webgl2')
+    trigger().click()
+    await expect.poll(() => get('[data-glass-popup]').dataset['glassTier']).toBe('webgl2')
   })
 
   it('shows the keyboard its focus ring once the glass has drawn: an outline, which drawn glass does not hide', async () => {

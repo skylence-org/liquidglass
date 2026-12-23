@@ -207,8 +207,8 @@ Props: `variant`, `label`, `count`, `max`, `hideZero`, `speed`, `tint`, `dotColo
   label="Search"
   backdrop={image}
   layers={[
-    { value: 'people', label: 'People', items: [{ value: 'ada', label: 'Ada Lovelace' }] },
-    { value: 'docs', label: 'Docs', search: (query, signal) => fetchDocs(query, signal) },
+    { value: 'people', label: 'People', icon: <PersonIcon />, items: [{ value: 'ada', label: 'Ada Lovelace' }] },
+    { value: 'docs', label: 'Docs', icon: <DocIcon />, search: (query, signal) => fetchDocs(query, signal) },
   ]}
   onAction={(item, layer) => open(layer.value, item.value)}
 />

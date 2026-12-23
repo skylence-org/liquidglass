@@ -184,6 +184,17 @@ function Toaster(props: GlassToasterProps): ReactNode {
   return <GlassToaster duration={60_000} {...props} />
 }
 
+/** A toaster over a picture given as a ref. */
+function Pictured(): ReactNode {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  return (
+    <>
+      <canvas ref={canvas} width={800} height={600} style={{ position: 'fixed', left: 0, top: 0 }} />
+      <Toaster backdrop={canvas} />
+    </>
+  )
+}
+
 describe('GlassToaster', () => {
   it('renders nothing in place and stands a region in the top layer of the document', async () => {
     await mount(<Toaster />)
@@ -386,6 +397,14 @@ describe('glass', () => {
     })
     expect(front().querySelector('canvas')).not.toBeNull()
     canvas.remove()
+  })
+
+  it('draws from a backdrop given as a ref (webgl2 tier)', async () => {
+    await mount(<Pictured />)
+    toast('Over a picture')
+    await vi.waitFor(() => {
+      expect(front().dataset['glassTier']).toBe('webgl2')
+    })
   })
 
   it('has no canvas and no GPU memory without a backdrop', async () => {

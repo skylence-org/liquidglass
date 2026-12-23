@@ -18,6 +18,8 @@ const pages = [
   { to: '/glass', label: 'Glass' },
   { to: '/button', label: 'Button' },
   { to: '/card', label: 'Card' },
+  { to: '/switch', label: 'Switch' },
+  { to: '/components', label: 'Components' },
   { to: '/lean', label: 'Lean' },
   { to: '/sweep', label: 'Sweep' },
 ]

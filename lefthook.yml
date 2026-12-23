@@ -23,7 +23,8 @@ pre-commit:
       stage_fixed: true
     - name: lint
       glob: '*.{js,ts,jsx,tsx,mjs,cjs}'
-      run: npx --no vp lint --deny-warnings {staged_files}
+      # A commit of only files the lint leaves out (the example apps) has nothing to lint, which is no failure.
+      run: npx --no vp lint --deny-warnings --no-error-on-unmatched-pattern {staged_files}
 
 pre-push:
   jobs:

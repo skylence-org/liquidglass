@@ -38,8 +38,11 @@ export type GlassAccordionProps = Omit<ComponentPropsWithoutRef<'div'>, 'default
   blur?: number | undefined
   /** Fine-tuning of the glass, merged over the accordion's own. */
   optics?: GlassOptics | undefined
-  /** The picture under the items, for the webgl2 tier (a canvas or image, not a ref). */
-  backdrop?: Exclude<SourceBackdrop, { current: unknown } | null>
+  /**
+   * The picture under the items, or a ref to it, for the webgl2 tier. A ref is read as the accordion mounts,
+   * when it holds only what stands before the accordion in the page.
+   */
+  backdrop?: SourceBackdrop
   /** Redraw the backdrop on every frame. */
   live?: boolean | undefined
   /** The highest tier to use. */

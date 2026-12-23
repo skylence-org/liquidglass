@@ -4,10 +4,10 @@ Two apps that use the published shape of the packages, the way an app of yours w
 
 | App          | Framework                        | Package                          | Pages                                                |
 | ------------ | -------------------------------- | -------------------------------- | ---------------------------------------------------- |
-| [next](next) | Next.js 16, App Router, React 19 | `@skylence-ai/liquidglass-react` | Glass, Button, Card, Switch, Lean, Sweep             |
-| [nuxt](nuxt) | Nuxt 4, Vue 3.5                  | `@skylence-ai/liquidglass-vue`   | Glass, Button, Card, Lean, Sweep (no Vue switch yet) |
+| [next](next) | Next.js 16, App Router, React 19 | `@skylence-ai/liquidglass-react` | Glass, Button, Card, Switch, Components, Lean, Sweep |
+| [nuxt](nuxt) | Nuxt 4, Vue 3.5                  | `@skylence-ai/liquidglass-vue`   | Glass, Button, Card, Switch, Components, Lean, Sweep |
 
-Each page has one component over its own backdrop: a canvas painted in the page (Glass, Button, Card), or a flat colour (Switch, which draws no backdrop). Both apps share the layout idea: a header with the links between pages, which is a client-side navigation (`<Link>` in Next, `<NuxtLink>` in Nuxt). The server renders the CSS material (`glass.css`, `data-glass`); the glass draws in the browser once the page has hydrated.
+Each page has one component over its own backdrop: a canvas painted in the page (Glass, Button, Card), or a flat colour (Switch, which draws no backdrop). Components has one of each of the others, over one canvas. Both apps share the layout idea: a header with the links between pages, which is a client-side navigation (`<Link>` in Next, `<NuxtLink>` in Nuxt). The server renders the CSS material (`glass.css`, `data-glass`); the glass draws in the browser once the page has hydrated.
 
 ## Run one
 
@@ -38,7 +38,7 @@ To check whether an override can go: delete it, run `npm install` and `npm audit
 
 ## Smoke tests
 
-`examples/smoke/smoke.spec.ts` is one spec, run against each app's production build in Chromium (`examples/playwright.config.ts`, one project per app). For every page it checks that the server markup has the glass element without a tier, that every glass reaches the `webgl2` tier with a canvas of its own, and that the console has no errors. It then clicks through the links and checks that the window was never reloaded and that the canvases on the page are exactly those of the page you are on, none left from one you left.
+`examples/smoke/smoke.spec.ts` is one spec, run against each app's production build in Chromium (`examples/playwright.config.ts`, one project per app). For every page it checks that the server markup has the glass element without a tier, that every glass reaches the `webgl2` tier with a canvas of its own, and that the console has no errors and no warnings. It then clicks through the links and checks that the window was never reloaded and that the canvases on the page are exactly those of the page you are on, none left from one you left. On the Components page it opens and shuts the dialog, the menu and the select, then leaves by a link with a toast and a popover open and checks that neither stays.
 
 ```sh
 npx playwright install chromium   # once
