@@ -39,8 +39,12 @@ export function pictureCanvas(doc: Document): HTMLCanvasElement {
   return canvas
 }
 
-/** Sizes `canvas` to the viewport at `scale` device px per CSS px. */
+/**
+ * Sizes `canvas` to the viewport at `scale` device px per CSS px, for a picture that is about to be taken. It is put back on a
+ * page whose body was swapped since (a router's, Astro's among them): off the page it gets no paint event and has no box.
+ */
 export function fit(canvas: HTMLCanvasElement, win: Window, scale: number): void {
+  if (!canvas.isConnected) win.document.body.append(canvas)
   const width = Math.round(win.innerWidth * scale)
   const height = Math.round(win.innerHeight * scale)
   if (canvas.width !== width) canvas.width = width

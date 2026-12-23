@@ -79,6 +79,15 @@ export function bringCss(doc: Document): void {
   doc.head.append(css)
 }
 
+/**
+ * A `change` may swap the document itself (a router that replaces the body, what the head holds and the attributes of the
+ * root, as Astro's does), and the sweep's stylesheet and canvas go with it: they are put on the page that came.
+ */
+export function bringBack(doc: Document, canvas: HTMLCanvasElement): void {
+  bringCss(doc)
+  if (!canvas.isConnected) doc.body.append(canvas)
+}
+
 /** The next element after the walk's one and all that is inside it, or null at the end. */
 function past(walk: TreeWalker): Node | null {
   do {
