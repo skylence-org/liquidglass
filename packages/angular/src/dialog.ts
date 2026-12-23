@@ -1,9 +1,9 @@
-import { booleanAttribute, computed, Directive, input, output, signal } from '@angular/core'
+import { booleanAttribute, computed, Directive, ElementRef, inject, input, output, signal } from '@angular/core'
 import type { Dismissal, OverlayReason } from '@skylence-ai/liquidglass'
 
 import { uniqueId } from './field.ts'
 import { optionalBoolean } from './glass-on-host.ts'
-import { once } from './made.ts'
+import { once, type Shows } from './made.ts'
 
 /** Why the dialog is opening or closing: the trigger, or one of the ways a visitor closes it. */
 export type GlassDialogReason = 'trigger' | OverlayReason
@@ -36,7 +36,7 @@ export type GlassDialogChange = {
  *     </ng-container>
  */
 @Directive({ selector: '[lgGlassDialog]' })
-export class GlassDialog {
+export class GlassDialog implements Shows {
   /** Whether it is open, for a dialog its owner keeps (`[(open)]`). */
   readonly open = input(undefined, { transform: optionalBoolean })
   /** Whether it starts open, for one of its own. */
@@ -65,10 +65,19 @@ export class GlassDialog {
   readonly over = computed(() => (this.alert() ? true : this.modal()))
   /** The id of its pane. */
   readonly paneId = uniqueId('dialog')
+  readonly #place = inject<ElementRef<Node>>(ElementRef).nativeElement
   /** The element that opens it, once it is there. */
   trigger: HTMLElement | null = null
   /** The value of the close part that answered it last. */
   answer = ''
+
+  here(): boolean {
+    return this.#place.isConnected
+  }
+
+  left(): void {
+    if (this.open() === undefined) this.#own.set(false)
+  }
 
   /** The trigger asks to open, or a part to close. */
   change(open: boolean, reason: GlassDialogReason, returnValue: string): void {

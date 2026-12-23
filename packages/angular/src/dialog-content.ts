@@ -1,5 +1,4 @@
 import {
-  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +12,7 @@ import { createDialog, type GlassOptics, type GlassTier } from '@skylence-ai/liq
 
 import { GlassDialog } from './dialog.ts'
 import { optionalBoolean, optionalNumber, sourceOf, type GlassBackdrop } from './glass-on-host.ts'
-import { made } from './made.ts'
+import { made, showing } from './made.ts'
 
 /**
  * The pane, in the middle of the page (of its frame with `inline`), and the dim behind it: put it on a `<dialog>`. 28rem
@@ -100,10 +99,8 @@ export class GlassDialogContent {
     inject(DestroyRef).onDestroy(() => {
       element.remove()
     })
-    afterRenderEffect(() => {
-      const now = pane()
-      if (dialog.shown()) now?.show()
-      else now?.close(dialog.answer)
+    showing(dialog, pane, (now) => {
+      now.close(dialog.answer)
     })
   }
 }

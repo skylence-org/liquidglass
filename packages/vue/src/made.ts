@@ -1,4 +1,4 @@
-import { computed, onMounted, shallowRef, watch, type ShallowRef } from 'vue'
+import { computed, onActivated, onDeactivated, onMounted, shallowRef, watch, type ShallowRef } from 'vue'
 
 import { sortKeys } from './use-glass.ts'
 
@@ -25,6 +25,22 @@ function same(a: object, b: object): boolean {
       )
     })
   )
+}
+
+/**
+ * Whether the page the component is on has been put away by `KeepAlive`: it is off the page, and not unmounted. A popup
+ * is taken down then and made again when the page is back. (What is teleported to the body stays there meanwhile, so
+ * the core cannot see that its page has gone.)
+ */
+export function useAway(): Readonly<ShallowRef<boolean>> {
+  const away = shallowRef(false)
+  onDeactivated(() => {
+    away.value = true
+  })
+  onActivated(() => {
+    away.value = false
+  })
+  return away
 }
 
 /**

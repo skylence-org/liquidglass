@@ -2,7 +2,7 @@ import { createDialog } from '@skylence-ai/liquidglass'
 import { computed, defineComponent, h, mergeProps, onMounted, shallowRef, Teleport, watch } from 'vue'
 
 import { useDialog } from './dialog-context.ts'
-import { useMade } from './made.ts'
+import { useAway, useMade } from './made.ts'
 import { cardProps, optional, sourceBackdrop } from './props.ts'
 import { sourceOf } from './use-glass.ts'
 
@@ -47,22 +47,26 @@ export const GlassDialogContent = defineComponent({
     onMounted(() => {
       body.value = document.body
     })
+    const away = useAway()
     const made = useMade(
       element,
-      () => ({
-        alert: dialog.alert.value,
-        modal: dialog.modal.value,
-        inline: props.inline,
-        dim: props.dim,
-        tint: props.tint,
-        blur: props.blur,
-        optics: props.optics,
-        backdrop: sourceOf(props.backdrop),
-        live: props.live,
-        tier: props.tier,
-        closeOnEscape: props.closeOnEscape,
-        closeOnOutsidePress: props.closeOnOutsidePress,
-      }),
+      () =>
+        away.value
+          ? null
+          : {
+              alert: dialog.alert.value,
+              modal: dialog.modal.value,
+              inline: props.inline,
+              dim: props.dim,
+              tint: props.tint,
+              blur: props.blur,
+              optics: props.optics,
+              backdrop: sourceOf(props.backdrop),
+              live: props.live,
+              tier: props.tier,
+              closeOnEscape: props.closeOnEscape,
+              closeOnOutsidePress: props.closeOnOutsidePress,
+            },
       (node, options) => {
         const pane = createDialog(node, {
           ...options,

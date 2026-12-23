@@ -11,7 +11,8 @@
  * The overlay does not style anything and draws no glass (dialog.ts does). Closing it is a
  * request: `dismiss` and the visitor's own Escape or outside press call `onDismiss`, and the
  * overlay closes unless that returns `false`, which is how a controlled component keeps it open
- * until its owner says so. `show` and `hide` are yours and call nothing.
+ * until its owner says so. `show` and `hide` are yours and call nothing. An overlay whose element leaves the page
+ * while it is open (removed, or put away by a router that keeps its pages) closes and lets go of the page by itself.
  */
 
 import { focused, tabbables, wrapTab } from './focus.ts'
@@ -75,6 +76,22 @@ const stack: OverlayView[] = []
 /** What had focus before an element whose overlay has just been destroyed while open: one made again over it in the same task (a new look) sends focus back there. */
 const openers = new WeakMap<HTMLElement, HTMLElement>()
 
+/** Hears an element leave the page. It watches only while an overlay is open. */
+let watcher: MutationObserver | null = null
+
+/** Watches the document `node` is in, and every shadow root on the way there (an observer does not see into them). */
+function watchPage(node: Node): void {
+  watcher ??= new MutationObserver(() => {
+    for (const view of stack.toReversed()) view.leave()
+  })
+  let root = node.getRootNode()
+  watcher.observe(root, { childList: true, subtree: true })
+  while (root instanceof ShadowRoot) {
+    root = root.host.getRootNode()
+    watcher.observe(root, { childList: true, subtree: true })
+  }
+}
+
 /** Makes an overlay of `element`: a `<dialog>`, or an element with `popover="manual"`. See the file's comment. */
 export function createOverlay(element: HTMLElement, options: OverlayOptions = {}): Overlay {
   return new OverlayView(element, options)
@@ -129,6 +146,8 @@ class OverlayView implements Overlay {
       this.#held = true
     }
     stack.push(this)
+    watchPage(this.#element)
+    if (this.#home !== null) watchPage(this.#home)
     this.#offs = this.#listen()
     if (!within) this.#options.initialFocus?.()?.focus()
   }
@@ -152,10 +171,29 @@ class OverlayView implements Overlay {
     this.hide(returnValue)
   }
 
-  destroy(): void {
-    if (!this.#open) return
+  /** Closes it if its element has left the page, or from a portal the place it came from. Focus stays where it is. */
+  leave(): void {
+    const { isConnected: there } = this.#element
+    if (!this.#open || (there && this.#home?.isConnected !== false)) return
+    // (Taken off the page itself, it is not put back on it.)
+    if (!there) {
+      this.#home?.remove()
+      this.#home = null
+    }
     const opener = this.#opener
     this.#opener = null
+    this.hide()
+    // (For `destroy`: a framework may take the element off the page first, and the overlay down after.)
+    this.#opener = opener
+  }
+
+  destroy(): void {
+    const opener = this.#opener
+    this.#opener = null
+    if (!this.#open) {
+      this.#giveBack(opener)
+      return
+    }
     this.hide()
     if (opener !== null) openers.set(this.#element, opener)
     queueMicrotask(() => {
@@ -183,6 +221,7 @@ class OverlayView implements Overlay {
     this.#held = false
     const at = stack.indexOf(this)
     if (at >= 0) stack.splice(at, 1)
+    if (stack.length === 0) watcher?.disconnect()
   }
 
   /** Back where it was in the page, and focus back where it was. */

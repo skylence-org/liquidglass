@@ -1,4 +1,14 @@
-import { afterRenderEffect, computed, ElementRef, inject, signal, untracked, type Signal } from '@angular/core'
+import {
+  afterEveryRender,
+  afterRenderEffect,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  untracked,
+  type Signal,
+} from '@angular/core'
 
 import { sortKeys } from './glass-on-host.ts'
 
@@ -69,4 +79,50 @@ export function made<E extends HTMLElement, O extends object, M extends { destro
     })
   })
   return current.asReadonly()
+}
+
+/** What `showing` asks of a popup or a dialog. */
+export type Shows = {
+  readonly shown: Signal<boolean>
+  /** Whether its place is on the page. */
+  here(): boolean
+  /** Its page was put away while it was open: one of its own is shut from here on. */
+  left(): void
+}
+
+/**
+ * Shows the pane while `popup` is open, and closes it (`close`) while it is not. A router that keeps its pages
+ * (`RouteReuseStrategy`) takes them off the page and does not destroy them, and the glass package closes what was open
+ * on one: when the page is back, a popup its owner still says is open is shown again, and one of its own is shut.
+ */
+export function showing<P extends { show(): void }>(
+  popup: Shows,
+  pane: Signal<P | null>,
+  close: (pane: P) => void,
+): void {
+  const injector = inject(Injector)
+  let seen = false
+  afterRenderEffect((onCleanup) => {
+    const now = pane()
+    if (!popup.shown()) seen = false
+    if (now === null) return
+    if (!popup.shown()) {
+      close(now)
+      return
+    }
+    const keep = (): void => {
+      if (popup.here()) {
+        now.show()
+        seen = true
+      } else if (seen) popup.left()
+    }
+    untracked(() => {
+      keep()
+      // Nothing tells a directive that its view was taken off the page or put back: it looks after each render while open.
+      const looking = afterEveryRender(keep, { injector })
+      onCleanup(() => {
+        looking.destroy()
+      })
+    })
+  })
 }

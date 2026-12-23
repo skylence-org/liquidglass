@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, mergeProps, provide, shallowRef, useId } from 'vue'
+import { computed, defineComponent, h, mergeProps, onDeactivated, provide, shallowRef, useId } from 'vue'
 
 import { GlassButton } from './button.ts'
 import { DIALOG, useDialog, type GlassDialogChange } from './dialog-context.ts'
@@ -52,6 +52,10 @@ export const GlassDialog = defineComponent({
   },
   setup(props, { emit, slots }) {
     const own = shallowRef(props.defaultOpen)
+    // Its page has been put away (`KeepAlive`): it is shut when the page comes back, unless its owner says otherwise.
+    onDeactivated(() => {
+      own.value = false
+    })
     let answer = ''
     const change = (next: boolean, details: GlassDialogChange): void => {
       answer = details.returnValue
