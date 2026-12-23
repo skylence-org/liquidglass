@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-angular
 
-Angular binding for [liquidglass](https://github.com/skylence-org/liquidglass): glass blocks, buttons, cards and form controls that draw themselves over an optional backdrop. Standalone components and signal inputs, for Angular 22 and later. It needs `@angular/forms` beside `@angular/core` and `@angular/common`: the form controls work with it.
+Angular binding for [liquidglass](https://github.com/skylence-org/liquidglass): glass blocks, buttons, cards, form controls, dialogs, toasts, an accordion and a search field that draw themselves over an optional backdrop. Standalone components and signal inputs, for Angular 22 and later. It needs `@angular/forms` beside `@angular/core` and `@angular/common`: the form controls work with it.
 
 ```sh
 npm install @skylence-ai/liquidglass-angular
@@ -161,6 +161,132 @@ A `label` that flows through the badge, a `count` or a `dot`. Its text is in the
 
 Inputs: `variant`, `label`, `count`, `max` (default 99: over it, "99+"), `hideZero` (hides it at 0), `speed`, `tint`, `dotColor`, `announce` (a new count is read out), `aria-label`, `color`, `tier`.
 
+## Composites
+
+These are made of parts. The root holds the state and each part goes on a plain element inside it, the element React's part would render. A root with no element of its own (a dialog, the toaster) goes on an `<ng-container>`. The state is yours with a two-way binding (`[(value)]`, `[(open)]`, `[(expanded)]`), or the root's own with a `default…` input.
+
+An `action` is a function you bind (`[action]="save"`), not an event, because the component waits for the promise it returns. It is called without its class, so write it as an arrow function: `save = () => this.api.save()`.
+
+### GlassAccordion
+
+Pills that each grow into a card, or (`variant="tiles"`) a block of tiles that part to let one open. Each trigger is a `<button>` that the component puts in your `<h3>`.
+
+```html
+<div lgGlassAccordion [defaultValue]="['salah']" [backdrop]="image">
+  <span lgGlassAccordionPrevious></span>
+  <span lgGlassAccordionNext></span>
+  <div lgGlassAccordionList>
+    <div lgGlassAccordionItem value="salah">
+      <h3 lgGlassAccordionTrigger>Salah</h3>
+      <div lgGlassAccordionContent>Five prayers a day.</div>
+    </div>
+  </div>
+  <span lgGlassAccordionClose></span>
+</div>
+```
+
+`lgGlassAccordionPrevious`, `lgGlassAccordionNext` and `lgGlassAccordionClose` hold glass buttons that show while a card is open. Your class and style on the `<span>` place them, `aria-label` names them, and what you put inside replaces the icon. `lgGlassAccordionItem` takes `value` and `disabled`. The tiles need no `lgGlassAccordionList`.
+
+Inputs: `variant`, `multiple`, `collapsible` (default true), `value` (an array), `defaultValue`, `bounce`, `tempo`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`. Output: `valueChange`.
+
+### GlassToaster and toast
+
+`lgGlassToaster` is the stack, placed once near the root of the app. It renders nothing there: the stack stands in the top layer. `toast()` shows a toast from anywhere, a component or not.
+
+```html
+<ng-container lgGlassToaster side="bottom" align="center" [labels]="{ close: 'Fermer' }" />
+```
+
+```ts
+import { toast } from '@skylence-ai/liquidglass-angular'
+
+toast('Event created')
+toast.success({ title: 'Changes saved', description: 'Friday at 10:00' })
+toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
+```
+
+`toast()` returns the toast's id, for `toast.update(id, …)` and `toast.dismiss(id)`. One asked for before there is a toaster is shown once there is.
+
+Inputs: `side`, `align`, `offset`, `maxVisible`, `duration`, `expanded`, `defaultExpanded`, `container`, `title`, `labels`, `shortcut`, `gather` (default true: the page leans in towards a toast as it arrives), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`. Output: `expandedChange`. The toasts that are showing stay when an input changes, except for `container`, which is another stack.
+
+### GlassActionButton
+
+A `<button>` that runs `action` and shows how it went. Return a promise and it stays pending until that settles. A rejection returns it to idle with `errorLabel` and comes out of `actionError`.
+
+```html
+<button lgGlassActionButton label="Save" [action]="save" pendingLabel="Saving" successLabel="Saved"></button>
+```
+
+The label is an input, as the badge's is: the glass writes it letter by letter. A child with the `lgIcon` attribute replaces the arrow at rest.
+
+Inputs: `label`, `action`, `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `type` (default `button`), `pendingLabel`, `successLabel`, `errorLabel`, `resetAfter` (ms), `resetKey` (a new one cuts off a running action and returns to idle), `sweep` (`true`, or `{ change, from, colors, tune }`: the page turns behind a band on a success, and what `change` writes to a signal is on the page by the time the band shows it), `refraction`, `bevel`, `tint`, `material`, `backdrop` (also a selector), `live`, `pull`, `tier`. Output: `actionError`.
+
+### GlassButtonGroup
+
+Buttons joined in one body of glass, with one tab stop.
+
+```html
+<div lgGlassButtonGroup selection="single" [(value)]="align" aria-label="Alignment">
+  <button lgGlassButtonGroupItem value="left" aria-label="Left">
+    <svg><!-- your icon --></svg>
+  </button>
+  <span lgGlassButtonGroupSeparator></span>
+  <button lgGlassButtonGroupItem value="right" reveal="Right">
+    <svg><!-- your icon --></svg>
+  </button>
+</div>
+```
+
+Inputs: `selection` (`none`, `single`, `multiple`), `value` (an array of item values), `defaultValue`, `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `loop`, `disabled`, `tempo` (marked on the group, for your own CSS), and the glass options (`material`, default `tinted`, `refraction`, `bevel`, `tint`, `backdrop`, `live`, `interactive`, `pull`, `tier`). Output: `valueChange`. An item takes `value` and `reveal`, a word that opens beside its icon. `lgGlassButtonGroupText` on a `<span>` is text between the buttons. A group that holds other groups is a frame: it has no body of its own, only space between them.
+
+### GlassDialog
+
+A native `<dialog>` with a pane of card glass.
+
+```html
+<ng-container lgGlassDialog>
+  <button lgGlassButton lgGlassDialogTrigger>Rename</button>
+  <dialog lgGlassDialogContent>
+    <h2 lgGlassDialogTitle>Rename Board</h2>
+    <p lgGlassDialogDescription>Everyone on the team will see the new name.</p>
+    <div lgGlassDialogFooter>
+      <button lgGlassDialogClose>Cancel</button>
+      <button lgGlassDialogClose variant="solid" [action]="save">Save</button>
+    </div>
+  </dialog>
+</ng-container>
+```
+
+`lgGlassDialog` takes `open`, `defaultOpen`, `modal` (`true`, `false` or `'trap-focus'`) and `alert`. `openChange` gives the new `open`, and `openChangeDetails` gives `{ open, reason, returnValue }`. Escape closes it, and so does Command-Period on a Mac. `lgGlassDialogTrigger` goes beside `lgGlassButton`, or on a button of your own without it.
+
+`lgGlassDialogContent` takes `dim` (0 to 1), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `inline`, `closeOnEscape` and `closeOnOutsidePress`; its width is a class of yours. With `[modal]="false"` it is moved to the body while it is open. `lgGlassDialogClose` takes `variant` (`quiet`, `solid`, `destructive`), `value` (the `returnValue`) and `action`, whose promise keeps the dialog open until it settles; `$event.preventDefault()` in your `(click)` keeps it open too. `lgGlassDialogIcon` on a `<div>` stands over the title, and `stack` on the footer puts the buttons under each other.
+
+### GlassSearch
+
+A search field that looks in several layers at once and grows over its results: a combobox on a native `<input>`.
+
+```html
+<ng-template #person
+  ><svg><!-- your icon --></svg></ng-template
+>
+<ng-template #doc
+  ><svg><!-- your icon --></svg></ng-template
+>
+<div
+  lgGlassSearch
+  label="Search"
+  [layers]="[
+    { value: 'people', label: 'People', icon: person, items: people() },
+    { value: 'docs', label: 'Docs', icon: doc, search: findDocs },
+  ]"
+  [action]="open"
+></div>
+```
+
+A layer has `items`, or a `search(query, signal)` that returns them, now or as a promise. The `icon` of a layer, or of one of its items, is a template, since it stands in several places at once. `action` is given the item and its layer, and a promise it returns keeps the text until it settles. It is a search box and not a form field, so it takes no `formControl`: its text is `[(query)]`.
+
+Inputs: `layers`, `label`, `placeholder`, `name`, `disabled`, `action`, `query`, `defaultQuery`, `layer` (`null` is every layer), `defaultLayer`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty` (a text or a template for when nothing matches), `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (also a selector), `tier`. Outputs: `queryChange`, `layerChange`.
+
 ## On the server
 
-The server renders the same markup the browser does: the glass is added after rendering, in the browser only, so hydration finds the button as the server left it. MIT.
+The server renders the same markup the browser does: the glass is added after rendering, in the browser only, so hydration finds the button as the server left it. A dialog with `[modal]="false"` is in that markup too, closed. MIT.

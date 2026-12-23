@@ -1,4 +1,4 @@
-import { afterRenderEffect, computed, signal, untracked, type Signal } from '@angular/core'
+import { afterRenderEffect, computed, ElementRef, inject, signal, untracked, type Signal } from '@angular/core'
 
 import { sortKeys } from './glass-on-host.ts'
 
@@ -6,7 +6,7 @@ import { sortKeys } from './glass-on-host.ts'
 export type Given<T> = { [K in keyof T]?: Exclude<T[K], undefined> }
 
 /** The options that were given: an input left out is `undefined`. */
-function given<T extends object>(options: T): Given<T> {
+export function given<T extends object>(options: T): Given<T> {
   // Only what is undefined is taken out.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as Given<T>
@@ -36,6 +36,12 @@ export function same(a: object, b: object): boolean {
 /** What `read` answers the first time, for good: what an attribute starts as, whatever its inputs say later. */
 export function once<T>(read: () => T): Signal<T> {
   return computed(() => untracked(read))
+}
+
+/** The element the component is put on, as `made` takes it. Call it in an injection context. */
+export function hostElement(): () => HTMLElement {
+  const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
+  return () => element
 }
 
 /**

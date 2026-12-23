@@ -47,6 +47,11 @@ export function sortKeys(_key: string, value: unknown): unknown {
  */
 export function glassOnHost(options: () => GlassInputs): void {
   const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
+  glassOn(() => element, options)
+}
+
+/** `glassOnHost` for an element of the component's own. */
+export function glassOn(target: () => HTMLElement, options: () => GlassInputs): void {
   // Optics written in place are a new object whenever their input is set again: the glass is made again only when they change.
   // `options` gives them as a getter, so only this reads them.
   const optics = computed(() => {
@@ -54,11 +59,12 @@ export function glassOnHost(options: () => GlassInputs): void {
     return given === undefined ? undefined : JSON.stringify(given, sortKeys)
   })
   afterRenderEffect((onCleanup) => {
-    const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur } = options()
+    const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, restHeight } =
+      options()
     const shown = optics()
     // Read here, not while rendering: a template reference to a sibling is only there once it has rendered.
     const source = typeof backdrop === 'string' ? backdrop : sourceOf(backdrop)
-    const glass = createGlass(element, {
+    const glass = createGlass(target(), {
       ...(refraction === undefined ? {} : { refraction }),
       ...(bevel === undefined ? {} : { bevel }),
       ...(tint === undefined ? {} : { tint }),
@@ -70,6 +76,7 @@ export function glassOnHost(options: () => GlassInputs): void {
       ...(tier === undefined ? {} : { tier }),
       ...(kind === undefined ? {} : { kind }),
       ...(blur === undefined ? {} : { blur }),
+      ...(restHeight === undefined ? {} : { restHeight }),
       // The optics given, read back from what the effect hangs on.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),
