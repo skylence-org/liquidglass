@@ -77,7 +77,8 @@ const paints = (page: Page): Promise<number> => page.evaluate(() => Number(docum
 test('a selector backdrop shows what the DOM holds behind the glass, and follows it', async ({ page }) => {
   await stage(page)
   await glassOverStage(page)
-  await expect.poll(() => tierOf(page)).toBe('webgl2')
+  // The first draw of a browser that has just started can take over 5 s in WebKit on CI, and this test comes first.
+  await expect.poll(() => tierOf(page), { timeout: 15_000 }).toBe('webgl2')
   await expect.poll(() => middle(page)).toBe('green')
   await page.evaluate(() => {
     const block = document.querySelector<HTMLElement>('#block')
