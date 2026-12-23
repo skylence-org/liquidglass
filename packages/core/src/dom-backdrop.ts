@@ -7,9 +7,10 @@
  * (dom-snapshot.ts, a chunk of its own that loads when first asked for), painted here over this glass and what its rim
  * reaches, not over the viewport. It is painted again when something may have changed it: the ancestor's subtree, a
  * transition or an animation that ends in it, other glass in it drawing something new, a scroll, a resize or a change of
- * theme. That is at most once a frame, and nothing on a page at rest (`live`: on every frame). Two such glasses in
- * each other's picture are each painted once more for the other, and no further (`echoes`). It does not see what
- * changes without any of these, such as a playing video or a canvas of your own: take `live` for those.
+ * theme. That is at most once a frame, nothing on a page at rest (`live`: on every frame), and nothing while the glass
+ * is off screen. Two such glasses in each other's picture are each painted once more for the other, and no further
+ * (`echoes`). It does not see what changes without any of these, such as a playing video or a canvas of your own: take
+ * `live` for those.
  */
 
 import { attachBackdrop } from './backdrop.ts'
@@ -96,23 +97,49 @@ function isBuffer(record: MutationRecord): boolean {
 
 type Painter = Awaited<ReturnType<typeof loadPainter>>
 
-/** Paints `root` behind `element` into `canvas`, over the glass and what its rim reaches. */
+type Region = { left: number; top: number; right: number; bottom: number }
+
+/** What a picture for `element` covers, in the viewport: the glass and what its rim reaches. Null for glass without a size. */
+function regionOf(element: HTMLElement): Region | null {
+  const rect = element.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+  // The glass's canvas (its shadow lies below, up to its own height) and what its rim reads past that.
+  const margin = reachOf(element.offsetHeight) + element.offsetHeight
+  return {
+    left: Math.floor(rect.left - margin),
+    top: Math.floor(rect.top - margin),
+    right: Math.ceil(rect.right + margin),
+    bottom: Math.ceil(rect.bottom + margin),
+  }
+}
+
+/**
+ * Whether any of `region` is in the viewport: the larger of the window's and the document's, which differ by the
+ * scrollbars and, on a phone, by the browser's bars and a pinch.
+ */
+function onScreen(region: Region, win: Window): boolean {
+  const page = win.document.documentElement
+  return (
+    region.right > 0 &&
+    region.bottom > 0 &&
+    region.left < Math.max(win.innerWidth, page.clientWidth) &&
+    region.top < Math.max(win.innerHeight, page.clientHeight)
+  )
+}
+
+/** Paints `root` behind the glass `element` into `canvas`, over `region`. */
 function paintBehind(
   painter: Painter,
   element: HTMLElement,
   root: HTMLElement,
   canvas: HTMLCanvasElement,
+  region: Region,
   win: Window,
   onStale: () => void,
 ): void {
   const ctx = canvas.getContext('2d')
-  const rect = element.getBoundingClientRect()
-  if (ctx === null || rect.width <= 0 || rect.height <= 0) return
-  // The glass's canvas (its shadow lies below, up to its own height) and what its rim reads past that.
-  const margin = reachOf(element.offsetHeight) + element.offsetHeight
-  const left = Math.floor(rect.left - margin)
-  const top = Math.floor(rect.top - margin)
-  const region = { left, top, right: Math.ceil(rect.right + margin), bottom: Math.ceil(rect.bottom + margin) }
+  if (ctx === null) return
+  const { left, top } = region
   const width = region.right - left
   const height = region.bottom - top
   const scale = Math.min(2, Math.max(1, win.devicePixelRatio))
@@ -181,10 +208,15 @@ function keepPainted(
   }
   const paint = (): void => {
     frame = 0
-    if (changed) echoes.delete(canvas)
-    else echoes.add(canvas)
-    changed = false
-    if (painter !== undefined) paintBehind(painter, element, root, canvas, win, dirty)
+    const region = regionOf(element)
+    // Glass off screen is not painted for: what changed waits for the scroll, or whatever else is heard, that brings
+    // it back. (A page that scrolls asked for a picture of every such glass on every frame, wherever it was.)
+    if (painter !== undefined && region !== null && onScreen(region, win)) {
+      if (changed) echoes.delete(canvas)
+      else echoes.add(canvas)
+      changed = false
+      paintBehind(painter, element, root, canvas, region, win, dirty)
+    }
     // (Back on the page it is measured again, which asks for the next one.)
     if (live && element.isConnected) schedule()
   }
