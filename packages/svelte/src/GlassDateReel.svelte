@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createDateReel, type GlassDateReel } from '@skylence-ai/liquidglass'
+  import { createDateReel, type GlassDateReel as DateReel } from '@skylence-ai/liquidglass'
   import { tick } from 'svelte'
 
   import { made, stable } from './made.svelte.js'
@@ -45,7 +45,7 @@
     name,
     form,
   }))
-  let reels: GlassDateReel | null = null
+  let reels: DateReel | null = null
   // A value from outside turns the reels to it. The same value again leaves them as they are.
   const turn = (): void => {
     if (value !== undefined && reels !== null && reels.value !== value) reels.setValue(value)

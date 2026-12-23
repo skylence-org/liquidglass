@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createToaster, type GlassToaster, type GlassToasterSettings } from '@skylence-ai/liquidglass'
+  import { createToaster, type GlassToaster as Toaster, type GlassToasterSettings } from '@skylence-ai/liquidglass'
   import { untrack } from 'svelte'
 
   import type { GlassToasterProps } from './composites.js'
@@ -26,7 +26,7 @@
   }: GlassToasterProps = $props()
 
   const settings = (): GlassToasterSettings => given({ ...options, expanded, backdrop: backdrop ?? undefined })
-  let toaster: GlassToaster | null = null
+  let toaster: Toaster | null = null
   const make = (place: HTMLElement | undefined): (() => void) => {
     const made = createToaster({
       ...settings(),

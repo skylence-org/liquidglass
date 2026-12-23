@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createButtonGroup, type GlassButtonGroup } from '@skylence-ai/liquidglass'
+  import { createButtonGroup, type GlassButtonGroup as ButtonGroup } from '@skylence-ai/liquidglass'
   import { tick, untrack } from 'svelte'
 
   import { choiceAround, shareChoice } from './button-group.js'
@@ -81,7 +81,7 @@
     pull,
     tier,
   }))
-  let group: GlassButtonGroup | null = null
+  let group: ButtonGroup | null = null
   const tell = (): void => {
     const [now, off] = [[...picked], disabled === true]
     group?.setValue(now)

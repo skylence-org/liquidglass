@@ -103,9 +103,11 @@ describe('select', () => {
 })
 
 describe('select, example apps', () => {
-  it('runs both apps for everything', () => {
-    expect(pr('packages/core/src/glass.ts').examples).toEqual(['next', 'nuxt'])
-    expect(select(['examples/next/src/app/page.tsx'], 'push').examples).toEqual(['next', 'nuxt'])
+  const apps = ['next', 'nuxt', 'sveltekit']
+
+  it('runs every app for everything', () => {
+    expect(pr('packages/core/src/glass.ts').examples).toEqual(apps)
+    expect(select(['examples/next/src/app/page.tsx'], 'push').examples).toEqual(apps)
   })
 
   it('runs one app for a change in its own files, with no browser job', () => {
@@ -117,17 +119,19 @@ describe('select, example apps', () => {
       examples: ['nuxt'],
     })
     expect(pr('examples/next/package-lock.json').examples).toEqual(['next'])
+    expect(pr('examples/sveltekit/src/routes/+page.svelte').examples).toEqual(['sveltekit'])
   })
 
   it('runs the app that uses a binding when the binding changes, and no other', () => {
     expect(pr('packages/react/src/glass.tsx').examples).toEqual(['next'])
     expect(pr('packages/vue/src/glass.ts').examples).toEqual(['nuxt'])
-    expect(pr('packages/svelte/src/Glass.svelte').examples).toEqual([])
+    expect(pr('packages/svelte/src/Glass.svelte').examples).toEqual(['sveltekit'])
+    expect(pr('packages/solid/src/glass.ts').examples).toEqual([])
   })
 
   it('runs every app for the smoke tests and their config', () => {
-    expect(pr('examples/smoke/smoke.spec.ts').examples).toEqual(['next', 'nuxt'])
-    expect(pr('examples/playwright.config.ts').examples).toEqual(['next', 'nuxt'])
+    expect(pr('examples/smoke/smoke.spec.ts').examples).toEqual(apps)
+    expect(pr('examples/playwright.config.ts').examples).toEqual(apps)
   })
 
   it('adds the apps of every touched binding and every touched app, sorted once', () => {

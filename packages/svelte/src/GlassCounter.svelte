@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createCounter, type GlassCounter } from '@skylence-ai/liquidglass'
+  import { createCounter, type GlassCounter as Counter } from '@skylence-ai/liquidglass'
   import { untrack } from 'svelte'
 
   import { made, stable } from './made.svelte.js'
@@ -23,7 +23,7 @@
     locales: locales === undefined ? undefined : [locales].flat().map(String),
     format,
   }))
-  let drums: GlassCounter | null = null
+  let drums: Counter | null = null
   $effect(() => {
     const now = value
     drums?.show(now)

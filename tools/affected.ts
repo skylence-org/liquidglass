@@ -46,6 +46,7 @@ const bindings: Readonly<Record<string, boolean>> = {
 const apps: Readonly<Record<string, string>> = {
   next: 'react',
   nuxt: 'vue',
+  sveltekit: 'svelte',
 }
 
 const chromiumShards = 3

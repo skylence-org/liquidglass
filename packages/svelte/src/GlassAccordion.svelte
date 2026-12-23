@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createAccordion, type AccordionEntry, type GlassAccordion } from '@skylence-ai/liquidglass'
+  import { createAccordion, type AccordionEntry, type GlassAccordion as Accordion } from '@skylence-ai/liquidglass'
   import { untrack } from 'svelte'
 
   import { shareRoot } from './accordion.js'
@@ -56,7 +56,7 @@
   // What is open, as one string: another array that says the same moves nothing.
   const key = $derived(opened.join('\u0000'))
   let entries = $state.raw<readonly AccordionEntry[]>([])
-  let accordion: GlassAccordion | null = null
+  let accordion: Accordion | null = null
   const options = stable(() => ({
     variant,
     multiple,

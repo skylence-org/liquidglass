@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { badgeAttributes, badgeText, createBadge, variantOf, type GlassBadge } from '@skylence-ai/liquidglass'
+  import { badgeAttributes, badgeText, createBadge, variantOf, type GlassBadge as Badge } from '@skylence-ai/liquidglass'
   import { untrack } from 'svelte'
 
   import { inlineStyle, withLook } from './glass.js'
@@ -49,7 +49,7 @@
 
   // Another badge for another tier; every other option is told to the one there is.
   const highest = stable(() => ({ tier }))
-  let badge: GlassBadge | null = null
+  let badge: Badge | null = null
   $effect(() => {
     const now = options
     badge?.update(now)
