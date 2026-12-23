@@ -4637,6 +4637,11 @@
     mask: linear-gradient(90deg, #0000, #000, #0000) center / calc(var(--glass-slide-letters, 1) * 4px) 100% no-repeat;
   }
 
+  /* (Disabled by its fieldset, the light goes off the words here: disabled itself, it has none.) */
+  :where([data-glass-slide-confirm]:has(> input:disabled)) :where([data-glass-slide='band']) {
+    display: none;
+  }
+
   :where([data-glass-slide-confirm]) :where([data-glass-slide='lit']) {
     position: absolute;
     inset: 0;
