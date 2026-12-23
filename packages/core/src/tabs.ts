@@ -15,6 +15,7 @@
 
 import { acquire } from './canvas.ts'
 import { TabsGlass } from './tabs-glass.ts'
+import { isColumn } from './tabs-hit.ts'
 import { moveTo, type TabsOrientation } from './tabs-keys.ts'
 import { PLAIN_QUERY } from './tier.ts'
 
@@ -29,7 +30,7 @@ export type GlassTabsOptions = {
   controlled?: boolean | undefined
   /** Called with the value of a tab the user chose (not with one `select` was given). */
   onValueChange?: ((value: string) => void) | undefined
-  /** `horizontal` (the default): the arrow keys are left and right; `vertical`: up and down. */
+  /** `horizontal`: the arrow keys are left and right; `vertical`: up and down. Left out: the element's `aria-orientation` or `data-orientation`, else how the tabs lie (one above the other is vertical), also when that changes. */
   orientation?: TabsOrientation | undefined
   /** `automatic` (the default): a tab is selected as it takes focus; `manual`: Enter or Space selects it. */
   activation?: 'automatic' | 'manual' | undefined
@@ -89,7 +90,9 @@ function set(element: Element, name: string, value: string): void {
 class TabsView implements GlassTabs {
   readonly #element: HTMLElement
   readonly #options: GlassTabsOptions
-  readonly #orientation: TabsOrientation
+  #orientation: TabsOrientation
+  /** Nobody says which way the tabs lie: hears the list change size, as it does when they turn. */
+  readonly #lies: ResizeObserver | null
   readonly #observer: MutationObserver
   readonly #hidden: HTMLInputElement | null
   readonly #plain: MediaQueryList | undefined
@@ -103,8 +106,10 @@ class TabsView implements GlassTabs {
   constructor(element: HTMLElement, options: GlassTabsOptions) {
     this.#element = element
     this.#options = options
-    this.#orientation =
-      options.orientation ?? (element.getAttribute('aria-orientation') === 'vertical' ? 'vertical' : 'horizontal')
+    const said =
+      options.orientation ?? element.getAttribute('aria-orientation') ?? element.dataset['orientation'] ?? null
+    this.#orientation = said === 'vertical' ? 'vertical' : 'horizontal'
+    this.#lies = said === null ? new ResizeObserver(this.#turned) : null
     const list = tabsOf(element)
     const start = list.find((tab) => tab.getAttribute('aria-selected') === 'true') ?? list.find((tab) => !disabled(tab))
     this.#value = options.value === undefined ? (start === undefined ? null : valueOf(start)) : options.value
@@ -121,6 +126,8 @@ class TabsView implements GlassTabs {
     element.addEventListener('click', this.#click)
     element.addEventListener('keydown', this.#key)
     this.#observer = new MutationObserver(this.#observed)
+    if (this.#lies !== null) this.#orientation = this.#lie()
+    this.#lies?.observe(element)
     this.#apply()
     this.#plain = element.ownerDocument.defaultView?.matchMedia(PLAIN_QUERY)
     this.#plain?.addEventListener('change', this.#update)
@@ -151,6 +158,9 @@ class TabsView implements GlassTabs {
     delete this.#element.dataset['glassTier']
     if (this.#marked) delete this.#element.dataset['glassTabs']
     this.#observer.disconnect()
+    this.#lies?.disconnect()
+    // (What was read off the layout is not the element's own word: the next tabs made of it read it again.)
+    if (this.#lies !== null) this.#element.removeAttribute('aria-orientation')
     this.#element.removeEventListener('click', this.#click)
     this.#element.removeEventListener('keydown', this.#key)
     this.#hidden?.remove()
@@ -171,6 +181,23 @@ class TabsView implements GlassTabs {
   readonly #observed = (): void => {
     this.#apply()
     this.#glass?.sync(false)
+  }
+
+  /** Which way the tabs lie on the page. */
+  #lie(): TabsOrientation {
+    const spots = tabsOf(this.#element).map((tab) => {
+      const { x, y, width: w, height: h } = tab.getBoundingClientRect()
+      return { x: x + w / 2, y: y + h / 2, w, h }
+    })
+    return isColumn(spots) ? 'vertical' : 'horizontal'
+  }
+
+  readonly #turned = (): void => {
+    const lie = this.#lie()
+    if (lie === this.#orientation) return
+    this.#orientation = lie
+    this.#glass?.turn(lie === 'vertical')
+    this.#apply()
   }
 
   /** Starts or stops the glass, as the tier allows (reduced transparency, more contrast and forced colours take it off). */
@@ -206,7 +233,8 @@ class TabsView implements GlassTabs {
     const element = this.#element
     if (!element.hasAttribute('role')) element.setAttribute('role', 'tablist')
     set(element, 'aria-orientation', this.#orientation)
-    set(element, 'data-orientation', this.#orientation)
+    // (glass.css lays a list of this mark out as a column: one that lies so by itself would never turn back.)
+    if (this.#lies === null) set(element, 'data-orientation', this.#orientation)
     const list = tabsOf(element)
     const selected = list.find((tab) => valueOf(tab) === this.#value)
     // With none selected the first tab that can be reached is the one tab stop.

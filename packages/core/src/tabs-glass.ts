@@ -63,6 +63,11 @@ export class TabsGlass implements Lit {
     this.sync(false)
   }
 
+  /** The tabs lie the other way now. */
+  turn(vertical: boolean): void {
+    this.#session.vertical = vertical
+  }
+
   /** The tab list's tabs, from its corner (the rectangle of the list is read once for all of them). */
   readonly #options = (): Option[] => {
     const a = this.#root.getBoundingClientRect()

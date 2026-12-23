@@ -60,9 +60,14 @@ export class AroundPicture {
     this.#stale = true
   }
 
-  /** The slide does not mirror (any more). */
-  clear(): void {
+  /** The slide does not mirror (any more): the picture goes. True where there was one. */
+  clear(): boolean {
+    if (this.#key === '') return false
     this.#taken = undefined
+    this.#key = ''
+    this.#held = false
+    this.canvas.width = this.canvas.height = 0
+    return true
   }
 
   /** What the rim mirrors on this frame: the picture of the page around the canvas (`box`, with its `room`), painted if it is due. */

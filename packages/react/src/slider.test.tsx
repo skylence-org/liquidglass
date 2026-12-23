@@ -181,6 +181,15 @@ describe('GlassSlider', () => {
     await expect.poll(() => getComputedStyle(track(), '::before').backgroundImage).toContain('rgb(255, 0, 0)')
   })
 
+  it('takes its colour away again when the color prop goes (#59 R1)', async () => {
+    await render(<GlassSlider color="#ff0000" tier="css" />)
+    flushSync(() => {
+      root?.render(<GlassSlider tier="css" />)
+    })
+    await frames()
+    expect(track().style.getPropertyValue('--glass-slider-color')).toBe('')
+  })
+
   it('passes className and style to the slider, and id, aria and a ref to the input', async () => {
     let ref: HTMLInputElement | null = null
     await render(

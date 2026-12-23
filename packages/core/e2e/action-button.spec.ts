@@ -327,6 +327,36 @@ test('the droplet splits off again on a reset, and the glass nods once as it doe
   expect((await uniform(page, 'uDrop'))[0]).toBeGreaterThan(0)
 })
 
+test('off screen the droplet is merged, and it splits off as the button comes back (#115)', async ({ page }) => {
+  await mount(page)
+  await make(page)
+  await run(page, 3000)
+  const apart = (await uniform(page, 'uBodyX'))[0] ?? 0
+  expect(apart).toBeLessThan(0)
+  /** Moves the scene and the button by `y` px and waits until the page's observers have told of it. */
+  const move = (y: number): Promise<void> =>
+    page.evaluate(
+      (to) =>
+        new Promise<void>((done) => {
+          for (const id of ['#scene', '#f']) (document.querySelector(id) as HTMLElement).style.translate = `0 ${to}px`
+          new IntersectionObserver(([entry], observer) => {
+            if (entry?.isIntersecting !== (to === 0)) return
+            observer.disconnect()
+            done()
+          }).observe(document.querySelector('#b') as Element)
+        }),
+      y,
+    )
+  await move(-2000)
+  await run(page, 2000)
+  await move(0)
+  await run(page, 48)
+  // It has only begun to leave: theirs is apart only while it is seen (glass-layer.tsx, view.visible).
+  expect((await uniform(page, 'uBodyX'))[0]).toBeGreaterThan(apart / 2)
+  await run(page, 3000)
+  expect((await uniform(page, 'uBodyX'))[0]).toBeCloseTo(apart, 1)
+})
+
 test('under reduced motion the droplet is out or in at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mount(page)

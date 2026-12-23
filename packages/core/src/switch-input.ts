@@ -135,6 +135,22 @@ export function themeOf(el: Element): 'light' | 'dark' {
   return el.ownerDocument.documentElement.classList.contains('dark') ? 'dark' : 'light'
 }
 
+/**
+ * Writes a colour for the css tier, which draws in the one the glass does. Returns what takes it off again: only while
+ * it is still this one (a framework may have written another since), and never one that was there already, which is
+ * whoever wrote it to take off (React has it in the element's style too).
+ */
+export function lend(style: CSSStyleDeclaration, name: string, color: string | undefined): () => void {
+  const had = style.getPropertyValue(name)
+  if (color === undefined || had === color) return () => {}
+  style.setProperty(name, color)
+  return () => {
+    if (style.getPropertyValue(name) !== color) return
+    if (had === '') style.removeProperty(name)
+    else style.setProperty(name, had)
+  }
+}
+
 /** Marks the element and the input as a switch, and returns what puts them back as they were. */
 export function remember(
   element: HTMLElement,
@@ -142,9 +158,7 @@ export function remember(
   size: SwitchSize,
   color: string | undefined,
 ): () => void {
-  // The css tier draws the track in the colour the glass does.
-  const hadColor = element.style.getPropertyValue('--glass-switch-color')
-  if (color !== undefined) element.style.setProperty('--glass-switch-color', color)
+  const uncolour = lend(element.style, '--glass-switch-color', color)
   const hadSwitch = Object.hasOwn(element.dataset, 'glassSwitch')
   const hadSize = Object.hasOwn(element.dataset, 'glassSize')
   const hadRole = input.hasAttribute('role')
@@ -152,10 +166,7 @@ export function remember(
   if (!hadSize) element.dataset['glassSize'] = size
   if (!hadRole) input.setAttribute('role', 'switch')
   return () => {
-    if (color !== undefined) {
-      if (hadColor === '') element.style.removeProperty('--glass-switch-color')
-      else element.style.setProperty('--glass-switch-color', hadColor)
-    }
+    uncolour()
     delete element.dataset['glassTier']
     if (!hadSwitch) delete element.dataset['glassSwitch']
     if (!hadSize) delete element.dataset['glassSize']

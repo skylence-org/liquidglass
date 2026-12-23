@@ -25,6 +25,9 @@ type Drawable = HTMLImageElement | HTMLCanvasElement | HTMLVideoElement
 /** A box's corners: one length when the four are alike, else each corner's two radii, clockwise from the top left. */
 type Radius = number | { x: number; y: number }[]
 
+/** Further than any shadow reaches (px): `paintShadows` draws none past it. */
+const SHADOW_REACH = 4000
+
 const CORNERS = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'] as const
 
 /**
@@ -1078,44 +1081,62 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     // the region have no fill, no border and nothing to cut, and their corners were read for nothing.
     let corners: Radius | undefined
     const rounded = () => (corners ??= radiusOf(style, rect.width, rect.height))
+    const before =
+      (element as HTMLElement).dataset?.glass === undefined ? undefined : getComputedStyle(element, '::before')
+    const shadows = (of: Box, own: () => Radius) => {
+      paintShadows(ctx, style.boxShadow, of, own(), opacity)
+      if (before && before.content !== 'none') paintShadows(ctx, before.boxShadow, of, own(), opacity)
+    }
     // Frosted veil (backdrop-filter: blur): blur what is already painted beneath it first,
     // otherwise text behind a translucent veil shows up sharp in the glass.
-    paintShadows(ctx, style.boxShadow, box, rounded(), opacity)
-    if ((element as HTMLElement).dataset?.glass !== undefined) {
-      const before = getComputedStyle(element, '::before')
-      if (before.content !== 'none') paintShadows(ctx, before.boxShadow, box, rounded(), opacity)
-    }
     const backdropBlur = /blur\(([\d.]+)px\)/.exec(style.backdropFilter)
-    if (backdropBlur) blurBackdrop(ctx, box, rounded(), Number(backdropBlur[1]))
-    ctx.globalAlpha = opacity
+    const paint = (of: Box, own: () => Radius) => {
+      if (backdropBlur) blurBackdrop(ctx, of, own(), Number(backdropBlur[1]))
+      ctx.globalAlpha = opacity
+      paintFrame(style, of, own)
+    }
     // An inline box that runs on over several lines is one long box cut where the lines break: each
-    // line shows its own stretch of the fill and the border, and only the two ends are closed (with
-    // `box-decoration-break: clone` each line is a whole box). `rect` is the box around all of them,
-    // and holds what stands before the box on its first line and after it on its last.
-    const lines = inline ? element.getClientRects() : undefined
-    if (lines && lines.length > 1) {
+    // line shows its own stretch of the fill, the border and what lies behind them (the shadows, the
+    // blur), and only the two ends are closed (with `box-decoration-break: clone` each line is a whole
+    // box). `rect` is the box around all of them, and holds what stands before the box on its first
+    // line and after it on its last.
+    const lines = inline ? [...element.getClientRects()] : []
+    if (lines.length > 1) {
       const whole = (style.boxDecorationBreak || style.getPropertyValue('-webkit-box-decoration-break')) === 'clone'
       const rtl = style.direction === 'rtl'
-      let length = 0
-      for (const line of lines) length += line.width
+      const length = lines.reduce((sum, line) => sum + line.width, 0)
       let done = 0
-      for (const line of lines) {
+      lines.forEach((line, i) => {
         const part: Box = { x: line.left - originX, y: line.top - originY, w: line.width, h: line.height }
-        ctx.save()
-        ctx.beginPath()
-        ctx.rect(part.x, part.y, part.w, part.h)
-        ctx.clip()
+        const { x, y, w, h } = part
+        // How far a shadow may reach past this line: as far as it goes, but not out of an end that is cut.
+        const starts = whole || i === 0 ? SHADOW_REACH : 0
+        const ends = whole || i === lines.length - 1 ? SHADOW_REACH : 0
+        const [left, right] = rtl ? [ends, starts] : [starts, ends]
         if (!whole) {
           // The long box, laid so that this line's stretch of it is on the line.
-          part.x -= rtl ? length - done - line.width : done
+          part.x -= rtl ? length - done - w : done
           part.w = length
         }
-        done += line.width
+        done += w
         let own: Radius | undefined
-        paintFrame(style, part, () => (own ??= radiusOf(style, part.w, part.h)))
+        const corners = () => (own ??= radiusOf(style, part.w, part.h))
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(x - left, y - SHADOW_REACH, left + w + right, h + 2 * SHADOW_REACH)
+        ctx.clip()
+        shadows(part, corners)
+        ctx.beginPath()
+        ctx.rect(x, y, w, h)
+        ctx.clip()
+        paint(part, corners)
         ctx.restore()
-      }
-    } else paintFrame(style, box, rounded)
+      })
+      ctx.globalAlpha = opacity
+    } else {
+      shadows(box, rounded)
+      paint(box, rounded)
+    }
     if (element instanceof SVGSVGElement) {
       drawSvg(ctx, element, style.color, box, onStale, cacheKey)
       return

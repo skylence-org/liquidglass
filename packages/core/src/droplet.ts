@@ -95,11 +95,11 @@ export class Droplet {
     return { t: this.#spring.x, closing: this.#closing }
   }
 
-  /** Tells it what the button says now (`data-glass-droplet`): a change of it, after the first, nods. */
-  mode(mode: 'apart' | 'merged', motion: Motion): void {
+  /** Tells it what the button says now (`data-glass-droplet`): a change of it, after the first, nods, unless the button is `off` (disabled). */
+  mode(mode: 'apart' | 'merged', motion: Motion, off = false): void {
     const was = this.#mode
     this.#mode = mode
-    if (was === null || was === mode) return
+    if (was === null || was === mode || off) return
     if (mode === 'merged' && this.#spring.x >= DROPLET.nodAt) this.#due = true
     else motion.playNod()
   }

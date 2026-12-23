@@ -125,11 +125,11 @@ function svgOf(doc: Document, width: string, d: string): { svg: SVGElement; path
   return { svg, path }
 }
 
-/** The label: plain text, or (shimmer) the dim text with its lit twin under the band's mask. */
+/** The label's words: plain text, or (shimmer) the dim text with its lit twin under the band's mask. */
 function labelOf(doc: Document, label: HTMLElement, text: string, shimmer: boolean): HTMLElement | null {
   label.replaceChildren()
   if (!shimmer) {
-    label.textContent = text
+    span(doc, 'words', label, text)
     return null
   }
   const wrap = span(doc, 'words', label)

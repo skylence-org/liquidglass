@@ -1,4 +1,4 @@
-import { parseRadius, displacementPixels, type GlassShape } from './displacement.ts'
+import { cornersOf, displacementPixels, type GlassShape } from './displacement.ts'
 import { supportsSvgBackdrop } from './tier.ts'
 
 /** The svg tier: a filter per glass, in one hidden SVG of the document. */
@@ -22,13 +22,13 @@ export function drawsSvgBackdrop(win: Window | null): boolean {
 
 /**
  * The element's shape as the displacement map needs it: its layout size (a transform such as a
- * press's `scale` does not change the filter's space) and its corner radius.
+ * press's `scale` does not change the filter's space) and its corners.
  */
 export function shapeOf(element: HTMLElement): GlassShape {
   const width = element.offsetWidth
   const height = element.offsetHeight
-  const radius = element.ownerDocument.defaultView?.getComputedStyle(element).borderTopLeftRadius ?? '0'
-  return { width, height, radius: parseRadius(radius, width, height) }
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element)
+  return { width, height, ...(style === undefined ? { radius: 0 } : cornersOf(style, width, height)) }
 }
 
 /** One glass's own SVG filter: its displacement map, then the displacement itself. */
@@ -69,7 +69,7 @@ export class RimFilter {
   draw(shape: GlassShape, bevel: number): void {
     const width = Math.max(1, Math.round(shape.width))
     const height = Math.max(1, Math.round(shape.height))
-    const key = `${width} ${height} ${shape.radius} ${bevel}`
+    const key = `${width} ${height} ${shape.corners?.join(' ') ?? shape.radius} ${bevel}`
     if (key === this.#drawn) return
     const canvas = this.#doc.createElement('canvas')
     canvas.width = width
