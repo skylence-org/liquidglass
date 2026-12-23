@@ -74,6 +74,42 @@ const selected = (p: Page): Promise<string[]> =>
 const attribute = (p: Page, selector: string, name: string): Promise<string | null> =>
   p.evaluate(([s, n]) => document.querySelector(s as string)?.getAttribute(n as string) ?? null, [selector, name])
 
+test('made again while it is open, focus stays on the item it was on, and the marks go once it is taken off', async ({
+  page: p,
+}) => {
+  // (Items that take focus by the tabindex the menu writes: an element that is a button keeps focus without it.)
+  await serve(p, ['one', 'two', 'three'].map((id) => `<div id="${id}" data-glass-menu-item>${id}</div>`).join(''))
+  await p.click('#trigger')
+  await p.focus('#two')
+  await p.evaluate(() => {
+    const w = window as unknown as MenuWindow
+    w.menu.destroy()
+    w.menu = w.lg.createMenu(document.querySelector('#content') as HTMLElement, {
+      trigger: document.querySelector('#trigger') as HTMLElement,
+      tint: 0.8,
+    })
+    w.menu.show('first')
+  })
+  await p.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve()
+        })
+      }),
+  )
+  expect(await isOpen(p)).toBe(true)
+  expect(await focused(p)).toBe('two')
+  await p.keyboard.press('ArrowDown')
+  expect(await focused(p)).toBe('three')
+  await p.evaluate(() => {
+    ;(window as unknown as MenuWindow).menu.destroy()
+  })
+  expect(await focused(p)).toBe('trigger')
+  const left = ['role', 'tabindex'].map((name) => attribute(p, '#three', name))
+  expect(await Promise.all(left)).toEqual([null, null])
+})
+
 test.describe('menu: opening and moving', () => {
   test('opens from a press of the trigger and shuts on a second one, aria following', async ({ page: p }) => {
     await serve(p)
