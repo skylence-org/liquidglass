@@ -37,6 +37,23 @@ describe('insideDistance', () => {
   })
 })
 
+describe('a shape round on one side only', () => {
+  // The last tile of a block: square above, round below.
+  const tile = { width: 200, height: 100, radius: 0, corners: [0, 0, 20, 20] as const }
+
+  it('has each corner as round as it is', () => {
+    const edge = 20 - 20 / Math.SQRT2
+    expect(insideDistance(edge, edge, tile)).toBeCloseTo(edge, 5)
+    expect(insideDistance(edge, 100 - edge, tile)).toBeCloseTo(0, 5)
+    expect(insideDistance(200 - edge, 100 - edge, tile)).toBeCloseTo(0, 5)
+  })
+
+  it('bends the page round the corners that are round', () => {
+    expect(displacementAt(1, 99, tile, 16)).toEqual([0, 0])
+    expect(displacementAt(1, 1, tile, 16)).not.toEqual([0, 0])
+  })
+})
+
 describe('displacementAt', () => {
   it('reads straight through away from the rim', () => {
     expect(displacementAt(100, 50, card, 16)).toEqual([0, 0])

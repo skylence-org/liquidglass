@@ -69,7 +69,11 @@ export class Tiles {
       tile.top.to = rest.top
       tile.bottom.to = rest.bottom
       this.#aimHeight(host, tile, open[i] === true)
-      if (jump) this.#land(tile, open[i] === true)
+      if (jump) {
+        // Its corners change by the stylesheet alone, which its glass does not hear: a style written on it, it does.
+        if (tile.top.x !== tile.top.to || tile.bottom.x !== tile.bottom.to) host.style.borderTopLeftRadius = '0'
+        this.#land(tile, open[i] === true)
+      }
       // Before the next paint: an opening panel starts from the height it has, not from its own.
       this.#write(host, tile)
       moving ||= springsOf(tile).some((s) => s.x !== s.to || s.v !== 0)

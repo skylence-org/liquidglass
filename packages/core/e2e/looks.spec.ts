@@ -228,3 +228,48 @@ test.describe('a slide to confirm (#115)', () => {
     await expect.poll(state).toEqual(rest)
   })
 })
+
+test('a neighbour of a tile that opens at once has the corners it is given (reduced motion, #115)', async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await serve(
+    p,
+    `<canvas id="scene" width="600" height="400" style="position:absolute;left:0;top:0"></canvas>
+<div id="acc" style="width:500px;margin:40px">${['a', 'b']
+      .map(
+        (
+          v,
+        ) => `<div id="${v}" data-glass-accordion-item data-value="${v}"><h3 data-glass-accordion-heading><button type="button" data-glass-accordion-trigger>${v}</button></h3>
+<div data-glass-accordion-panel><div data-glass-accordion-content><p>Answer</p></div></div></div>`,
+      )
+      .join('')}</div>`,
+  )
+  await p.evaluate(() => {
+    const scene = document.querySelector('#scene') as HTMLCanvasElement
+    const ctx = scene.getContext('2d')
+    for (let i = 0; i < 60; i++) {
+      ctx?.fillRect(i * 20, 0, 10, 400)
+    }
+    ;(window as unknown as W).lg.createAccordion(document.querySelector('#acc') as HTMLElement, {
+      variant: 'tiles',
+      backdrop: scene,
+    })
+  })
+  await expect(p.locator('#a')).toHaveAttribute('data-glass-tier', 'webgl2')
+  /** How opaque the glass of the tile above is in its bottom left corner (2 px in, both ways). */
+  const corner = (): Promise<number> =>
+    p.evaluate(() => {
+      const host = (document.querySelector('#a') as HTMLElement).getBoundingClientRect()
+      const canvas = document.querySelector('#a canvas') as HTMLCanvasElement
+      const box = canvas.getBoundingClientRect()
+      const at = canvas.width / box.width
+      const x = Math.floor((host.left + 2 - box.left) * at)
+      const y = Math.floor((host.bottom - 2 - box.top) * at)
+      return canvas.getContext('2d')?.getImageData(x, y, 1, 1).data[3] ?? -1
+    })
+  await expect.poll(corner).toBeGreaterThan(250)
+  await p.click('#b [data-glass-accordion-trigger]')
+  expect((await styles(p, 'border-bottom-left-radius', ['#a']))[0]).toBe('18px')
+  await expect.poll(corner).toBeLessThan(200)
+})

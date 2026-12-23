@@ -5,8 +5,11 @@
  * Everywhere else the glass reads straight through.
  */
 
-/** The glass's shape: its size and corner radius, in CSS pixels. */
-export type GlassShape = { width: number; height: number; radius: number }
+/** The glass's shape: its size and corner radius, in CSS pixels, and its four corners where they differ (`cornersOf`). */
+export type GlassShape = { width: number; height: number; radius: number; corners?: Corners | undefined }
+
+/** Four radii: top left, top right, bottom right, bottom left. */
+type Corners = readonly [number, number, number, number]
 
 /**
  * A computed corner radius in CSS pixels. Handles the exponent form Chromium reports for huge radii
@@ -34,7 +37,7 @@ export function cornersOf(
   style: CornerStyle,
   width: number,
   height: number,
-): { radius: number; corners: readonly [number, number, number, number] | undefined } {
+): { radius: number; corners: Corners | undefined } {
   const radius = parseRadius(style.borderTopLeftRadius, width, height)
   const corners = [
     radius,
@@ -46,8 +49,10 @@ export function cornersOf(
 }
 
 /** Distance from (x, y) to the edge of a rounded rectangle: positive inside, negative outside. */
-export function insideDistance(x: number, y: number, { width, height, radius }: GlassShape): number {
-  const r = Math.max(0, Math.min(radius, width / 2, height / 2))
+export function insideDistance(x: number, y: number, { width, height, radius, corners }: GlassShape): number {
+  const right = x > width / 2
+  const own = corners?.[y > height / 2 ? (right ? 2 : 3) : right ? 1 : 0] ?? radius
+  const r = Math.max(0, Math.min(own, width / 2, height / 2))
   const qx = Math.abs(x - width / 2) - (width / 2 - r)
   const qy = Math.abs(y - height / 2) - (height / 2 - r)
   const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r
