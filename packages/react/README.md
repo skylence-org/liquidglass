@@ -105,7 +105,7 @@ Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` 
 </GlassTabs>
 ```
 
-Props: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`), `orientation` (`horizontal` or `vertical`), `activation` (`automatic` or `manual`), `size` (`sm`, `md`, `lg`), `name`, `tier`, `onValueChange`; every other prop (`className`, `style`, `aria-label`) goes to the tab list. The tab list and its tabs are rendered with their roles and `aria-selected` on the server.
+Props: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`), `orientation` (`horizontal` or `vertical`; left out, as the tabs lie on the page), `activation` (`automatic` or `manual`), `size` (`sm`, `md`, `lg`), `name`, `tier`, `onValueChange`; every other prop (`className`, `style`, `aria-label`) goes to the tab list. The tab list and its tabs are rendered with their roles and `aria-selected` on the server.
 
 `<GlassCounter>` is Liquid Glass UI's GlassCounter: a number whose digits roll to each new `value`, each on a drum of 0 to 9. Not glass, so it draws no canvas and is the same with WebGL2 off. The number is written with `Intl.NumberFormat` (`locales`, `format`), is on the page before any script has run, and is read out as one text (the drums are `aria-hidden`). Pass `locales` for the same text on the server and in the browser; a page prerendered in one language and hydrated in another does not report a hydration error, and says the browser's text.
 

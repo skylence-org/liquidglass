@@ -92,8 +92,8 @@ export class GlassTabs {
   readonly defaultValue = input<string | null>()
   /** The value of the tab the user chose. */
   readonly valueChange = output<string>()
-  /** `horizontal` (the default): left and right arrows; `vertical`: up and down. */
-  readonly orientation = input<NonNullable<GlassTabsOptions['orientation']>>('horizontal')
+  /** `horizontal`: left and right arrows; `vertical`: up and down. Left out: as the tabs lie on the page. */
+  readonly orientation = input<GlassTabsOptions['orientation']>()
   /** `automatic` (the default): a tab is selected as it takes focus; `manual`: Enter or Space selects it. */
   readonly activation = input<GlassTabsOptions['activation']>()
   /** A hidden input of this name submits the value with the form around the tabs. */

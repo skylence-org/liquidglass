@@ -129,7 +129,7 @@ A tab list whose selected tab is a pill that slides to the chosen one as a lens.
 <div lgGlassTabPanel [tabs]="tabs" value="week">…</div>
 ```
 
-Inputs: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`; a label is a text or a template, an icon a template), `value` (`null` selects none), `defaultValue`, `orientation`, `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `size` (`sm`, `md`, `lg`), `tier`. Output: `valueChange`.
+Inputs: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`; a label is a text or a template, an icon a template), `value` (`null` selects none), `defaultValue`, `orientation` (`horizontal` or `vertical`; left out, as the tabs lie on the page), `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `size` (`sm`, `md`, `lg`), `tier`. Output: `valueChange`.
 
 ### GlassCounter
 

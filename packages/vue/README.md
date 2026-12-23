@@ -118,7 +118,7 @@ A tab list whose selected tab is a pill that slides to the chosen one as a lens.
 </GlassTabs>
 ```
 
-Props: `options` (`value`, `label`, `disabled`, `aria-label`), `value` (with `@value-change` or `v-model:value`; `null` selects none), `defaultValue`, `orientation`, `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `size` (`sm`, `md`, `lg`), `tier`. The `icon` and `label` slots get the `option`. Attributes go to the tab list.
+Props: `options` (`value`, `label`, `disabled`, `aria-label`), `value` (with `@value-change` or `v-model:value`; `null` selects none), `defaultValue`, `orientation` (`horizontal` or `vertical`; left out, as the tabs lie on the page), `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `size` (`sm`, `md`, `lg`), `tier`. The `icon` and `label` slots get the `option`. Attributes go to the tab list.
 
 ### GlassCounter
 

@@ -20,7 +20,7 @@
     value = $bindable(),
     defaultValue,
     onValueChange,
-    orientation = 'horizontal',
+    orientation,
     activation,
     name,
     size = 'md',

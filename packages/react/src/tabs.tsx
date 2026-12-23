@@ -35,7 +35,7 @@ export type GlassTabsProps = Omit<ComponentPropsWithoutRef<'div'>, 'defaultValue
   defaultValue?: string | null | undefined
   /** Called with the value of the tab the user chose. */
   onValueChange?: ((value: string) => void) | undefined
-  /** `horizontal` (the default): left and right arrows; `vertical`: up and down. */
+  /** `horizontal`: left and right arrows; `vertical`: up and down. Left out: as the tabs lie on the page. */
   orientation?: GlassTabsOptions['orientation']
   /** `automatic` (the default): a tab is selected as it takes focus; `manual`: Enter or Space selects it. */
   activation?: GlassTabsOptions['activation']
@@ -136,7 +136,7 @@ export function GlassTabs({
   value,
   defaultValue,
   onValueChange,
-  orientation = 'horizontal',
+  orientation,
   activation,
   name,
   size = 'md',

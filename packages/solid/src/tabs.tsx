@@ -42,7 +42,7 @@ export type GlassTabsProps = Omit<ComponentProps<'div'>, 'onChange' | 'children'
   defaultValue?: string | null | undefined
   /** Called with the value of the tab the user chose. */
   onValueChange?: ((value: string) => void) | undefined
-  /** `horizontal` (the default): left and right arrows; `vertical`: up and down. */
+  /** `horizontal`: left and right arrows; `vertical`: up and down. Left out: as the tabs lie on the page. */
   orientation?: GlassTabsOptions['orientation']
   /** `automatic` (the default): a tab is selected as it takes focus; `manual`: Enter or Space selects it. */
   activation?: GlassTabsOptions['activation']
@@ -100,7 +100,7 @@ export function GlassTabs(props: GlassTabsProps): JSX.Element {
 /** The tab list and the panels after it, inside the context the panels read. */
 function TabList(props: GlassTabsProps): JSX.Element {
   const [given, local, rest] = splitProps(
-    mergeProps({ orientation: 'horizontal', size: 'md' } as const, props),
+    mergeProps({ size: 'md' } as const, props),
     ['orientation', 'activation', 'name', 'size', 'tier'],
     ['options', 'value', 'defaultValue', 'onValueChange', 'children', 'ref'],
   )
