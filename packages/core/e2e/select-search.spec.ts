@@ -198,6 +198,23 @@ test.describe('select with a search field', () => {
     expect(await log(p)).toEqual(['input:city', 'change:city'])
   })
 
+  // Safari sends the Enter that ends a composition after it, with `isComposing` false and the key code 229.
+  test('the keys of an input method choose nothing and shut nothing', async ({ page: p }) => {
+    await serve(p)
+    await open(p)
+    await p.evaluate((selector) => {
+      const input = document.querySelector(selector) as HTMLInputElement
+      for (const init of [
+        { key: 'Enter', keyCode: 229 },
+        { key: 'Enter', isComposing: true },
+        { key: 'Escape', keyCode: 229 },
+      ])
+        input.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }))
+    }, field)
+    expect(await state(p)).toMatchObject({ open: true, rows: ALL })
+    expect(await log(p)).not.toContainEqual(expect.stringContaining('change'))
+  })
+
   test('opens on the chosen option, with nothing typed, and clearing the field goes back to it', async ({
     page: p,
   }) => {
