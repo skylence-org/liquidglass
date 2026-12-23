@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { hydrate } from 'solid-js/web'
 import { commands } from 'vite-plus/test/browser'
@@ -12,15 +12,17 @@ import { parse, shapes, type Shape } from './shape.ts'
 
 type Server = { renderCases: (file: string) => Promise<string[]> }
 
-/** The DOM React makes, at the end of the page and gone again: a popup says where it lies, and opening a second one closes the first. */
-async function mounted(react: () => ReactNode): Promise<Shape[]> {
+/** The DOM React makes, or makes of its own server's markup, at the end of the page and gone again: a popup says where it lies, and opening a second one closes the first. */
+async function made(react: () => ReactNode, from: 'nothing' | 'server'): Promise<Shape[]> {
   const host = document.createElement('div')
+  if (from === 'server') host.innerHTML = renderToString(react())
   document.body.append(host)
-  const root = createRoot(host)
+  const root = from === 'server' ? hydrateRoot(host, react()) : createRoot(host)
   try {
-    flushSync(() => {
-      root.render(react())
-    })
+    if (from === 'nothing')
+      flushSync(() => {
+        root.render(react())
+      })
     await frames(3)
     return shapes(host)
   } finally {
@@ -49,7 +51,7 @@ async function hydrated(html: string, solid: Case['solid']): Promise<{ lost: str
 
 /**
  * Three tests for each case of `cases`, which the file `file` of this folder exports: React's component and Solid's render
- * the same on the server, they make the same DOM once mounted, and so does the server's markup once hydrated, with every
+ * the same on the server, they make the same DOM once mounted, and the same of the server's markup once hydrated, with every
  * element it sent kept and nothing said in the console.
  */
 export function alike(file: string, cases: readonly Case[]): void {
@@ -67,7 +69,7 @@ export function alike(file: string, cases: readonly Case[]): void {
     })
 
     it('makes the same DOM once mounted', async () => {
-      const expected = await mounted(react)
+      const expected = await made(react, 'nothing')
       try {
         const host = await mount(solid)
         await frames(2)
@@ -79,12 +81,12 @@ export function alike(file: string, cases: readonly Case[]): void {
 
     it('hydrates what the server rendered', async () => {
       const html = await served()
-      const expected = await mounted(react)
+      const expected = await made(react, 'server')
       const said = [vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')]
       try {
-        const { lost, made } = await hydrated(html, solid)
-        expect(lost).toEqual([])
-        expect(made).toEqual(expected)
+        const page = await hydrated(html, solid)
+        expect(page.lost).toEqual([])
+        expect(page.made).toEqual(expected)
         for (const spy of said) expect(spy).not.toHaveBeenCalled()
       } finally {
         for (const spy of said) spy.mockRestore()

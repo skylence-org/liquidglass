@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-solid
 
-Solid binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`; and `<GlassAccordion>`, `<GlassToaster>`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>`. It renders the same markup as the React package and takes the same props.
+Solid binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`; and `<GlassAccordion>`, `<GlassToaster>`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>`, `<GlassSearch>`, `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>`. It renders the same markup as the React package and takes the same props.
 
 ```sh
 npm install @skylence-ai/liquidglass-solid
@@ -296,6 +296,143 @@ A search field that looks in several layers at once and grows over its results: 
 The `icon` of a layer, or of one of its items, is a component or a function that makes it, where React takes an element: it stands in several places at once, and a Solid element is one node. `empty` is what shows when nothing matches.
 
 Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `onAction` (a promise it returns keeps the text until it settles), `query`, `defaultQuery`, `onQueryChange`, `layer` (`null` is every layer), `defaultLayer`, `onLayerChange`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (an element, a function that returns one, or a selector), `tier`.
+
+## Popups, reels and slides
+
+A popover, a menu and a dropdown menu each have a root that holds whether they are open: `open` or `defaultOpen`, `onOpenChange` (also given `{ reason }`), and `tempo` (see [Tempo](#tempo)). Their trigger is a `GlassButton` with its props, or a button of your own through `as`, as in [GlassDialog](#glassdialog). Their content is a card of glass in the browser's top layer, placed against the trigger and flipped when there is no room. It takes `side`, `align`, `sideOffset`, `alignOffset`, `closeOnEscape`, `closeOnOutsidePress` (`false` also keeps it open when focus moves on), `tint`, `blur`, `optics`, `backdrop` (an element, or a function that returns one), `live` and `tier`. Do not make the content itself a scroll box: put one inside it.
+
+### GlassPopover
+
+```tsx
+<GlassPopover>
+  <GlassPopoverTrigger>Remind me</GlassPopoverTrigger>
+  <GlassPopoverContent>
+    <GlassPopoverTitle>Remind me</GlassPopoverTitle>
+    <GlassPopoverDescription>About this message.</GlassPopoverDescription>
+    <GlassPopoverClose variant="solid" onClick={() => remind(60)}>
+      In an hour
+    </GlassPopoverClose>
+  </GlassPopoverContent>
+</GlassPopover>
+```
+
+The content is 18rem wide until a class or a style says otherwise, and `over` (`edge` or `center`) lays it over the trigger. `GlassPopoverClose` takes `variant` (`quiet` or `solid`); your `onClick` runs first, and `event.preventDefault()` in it keeps the popover open.
+
+### GlassMenu
+
+The items take focus one at a time: the arrow keys, Home, End, or typing the start of a word.
+
+```tsx
+<GlassMenu>
+  <GlassMenuTrigger>View</GlassMenuTrigger>
+  <GlassMenuContent>
+    <GlassMenuItem onSelect={copy}>
+      Copy <GlassMenuShortcut>⌘C</GlassMenuShortcut>
+    </GlassMenuItem>
+    <GlassMenuCheckboxItem checked={grid()} onCheckedChange={setGrid}>
+      Grid
+    </GlassMenuCheckboxItem>
+    <GlassMenuSeparator />
+    <GlassMenuGroup>
+      <GlassMenuLabel>Align</GlassMenuLabel>
+      <GlassMenuRadioGroup value={align()} onValueChange={setAlign}>
+        <GlassMenuRadioItem value="left">Left</GlassMenuRadioItem>
+        <GlassMenuRadioItem value="right">Right</GlassMenuRadioItem>
+      </GlassMenuRadioGroup>
+    </GlassMenuGroup>
+    <GlassMenuSub>
+      <GlassMenuSubTrigger>Share</GlassMenuSubTrigger>
+      <GlassMenuSubContent>
+        <GlassMenuItem>Mail</GlassMenuItem>
+      </GlassMenuSubContent>
+    </GlassMenuSub>
+    <GlassMenuItem destructive>Delete</GlassMenuItem>
+  </GlassMenuContent>
+</GlassMenu>
+```
+
+An item calls `onSelect` and the menu closes; `event.preventDefault()` keeps it open. An item takes `value` (told as `event.detail.value`), `disabled` and `destructive`. A checkbox item has `checked`, `defaultChecked` and `onCheckedChange`, a radio group `value`, `defaultValue` and `onValueChange`. A press on either leaves the menu open, unless the item has `data-close-on-select`. `GlassMenuContent` also takes `loop` (default true).
+
+### GlassDropdownMenu
+
+The same menu, centred on its button and 12 px clear of it. `over="edge"` or `over="center"` on `GlassDropdownMenu` lays it over the button.
+
+```tsx
+<GlassDropdownMenu>
+  <GlassDropdownMenuTrigger>Options</GlassDropdownMenuTrigger>
+  <GlassDropdownMenuContent>
+    <GlassDropdownMenuItem onSelect={rename}>Rename</GlassDropdownMenuItem>
+    <GlassDropdownMenuSeparator />
+    <GlassDropdownMenuItem destructive onSelect={remove}>
+      Delete
+    </GlassDropdownMenuItem>
+  </GlassDropdownMenuContent>
+</GlassDropdownMenu>
+```
+
+### GlassSelect
+
+A native `<select>` with a glass button and list in front of it, so the form, the label, `required` and `disabled` are the browser's.
+
+```tsx
+<GlassSelect
+  value={role()}
+  onValueChange={setRole}
+  label="Role"
+  placeholder="Pick a role"
+  name="role"
+  options={[
+    { value: 'admin', label: 'Admin' },
+    { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
+  ]}
+/>
+```
+
+Props: `options` (`value`, `label`, `disabled`, or groups of them), `label` (text or an element), `value`, `defaultValue`, `onValueChange`, `onOpenChange` (the list opened or closed), `placeholder`, `name`, `required`, `disabled`, `sideOffset` (default 12), `tempo`, `tint`, `blur`, `backdrop` (an element, or a function that returns one), `live`, `tier`. `ref` is the `<select>`; `class`, `classList` and `style` go to the wrapper.
+
+### GlassDateReel
+
+Date and time on reels that turn, each with a number input over it. It is no glass, so it is the same with WebGL2 off. The reels are made in the browser: the server's markup does not depend on the date or the language.
+
+```tsx
+<GlassDateReel
+  value={when()}
+  onValueChange={setWhen}
+  aria-label="Send at"
+  min="2026-12-01T00:00"
+  minuteStep={5}
+  name="when"
+/>
+```
+
+Props: `mode` (both by default, or `date`, `time`), `value` (an ISO string such as `2026-12-10T09:00`), `defaultValue`, `onValueChange`, `min`, `max`, `hourCycle` (12 or 24), `locale`, `minuteStep` (1, 5, 10, 15 or 30), `intro` (default true), `disabled`, `readOnly`, `name`, `form`.
+
+### GlassSlideToConfirm
+
+Drag the thumb to the end to run `onConfirm`; let go early and it springs back. Return a promise and the track stays pending until that settles. A rejection sends the thumb back with `errorLabel` and calls `onConfirmError`.
+
+```tsx
+<GlassSlideToConfirm onConfirm={send} pendingLabel="Sending" successLabel="Sent">
+  Slide to send $240
+</GlassSlideToConfirm>
+```
+
+Its content is the instruction, as text, and the slider's name. `icon` is the thumb's icon at rest.
+
+Props: `size` (`sm`, `md`, `lg`, `xl`: 40 to 96 px high, default `md`), `pendingLabel`, `successLabel`, `errorLabel`, `threshold` (default 0.9), `resetAfter` (ms), `hint` and `shimmer` (default true), `icon`, `color`, `ink`, `fill` (default true), `mirror`, `disabled`, `tier`.
+
+## Tempo
+
+`setGlassTempo('quick')` plays the motion of the whole page faster: a popup opens in 250 ms, not 400. A `tempo` prop on a component is over the page's. `useGlassTempo()` is the page's tempo as an accessor, for motion of your own; given an accessor of a component's own tempo, that one comes first.
+
+```tsx
+import { setGlassTempo, useGlassTempo } from '@skylence-ai/liquidglass-solid'
+
+function Tempo() {
+  const tempo = useGlassTempo()
+  return <button onClick={() => setGlassTempo(tempo() === 'quick' ? 'default' : 'quick')}>Tempo: {tempo()}</button>
+}
+```
 
 ## Markup
 
