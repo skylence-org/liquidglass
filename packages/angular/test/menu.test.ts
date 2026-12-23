@@ -148,6 +148,16 @@ describe('GlassMenu', () => {
     expect(document.activeElement).toBe(trigger())
   })
 
+  it('is named by its trigger under an id of its own too, also when its glass is made again', async () => {
+    const tint = signal(0.5)
+    const fixture = await render(edit('', 'id="mine" [tint]="tint()"'), imports, { tint })
+    expect([content().id, trigger().getAttribute('aria-controls')]).toEqual(['mine', 'mine'])
+    tint.set(0.7)
+    await fixture.whenStable()
+    expect(content().style.getPropertyValue('--glass-card-tint')).toBe('70%')
+    expect([content().id, trigger().getAttribute('aria-controls')]).toEqual(['mine', 'mine'])
+  })
+
   it('opens against a trigger that was taken away and made again', async () => {
     const there = signal(true)
     const fixture = await render(

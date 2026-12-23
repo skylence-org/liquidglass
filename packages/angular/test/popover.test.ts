@@ -137,6 +137,16 @@ describe('GlassPopover', () => {
     expect([content().style.margin, content().style.position]).toEqual(['3px', ''])
   })
 
+  it('is named by its trigger under an id of its own too, also when its glass is made again', async () => {
+    const tint = signal(0.5)
+    const fixture = await render(remind('', 'id="mine" [tint]="tint()"'), imports, { tint })
+    expect([content().id, trigger().getAttribute('aria-controls')]).toEqual(['mine', 'mine'])
+    tint.set(0.7)
+    await fixture.whenStable()
+    expect(content().style.getPropertyValue('--glass-card-tint')).toBe('70%')
+    expect([content().id, trigger().getAttribute('aria-controls')]).toEqual(['mine', 'mine'])
+  })
+
   it('takes a button of yours as its trigger: a press on it is the trigger, not outside', async () => {
     const said = heard()
     await render(
