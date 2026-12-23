@@ -26,7 +26,7 @@ export type GlassMenuProps = {
   open?: boolean | undefined
   /** Whether it starts open (uncontrolled). */
   defaultOpen?: boolean | undefined
-  /** It wants to open or close: the trigger, Escape, a press outside, a choice. */
+  /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a choice. */
   onOpenChange?: ((open: boolean, details: GlassMenuChange) => void) | undefined
   /** The dropdown menu's: lies over its button, `edge` from its edge or `center` round its middle. */
   over?: 'edge' | 'center' | undefined

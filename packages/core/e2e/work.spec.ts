@@ -286,6 +286,7 @@ async function measure(
     fields = 0,
     tabs = 0,
     popover = false,
+    select = false,
     actions = 0,
   }: {
     skipDraws: boolean
@@ -298,6 +299,7 @@ async function measure(
     badges?: number
     dialog?: boolean
     popover?: boolean
+    select?: boolean
     groups?: number
     actions?: number
   },
@@ -316,6 +318,7 @@ async function measure(
   if (fields > 0) await addFields(page, fields)
   if (tabs > 0) await addTabs(page, tabs)
   if (popover) await addPopover(page)
+  if (select) await addSelect(page)
   if (actions > 0) await addActions(page, actions)
   // (A flowing badge never rests: a page with one is given its settling time instead.)
   if (badges > 0) {
@@ -567,6 +570,26 @@ async function addPopover(page: Page): Promise<void> {
     if (scene === null) throw new Error('no scene')
     w.popover = w.lg.createPopover(element, { trigger, backdrop: scene })
   })
+}
+
+/** Makes a select (createSelect, over the page's backdrop) of a native one, shut, and waits until its button's glass has drawn. */
+async function addSelect(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow & { select: { show(): void; close(): void } }
+    const box = document.createElement('div')
+    box.id = 'select'
+    box.style.cssText = 'position:absolute;left:420px;top:40px;width:256px'
+    const element = document.createElement('select')
+    element.ariaLabel = 'Role'
+    for (const role of ['Admin', 'Editor', 'Viewer']) element.append(new Option(role))
+    box.append(element)
+    document.body.append(box)
+    const scene = document.querySelector<HTMLCanvasElement>('#scene')
+    if (scene === null) throw new Error('no scene')
+    w.select = w.lg.createSelect(element, { backdrop: scene })
+  })
+  await run(page, 700)
+  expect(await page.locator('[data-glass-select-trigger][data-glass-tier="webgl2"]').count()).toBe(1)
 }
 
 async function report(info: TestInfo, title: string, rest: Tally[], moving: Tally[]): Promise<void> {
@@ -1070,6 +1093,53 @@ test('twelve glasses and a popover: shut, it costs nothing; open, it draws and t
   for (const what of ['glass passes', 'back pictures', 'around pictures', 'uniform calls', 'late hand-offs'])
     expect([what, sum(moving, what)]).toEqual([what, sum(without.moving, what)])
   // Open and still: no work at all, as a card's.
+  for (const what of COUNTED) expect([what, sum(open, what)]).toEqual([what, 0])
+})
+
+test('twelve glasses and a select: its button is one glass more; open, its list draws and then rests; shut, the list lets go of its canvas', async ({
+  browser,
+}, info) => {
+  const alone = await browser.newContext()
+  const without = await measure(await alone.newPage(), SAME, { skipDraws: true })
+  await alone.close()
+  const mixed = await browser.newContext()
+  const page = await mixed.newPage()
+  const { rest, moving } = await measure(page, SAME, { skipDraws: true, select: true })
+  const list = '[data-glass-popup="select"]'
+  expect(await page.locator(`${list} canvas`).count()).toBe(0)
+  await page.evaluate(() => {
+    ;(window as unknown as { select: { show(): void } }).select.show()
+  })
+  // (As the popover's: its glass on the page's clock, its spring on the browser's.)
+  await run(page, 200)
+  await page.waitForFunction(() => document.getAnimations().length === 0, null, { polling: 100, timeout: 20000 })
+  await run(page, 500)
+  expect(await page.locator(`${list}[data-glass-tier="webgl2"] canvas`).count()).toBe(1)
+  await run(page, 1000)
+  await take(page)
+  await run(page, 1000)
+  const open = await take(page)
+  await page.evaluate(() => {
+    ;(window as unknown as { select: { close(): void } }).select.close()
+  })
+  await page.waitForFunction((s) => document.querySelector(`${s} canvas`) === null, list, {
+    polling: 100,
+    timeout: 20000,
+  })
+  const body = [
+    table('at rest, select shut', rest),
+    table('hover and press of one glass, select shut', moving),
+    table('at rest, select open', open),
+  ].join('\n\n')
+  console.log(`\n[${info.project.name}] twelve glasses and a select\n${body}\n`)
+  await info.attach('twelve glasses and a select', { body, contentType: 'text/markdown' })
+  await mixed.close()
+  for (const what of COUNTED) expect(sum(rest, what)).toBe(0)
+  // Its button is a glass like the twelve: 13 glasses where there were 12, and no more per glass than alone.
+  for (const what of ['glass passes', 'back pictures', 'around pictures', 'late hand-offs'])
+    expect([what, sum(moving, what) * 12]).toEqual([what, sum(without.moving, what) * 13])
+  expect(sum(moving, 'drawImage')).toBe(sum(moving, 'glass passes'))
+  // Open and still: no work at all, neither the list's nor the button's.
   for (const what of COUNTED) expect([what, sum(open, what)]).toEqual([what, 0])
 })
 

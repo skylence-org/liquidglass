@@ -4,6 +4,7 @@ import {
   canvasStyle,
   counts,
   edge,
+  expectNoFrames,
   glass,
   hold,
   mount,
@@ -43,9 +44,7 @@ test('interactive glass swells under a hover and a press, lights up, and comes b
   expect(await uniform(page, 'uHalf')).toEqual([180, 60])
   expect(await canvasStyle(page, 'glass')).toBe(rest)
   // It asks for no frame once it rests.
-  const settled = await counts(page)
-  await run(page, 500)
-  expect((await counts(page)).frames).toBe(settled.frames)
+  await expectNoFrames(page, 500)
 })
 
 test('glass without the option never moves, and asks for no frame under the pointer', async ({ page }) => {
@@ -69,14 +68,10 @@ test('the frame loop also rests while the glass is hovered, and while it is held
   await glass(page, ['glass'])
   await page.mouse.move(230, 190)
   await run(page, 3000)
-  const hovered = await counts(page)
-  await run(page, 500)
-  expect((await counts(page)).frames).toBe(hovered.frames)
+  await expectNoFrames(page, 500)
   await page.mouse.down()
   await run(page, 3000)
-  const held = await counts(page)
-  await run(page, 500)
-  expect((await counts(page)).frames).toBe(held.frames)
+  await expectNoFrames(page, 500)
   expect(await scaleOf(page, 'glass')).toBe(1.05)
   await page.mouse.up()
 })
@@ -187,9 +182,7 @@ test('Space on the focused glass lights its centre without scaling it, until the
   await run(page, 3000)
   expect(await uniform(page, 'uLight')).toEqual([0, 0, 1, 0])
   expect(await uniform(page, 'uGlow')).toEqual([0, 0, 0, 0])
-  const rested = await counts(page)
-  await run(page, 500)
-  expect((await counts(page)).frames).toBe(rested.frames)
+  await expectNoFrames(page, 500)
 })
 
 test('interactive glass over a backdrop it cannot show stays still', async ({ page }) => {
@@ -211,10 +204,8 @@ test('interactive glass over a backdrop it cannot show stays still', async ({ pa
   await page.mouse.down()
   await run(page, 300)
   expect(await scaleOf(page, 'glass')).toBe(1)
-  // (The loop runs for about a second after the mouse comes onto the page, as the cursor light comes in.)
-  await run(page, 1500)
-  const still = await counts(page)
-  await run(page, 300)
-  expect((await counts(page)).frames).toBe(still.frames)
+  // (The loop runs for about a second after the mouse comes onto the page, as the cursor light comes in. A move of the
+  // real mouse in the count is what CI's Firefox makes by itself: it is not heard.)
+  await expectNoFrames(page, 300, () => page.mouse.move(240, 195))
   await page.mouse.up()
 })

@@ -107,6 +107,8 @@ describe('GlassTabs', () => {
     )
     const doc = new DOMParser().parseFromString(html, 'text/html')
     expect(doc.querySelector('[role=tablist]')).not.toBeNull()
+    // Which way they lie is read on the page.
+    expect(doc.querySelector('[aria-orientation], [data-orientation]')).toBeNull()
     expect(
       [...doc.querySelectorAll('[role=tab]')].map((t) => [t.getAttribute('aria-selected'), t.getAttribute('tabindex')]),
     ).toEqual([
@@ -232,6 +234,17 @@ describe('GlassTabs', () => {
     tab('day').focus()
     await userEvent.keyboard('{End}')
     expect(selected()).toBe('year')
+  })
+
+  it('a column is vertical by itself: the keys and the attribute, and the markup says neither', async () => {
+    await render(<GlassTabs aria-label="Range" tier="css" options={OPTIONS} style={{ flexDirection: 'column' }} />)
+    const list = must(host?.querySelector<HTMLElement>('[role=tablist]'), 'tab list')
+    expect(list.getAttribute('aria-orientation')).toBe('vertical')
+    // (glass.css lays a list of this mark out as a column: the tabs would never turn back.)
+    expect(Object.hasOwn(list.dataset, 'orientation')).toBe(false)
+    tab('day').focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(selected()).toBe('week')
   })
 
   it('a panel outside tabs is an error, said plainly', () => {

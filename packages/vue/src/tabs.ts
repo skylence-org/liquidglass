@@ -57,8 +57,8 @@ export const GlassTabs = defineComponent({
     value: optional<string | null>([String, null]),
     /** The first selected tab's value, for tabs of their own. Default the first tab that is not disabled. */
     defaultValue: optional<string | null>([String, null]),
-    /** `horizontal` (the default): left and right arrows; `vertical`: up and down. */
-    orientation: withDefault<NonNullable<GlassTabsOptions['orientation']>>(String, 'horizontal'),
+    /** `horizontal`: left and right arrows; `vertical`: up and down. Left out: as the tabs lie on the page. */
+    orientation: optional<GlassTabsOptions['orientation']>(String),
     /** `automatic` (the default): a tab is selected as it takes focus; `manual`: Enter or Space selects it. */
     activation: optional<GlassTabsOptions['activation']>(String),
     /** A hidden input of this name submits the value with the form around the tabs. */

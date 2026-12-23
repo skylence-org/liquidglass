@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { canvasStyle, counts, glass, mount, run, scaleOf } from './interactive-page.ts'
+import { canvasStyle, expectNoFrames, glass, mount, run, scaleOf } from './interactive-page.ts'
 
 // The pull of a held glass (createGlass with `interactive: true, pull: true`), in every engine, on
 // the page's clock. The numbers are Liquid Glass UI's: recorded from its button glass with
@@ -69,9 +69,7 @@ test("a held glass follows the drag, stretched along it, and swings back to rest
   await letGo(page, 172, 200, 800)
   expect(await translateOf(page, 'small')).toEqual([0, 0])
   expect(await scaleOf(page, 'small')).toBe(1)
-  const rested = await counts(page)
-  await run(page, 500)
-  expect((await counts(page)).frames).toBe(rested.frames)
+  await expectNoFrames(page, 500)
   expect(await canvasStyle(page, 'small')).toBe('left:-8px;top:-10px;width:80px;height:86px')
 })
 

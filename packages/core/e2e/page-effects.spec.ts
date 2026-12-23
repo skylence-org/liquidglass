@@ -347,7 +347,6 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'glassTempo',
     'insideDistance',
     'listenSelect',
-    'markTempo',
     'neighbourOf',
     'onGlassTempo',
     'redrawBackdrop',

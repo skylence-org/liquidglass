@@ -47,7 +47,7 @@ export const GlassDialog = defineComponent({
   },
   emits: {
     'update:open': (_open: boolean) => true,
-    /** It wants to open or close: the trigger, Escape, a press outside, a close part, a form. */
+    /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a close part, a form. */
     openChange: (_open: boolean, _details: GlassDialogChange) => true,
   },
   setup(props, { emit, slots }) {

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 /**
  * The open state of a popup that is controlled (`open`, changed from `onOpenChange`) or not (`defaultOpen`). `change`
- * is a request from the trigger or the owner; `dismiss` is the visitor's (Escape, a press outside), whose answer to
+ * is a request from the trigger or the owner; `dismiss` is the visitor's (Escape or Command-Period, a press outside), whose answer to
  * the core is `false` for a controlled popup, which its owner closes.
  */
 export function useOpenState<Details>(props: {
