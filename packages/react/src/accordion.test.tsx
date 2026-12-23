@@ -1,4 +1,4 @@
-import { createElement, useState, type ReactNode } from 'react'
+import { createElement, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -122,6 +122,17 @@ function Tiles(props: Partial<GlassAccordionProps>) {
         </GlassAccordionItem>
       ))}
     </GlassAccordion>
+  )
+}
+
+/** Pills over a picture given as a ref. */
+function Pictured(): ReactNode {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  return (
+    <div style={{ position: 'relative' }}>
+      <canvas ref={canvas} width={600} height={400} style={{ position: 'absolute', left: 0, top: 0 }} />
+      <Pills backdrop={canvas} />
+    </div>
   )
 }
 
@@ -385,6 +396,13 @@ describe('glass', () => {
     await frames(1)
     expect(one.isConnected).toBe(false)
     expect(Object.hasOwn(one.dataset, 'glass')).toBe(false)
+  })
+
+  it('draws from a backdrop given as a ref (webgl2 tier)', async () => {
+    await render(<Pictured />)
+    await expect
+      .poll(() => WORDS.map((word) => item(word).dataset['glassTier']))
+      .toEqual(['webgl2', 'webgl2', 'webgl2'])
   })
 
   it('frosts in CSS before and without the glass: your tint and frost, else the accordion own', async () => {

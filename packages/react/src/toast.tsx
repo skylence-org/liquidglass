@@ -8,14 +8,24 @@ import {
 } from '@skylence-ai/liquidglass'
 import { useEffect, useRef, type ReactElement } from 'react'
 
+import { sourceOf, type SourceBackdrop } from './use-glass.ts'
+
 /** What a toaster takes: `createToaster`'s options, but where it stands is the `container` and the glass is yours to give. */
-export type GlassToasterProps = Omit<GlassToasterOptions, 'container' | 'expanded'> & {
+export type GlassToasterProps = Omit<GlassToasterOptions, 'container' | 'expanded' | 'backdrop'> & {
+  /** The picture under the toasts, or a ref to it, for the webgl2 tier. */
+  backdrop?: SourceBackdrop
   /** Whether the stack is an open list. Given, it is yours (controlled): it follows this and asks through `onExpandedChange`. */
   expanded?: boolean | undefined
   /** Whether it starts open (uncontrolled). */
   defaultExpanded?: boolean | undefined
   /** Where the stack goes in the document (default `document.body`). Read once, as the toaster mounts. */
   container?: HTMLElement | undefined
+}
+
+/** The core's options, with the picture a ref holds by now (read in an effect: React has committed). */
+function pictured({ backdrop, ...options }: Omit<GlassToasterProps, 'container' | 'expanded'>): GlassToasterOptions {
+  const source = sourceOf(backdrop)
+  return { ...options, ...(source === undefined ? {} : { backdrop: source }) }
 }
 
 /** The toasters on the page, newest last: `toast()` shows in the last one, and what was asked before any stood waits for it. */
@@ -142,7 +152,7 @@ export function GlassToaster({
   useEffect(() => {
     const made = stand(adrift, container, () => {
       const created = createToaster({
-        ...latest.current.options,
+        ...pictured(latest.current.options),
         ...(container === undefined ? {} : { container }),
         ...(latest.current.expanded === undefined ? {} : { expanded: latest.current.expanded }),
         onExpandedChange: (open) => {
@@ -164,7 +174,7 @@ export function GlassToaster({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [container])
   useEffect(() => {
-    toaster.current?.configure({ ...options, ...(expanded === undefined ? {} : { expanded }) })
+    toaster.current?.configure({ ...pictured(options), ...(expanded === undefined ? {} : { expanded }) })
   })
   return null
 }

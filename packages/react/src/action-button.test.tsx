@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react'
+import { createElement, useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -141,6 +141,17 @@ const labels = { pendingLabel: 'Deploying', successLabel: 'Deployed', errorLabel
 
 function make(props: Partial<GlassActionButtonProps> & Pick<GlassActionButtonProps, 'onAction'>): ReactNode {
   return createElement(GlassActionButton, { id: 'b', tier: 'css', children: 'Deploy', ...props })
+}
+
+/** The button over a picture given as a ref. */
+function Pictured(): ReactNode {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  return createElement(
+    'div',
+    null,
+    createElement('canvas', { ref: canvas, width: 400, height: 200, style: { position: 'absolute', left: 0, top: 0 } }),
+    make({ onAction: () => {}, tier: 'webgl2', backdrop: canvas }),
+  )
 }
 
 describe('GlassActionButton', () => {
@@ -383,6 +394,11 @@ describe('GlassActionButton', () => {
     await expect.poll(() => swells.mock.calls.length).toBe(1)
     expect(scalesOf(swells.mock.calls)).toEqual([['1', '1.06', '1.06', '1']])
     swells.mockRestore()
+  })
+
+  it('draws from a backdrop given as a ref (webgl2 tier)', async () => {
+    await render(createElement(Pictured))
+    await expect.poll(() => button().dataset['glassTier']).toBe('webgl2')
   })
 
   it('swells the drawn glass on a success: lit at its centre, and its content bends with it (webgl2 tier)', async () => {

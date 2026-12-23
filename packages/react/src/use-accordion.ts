@@ -7,6 +7,8 @@ import {
 } from '@skylence-ai/liquidglass'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
+import { sourceOf, type SourceBackdrop } from './use-glass.ts'
+
 /** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */
 function sortKeys(_key: string, value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
@@ -14,12 +16,13 @@ function sortKeys(_key: string, value: unknown): unknown {
 }
 
 /** What the accordion is made with: everything but what is open (that is the state's, and answered to). */
-type Made = Omit<GlassAccordionOptions, 'value' | 'defaultValue' | 'onValueChange' | 'onItemsChange'>
-export type Setup = { [K in keyof Made]?: Made[K] | undefined }
+type Made = Omit<GlassAccordionOptions, 'value' | 'defaultValue' | 'onValueChange' | 'onItemsChange' | 'backdrop'>
+export type Setup = { [K in keyof Made]?: Made[K] | undefined } & { backdrop?: SourceBackdrop }
 
 /** What `createAccordion` is given from the setup (the optics as the effect read them). */
 function optionsOf(setup: Setup, shown: string | undefined): GlassAccordionOptions {
-  const { variant, multiple, collapsible, bounce, tempo, tint, blur, backdrop, live, tier } = setup
+  const { variant, multiple, collapsible, bounce, tempo, tint, blur, live, tier } = setup
+  const source = sourceOf(setup.backdrop)
   return {
     ...(variant === undefined ? {} : { variant }),
     ...(multiple === undefined ? {} : { multiple }),
@@ -31,7 +34,7 @@ function optionsOf(setup: Setup, shown: string | undefined): GlassAccordionOptio
     // The optics given, read back from what the effect hangs on.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),
-    ...(backdrop === undefined ? {} : { backdrop }),
+    ...(source === undefined ? {} : { backdrop: source }),
     ...(live === undefined ? {} : { live }),
     ...(tier === undefined ? {} : { tier }),
   }

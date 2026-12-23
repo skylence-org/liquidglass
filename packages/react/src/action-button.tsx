@@ -14,10 +14,10 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 
-import { useRefs } from './use-glass.ts'
+import { sourceOf, useRefs, type UseGlassOptions } from './use-glass.ts'
 
 export type GlassActionButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'children' | 'onClick'> &
-  Omit<GlassActionButtonOptions, 'label' | 'onAction' | 'size'> & {
+  Omit<GlassActionButtonOptions, 'label' | 'onAction' | 'size' | 'backdrop'> & {
     ref?: Ref<HTMLButtonElement> | undefined
     /** The idle label (text), and the button's accessible name. */
     children: string
@@ -25,6 +25,8 @@ export type GlassActionButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'c
     onAction: () => unknown
     /** Height 32, 40 or 48 px, with its padding and type. Default `md`. */
     size?: 'sm' | 'md' | 'lg' | undefined
+    /** The picture under the button, or a ref to it; a string is a CSS selector (see `useGlass`). */
+    backdrop?: UseGlassOptions['backdrop']
     /** Change it to return to idle: the button stays mounted, and a running action's result is dropped. */
     resetKey?: unknown
     /** The droplet's idle icon. Default: an arrow. */
@@ -128,6 +130,7 @@ function useActionButton(
   latest.current = { onAction, onActionError }
   useEffect(() => {
     const node = element.current
+    const source = typeof backdrop === 'string' ? backdrop : sourceOf(backdrop)
     handle.current =
       node === null
         ? null
@@ -141,7 +144,7 @@ function useActionButton(
             ...(bevel === undefined ? {} : { bevel }),
             ...(tint === undefined ? {} : { tint }),
             ...(material === undefined ? {} : { material }),
-            ...(backdrop === undefined ? {} : { backdrop }),
+            ...(source === undefined ? {} : { backdrop: source }),
             ...(live === undefined ? {} : { live }),
             ...(pull === undefined ? {} : { pull }),
             ...(tier === undefined ? {} : { tier }),
