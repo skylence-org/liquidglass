@@ -52,10 +52,6 @@ export const GlassDialog = defineComponent({
   },
   setup(props, { emit, slots }) {
     const own = shallowRef(props.defaultOpen)
-    // Its page has been put away (`KeepAlive`): it is shut when the page comes back, unless its owner says otherwise.
-    onDeactivated(() => {
-      own.value = false
-    })
     let answer = ''
     const change = (next: boolean, details: GlassDialogChange): void => {
       answer = details.returnValue
@@ -63,6 +59,10 @@ export const GlassDialog = defineComponent({
       emit('update:open', next)
       emit('openChange', next, details)
     }
+    // Its page has been put away (`KeepAlive`): one its owner says is open is shown again when the page is back, one of its own is shut.
+    onDeactivated(() => {
+      if (props.open === undefined && own.value) change(false, { reason: 'hidden', returnValue: '' })
+    })
     const made = useId()
     const named = shallowRef<string | undefined>()
     provide(DIALOG, {

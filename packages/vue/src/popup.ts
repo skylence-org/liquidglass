@@ -54,14 +54,14 @@ export function usePopup(
   tell: (open: boolean, details: PopupChange) => void,
 ): Popup {
   const own = shallowRef(props.defaultOpen)
-  // Its page has been put away (`KeepAlive`): it is shut when the page comes back, unless its owner says otherwise.
-  onDeactivated(() => {
-    own.value = false
-  })
   const change = (next: boolean, details: PopupChange): void => {
     if (props.open === undefined) own.value = next
     tell(next, details)
   }
+  // Its page has been put away (`KeepAlive`): one its owner says is open is shown again when the page is back, one of its own is shut.
+  onDeactivated(() => {
+    if (props.open === undefined && own.value) change(false, { reason: 'hidden' })
+  })
   return {
     open: computed(() => props.open ?? own.value),
     id: useId(),

@@ -117,6 +117,7 @@ describe.each([...Object.entries(popups), ['select', select] as const])(
       await press()
       expect(state()).toEqual([true, 'true'])
       await go(true)
+      expect(told.mock.calls.map(([open]) => open)).toEqual([true, false])
       await expectLetGo(told)
       await go(false)
       expect(state()).toEqual([false, 'false'])
@@ -126,12 +127,23 @@ describe.each([...Object.entries(popups), ['select', select] as const])(
   },
 )
 
+describe.each(Object.entries(popups))('an open %s that KeepAlive puts away', (_name, popup) => {
+  it('tells its owner why it is shut', async () => {
+    const told = vi.fn<(open: boolean) => void>()
+    await pages(() => popup({ onOpenChange: told }))
+    await press()
+    await go(true)
+    expect(told.mock.lastCall).toEqual([false, expect.objectContaining({ reason: 'hidden' })])
+  })
+})
+
 describe.each(Object.entries(popups))('a %s its owner keeps open, that KeepAlive puts away', (_name, popup) => {
   it('lets go of the page, and is open when it is back', async () => {
     const told = vi.fn<(open: boolean) => void>()
     await pages(() => popup({ open: true, onOpenChange: told }))
     expect(state()).toEqual([true, 'true'])
     await go(true)
+    expect(told.mock.calls).toEqual([])
     await expectLetGo(told)
     await go(false)
     expect(state()).toEqual([true, 'true'])

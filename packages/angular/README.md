@@ -257,7 +257,7 @@ A native `<dialog>` with a pane of card glass.
 </ng-container>
 ```
 
-`lgGlassDialog` takes `open`, `defaultOpen`, `modal` (`true`, `false` or `'trap-focus'`) and `alert`. `openChange` gives the new `open`, and `openChangeDetails` gives `{ open, reason, returnValue }`. Escape closes it, and so does Command-Period on a Mac. `lgGlassDialogTrigger` goes beside `lgGlassButton`, or on a button of your own without it.
+`lgGlassDialog` takes `open`, `defaultOpen`, `modal` (`true`, `false` or `'trap-focus'`) and `alert`. `openChange` gives the new `open`, and `openChangeDetails` gives `{ open, reason, returnValue }`. When a router that keeps its pages (`RouteReuseStrategy`) puts the page away, a dialog that keeps its own state shuts and says so, with the reason `hidden`; one you hold open with `open` is told nothing and is shown again when the page is back. Escape closes it, and so does Command-Period on a Mac. `lgGlassDialogTrigger` goes beside `lgGlassButton`, or on a button of your own without it.
 
 `lgGlassDialogContent` takes `dim` (0 to 1), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `inline`, `closeOnEscape` and `closeOnOutsidePress`; its width is a class of yours. With `[modal]="false"` it is moved to the body while it is open. `lgGlassDialogClose` takes `variant` (`quiet`, `solid`, `destructive`), `value` (the `returnValue`) and `action`, whose promise keeps the dialog open until it settles; `$event.preventDefault()` in your `(click)` keeps it open too. `lgGlassDialogIcon` on a `<div>` stands over the title, and `stack` on the footer puts the buttons under each other.
 
@@ -289,7 +289,7 @@ Inputs: `layers`, `label`, `placeholder`, `name`, `disabled`, `action`, `query`,
 
 ## Popups, reels and slides
 
-A popover, a menu and a dropdown menu each have a root on an `<ng-container>` that holds whether they are open: `open` (`[(open)]`) or `defaultOpen`, and `tempo` (see [Tempo](#tempo)). `openChange` gives the new `open`, and `openChangeDetails` gives `{ open, reason }`. The trigger goes beside `lgGlassButton`, or on a button of your own without it. The content is a card of glass in the browser's top layer, placed against the trigger and flipped when there is no room. Escape closes it, and so does Command-Period on a Mac. It takes `side`, `align`, `sideOffset`, `alignOffset`, `closeOnEscape`, `closeOnOutsidePress` (`false` also keeps it open when focus moves on), `tint`, `blur`, `optics`, `backdrop`, `live` and `tier`. Do not make the content itself a scroll box: put one inside it.
+A popover, a menu and a dropdown menu each have a root on an `<ng-container>` that holds whether they are open: `open` (`[(open)]`) or `defaultOpen`, and `tempo` (see [Tempo](#tempo)). `openChange` gives the new `open`, and `openChangeDetails` gives `{ open, reason }`. One that keeps its own state shuts when a router puts its page away and keeps it, with the reason `hidden`. The trigger goes beside `lgGlassButton`, or on a button of your own without it. The content is a card of glass in the browser's top layer, placed against the trigger and flipped when there is no room. Escape closes it, and so does Command-Period on a Mac. It takes `side`, `align`, `sideOffset`, `alignOffset`, `closeOnEscape`, `closeOnOutsidePress` (`false` also keeps it open when focus moves on), `tint`, `blur`, `optics`, `backdrop`, `live` and `tier`. Do not make the content itself a scroll box: put one inside it.
 
 ### GlassPopover
 

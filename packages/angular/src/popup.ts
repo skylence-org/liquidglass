@@ -64,7 +64,7 @@ export abstract class Popup implements Shows {
   }
 
   left(): void {
-    if (this.open() === undefined) this.#own.set(false)
+    if (this.open() === undefined && this.shown()) this.change(false, 'hidden')
   }
 
   /** The trigger asks to open or close it. */
