@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-svelte
 
-Svelte 5 binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. The composites are `<GlassAccordion>`, `<GlassToaster>` with `toast()`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>`.
+Svelte 5 binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. The composites are `<GlassAccordion>`, `<GlassToaster>` with `toast()`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>`. The ones that open and slide are `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-svelte
@@ -37,7 +37,7 @@ Tinted, it needs no backdrop: the glass is the button's own background colour.
 <GlassButton material="tinted" class="bg-blue-500 text-white">Save</GlassButton>
 ```
 
-Props: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `icon` (a snippet), `iconPosition` (`start` or `end`, default `end`), `material` (`clear` or `tinted`, default `clear`), `backdrop`, `interactive` (default true), `pull` (hold and drag: it follows the pointer a little way, stretches along the pull and swings back when let go; default true, as theirs), `tint`, `refraction`, `tier`, `live`, `bind:ref` for the element; everything else goes to the `<button>`. A `style` that changes is applied declaration by declaration, so it leaves what the glass writes on the element alone.
+Props: `size` (`sm`, `md`, `lg`, `xl`: 32 to 64 px high, default `md`), `icon` (a snippet), `iconPosition` (`start` or `end`, default `end`), `material` (`clear` or `tinted`, default `clear`), `backdrop`, `interactive` (default true), `pull` (hold and drag: it follows the pointer a little way, stretches along the pull and swings back when let go; default true, as theirs), `tint`, `refraction`, `tier`, `live`, `tempo` (see [Tempo](#tempo)), `bind:ref` for the element; everything else goes to the `<button>`. A `style` that changes is applied declaration by declaration, so it leaves what the glass writes on the element alone.
 
 For glass on an element of your own, such as a router link, use the `glass` attachment and give the element `data-glass` and `data-glass-button` (and `data-glass-material="tinted"` for tinted glass's first paint):
 
@@ -275,6 +275,126 @@ A search field that looks in several layers at once and grows over its results: 
 The `icon` snippet draws the icon of a layer, and of a result when it is given the item too. `empty` (text or a snippet) is what shows when nothing matches.
 
 Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `onAction` (a promise it returns keeps the text until it settles), `query` (bindable), `defaultQuery`, `onQueryChange`, `layer` (bindable; `null` is every layer), `defaultLayer`, `onLayerChange`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (an element or a selector), `tier`.
+
+## Popups, reels and slides
+
+A popover, a menu and a dropdown menu each have a root that holds whether they are open: `open` (bindable) or `defaultOpen`, `onOpenChange` (also given `{ reason }`), and `tempo` (see [Tempo](#tempo)). Their trigger is a `GlassButton` with its props, or a button of your own through a `child` snippet, as in [GlassDialog](#glassdialog). Their content is a card of glass in the browser's top layer, placed against the trigger and flipped when there is no room. It takes `side`, `align`, `sideOffset`, `alignOffset`, `closeOnEscape`, `closeOnOutsidePress` (`false` also keeps it open when focus moves on), `tint`, `blur`, `optics`, `backdrop` (an element), `live` and `tier`. Do not make the content itself a scroll box: put one inside it.
+
+### GlassPopover
+
+```svelte
+<GlassPopover>
+  <GlassPopoverTrigger>Remind me</GlassPopoverTrigger>
+  <GlassPopoverContent>
+    <GlassPopoverTitle>Remind me</GlassPopoverTitle>
+    <GlassPopoverDescription>About this message.</GlassPopoverDescription>
+    <GlassPopoverClose variant="solid" onclick={() => remind(60)}>In an hour</GlassPopoverClose>
+  </GlassPopoverContent>
+</GlassPopover>
+```
+
+The content is 18rem wide until a class or a style says otherwise, and `over` (`edge` or `center`) lays it over the trigger. `GlassPopoverClose` takes `variant` (`quiet` or `solid`); your `onclick` runs first, and `event.preventDefault()` in it keeps the popover open.
+
+### GlassMenu
+
+The items take focus one at a time: the arrow keys, Home, End, or typing the start of a word.
+
+```svelte
+<GlassMenu>
+  <GlassMenuTrigger>View</GlassMenuTrigger>
+  <GlassMenuContent>
+    <GlassMenuItem onSelect={copy}>Copy <GlassMenuShortcut>⌘C</GlassMenuShortcut></GlassMenuItem>
+    <GlassMenuCheckboxItem bind:checked={grid}>Grid</GlassMenuCheckboxItem>
+    <GlassMenuSeparator />
+    <GlassMenuGroup>
+      <GlassMenuLabel>Align</GlassMenuLabel>
+      <GlassMenuRadioGroup bind:value={align}>
+        <GlassMenuRadioItem value="left">Left</GlassMenuRadioItem>
+        <GlassMenuRadioItem value="right">Right</GlassMenuRadioItem>
+      </GlassMenuRadioGroup>
+    </GlassMenuGroup>
+    <GlassMenuSub>
+      <GlassMenuSubTrigger>Share</GlassMenuSubTrigger>
+      <GlassMenuSubContent>
+        <GlassMenuItem>Mail</GlassMenuItem>
+      </GlassMenuSubContent>
+    </GlassMenuSub>
+    <GlassMenuItem destructive>Delete</GlassMenuItem>
+  </GlassMenuContent>
+</GlassMenu>
+```
+
+An item calls `onSelect` and the menu closes; `event.preventDefault()` keeps it open. An item takes `value` (told as `event.detail.value`), `disabled` and `destructive`. A checkbox item has `checked` (bindable), `defaultChecked` and `onCheckedChange`, a radio group `value` (bindable), `defaultValue` and `onValueChange`. A press on either leaves the menu open, unless the item has `data-close-on-select`. `GlassMenuContent` also takes `loop` (default true).
+
+### GlassDropdownMenu
+
+The same menu, centred on its button and 12 px clear of it. `over="edge"` or `over="center"` on `GlassDropdownMenu` lays it over the button.
+
+```svelte
+<GlassDropdownMenu>
+  <GlassDropdownMenuTrigger>Options</GlassDropdownMenuTrigger>
+  <GlassDropdownMenuContent>
+    <GlassDropdownMenuItem onSelect={rename}>Rename</GlassDropdownMenuItem>
+    <GlassDropdownMenuSeparator />
+    <GlassDropdownMenuItem destructive onSelect={remove}>Delete</GlassDropdownMenuItem>
+  </GlassDropdownMenuContent>
+</GlassDropdownMenu>
+```
+
+### GlassSelect
+
+A native `<select>` with a glass button and list in front of it, so the form, the label, `required` and `disabled` are the browser's.
+
+```svelte
+<GlassSelect
+  bind:value={role}
+  label="Role"
+  placeholder="Pick a role"
+  name="role"
+  options={[
+    { value: 'admin', label: 'Admin' },
+    { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
+  ]}
+/>
+```
+
+Props: `options` (`value`, `label`, `disabled`, or groups of them), `label` (text or a snippet), `value` (bindable), `defaultValue`, `onValueChange`, `onOpenChange` (the list opened or closed), `placeholder`, `name`, `required`, `disabled`, `sideOffset` (default 12), `tempo`, `tint`, `blur`, `backdrop` (an element), `live`, `tier`. `bind:ref` is the `<select>`; every other attribute goes to the wrapper.
+
+### GlassDateReel
+
+Date and time on reels that turn, each with a number input over it. It is no glass, so it is the same with WebGL2 off. The reels are made in the browser: the server's markup does not depend on the date or the language.
+
+```svelte
+<GlassDateReel bind:value={when} aria-label="Send at" min="2026-12-01T00:00" minuteStep={5} name="when" />
+```
+
+Props: `mode` (both by default, or `date`, `time`), `value` (bindable, an ISO string such as `2026-12-10T09:00`), `defaultValue`, `onValueChange`, `min`, `max`, `hourCycle` (12 or 24), `locale`, `minuteStep` (1, 5, 10, 15 or 30), `intro` (default true), `disabled`, `readOnly`, `name`, `form`.
+
+### GlassSlideToConfirm
+
+Drag the thumb to the end to run `onConfirm`; let go early and it springs back. Return a promise and the track stays pending until that settles. A rejection sends the thumb back with `errorLabel` and calls `onConfirmError`.
+
+```svelte
+<GlassSlideToConfirm label="Slide to send $240" pendingLabel="Sending" successLabel="Sent" onConfirm={send} />
+```
+
+`label` is the instruction, as text, and the slider's name. The `icon` snippet is the thumb's icon at rest.
+
+Props: `size` (`sm`, `md`, `lg`, `xl`: 40 to 96 px high, default `md`), `pendingLabel`, `successLabel`, `errorLabel`, `threshold` (default 0.9), `resetAfter` (ms), `hint` and `shimmer` (default true), `color`, `ink`, `fill` (default true), `mirror`, `disabled`, `tier`.
+
+## Tempo
+
+`setGlassTempo('quick')` plays the motion of the whole page faster: a popup opens in 250 ms, not 400. A `tempo` prop on a component is over the page's. `pageTempo.current` is the page's tempo as state, for motion of your own: read in a template, a `$derived` or an effect, it follows every change.
+
+```svelte
+<script lang="ts">
+  import { pageTempo, setGlassTempo } from '@skylence-ai/liquidglass-svelte'
+</script>
+
+<button onclick={() => setGlassTempo(pageTempo.current === 'quick' ? 'default' : 'quick')}>
+  Tempo: {pageTempo.current}
+</button>
+```
 
 ## Markup
 

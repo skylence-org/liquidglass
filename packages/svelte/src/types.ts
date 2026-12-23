@@ -7,6 +7,7 @@ import type {
   GlassSliderOptions,
   GlassSwitchOptions,
   GlassTabsOptions,
+  GlassTempo,
   InputSize,
   SliderSize,
   SwitchSize,
@@ -40,6 +41,8 @@ export type GlassButtonProps = HTMLButtonAttributes &
     icon?: Snippet | undefined
     /** Which side of the label the icon is on. Default `end`. */
     iconPosition?: 'start' | 'end' | undefined
+    /** Its own tempo, over the page's (`setGlassTempo`): marked on the button as `data-glass-tempo`, for what changes inside it. */
+    tempo?: GlassTempo | undefined
   }
 
 /** The attributes of the input inside a control, without the ones the control takes itself. */
