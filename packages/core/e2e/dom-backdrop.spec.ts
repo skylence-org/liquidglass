@@ -199,6 +199,9 @@ test.describe('at 2 device px per CSS px', () => {
       w.lg.createGlass(glass, { backdrop: '#stage' })
       w.lg.createGlass(beside, { backdrop: '#stage' })
     })
+    // Both first draws, before the polls below start to count: pictures this large block the page for 5 s and more in
+    // Chromium on CI (a software GPU), and a poll whose first look has not come back by then fails without a value.
+    await page.waitForFunction(() => document.querySelectorAll('[data-glass-tier="webgl2"]').length === 2)
     await expect.poll(() => middle(page)).toBe('green')
     const smallest = (): Promise<number> =>
       page.evaluate(() => {
