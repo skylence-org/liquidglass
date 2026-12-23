@@ -4,7 +4,7 @@ import { createEffect, createMemo, createSignal, onCleanup, onMount, untrack, ty
 export type Given<T> = { [K in keyof T]?: Exclude<T[K], undefined> }
 
 /** The options that were given: a prop left out is `undefined`. */
-function given<T extends object>(options: T): Given<T> {
+export function given<T extends object>(options: T): Given<T> {
   // Only what is undefined is taken out.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as Given<T>

@@ -1,7 +1,8 @@
 export type Shape = string | { name: string; attributes: [string, string][]; children: Shape[] }
 
 /** The ids each framework makes (useId, createUniqueId) and the ones the glass package counts, all written the same. */
-const GENERATED = /«r[0-9a-z]+»|:r[0-9a-z]+:|_[rR]_[0-9a-z]+_|\bglass-(?:[a-z]+-)*(?:cl-)?\d+(?:-\d+)*\b/gu
+const GENERATED =
+  /«r[0-9a-z]+»|:r[0-9a-z]+:|_[rR]_[0-9a-z]+_|\b(?:glass-(?:[a-z]+-)*(?:cl-)?|liquidglass-)\d+(?:-\d+)*\b/gu
 
 /** A style with its spaces and its last semicolon left out: each framework writes these its own way. */
 const plainStyle = (value: string): string =>

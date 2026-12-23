@@ -57,6 +57,10 @@ export function keep(
   }
 }
 
+/** The custom properties that have a value, as a style takes them. */
+const set = (look: Record<`--${string}`, string | undefined>): [string, string][] =>
+  Object.entries(look).filter((entry): entry is [string, string] => entry[1] !== undefined)
+
 type Outside = Pick<ComponentProps<'div'>, 'class' | 'classList' | 'style'>
 
 /** What a component around a native input takes for the element outside, in the order `splitProps` is given it. */
@@ -64,7 +68,7 @@ export const outsideKeys = ['class', 'classList', 'style'] as const
 
 /** A style with these custom properties after it. */
 function withLook(style: Outside['style'], look: Record<`--${string}`, string | undefined>): Outside['style'] {
-  const added = Object.entries(look).filter((entry): entry is [string, string] => entry[1] !== undefined)
+  const added = set(look)
   if (added.length === 0) return style
   if (typeof style !== 'string') return { ...style, ...Object.fromEntries(added) }
   return [style.replace(/;\s*$/u, ''), ...added.map(([name, value]) => `${name}:${value}`)].join(';')
@@ -81,6 +85,14 @@ export function outside(props: Outside, look: Record<`--${string}`, string | und
     ...(props.classList === undefined ? {} : { classList: props.classList }),
     ...(style === undefined ? {} : { style }),
   }
+}
+
+/** The other way round: these custom properties with the style after them, which has the last word. To spread, as `outside` is. */
+export function under(look: Record<`--${string}`, string | undefined>, style: Outside['style']): Outside {
+  const first = set(look)
+  if (first.length === 0) return style === undefined ? {} : { style }
+  if (typeof style !== 'string') return { style: { ...Object.fromEntries(first), ...style } }
+  return { style: [...first.map(([name, value]) => `${name}:${value}`), style].join(';') }
 }
 
 /** What a text given as JSX says: its strings and numbers put together, without what a condition leaves out. */
