@@ -129,4 +129,30 @@ test.describe('focus between a popover and its trigger', () => {
     await expect.poll(() => open(p)).toBe(false)
     expect(await active(p)).toBe('before')
   })
+
+  test('a press outside that was refused is forgotten: closed from inside later, focus goes back to the trigger', async ({
+    page: p,
+  }) => {
+    await serve(p)
+    // (Safari on macOS gives a pressed button no focus: no opener to go back to.)
+    await p.evaluate(() => {
+      for (const id of ['trigger', 'first'])
+        document.querySelector(`#${id}`)?.addEventListener('mousedown', (event) => {
+          event.preventDefault()
+        })
+      ;(window as unknown as W).keep = true
+    })
+    await p.click('#trigger')
+    await p.mouse.click(600, 400)
+    expect(await p.evaluate(() => (window as unknown as W).reasons)).toEqual(['outside'])
+    expect(await open(p)).toBe(true)
+    await p.evaluate(() => {
+      document.querySelector('#first')?.addEventListener('click', () => {
+        ;(window as unknown as W).pop.close()
+      })
+    })
+    await p.click('#first')
+    expect(await open(p)).toBe(false)
+    expect(await active(p)).toBe('trigger')
+  })
 })

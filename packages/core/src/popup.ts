@@ -145,6 +145,9 @@ export class Popup {
       },
       onHidden: this.#hidden,
     })
+    // A press or focus in it: the visitor has gone on, and a dismissal that was refused is no longer why it closes.
+    element.addEventListener('pointerdown', this.#forget)
+    element.addEventListener('focusin', this.#forget)
     this.#mark(kind)
   }
 
@@ -209,6 +212,8 @@ export class Popup {
     if (this.#destroyed) return
     this.#destroyed = true
     this.#overlay.destroy()
+    this.#element.removeEventListener('pointerdown', this.#forget)
+    this.#element.removeEventListener('focusin', this.#forget)
     this.#stop()
     this.#grow(false)
     this.#glass?.destroy()
@@ -226,6 +231,10 @@ export class Popup {
     delete this.#element.dataset['side']
     delete this.#element.dataset['align']
     if (!this.#styled && this.#element.getAttribute('style') === '') this.#element.removeAttribute('style')
+  }
+
+  readonly #forget = (): void => {
+    this.#reason = null
   }
 
   /** It has closed, whoever closed it. */
