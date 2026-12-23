@@ -7,7 +7,7 @@ import {
 import { defineComponent, h, nextTick, onUpdated, shallowRef, watch } from 'vue'
 
 import { useMade } from './made.ts'
-import { carries, glassProps, optional, withDefault } from './props.ts'
+import { carries, glassProps, optional, withDefault, type PropsOf } from './props.ts'
 import { textOf } from './text.ts'
 import { pictureOf } from './use-glass.ts'
 
@@ -178,3 +178,5 @@ export const GlassActionButton = defineComponent({
     }
   },
 })
+
+export type GlassActionButtonProps = PropsOf<typeof GlassActionButton>

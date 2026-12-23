@@ -4,7 +4,7 @@ import { computed, defineComponent, h, provide, shallowRef } from 'vue'
 import { GlassButton } from './button.ts'
 import { MENU, useMenu, type Menu } from './menu-context.ts'
 import { contentProps, lookOf, popupEmits, popupProps, usePane, usePopup } from './popup.ts'
-import { optional } from './props.ts'
+import { optional, type PropsOf } from './props.ts'
 import { triggerOf } from './trigger.ts'
 
 export type { PopupChange as GlassMenuChange, PopupReason as GlassMenuReason } from './popup.ts'
@@ -43,6 +43,8 @@ export const GlassMenu = defineComponent({
   },
 })
 
+export type GlassMenuProps = PropsOf<typeof GlassMenu>
+
 /**
  * The button the menu lies against: a GlassButton, with its props and slots (`asChild` puts it on the one element in
  * the slot instead). The arrow keys open it on an item.
@@ -66,6 +68,8 @@ export const GlassMenuTrigger = defineComponent({
       })
   },
 })
+
+export type GlassMenuTriggerProps = PropsOf<typeof GlassMenuTrigger>
 
 /** The surface both menus share; the dropdown menu is the same one under another kind, centred on its button and 12 px clear of it. */
 const surface = (name: string, dropdown: boolean) =>
@@ -144,8 +148,12 @@ const surface = (name: string, dropdown: boolean) =>
  */
 export const GlassMenuContent = surface('GlassMenuContent', false)
 
+export type GlassMenuContentProps = PropsOf<typeof GlassMenuContent>
+
 /**
  * The dropdown menu's list, centred on its button and 12 px clear of it (`over` on the GlassDropdownMenu lies it over
  * the button instead). Its children are GlassDropdownMenuItem and GlassDropdownMenuSeparator.
  */
 export const GlassDropdownMenuContent = surface('GlassDropdownMenuContent', true)
+
+export type GlassDropdownMenuContentProps = PropsOf<typeof GlassDropdownMenuContent>

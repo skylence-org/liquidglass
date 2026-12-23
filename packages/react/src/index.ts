@@ -104,7 +104,7 @@ export {
   type GlassDialogTriggerProps,
 } from './dialog.tsx'
 export { Glass, type GlassProps } from './glass.tsx'
-export { GlassToaster, toast, type GlassToasterProps } from './toast.tsx'
+export { GlassToaster, toast, type GlassToasterProps, type ToastFunction } from './toast.tsx'
 export { GlassSearch, type GlassSearchItem, type GlassSearchLayer, type GlassSearchProps } from './search.tsx'
 export { GlassInputError, type GlassInputErrorProps } from './input-error.tsx'
 export { GlassInput, type GlassInputProps } from './input.tsx'
@@ -113,7 +113,7 @@ export { GlassSlider, type GlassSliderProps } from './slider.tsx'
 export { GlassSlideToConfirm, type GlassSlideToConfirmProps } from './slide-to-confirm.tsx'
 export { GlassSwitch, type GlassSwitchProps } from './switch.tsx'
 export { GlassTabPanel, GlassTabs, type GlassTabOption, type GlassTabPanelProps, type GlassTabsProps } from './tabs.tsx'
-export { useGlass, type UseGlassOptions } from './use-glass.ts'
+export { useGlass, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
 export { useGlassTempo } from './use-glass-tempo.ts'
 // The page's tempo is core's: one import for a React page.
 export { glassTempo, setGlassTempo, type GlassTempo } from '@skylence-ai/liquidglass'

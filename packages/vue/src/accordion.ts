@@ -8,7 +8,7 @@ import { computed, defineComponent, h, onMounted, provide, shallowRef, watch } f
 
 import { ROOT } from './accordion-context.ts'
 import { useMade } from './made.ts'
-import { cardProps, carries, optional, sourceBackdrop, withDefault } from './props.ts'
+import { cardProps, carries, optional, sourceBackdrop, withDefault, type PropsOf } from './props.ts'
 import { useGlassTempo } from './use-glass-tempo.ts'
 import { sourceOf } from './use-glass.ts'
 
@@ -143,3 +143,5 @@ export const GlassAccordion = defineComponent({
     }
   },
 })
+
+export type GlassAccordionProps = PropsOf<typeof GlassAccordion>

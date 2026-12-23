@@ -1,6 +1,6 @@
 import { defineComponent, h, ref } from 'vue'
 
-import { glassProps } from './props.ts'
+import { glassProps, type PropsOf } from './props.ts'
 import { useGlass } from './use-glass.ts'
 
 /**
@@ -27,3 +27,5 @@ export const Glass = defineComponent({
       )
   },
 })
+
+export type GlassProps = PropsOf<typeof Glass>

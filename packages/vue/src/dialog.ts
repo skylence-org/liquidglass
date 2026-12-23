@@ -2,7 +2,7 @@ import { computed, defineComponent, h, mergeProps, onDeactivated, provide, shall
 
 import { GlassButton } from './button.ts'
 import { DIALOG, useDialog, type GlassDialogChange } from './dialog-context.ts'
-import { optional, withDefault } from './props.ts'
+import { optional, withDefault, type PropsOf } from './props.ts'
 import { triggerOf } from './trigger.ts'
 
 export type { GlassDialogChange, GlassDialogReason } from './dialog-context.ts'
@@ -84,6 +84,8 @@ export const GlassDialog = defineComponent({
   },
 })
 
+export type GlassDialogProps = PropsOf<typeof GlassDialog>
+
 /** The button that opens the dialog: a GlassButton, with its props and slots (`asChild` puts it on the one element in the slot instead). */
 export const GlassDialogTrigger = defineComponent({
   name: 'GlassDialogTrigger',
@@ -108,6 +110,8 @@ export const GlassDialogTrigger = defineComponent({
       })
   },
 })
+
+export type GlassDialogTriggerProps = PropsOf<typeof GlassDialogTrigger>
 
 /** An icon over the title, at its leading edge, as a Mac shows the app's icon in an alert. */
 export const GlassDialogIcon = defineComponent({
@@ -156,6 +160,8 @@ export const GlassDialogFooter = defineComponent({
       )
   },
 })
+
+export type GlassDialogFooterProps = PropsOf<typeof GlassDialogFooter>
 
 /**
  * A button that closes the dialog; its own `click` listeners run first (`preventDefault()` keeps it open). Its
@@ -220,3 +226,5 @@ export const GlassDialogClose = defineComponent({
       )
   },
 })
+
+export type GlassDialogCloseProps = PropsOf<typeof GlassDialogClose>

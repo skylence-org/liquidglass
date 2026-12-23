@@ -2,7 +2,7 @@ import { createDateReel, type GlassDateReelOptions } from '@skylence-ai/liquidgl
 import { defineComponent, h, nextTick, shallowRef, watch } from 'vue'
 
 import { useMade } from './made.ts'
-import { carries, optional } from './props.ts'
+import { carries, optional, type PropsOf } from './props.ts'
 
 /**
  * Date and time reels that turn through one band, after Liquid Glass UI's GlassDateReel. Not glass: a
@@ -95,3 +95,5 @@ export const GlassDateReel = defineComponent({
     return () => h('div', { role: 'group', 'data-glass-date-reel': '', ref: host })
   },
 })
+
+export type GlassDateReelProps = PropsOf<typeof GlassDateReel>

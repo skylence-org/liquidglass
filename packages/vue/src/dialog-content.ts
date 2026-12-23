@@ -14,7 +14,7 @@ import {
 
 import { useDialog } from './dialog-context.ts'
 import { useAway, useMade } from './made.ts'
-import { cardProps, optional, sourceBackdrop } from './props.ts'
+import { cardProps, optional, sourceBackdrop, type PropsOf } from './props.ts'
 import { sourceOf } from './use-glass.ts'
 
 /**
@@ -130,3 +130,5 @@ export const GlassDialogContent = defineComponent({
     }
   },
 })
+
+export type GlassDialogContentProps = PropsOf<typeof GlassDialogContent>

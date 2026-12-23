@@ -12,7 +12,7 @@ import {
 } from 'vue'
 
 import { RADIO, useMenu, type Menu } from './menu-context.ts'
-import { carries, optional } from './props.ts'
+import { carries, optional, type PropsOf } from './props.ts'
 
 /** What a press on an item says; `preventDefault()` keeps the menu open (and a checkbox or a radio as it was). */
 export type GlassMenuSelectEvent = CustomEvent<MenuSelection>
@@ -96,6 +96,8 @@ export const GlassMenuItem = defineComponent({
   },
 })
 
+export type GlassMenuItemProps = PropsOf<typeof GlassMenuItem>
+
 /** A choice that is on or off. Pressed it flips and the menu stays open (`preventDefault()` in `select` leaves it). */
 export const GlassMenuCheckboxItem = defineComponent({
   name: 'GlassMenuCheckboxItem',
@@ -133,6 +135,8 @@ export const GlassMenuCheckboxItem = defineComponent({
   },
 })
 
+export type GlassMenuCheckboxItemProps = PropsOf<typeof GlassMenuCheckboxItem>
+
 /** Radio items of which one is chosen. */
 export const GlassMenuRadioGroup = defineComponent({
   name: 'GlassMenuRadioGroup',
@@ -156,6 +160,8 @@ export const GlassMenuRadioGroup = defineComponent({
     return () => h('div', { 'data-glass-menu-radio-group': '' }, slots['default']?.())
   },
 })
+
+export type GlassMenuRadioGroupProps = PropsOf<typeof GlassMenuRadioGroup>
 
 /** One choice of a radio group: pressed it is the group's value, and the menu stays open. */
 export const GlassMenuRadioItem = defineComponent({
@@ -186,3 +192,5 @@ export const GlassMenuRadioItem = defineComponent({
       )
   },
 })
+
+export type GlassMenuRadioItemProps = PropsOf<typeof GlassMenuRadioItem>

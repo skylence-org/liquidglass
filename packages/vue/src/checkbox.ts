@@ -8,7 +8,7 @@ import { defineComponent, h, mergeProps, shallowRef } from 'vue'
 
 import { split, useControlled } from './field.ts'
 import { useMade } from './made.ts'
-import { carries, optional, withDefault } from './props.ts'
+import { carries, optional, withDefault, type PropsOf } from './props.ts'
 
 /**
  * A checkbox made of glass, after Liquid Glass UI's Checkbox: a real `<input type="checkbox">`
@@ -92,3 +92,5 @@ export const GlassCheckbox = defineComponent({
     }
   },
 })
+
+export type GlassCheckboxProps = PropsOf<typeof GlassCheckbox>

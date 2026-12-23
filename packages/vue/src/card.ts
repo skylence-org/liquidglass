@@ -1,6 +1,6 @@
 import { defineComponent, h, ref } from 'vue'
 
-import { cardProps } from './props.ts'
+import { cardProps, type PropsOf } from './props.ts'
 import { useGlass } from './use-glass.ts'
 
 const clamp = (v: number): number => Math.min(1, Math.max(0, v))
@@ -56,3 +56,5 @@ export const GlassCard = defineComponent({
     }
   },
 })
+
+export type GlassCardProps = PropsOf<typeof GlassCard>

@@ -9,7 +9,7 @@ import {
 import { defineComponent, onBeforeUnmount, onMounted, watch } from 'vue'
 
 import { given, type Given } from './made.ts'
-import { cardProps, carries, optional, sourceBackdrop } from './props.ts'
+import { cardProps, carries, optional, sourceBackdrop, type PropsOf } from './props.ts'
 import { sourceOf } from './use-glass.ts'
 
 /** What was told before, as no longer said: the glass package goes back to its default for it. */
@@ -178,3 +178,5 @@ export const GlassToaster = defineComponent({
     return () => null
   },
 })
+
+export type GlassToasterProps = PropsOf<typeof GlassToaster>

@@ -2,7 +2,7 @@ import { createSlideToConfirm, type SlideSize } from '@skylence-ai/liquidglass'
 import { defineComponent, h, onMounted, onUpdated, shallowRef } from 'vue'
 
 import { useMade } from './made.ts'
-import { carries, optional, withDefault } from './props.ts'
+import { carries, optional, withDefault, type PropsOf } from './props.ts'
 import { textOf } from './text.ts'
 
 /**
@@ -110,3 +110,5 @@ export const GlassSlideToConfirm = defineComponent({
     }
   },
 })
+
+export type GlassSlideToConfirmProps = PropsOf<typeof GlassSlideToConfirm>

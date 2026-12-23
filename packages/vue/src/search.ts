@@ -2,7 +2,7 @@ import { SEARCH_HEIGHT, SEARCH_OPTICS, searchStatus, type GlassTempo } from '@sk
 import { computed, defineComponent, h, mergeProps, useId, type SlotsType } from 'vue'
 
 import { useControlled } from './field.ts'
-import { cardProps, carries, glassProps, optional, withDefault } from './props.ts'
+import { cardProps, carries, glassProps, optional, withDefault, type PropsOf } from './props.ts'
 import { fieldRow, results, type Field } from './search-field.ts'
 import { useSearchMotion } from './search-motion.ts'
 import { droplet, type Icon } from './search-parts.ts'
@@ -211,3 +211,5 @@ export const GlassSearch = defineComponent({
     }
   },
 })
+
+export type GlassSearchProps = PropsOf<typeof GlassSearch>
