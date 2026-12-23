@@ -1,25 +1,28 @@
-import { createGlass, type GlassOptics, type GlassOptions } from '@skylence-ai/liquidglass'
+import { createGlass, type BackdropSource, type GlassOptics, type GlassOptions } from '@skylence-ai/liquidglass'
 import { tick } from 'svelte'
 import type { Action } from 'svelte/action'
 import type { Attachment } from 'svelte/attachments'
 
-/** The image or canvas under the glass: the element itself, such as the value of a `bind:this`. */
-type Backdrop = NonNullable<GlassOptions['backdrop']>
+/** A picture to draw the glass from: an image, canvas or ImageData, such as the value of a `bind:this`, also as `null` while it is not set. */
+export type SourceBackdrop = BackdropSource | null | undefined
 
 /** What `glass` takes: `createGlass`'s options, with the backdrop also as `null`, for a `bind:this` not yet set. */
 export type GlassAttachmentOptions = {
   [K in Exclude<keyof GlassOptions, 'backdrop'>]?: GlassOptions[K] | undefined
 } & {
   /**
-   * The image or canvas under the glass. Where WebGL2 is available the glass then draws itself
+   * The image, canvas or ImageData under the glass. Where WebGL2 is available the glass then draws itself
    * from it (the webgl2 tier). Pass the variable of a `bind:this`: the glass is made again when it is set.
+   * A string is a CSS selector, as Liquid Glass UI's `backdrop` is: the glass refracts what the DOM holds
+   * behind it, in the closest ancestor that matches (`createGlass` says how and what it costs).
    */
-  backdrop?: Backdrop | null | undefined
+  backdrop?: SourceBackdrop | string
 }
 
 /** `createGlass`'s options from these, leaving out what is not given. */
 function optionsOf(options: GlassAttachmentOptions): GlassOptions {
-  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, optics } = options
+  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, optics, restHeight } =
+    options
   return {
     ...(refraction === undefined ? {} : { refraction }),
     ...(bevel === undefined ? {} : { bevel }),
@@ -33,11 +36,12 @@ function optionsOf(options: GlassAttachmentOptions): GlassOptions {
     ...(kind === undefined ? {} : { kind }),
     ...(blur === undefined ? {} : { blur }),
     ...(optics === undefined ? {} : { optics }),
+    ...(restHeight === undefined ? {} : { restHeight }),
   }
 }
 
 /** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */
-function sortKeys(_key: string, value: unknown): unknown {
+export function sortKeys(_key: string, value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
   return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
 }
@@ -112,6 +116,19 @@ export const glassAction: Action<HTMLElement, GlassAttachmentOptions | undefined
       made = undefined
     },
   }
+}
+
+/** A style with these custom properties after it, as one string: undefined when nothing is in it, so no empty attribute is rendered. */
+export function withLook(
+  style: string | null | undefined,
+  look: Record<`--${string}`, string | undefined>,
+): string | undefined {
+  const added = Object.entries(look).flatMap(([name, value]) => (value === undefined ? [] : [`${name}:${value}`]))
+  if (added.length === 0) return style ?? undefined
+  return [
+    ...(style === null || style === undefined || style === '' ? [] : [style.replace(/;\s*$/u, '')]),
+    ...added,
+  ].join(';')
 }
 
 /**

@@ -1,6 +1,7 @@
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { GlassCounter, GlassSlider } from '../src/index.ts'
 import Wrap from './fixtures/Wrap.svelte'
 import WrapButton from './fixtures/WrapButton.svelte'
 import WrapCard from './fixtures/WrapCard.svelte'
@@ -38,6 +39,15 @@ describe('server rendering', () => {
   it('renders the style attribute, and a later style is the one in the element', () => {
     const body = markup(render(Wrap, { props: { style: 'width: 200px', text: 'Hi' } }).body)
     expect(body).toContain('style="width: 200px"')
+  })
+
+  it('has a slider value and a counter on the page before any script', () => {
+    expect(render(GlassSlider, { props: { defaultValue: 30, showValue: true } }).body).toMatch(
+      /data-glass-slider-value[^>]*>30</u,
+    )
+    expect(render(GlassCounter, { props: { value: 1500, locales: 'en-US' } }).body).toBe(
+      '<!--[--><span data-glass-counter-field=""><span data-glass-counter="" aria-hidden="true">1,500</span><span data-glass-counter-text="">1,500</span></span><!--]-->',
+    )
   })
 
   it('puts the icon on the side asked for', () => {

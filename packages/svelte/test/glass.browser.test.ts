@@ -84,6 +84,15 @@ describe('Glass', () => {
     await expect.poll(() => Number(glass.style.scale)).toBeGreaterThan(1)
   })
 
+  it('takes a selector as its backdrop: what the page holds behind it, in the closest ancestor that matches', async () => {
+    render(Wrap, {
+      id: 's',
+      backdrop: 'body',
+      style: 'position: absolute; left: 20px; top: 20px; width: 120px; height: 40px',
+    })
+    await expect.poll(() => element('s').dataset['glassTier']).toBe('webgl2')
+  })
+
   it('reads a backdrop from a sibling bind:this once it is set', async () => {
     render(Hero, {})
     await expect.poll(() => element('r').dataset['glassTier']).toBe('webgl2')
