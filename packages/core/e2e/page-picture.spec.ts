@@ -355,15 +355,19 @@ const midY = (line: Line): number => Math.round((line.top + line.bottom) / 2)
 const edgeLeft = (line: Line): number => Math.round(line.left) + 1
 const edgeRight = (line: Line): number => Math.round(line.right) - 2
 
+/** The lines of the box. (Firefox may give a line of right to left text in more than one piece: they are one line here.) */
 const linesOf = (page: Page): Promise<Line[]> =>
-  page.evaluate(() =>
-    [...(document.querySelector('#mark')?.getClientRects() ?? [])].map(({ left, top, right, bottom }) => ({
-      left,
-      top,
-      right,
-      bottom,
-    })),
-  )
+  page.evaluate(() => {
+    const lines: Line[] = []
+    for (const { left, top, right, bottom } of document.querySelector('#mark')?.getClientRects() ?? []) {
+      const line = lines.at(-1)
+      if (line !== undefined && Math.abs(line.top - top) < 1) {
+        line.left = Math.min(line.left, left)
+        line.right = Math.max(line.right, right)
+      } else lines.push({ left, top, right, bottom })
+    }
+    return lines
+  })
 
 test.describe('dom-snapshot, an inline box that wraps', () => {
   for (const { name, dir, clone } of [
@@ -475,6 +479,10 @@ test.describe('dom-snapshot, an inline box that wraps', () => {
       page,
       true,
       body.replace('id="column"', `id="column" data-striped`).replace('margin:0;font', `margin:0;${stripes};font`),
+    )
+    test.skip(
+      !(await page.evaluate(() => 'filter' in CanvasRenderingContext2D.prototype)),
+      'a 2D canvas has no filter here, so the picture has no blur at all (WebKit)',
     )
     await take(page)
     const lines = await linesOf(page)

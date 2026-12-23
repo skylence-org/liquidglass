@@ -237,8 +237,8 @@ test('a neighbour of a tile that opens at once has the corners it is given (redu
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await serve(
     p,
-    `<canvas id="scene" width="600" height="400" style="position:absolute;left:0;top:0"></canvas>
-<div id="acc" style="width:500px;margin:40px">${['a', 'b']
+    `<canvas id="scene" width="240" height="240" style="position:absolute;left:0;top:0"></canvas>
+<div id="acc"<div id="acc" style="width:160px;margin:40px">${['a', 'b']
       .map(
         (
           v,
@@ -250,9 +250,7 @@ test('a neighbour of a tile that opens at once has the corners it is given (redu
   await p.evaluate(() => {
     const scene = document.querySelector('#scene') as HTMLCanvasElement
     const ctx = scene.getContext('2d')
-    for (let i = 0; i < 60; i++) {
-      ctx?.fillRect(i * 20, 0, 10, 400)
-    }
+    for (let i = 0; i < 12; i++) ctx?.fillRect(i * 20, 0, 10, 240)
     ;(window as unknown as W).lg.createAccordion(document.querySelector('#acc') as HTMLElement, {
       variant: 'tiles',
       backdrop: scene,
@@ -270,10 +268,11 @@ test('a neighbour of a tile that opens at once has the corners it is given (redu
       const y = Math.floor((host.bottom - 2 - box.top) * at)
       return canvas.getContext('2d')?.getImageData(x, y, 1, 1).data[3] ?? -1
     })
-  await expect.poll(corner).toBeGreaterThan(250)
+  // (WebKit draws glass on the CPU in CI: a read of the page may wait seconds for it.)
+  await expect.poll(corner, { timeout: 15_000 }).toBeGreaterThan(250)
   await p.click('#b [data-glass-accordion-trigger]')
   expect((await styles(p, 'border-bottom-left-radius', ['#a']))[0]).toBe('18px')
-  await expect.poll(corner).toBeLessThan(200)
+  await expect.poll(corner, { timeout: 15_000 }).toBeLessThan(200)
 })
 
 const tabList = (style: string, attributes = ''): string =>
