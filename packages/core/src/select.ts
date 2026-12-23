@@ -97,6 +97,7 @@ class SelectView implements GlassSelect {
     })
     this.#listen()
     this.sync()
+    if (options.open === true) this.#open()
   }
 
   get open(): boolean {
@@ -109,10 +110,14 @@ class SelectView implements GlassSelect {
 
   show(): void {
     if (this.#destroyed || this.#popup.open || this.#select.disabled) return
+    this.#open()
+    this.#options.onOpenChange?.(true)
+  }
+
+  #open(): void {
     this.#rebuild()
     this.#popup.show()
     this.trigger.setAttribute('aria-expanded', 'true')
-    this.#options.onOpenChange?.(true)
   }
 
   close(): void {

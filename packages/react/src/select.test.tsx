@@ -388,6 +388,32 @@ describe('GlassSelect look against the original (#114)', () => {
     },
   )
 
+  it('stays open when its look changes while its list is open, and tells its owner nothing', async () => {
+    const told: boolean[] = []
+    const select = (tint: number): ReactNode => (
+      <GlassSelect
+        label="Role"
+        options={OPTIONS}
+        tint={tint}
+        onOpenChange={(open) => {
+          told.push(open)
+        }}
+      />
+    )
+    await render(select(0.5))
+    trigger().click()
+    await frames(2)
+    root?.render(select(0.7))
+    await frames(3)
+    expect(trigger().getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(option('Admin'))
+    expect(told).toEqual([true])
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await frames(2)
+    expect(told).toEqual([true, false])
+    expect(document.activeElement).toBe(trigger())
+  })
+
   it("highlights the option under focus as the original's select does: black at 8% in the light, white at 12% in the dark", async () => {
     // Theirs (glass-select.tsx SelectItem): data-[highlighted]:bg-black/8 dark:data-[highlighted]:bg-white/12, a colour of
     // its own where their menus take bg-current/10.

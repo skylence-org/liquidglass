@@ -94,4 +94,25 @@ describe('unswollen', () => {
     expect(box.width).toBeCloseTo(100, 6)
     expect(box.height).toBeCloseTo(40, 6)
   })
+
+  it("takes both off where something round the host scales it: they count in the host's own px", () => {
+    // The host at 100, 50 laid out 100 x 40, all of it drawn twice as large; swollen 1.1 about its centre, pulled by 3, -2.
+    const swollen: Box = { left: 96, top: 42, width: 220, height: 88 }
+    const box = unswollen(swollen, { scale: { x: 1.1, y: 1.1 }, translate: { x: 3, y: -2 }, origin }, 2)
+    expect(box.left).toBeCloseTo(100, 6)
+    expect(box.top).toBeCloseTo(50, 6)
+    expect(box.width).toBeCloseTo(200, 6)
+    expect(box.height).toBeCloseTo(80, 6)
+  })
+
+  it('gives an element inside the host its own place back', () => {
+    // An item 20 px in from the host's left edge, 30 wide: swollen 1.1 about the host's centre at 150, 70.
+    const item: Box = { left: 117, top: 48, width: 33, height: 44 }
+    const host: Box = { left: 95, top: 48, width: 110, height: 44 }
+    const box = unswollen(item, { scale: { x: 1.1, y: 1.1 }, translate: { x: 0, y: 0 }, origin }, 1, host)
+    expect(box.left).toBeCloseTo(120, 6)
+    expect(box.top).toBeCloseTo(50, 6)
+    expect(box.width).toBeCloseTo(30, 6)
+    expect(box.height).toBeCloseTo(40, 6)
+  })
 })

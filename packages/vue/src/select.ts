@@ -77,6 +77,8 @@ export const GlassSelect = defineComponent({
   setup(props, { emit, expose, slots }) {
     const id = useId()
     const select = shallowRef<HTMLSelectElement | null>(null)
+    // Whether the list was open when a new look took the select down: the one made again opens with it.
+    let open = false
     const made = useMade(
       select,
       () => ({
@@ -87,13 +89,27 @@ export const GlassSelect = defineComponent({
         live: props.live,
         tier: props.tier,
       }),
-      (node, options) =>
-        createSelect(node, {
+      (node, options) => {
+        const it = createSelect(node, {
           ...options,
-          onOpenChange: (open) => {
-            emit('openChange', open)
+          open,
+          onOpenChange: (now) => {
+            emit('openChange', now)
           },
-        }),
+        })
+        return {
+          sync: () => {
+            it.sync()
+          },
+          setTempo: (tempo: GlassTempo | undefined) => {
+            it.setTempo(tempo)
+          },
+          destroy: () => {
+            ;({ open } = it)
+            it.destroy()
+          },
+        }
+      },
     )
     /** Puts the select at what its owner says, and has the core read it again. (A new tempo leaves an open list open.) */
     const write = (): void => {

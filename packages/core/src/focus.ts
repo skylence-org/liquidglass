@@ -1,16 +1,19 @@
 /** What an overlay needs to know about focus: what can take it, what has it, and keeping Tab inside an element. */
 
+/** (An element with a negative `tabindex` takes focus from a script or a press, and Tab passes it by.) */
 const TABBABLE = [
   'a[href]',
   'button:not([disabled])',
   'input:not([disabled]):not([type="hidden"])',
   'select:not([disabled])',
   'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
+  '[tabindex]',
   '[contenteditable]:not([contenteditable="false"])',
-].join(',')
+]
+  .map((selector) => `${selector}:not([tabindex^="-"])`)
+  .join(',')
 
-/** The focusable elements inside `element` that are drawn, in tab order. */
+/** The elements Tab reaches inside `element` that are drawn, in tab order. */
 export function tabbables(element: HTMLElement): HTMLElement[] {
   return [...element.querySelectorAll<HTMLElement>(TABBABLE)].filter((node) => node.getClientRects().length > 0)
 }

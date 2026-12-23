@@ -114,6 +114,18 @@ describe('GlassSelect', () => {
     expect(get('[data-glass-popup]').matches(':popover-open')).toBe(false)
   })
 
+  it('stays open when its look changes while its list is open, and tells its owner nothing', async () => {
+    const tint = shallowRef(0.5)
+    const opened = vi.fn<(open: boolean) => void>()
+    await mount(() => select({ tint: tint.value, defaultValue: 'editor', onOpenChange: opened }))
+    await press(trigger())
+    tint.value = 0.7
+    await frames(3)
+    expect(trigger().getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(row('Editor'))
+    expect(opened.mock.calls).toEqual([[true]])
+  })
+
   it('draws its button from a backdrop on the webgl2 tier', async () => {
     const page = backdrop()
     await mount(() => select({ tier: 'webgl2', backdrop: page }))

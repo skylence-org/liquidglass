@@ -19,6 +19,7 @@ import { type GlassOptics } from './card.ts'
 import { PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
 import { focused } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
+import { holdStill } from './interaction.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
 import { follow, restBox, type Follow, type PlaceOptions } from './position.ts'
 import type { GlassTempo } from './tempo.ts'
@@ -108,8 +109,15 @@ export function ensureId(element: HTMLElement, kind: string, restore: (() => voi
   return element.id
 }
 
-/** The inline properties the popup writes while it is open (its placement, and a select list's width). */
-const PLACED = ['position', 'inset', 'margin', 'left', 'top', 'right', 'bottom', 'min-width'] as const
+/** The inline properties the popup writes while it is open: its placement (position.ts), and with `matchWidth` its width. */
+const PLACED = ['position', 'inset', 'margin', 'left', 'top', 'right', 'bottom'] as const
+const MATCHED = 'min-width'
+const VARIABLES = [
+  '--glass-anchor-width',
+  '--glass-anchor-height',
+  '--glass-available-height',
+  '--glass-origin',
+] as const
 
 export class Popup {
   readonly #element: HTMLElement
@@ -119,14 +127,14 @@ export class Popup {
   #glass: Glass | null = null
   #follow: Follow | null = null
   #destroyed = false
-  /** What the page had set of `PLACED` before the popup first wrote them (name, value, priority). */
+  /** What the page had set of what the popup writes (name, value, priority), from its opening until it has gone. */
   #placed: [string, string, string][] | null = null
   /** Whether the element had a `style` attribute of its own. */
   readonly #styled: boolean
   /** Why it was last asked to close, until it has closed. */
   #reason: OverlayReason | null = null
-  /** What `#cover` took away while it is open: the trigger, or the button group it is an item of. */
-  #covered: HTMLElement | null = null
+  /** What it grows out of while it is open: the trigger, or the button group it is an item of. Its glass is held still. */
+  #source: HTMLElement | null = null
 
   constructor(element: HTMLElement, kind: string, options: PopupOptions) {
     this.#element = element
@@ -144,6 +152,9 @@ export class Popup {
       },
       onHidden: this.#hidden,
     })
+    // A press or focus in it: the visitor has gone on, and a dismissal that was refused is no longer why it closes.
+    element.addEventListener('pointerdown', this.#forget)
+    element.addEventListener('focusin', this.#forget)
     this.#mark(kind)
   }
 
@@ -159,17 +170,17 @@ export class Popup {
   show(): void {
     if (this.#destroyed || this.#overlay.open) return
     const element = this.#element
-    this.#placed ??= PLACED.map((name) => [
+    const { trigger, matchWidth } = this.#options
+    this.#placed ??= [...PLACED, ...(matchWidth === true ? [MATCHED] : [])].map((name) => [
       name,
       element.style.getPropertyValue(name),
       element.style.getPropertyPriority(name),
     ])
     this.#overlay.show()
     element.dataset['state'] = 'open'
-    const { trigger, matchWidth } = this.#options
     if (matchWidth === true) element.style.minWidth = `${restBox(trigger).width}px`
     this.#stop()
-    this.#cover(true)
+    this.#grow(true)
     this.#follow = follow(trigger, element, this.#options)
     // The glass is made once the popup is laid out, and taken off when it has gone: a shut popup costs nothing.
     this.#glass ??= createGlass(element, {
@@ -208,23 +219,18 @@ export class Popup {
     if (this.#destroyed) return
     this.#destroyed = true
     this.#overlay.destroy()
-    this.#stop()
-    this.#cover(false)
-    this.#glass?.destroy()
-    this.#glass = null
+    this.#element.removeEventListener('pointerdown', this.#forget)
+    this.#element.removeEventListener('focusin', this.#forget)
+    this.#gone()
     for (const restore of this.#restore.toReversed()) restore()
-    const { style } = this.#element
-    // What it wrote comes off; what the page had set before it first wrote goes back (an element never shown wrote nothing).
-    if (this.#placed !== null) {
-      for (const name of PLACED) style.removeProperty(name)
-      for (const [name, value, priority] of this.#placed) if (value !== '') style.setProperty(name, value, priority)
-    }
-    for (const name of ['--glass-anchor-width', '--glass-anchor-height', '--glass-available-height', '--glass-origin'])
-      style.removeProperty(name)
     delete this.#element.dataset['state']
     delete this.#element.dataset['side']
     delete this.#element.dataset['align']
     if (!this.#styled && this.#element.getAttribute('style') === '') this.#element.removeAttribute('style')
+  }
+
+  readonly #forget = (): void => {
+    this.#reason = null
   }
 
   /** It has closed, whoever closed it. */
@@ -246,22 +252,37 @@ export class Popup {
     this.#follow = null
   }
 
+  /** It is out of view: nothing follows, the trigger is as it was, the glass is off, and so is all it wrote to be placed. */
+  #gone(): void {
+    this.#stop()
+    this.#grow(false)
+    this.#glass?.destroy()
+    this.#glass = null
+    if (this.#placed === null) return
+    const { style } = this.#element
+    for (const name of [...this.#placed.map(([placed]) => placed), ...VARIABLES]) style.removeProperty(name)
+    for (const [name, value, priority] of this.#placed) if (value !== '') style.setProperty(name, value, priority)
+    this.#placed = null
+  }
+
   /**
-   * A popup that grows out of its trigger takes the trigger away while it is open (`data-glass-covered`, glass.css):
-   * one that lies `over` it, and a menu, which the original grows out of its button. Else the trigger would stay in
-   * view under the panel with its own glass beneath it. A trigger that is an item of a button group takes the group.
+   * The trigger's glass is held still while the popup is open: hovered, it would swell under a popup that lies against it.
+   * A popup that grows out of its trigger takes the trigger away too (`data-glass-covered`, glass.css): one that lies
+   * `over` it, and a menu, which the original grows out of its button. Else the trigger would stay in view under the
+   * panel with its own glass beneath it. Of a trigger that is an item of a glass button group, both are the group's.
    */
-  #cover(on: boolean): void {
-    if (!on) {
-      if (this.#covered !== null) delete this.#covered.dataset['glassCovered']
-      this.#covered = null
-    } else if (this.#options.cover ?? this.#options.over !== undefined) {
-      // An item of a glass button group: the group's glass is what the popup grows out of, so the group goes.
-      const { trigger } = this.#options
-      const item = Object.hasOwn(trigger.dataset, 'glassItem')
-      this.#covered = (item ? trigger.closest<HTMLElement>('[data-glass][data-glass-button-group]') : null) ?? trigger
-      this.#covered.dataset['glassCovered'] = ''
+  #grow(on: boolean): void {
+    if (this.#source !== null) {
+      holdStill(this.#source, false)
+      delete this.#source.dataset['glassCovered']
+      this.#source = null
     }
+    if (!on) return
+    const { trigger, cover, over } = this.#options
+    const item = Object.hasOwn(trigger.dataset, 'glassItem')
+    this.#source = (item ? trigger.closest<HTMLElement>('[data-glass][data-glass-button-group]') : null) ?? trigger
+    holdStill(this.#source, true)
+    if (cover ?? over !== undefined) this.#source.dataset['glassCovered'] = ''
   }
 
   /** The attributes the CSS and the browser's accessibility tree read. */
@@ -297,11 +318,7 @@ export class Popup {
   #release(): void {
     const element = this.#element
     const gone = (): void => {
-      if (this.#overlay.open || this.#destroyed) return
-      this.#stop()
-      this.#cover(false)
-      this.#glass?.destroy()
-      this.#glass = null
+      if (!this.#overlay.open && !this.#destroyed) this.#gone()
     }
     const running = element.getAnimations?.() ?? []
     void Promise.allSettled(running.map((animation) => animation.finished)).then(gone)

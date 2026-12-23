@@ -90,6 +90,8 @@ function Option(props: { option: GlassSelectOption; first: string | null }): JSX
 
 /** The core select on the element, for as long as it is mounted. Returns what writes the owner's value in it. */
 function useCoreSelect(select: () => HTMLSelectElement | undefined, props: GlassSelectProps): Accessor<void> {
+  // Whether the list was open when a new look took the select down: the one made again opens with it.
+  let open = false
   const made = useMade(
     select,
     () => ({
@@ -100,7 +102,21 @@ function useCoreSelect(select: () => HTMLSelectElement | undefined, props: Glass
       live: props.live,
       tier: props.tier,
     }),
-    (node, options) => createSelect(node, { ...options, onOpenChange: (open) => props.onOpenChange?.(open) }),
+    (node, options) => {
+      const it = createSelect(node, { ...options, open, onOpenChange: (now) => props.onOpenChange?.(now) })
+      return {
+        sync: () => {
+          it.sync()
+        },
+        setTempo: (tempo: GlassTempo | undefined) => {
+          it.setTempo(tempo)
+        },
+        destroy: () => {
+          ;({ open } = it)
+          it.destroy()
+        },
+      }
+    },
   )
   const write = (): void => {
     const node = select()

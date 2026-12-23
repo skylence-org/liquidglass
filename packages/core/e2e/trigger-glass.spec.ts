@@ -77,6 +77,8 @@ for (const selector of ['#plain', '#own']) {
     test('lies where it does at rest when hovered and with its popup open', async ({ page: p }) => {
       await drawn(p)
       const rest = await concentric(p, selector)
+      // Centred on its host: an offset that is the same in every state would pass what follows.
+      expect(Math.abs(rest.dx)).toBeLessThanOrEqual(1)
       // (Its room is not even all round: the shadow takes more below.) Hovered, the host and its canvas swell together.
       expect(rest.roomX).toBeGreaterThan(0)
       expect(rest.roomY).toBeGreaterThan(0)

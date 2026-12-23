@@ -11,7 +11,7 @@
  */
 
 import { dropletShape, type Drop, type Dropped } from './droplet.ts'
-import { pressOn, type Pressable } from './interaction.ts'
+import { heldStill, pressOn, type Pressable } from './interaction.ts'
 import { badgeRoomOf } from './badge-look.ts'
 import { CARD_ROOM, drawnHalf, type Rgb, type Room } from './look.ts'
 import { clamp, HOVER_GROW, lerp, LIGHT, maxScale, PRESS_SCALE, smooth, tuneOf, type Motion } from './motion.ts'
@@ -216,6 +216,7 @@ export function framePose(
  * `translate` and `scale` are on this frame, and whether it still moves.
  */
 export function stepGlass({ element, motion, pull }: Pressable, dt: number, still: boolean): Pulled & { bend: string } {
+  motion.anchored = heldStill(element)
   const moving = motion.step(dt, element.offsetWidth, still)
   const bend = motion.pulse.bendOf(
     element.offsetWidth,

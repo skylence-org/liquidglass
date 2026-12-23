@@ -62,12 +62,18 @@ export type Overlay = {
   hide(returnValue?: string): void
   /** Asks to close it as a visitor would: `onDismiss` runs, and it closes unless that returns `false`. */
   dismiss(reason: OverlayReason, returnValue?: string): void
-  /** Closes it if it is open and takes every listener off. Safe to call twice. */
+  /**
+   * Closes it if it is open and takes every listener off. Safe to call twice. Focus inside it goes back once the caller
+   * is done, and not at all when another overlay has shown the element again by then: it stays on the control that has it.
+   */
   destroy(): void
 }
 
 /** The open overlays, the last the topmost: only it answers Escape and a press outside. */
 const stack: OverlayView[] = []
+
+/** What had focus when an element was last shown: where focus goes back to when one made again over it (a new look) shuts. */
+const openers = new WeakMap<HTMLElement, HTMLElement>()
 
 /** Makes an overlay of `element`: a `<dialog>`, or an element with `popover="manual"`. See the file's comment. */
 export function createOverlay(element: HTMLElement, options: OverlayOptions = {}): Overlay {
@@ -104,7 +110,11 @@ class OverlayView implements Overlay {
 
   show(): void {
     if (this.#open) return
-    this.#opener = focused(this.#doc)
+    const active = focused(this.#doc)
+    // Focus is in it already: it was taken off while open and is made again.
+    const within = active !== null && this.#element.contains(active)
+    this.#opener = within ? (openers.get(this.#element) ?? null) : active
+    if (this.#opener !== null) openers.set(this.#element, this.#opener)
     this.#moveIn()
     try {
       this.#present()
@@ -121,7 +131,7 @@ class OverlayView implements Overlay {
     }
     stack.push(this)
     this.#offs = this.#listen()
-    this.#options.initialFocus?.()?.focus()
+    if (!within) this.#options.initialFocus?.()?.focus()
   }
 
   hide(returnValue = ''): void {
@@ -144,7 +154,13 @@ class OverlayView implements Overlay {
   }
 
   destroy(): void {
+    if (!this.#open) return
+    const opener = this.#opener
+    this.#opener = null
     this.hide()
+    queueMicrotask(() => {
+      if (!stack.some((view) => view.#element === this.#element)) this.#giveBack(opener)
+    })
   }
 
   /** The browser's own way of showing the element. It throws when the element cannot be shown (not connected). */
@@ -168,15 +184,21 @@ class OverlayView implements Overlay {
     if (at >= 0) stack.splice(at, 1)
   }
 
-  /** Back where it was in the page; focus back where it was, unless the visitor took it on to the page (as the browser does). */
+  /** Back where it was in the page, and focus back where it was. */
   #moveOut(): void {
     if (this.#home !== null) {
       this.#home.replaceWith(this.#element)
       this.#home = null
     }
-    const opener = this.#element.contains(focused(this.#doc) ?? this.#element) ? this.#opener : null
+    const opener = this.#opener
     this.#opener = null
-    if (opener?.isConnected === true) opener.focus({ preventScroll: true })
+    this.#giveBack(opener)
+  }
+
+  /** Focus goes back to `opener`, unless the visitor took it on to the page (as the browser does). */
+  #giveBack(opener: HTMLElement | null): void {
+    if (opener?.isConnected === true && this.#element.contains(focused(this.#doc) ?? this.#element))
+      opener.focus({ preventScroll: true })
   }
 
   #moveIn(): void {
