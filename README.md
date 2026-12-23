@@ -24,6 +24,17 @@ Liquid glass UI for the web. Early work, nothing is published yet.
 - **Solid.** `@skylence-ai/liquidglass-solid` has the same `<Glass>`, `<GlassButton>` and `<GlassCard>`, the form controls (switch, slider, checkbox, input, tabs, counter, badge), the composites (accordion, toasts, action button, button group, dialog, search), the popups, reels and slides (popover, menu, dropdown menu, select, date reel, slide to confirm) and a `useGlass(element, options)` primitive, rendering the same DOM as the React package; see `packages/solid`.
 - **Behaviour from Zag.js.** Keyboard, focus and ARIA will come from Zag.js state machines where a component needs more than the native element, not from the glass.
 
+## What it costs
+
+Measured on 2026-12-23 on a desktop: an Apple M-series Mac, Chromium 160 with the GPU, 2 device pixels per CSS pixel, CPU in percent of one core. Nothing here was measured on a phone.
+
+- **At rest, what a blank tab costs.** A page with six glasses and a switch, left alone for three minutes, runs no frame callback and draws nothing; its GPU process and its renderer use 0.0 %, as a blank tab does, and the GPU process gives memory back (127 MB to 91 MB; the blank tab went from 82 to 71).
+- **Scrolling.** Three minutes of wheel scrolling over that page hold 60 frames a second. The GPU process uses 10 to 11 % and the renderer 4 to 5 % (a blank page that scrolls: 1.2 to 1.4 % and 2.3 to 2.7 %), and the GPU process holds 112 to 113 MB from the first minute to the last.
+- **Glass that moves holds memory.** Each glass has a canvas of its own, and Chromium keeps four to five buffers of a canvas that is drawn on every frame. A glass of 200 × 200 CSS px (a canvas of 432 × 748 device px) holds 18 to 26 MB of GPU memory, as the GPU process counts it, while it is drawn on every frame.
+- **A `label` badge never rests.** Its label flows for as long as the badge is on screen, and each frame of that is drawn: one badge costs about 14 % in the GPU process and 7 % in the renderer. It stops off screen and under reduced motion; a `count` or a `dot` badge is still. With that badge off the page, the components page of the Next.js example costs 0.0 % and 0.2 % at rest.
+- **Engines.** The glass is drawn on one shared WebGL canvas and copied to its own canvas with `drawImage`. For a picture of 580 × 580 px that copy takes 0.014 ms of script in Chromium and 0.005 ms in WebKit. Firefox 162 reads the picture back from the GPU for it ([bug 1163426](https://bugzilla.mozilla.org/show_bug.cgi?id=1163426)) and takes 7.6 to 7.9 ms, so twelve glasses of 200 × 200 CSS px under a moving pointer take 60 to 68 ms a frame there, about 15 frames a second.
+- **Phones, in-app WebViews, React Native.** No number above is from mobile Safari, Android Chrome or a WebView. Safari and WKWebView on iOS run WebKit, which was measured here in a desktop build only. Where there is no WebGL2 the glass stays the CSS material. React Native has no DOM, so the library runs there inside a WebView or not at all.
+
 ## Development
 
 Requires Node `^22.18.0 || ^24.11.0 || >=26.0.0`.
