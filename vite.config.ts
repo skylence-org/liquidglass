@@ -31,6 +31,7 @@ export default defineConfig({
       'examples/angular/**',
       'examples/next/**',
       'examples/nuxt/**',
+      'examples/solidstart/**',
       'examples/sveltekit/**',
       'packages/core/src/page-picture/dom-snapshot.ts',
       'packages/core/src/page-effects/wave-model.ts',

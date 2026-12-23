@@ -47,6 +47,7 @@ const apps: Readonly<Record<string, string>> = {
   angular: 'angular',
   next: 'react',
   nuxt: 'vue',
+  solidstart: 'solid',
   sveltekit: 'svelte',
 }
 

@@ -1,0 +1,172 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f4f5f7;
+  color: #14161a;
+}
+
+a {
+  color: inherit;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e3e5e9;
+}
+
+.bar nav {
+  display: flex;
+  gap: 20px;
+}
+
+.brand {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
+}
+
+.lede {
+  margin: 0 0 20px;
+  color: #50555e;
+}
+
+/* The picture under the glass: a painted canvas that fills the stage. */
+.stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.on-stage {
+  position: absolute;
+}
+
+.row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+}
+
+.card {
+  width: 300px;
+  padding: 24px;
+}
+
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+
+.card p {
+  margin: 0;
+}
+
+/* The components page: as high as its parts, and the picture behind all of them. */
+.stage.parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 24px;
+  aspect-ratio: auto;
+  padding: 24px;
+  color: #fff;
+}
+
+.parts section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.parts h2 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.parts form {
+  display: flex;
+  gap: 12px;
+}
+
+/* The switch page has no picture: the switch is glass over a flat colour. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 32px;
+  border-radius: 16px;
+  background: #1f6feb;
+  color: #fff;
+}
+
+.panel label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* The theme the sweep page turns: set on <html data-theme> inside the view transition. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='dark'] body {
+  background: #14161a;
+  color: #f4f5f7;
+}
+
+:root[data-theme='dark'] .bar {
+  background: #1c1f25;
+  border-bottom-color: #2c3038;
+}
+
+:root[data-theme='dark'] .lede {
+  color: #a4a9b3;
+}
+
+.theme-toggle {
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

@@ -17,6 +17,7 @@ const apps = {
   nuxt: { port: 3102, command: 'node .output/server/index.mjs' },
   sveltekit: { port: 3103, command: 'node build' },
   angular: { port: 3104, command: 'node dist/server/server.mjs' },
+  solidstart: { port: 3105, command: 'node .output/server/index.mjs' },
 }
 const only = process.env['EXAMPLE']
 const chosen = Object.entries(apps).filter(([name]) => only === undefined || only === '' || only === name)
