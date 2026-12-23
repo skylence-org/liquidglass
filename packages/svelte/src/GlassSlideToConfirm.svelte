@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createSlideToConfirm, type GlassSlideToConfirm } from '@skylence-ai/liquidglass'
+  import { createSlideToConfirm, type GlassSlideToConfirm as SlideToConfirm } from '@skylence-ai/liquidglass'
   import { untrack } from 'svelte'
 
   import { inlineStyle } from './glass.js'
@@ -39,7 +39,7 @@
   }: GlassSlideToConfirmProps = $props()
 
   /** What is told to the glass as it changes; it is made again for the rest (`size`, `tier`, an icon). */
-  const told = (): Parameters<GlassSlideToConfirm['set']>[0] => ({
+  const told = (): Parameters<SlideToConfirm['set']>[0] => ({
     text: label,
     pendingLabel,
     successLabel,
@@ -55,7 +55,7 @@
     disabled,
   })
   const built = stable(() => ({ size, tier }))
-  let slide: GlassSlideToConfirm | null = null
+  let slide: SlideToConfirm | null = null
   $effect(() => {
     const now = told()
     slide?.set(now)

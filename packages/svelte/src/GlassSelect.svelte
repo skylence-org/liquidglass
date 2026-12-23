@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createSelect, type GlassSelect } from '@skylence-ai/liquidglass'
+  import { createSelect, type GlassSelect as Select } from '@skylence-ai/liquidglass'
   import { tick, untrack } from 'svelte'
 
   import { made, stable } from './made.svelte.js'
@@ -35,7 +35,7 @@
 
   const id = $props.id()
   const look = stable(() => ({ sideOffset, tint, blur, backdrop: backdrop ?? undefined, live, tier }))
-  let select: GlassSelect | null = null
+  let select: Select | null = null
   // Whether the list was open when a new look took the select down: the one made again opens with it.
   let open = false
   /** Puts the select at what its owner says, and has the core read it again. (A new tempo leaves an open list open.) */

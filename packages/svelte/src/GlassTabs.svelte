@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createTabs, type GlassTabs } from '@skylence-ai/liquidglass'
+  import { createTabs, type GlassTabs as Tabs } from '@skylence-ai/liquidglass'
   import { untrack } from 'svelte'
 
   import { made, stable } from './made.svelte.js'
@@ -50,7 +50,7 @@
   })
 
   const given = stable(() => ({ orientation, activation, name, size, tier }))
-  let tabs: GlassTabs | null = null
+  let tabs: Tabs | null = null
   // Svelte renders the marks too, so the tabs report a choice and the new value comes back as `selected`.
   $effect(() => {
     const now = selected

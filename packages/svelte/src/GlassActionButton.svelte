@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createActionButton, type GlassActionButton, type GlassActionLive } from '@skylence-ai/liquidglass'
+  import { createActionButton, type GlassActionButton as ActionButton, type GlassActionLive } from '@skylence-ai/liquidglass'
   import { flushSync, untrack } from 'svelte'
 
   import type { GlassActionButtonProps } from './composites.js'
@@ -71,7 +71,7 @@
     pull,
     tier,
   }))
-  let button: GlassActionButton | null = null
+  let button: ActionButton | null = null
   $effect(() => {
     const now = told()
     button?.set(now)
