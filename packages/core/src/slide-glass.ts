@@ -19,12 +19,14 @@ import { SuccessLight } from './slide-flash.ts'
 import {
   coloursOf,
   jobOf,
+  layOut,
   lookOf,
   roomOf,
+  scrollerOf,
   type Colours,
   type GlassFrame,
   type Making,
-  type Room,
+  type Scroller,
 } from './slide-lookof.ts'
 import type { Slide, SlideState } from './slide-motion.ts'
 import type { Parts } from './slide-options.ts'
@@ -62,6 +64,7 @@ export class SlideGlass {
   #shown = false
   #stale = true
   #last = ''
+  #scroller: Scroller | null = null
   #colors: Colours = { color: [1, 1, 1], fill: [0.2, 0.57, 1], surface: [1, 1, 1] }
 
   /** Null where WebGL2 is not there. */
@@ -123,9 +126,7 @@ export class SlideGlass {
         this.#paint = paint
         wake()
       },
-      () => {
-        this.#paint = null
-      },
+      () => {},
     )
   }
 
@@ -175,8 +176,9 @@ export class SlideGlass {
     this.#hide()
   }
 
-  /** The colours the thumb is drawn in: its own, the fill's (a success takes it) and the surface's. Read again when the theme changes. */
+  /** What the thumb is drawn in: its colours, and the box it scrolls in. Read again when the theme changes. */
   read(): void {
+    this.#scroller = null
     this.#colors = coloursOf(this.#root, this.#parts.disc, this.#parts.done)
     this.#stale = true
     this.#around.refresh()
@@ -212,14 +214,17 @@ export class SlideGlass {
     const dpr = Math.min(this.#win.devicePixelRatio, 2)
     // (The canvas has room to spill from the frame after the state changes: theirs is sized by a render that follows it.)
     const box = this.#root.getBoundingClientRect()
-    // (Room to the right only as far as the page goes: a canvas past its edge would widen the page.)
-    const room = roomOf(geo.d, this.#seen, this.#root.ownerDocument.documentElement.clientWidth - box.right)
+    this.#scroller ??= scrollerOf(this.#root)
+    const room = roomOf(geo.d, this.#seen, this.#scroller, box)
     this.#seen = g.state
     const canvasW = geo.width + room.x + room.right
     const canvasH = geo.height + room.top + room.bottom
     let around: Making['around']
     if (this.#mirror()) around = this.#around.take(this.#paint.around, g, box, room, canvasW, canvasH)
-    else this.#around.clear()
+    else if (this.#around.clear()) {
+      this.#renderer.forget(this.#canvas)
+      this.#stale = true
+    }
     const { look, relit } = lookOf({
       g,
       room,
@@ -232,7 +237,7 @@ export class SlideGlass {
       glow: this.#light.glow(geo.d) ?? undefined,
       around,
     })
-    this.#place(room, canvasW, canvasH)
+    layOut(this.#canvas, room, canvasW, canvasH)
     if (g.repaint || this.#stale) {
       const size = { width: canvasW, height: canvasH, dpr, left: room.x, top: room.top }
       const hooks = { leave: [this.#canvas, this.#parts.thumb], stale: this.#changed }
@@ -250,14 +255,6 @@ export class SlideGlass {
       if (result === 'drawn') this.#show(g)
     }
     return relit || this.#light.lit
-  }
-
-  #place(room: Room, width: number, height: number): void {
-    const style = this.#canvas.style
-    style.left = `${-room.x}px`
-    style.top = `${-room.top}px`
-    style.width = `${width}px`
-    style.height = `${height}px`
   }
 
   /** The first frame drawn takes the css disc out; the icon takes the fill's text colour while the glass is clear. */

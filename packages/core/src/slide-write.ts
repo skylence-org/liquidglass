@@ -63,7 +63,7 @@ export class SlideWriter {
       this.#bulged = false
     }
     const fade = tidy(f.fade)
-    root.label.style.translate = `${f.labelShift.toFixed(2)}px`
+    root.label.style.setProperty('--glass-slide-shift', `${f.labelShift.toFixed(2)}px`)
     root.label.style.opacity = fade
     this.faded = +fade < 0.01
     // The copy on the fill stays exactly over the label, wherever the fill starts.

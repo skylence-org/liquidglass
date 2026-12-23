@@ -278,7 +278,7 @@ class SlideView implements GlassSlideToConfirm {
     this.#writer.write(frame, drive.lensOn)
     this.#shimmer.sync()
     if (glass === null) return stepped.moving
-    this.#element.dataset['glassTier'] = this.tier
+    if (this.#element.dataset['glassTier'] !== this.tier) this.#element.dataset['glassTier'] = this.tier
     if (stepped.kicked) glass.celebrate()
     const moved = stepped.moving || this.#moved
     this.#moved = false

@@ -37,20 +37,48 @@ export type Colours = { color: Rgb; fill: Rgb; surface: Rgb }
 /** The room the canvas keeps beyond that, once the slide has ended: for the success light, which fades over some 70 px. */
 const SPILL = 72
 
+/** What the track scrolls in, the page or a box of it, and whether that runs on to the left. */
+export type Scroller = { box: HTMLElement; page: boolean; rtl: boolean }
+
+export function scrollerOf(root: HTMLElement): Scroller {
+  const { body, documentElement } = root.ownerDocument
+  let at = root.parentElement
+  while (at !== null && at !== body && getComputedStyle(at).overflowX === 'visible') at = at.parentElement
+  const box = at === null || at === body ? documentElement : at
+  return { box, page: box === documentElement, rtl: getComputedStyle(at ?? body).direction === 'rtl' }
+}
+
+/** How far a canvas may reach past each side of the track, whose box on screen this is. */
+function spaceOf({ box, page, rtl }: Scroller, track: DOMRect): { left: number; right: number } {
+  const from = page ? 0 : box.getBoundingClientRect().left + box.clientLeft
+  const [left, right] = [track.left - from, from + box.clientWidth - track.right]
+  return rtl ? { left, right: Infinity } : { left: Infinity, right }
+}
+
 /**
  * The room the canvas keeps around the track: for the swollen thumb, its shadow, and (after a success) its light.
- * On the right it keeps no more than `space` (px from the track to the page's edge): nothing there can be seen, and
- * a canvas that reached past the edge would widen the page.
+ * On the side `scroller` runs on to it keeps no more than there is up to that edge: nothing past it can be seen, and
+ * a canvas that reached there would give the page, or the box, more to scroll.
  */
-export function roomOf(d: number, state: SlideState, space: number): Room {
+export function roomOf(d: number, state: SlideState, scroller: Scroller, track: DOMRect): Room {
   const spill = state === 'idle' ? 0 : SPILL
   const x = Math.round(d * 0.75 + 12) + OVERFLOW + spill
+  const space = spaceOf(scroller, track)
+  const upTo = (edge: number): number => Math.max(0, Math.min(x, Math.floor(edge)))
   return {
-    x,
-    right: Math.max(0, Math.min(x, Math.floor(space))),
+    x: upTo(space.left),
+    right: upTo(space.right),
     top: Math.round(d * 0.3 + 6) + spill,
     bottom: Math.round(d * 1.1 + 8) + spill,
   }
+}
+
+/** Lays a canvas of this size over the track, its room around it. */
+export function layOut({ style }: HTMLCanvasElement, room: Room, width: number, height: number): void {
+  style.left = `${-room.x}px`
+  style.top = `${-room.top}px`
+  style.width = `${width}px`
+  style.height = `${height}px`
 }
 
 const rgbOf = (value: string, doc: Document): Rgb => {

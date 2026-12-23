@@ -107,3 +107,124 @@ test('a select on the svg tier makes no filter for a button that draws none (#11
   })
   expect(filters).toBe(0)
 })
+
+/** Makes the slide and waits until its glass has drawn. */
+const makeSlide = async (p: Page, mirror = false): Promise<void> => {
+  await p.evaluate((on) => {
+    const w = window as unknown as W & { slide: unknown }
+    w.slide = w.lg.createSlideToConfirm(document.querySelector('#s') as HTMLElement, {
+      hint: false,
+      shimmer: false,
+      mirror: on,
+      onConfirm: () => {},
+    })
+  }, mirror)
+  await expect(p.locator('#s')).toHaveAttribute('data-glass-tier', 'webgl2')
+}
+/** Picks the thumb up and drags it by `dx` px. */
+const drag = async (p: Page, dx: number): Promise<void> => {
+  const thumb = await p.locator('[data-glass-slide="thumb"]').boundingBox()
+  if (thumb === null) throw new Error('no thumb')
+  const [x, y] = [thumb.x + thumb.width / 2, thumb.y + thumb.height / 2]
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x + dx, y, { steps: 4 })
+  await expect
+    .poll(async () => (await p.locator('[data-glass-slide="thumb"]').boundingBox())?.x)
+    .toBeCloseTo(thumb.x + dx, 0)
+}
+const widths = (p: Page, selector: string): Promise<number[]> =>
+  p.evaluate((s) => {
+    const box = document.querySelector(s) as HTMLElement
+    return [box.scrollWidth, box.clientWidth]
+  }, selector)
+
+test.describe('a slide to confirm (#115)', () => {
+  const SLIDE = '<div id="s">Slide to send $240</div>'
+  for (const [name, html, body, scroller] of [
+    ['a scroll box', '', `<div id="box" style="width:300px;overflow:auto">${SLIDE}</div>`, '#box'],
+    [
+      'a scroll box, right to left',
+      '',
+      `<div id="box" dir="rtl" style="margin-left:200px;width:300px;overflow:auto">${SLIDE}</div>`,
+      '#box',
+    ],
+    ['a page, right to left', 'dir="rtl"', SLIDE, 'html'],
+    ['a page', '', SLIDE, 'html'],
+  ] as const) {
+    test(`does not widen ${name}, at rest or dragged`, async ({ page: p }) => {
+      await serve(p, body, html)
+      await makeSlide(p)
+      const [scroll, client] = await widths(p, scroller)
+      expect(scroll).toBe(client)
+      await drag(p, 200)
+      const [wide, room] = await widths(p, scroller)
+      expect(wide).toBe(room)
+    })
+  }
+
+  test('writes its tier only when it changes', async ({ page: p }) => {
+    await serve(p, SLIDE)
+    await makeSlide(p)
+    await p.evaluate(() => {
+      const w = window as unknown as W
+      w.writes = 0
+      new MutationObserver((records) => {
+        w.writes += records.length
+      }).observe(document.querySelector('#s') as Element, { attributes: true, attributeFilter: ['data-glass-tier'] })
+    })
+    await drag(p, 60)
+    expect(await p.evaluate(() => (window as unknown as W).writes)).toBe(0)
+  })
+
+  test('lets go of the picture its rim mirrored once `mirror` is off', async ({ page: p }) => {
+    await p.addInitScript(() => {
+      const w = window as unknown as W
+      w.canvases = []
+      w.textures = 0
+      const native: unknown = Reflect.get(Document.prototype, 'createElement')
+      if (typeof native !== 'function') return
+      Object.defineProperty(Document.prototype, 'createElement', {
+        configurable: true,
+        writable: true,
+        value: function (this: Document, ...args: unknown[]): unknown {
+          const made: unknown = Reflect.apply(native, this, args)
+          if (made instanceof HTMLCanvasElement) w.canvases.push(made)
+          return made
+        },
+      })
+      const P = WebGL2RenderingContext.prototype
+      // Both kept to be called with the context as `this` below.
+      // oxlint-disable-next-line typescript/unbound-method
+      const { createTexture, deleteTexture } = P
+      P.createTexture = function (this: WebGL2RenderingContext) {
+        w.textures++
+        return createTexture.call(this)
+      }
+      P.deleteTexture = function (this: WebGL2RenderingContext, texture) {
+        if (texture !== null) w.textures--
+        deleteTexture.call(this, texture)
+      }
+    })
+    await serve(p, `<div style="padding:60px;width:320px">${SLIDE}</div>`)
+    await makeSlide(p, true)
+    const state = (): Promise<{ held: number; textures: number }> =>
+      p.evaluate(() => {
+        const w = window as unknown as W
+        // The picture of the page around the track is the one canvas that is never in the page and reaches past the track's own.
+        return {
+          held: w.canvases.filter((c) => !c.isConnected && c.width > 0 && c.width !== 300).length,
+          textures: w.textures,
+        }
+      })
+    const rest = await state()
+    await drag(p, 60)
+    const mirrored = await state()
+    expect(mirrored.held).toBeGreaterThan(rest.held)
+    expect(mirrored.textures).toBeGreaterThan(rest.textures)
+    await p.evaluate(() => {
+      ;(window as unknown as { slide: { set(next: { mirror: boolean }): void } }).slide.set({ mirror: false })
+    })
+    await expect.poll(state).toEqual(rest)
+  })
+})

@@ -4357,9 +4357,13 @@
     display: flex;
     align-items: center;
     height: 100%;
-    padding-right: 12px;
     color: var(--glass-slide-strong);
     opacity: 0;
+  }
+
+  /* (The gap is the text's own: with nothing to say, there is nothing beside the track to scroll to.) */
+  :where([data-glass-slide-confirm]) :where([data-glass-slide='status-text'] > :not(:empty)) {
+    padding-right: 12px;
   }
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='label'], [data-glass-slide='copy']) {
@@ -4380,6 +4384,8 @@
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='words']) {
     position: relative;
+    /* (The words move in their box, which stays: past the track's end it would widen the page.) */
+    translate: var(--glass-slide-shift, 0);
   }
 
   /* The label dim, and over it the same label lit, under a mask shaped like the band of light. */
