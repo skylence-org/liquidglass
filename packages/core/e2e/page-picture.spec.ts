@@ -332,12 +332,12 @@ const WRAP = {
   },
 }
 
-function wrapBody(dir: 'ltr' | 'rtl', clone: boolean): string {
+function wrapBody(dir: 'ltr' | 'rtl', clone: boolean, more = ''): string {
   const { before, inside, after } = WRAP[dir]
   const decoration = clone ? 'clone' : 'slice'
   return `<body style="margin:0;background:#fff">
   <p id="column" dir="${dir}" style="position:absolute;left:50px;top:50px;width:220px;margin:0;font:16px/40px monospace;color:transparent">
-    ${before}<span id="mark" style="background:#0f0;border:3px solid #00f;border-radius:8px;padding:0 4px;box-decoration-break:${decoration};-webkit-box-decoration-break:${decoration}">${inside}</span>${after}
+    ${before}<span id="mark" style="background:#0f0;border:3px solid #00f;border-radius:8px;padding:0 4px;box-decoration-break:${decoration};-webkit-box-decoration-break:${decoration};${more}">${inside}</span>${after}
   </p>
   <script type="module">
     import * as pp from '/page-picture.mjs'
@@ -354,6 +354,16 @@ const midY = (line: Line): number => Math.round((line.top + line.bottom) / 2)
 // A point just inside each side of a line's box.
 const edgeLeft = (line: Line): number => Math.round(line.left) + 1
 const edgeRight = (line: Line): number => Math.round(line.right) - 2
+
+const linesOf = (page: Page): Promise<Line[]> =>
+  page.evaluate(() =>
+    [...(document.querySelector('#mark')?.getClientRects() ?? [])].map(({ left, top, right, bottom }) => ({
+      left,
+      top,
+      right,
+      bottom,
+    })),
+  )
 
 test.describe('dom-snapshot, an inline box that wraps', () => {
   for (const { name, dir, clone } of [
@@ -423,4 +433,63 @@ test.describe('dom-snapshot, an inline box that wraps', () => {
       }
     })
   }
+
+  for (const { name, dir, clone } of [
+    { name: 'its shadow is cut where the lines break', dir: 'ltr', clone: false },
+    { name: 'its shadow is cut where the lines break, right to left', dir: 'rtl', clone: false },
+    { name: 'a shadow round each line with box-decoration-break: clone', dir: 'ltr', clone: true },
+  ] as const) {
+    test(`${name} (#90, #116)`, async ({ page }) => {
+      await load(page, true, wrapBody(dir, clone, 'box-shadow:0 0 0 5px #f00'))
+      await take(page)
+      const lines = await linesOf(page)
+      expect(lines.length).toBeGreaterThanOrEqual(3)
+      const rtl = dir === 'rtl'
+      const probes: Probe[] = lines.flatMap((line, i) => {
+        const mid = Math.round((line.left + line.right) / 2)
+        const [before, after] = [Math.round(line.left) - 3, Math.round(line.right) + 2]
+        return [
+          { what: `shadow above line ${i}`, x: mid, y: Math.round(line.top) - 3, color: RED },
+          { what: `shadow below line ${i}`, x: mid, y: Math.round(line.bottom) + 2, color: RED },
+          { what: `start of line ${i}`, x: rtl ? after : before, y: midY(line), color: clone || i === 0 ? RED : WHITE },
+          {
+            what: `end of line ${i}`,
+            x: rtl ? before : after,
+            y: midY(line),
+            color: clone || i === lines.length - 1 ? RED : WHITE,
+          },
+        ]
+      })
+      const seen = await Promise.all(probes.map(({ x, y }) => at(page, x, y)))
+      for (const [i, probe] of probes.entries()) {
+        const message = `${probe.what} (${probe.x}, ${probe.y}): ${String(seen[i])}`
+        expect(near(seen[i] ?? [], probe.color), message).toBe(true)
+      }
+    })
+  }
+
+  test('it blurs what lies behind its lines, and not what stands before or after it (#90, #116)', async ({ page }) => {
+    const stripes = 'background:repeating-linear-gradient(90deg,#000 0 4px,#fff 4px 8px)'
+    const body = wrapBody('ltr', false, 'background:none;border:0;border-radius:0;backdrop-filter:blur(8px)')
+    await load(
+      page,
+      true,
+      body.replace('id="column"', `id="column" data-striped`).replace('margin:0;font', `margin:0;${stripes};font`),
+    )
+    await take(page)
+    const lines = await linesOf(page)
+    const [first, last] = [lines.at(0), lines.at(-1)]
+    if (first === undefined || last === undefined) throw new Error('no lines')
+    /** The darkest and the lightest of one period of the stripes from `x`. */
+    const span = async (x: number, y: number): Promise<number> => {
+      const seen = await Promise.all(Array.from({ length: 8 }, (_, i) => at(page, Math.round(x) + i, y)))
+      const reds = seen.map(([r = 0]) => r)
+      return Math.max(...reds) - Math.min(...reds)
+    }
+    expect(await span(52, midY(first)), 'before the box').toBeGreaterThan(200)
+    expect(await span(last.right + 8, midY(last)), 'after the box').toBeGreaterThan(200)
+    for (const [i, line] of lines.entries())
+      // oxlint-disable-next-line no-await-in-loop
+      expect(await span((line.left + line.right) / 2, midY(line)), `line ${i}`).toBeLessThan(60)
+  })
 })
