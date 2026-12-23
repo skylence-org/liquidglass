@@ -35,11 +35,17 @@ export class GlassSwitch extends Toggle {
   readonly size = input<SwitchSize>('md')
   /** The track's colour while on: a hex, rgb() or named colour, not a CSS variable. Default #3291FF. */
   readonly color = input<string>()
+  /** The pressed lens's size, as a share of the resting knob's. Default 1.55. */
   readonly lensScale = input(undefined, { transform: optionalNumber })
+  /** How far the pressed lens's edge reads into it, in units of 1/60 of the track's height. Default 26. */
   readonly refraction = input(undefined, { transform: optionalNumber })
+  /** How much the knob bounces when it lands, 0 (none) to 0.9. Default 0.3. */
   readonly knobBounce = input(undefined, { transform: optionalNumber })
+  /** How fast the press arrives, in rad/s (a larger number is quicker), as on the slider. Default 16. */
   readonly pressSpeed = input(undefined, { transform: optionalNumber })
+  /** How much the press overshoots before it settles, 0 (none) to 1, as on the slider. Default 0.4. */
   readonly pressBounce = input(undefined, { transform: optionalNumber })
+  /** The highest tier to use. */
   readonly tier = input<GlassSwitchOptions['tier']>()
 
   readonly nativeInput = viewChild.required<ElementRef<HTMLInputElement>>('native')

@@ -28,7 +28,7 @@ export type GlassMenuProps = {
   defaultOpen?: boolean | undefined
   /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a choice. */
   onOpenChange?: ((open: boolean, details: GlassMenuChange) => void) | undefined
-  /** The dropdown menu's: lies over its button, `edge` from its edge or `center` round its middle. */
+  /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
   over?: 'edge' | 'center' | undefined
   /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
   tempo?: GlassTempo | undefined

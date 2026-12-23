@@ -69,7 +69,9 @@ export class GlassSlider extends NativeField<number> {
   readonly defaultValue = input(undefined, { transform: optionalNumber })
   /** The new value, as the user moves it. */
   readonly valueChange = output<number>()
+  /** The lowest value. The browser reads 0 where it is not set. */
   readonly min = input(undefined, { transform: optionalNumber })
+  /** The highest value. The browser reads 100 where it is not set. */
   readonly max = input(undefined, { transform: optionalNumber })
   /** The step between two values, or `any`. */
   readonly step = input<number | string>()
@@ -81,11 +83,17 @@ export class GlassSlider extends NativeField<number> {
   readonly size = input<SliderSize>('md')
   /** The filled part of the track: a hex, rgb() or named colour, not a CSS variable. Default #3291FF. */
   readonly color = input<string>()
+  /** At rest: 1 (the default) a flat white pill, 0 clear glass. Held, it is always clear glass. */
   readonly restFrost = input(undefined, { transform: optionalNumber })
+  /** The held lens's size: 1 (the default) is the full lens, down to 0.57, no taller than the thumb at rest. Its optics shrink with it. */
   readonly lensScale = input(undefined, { transform: optionalNumber })
+  /** How far the held lens's edge reads into it, in units of 1/32 of the track's height. Default 37. */
   readonly refraction = input(undefined, { transform: optionalNumber })
+  /** How fast the press arrives, in rad/s (a larger number is quicker). Default 16. */
   readonly pressSpeed = input(undefined, { transform: optionalNumber })
+  /** How much the press overshoots before it settles, 0 (none) to 1. Default 0.4. */
   readonly pressBounce = input(undefined, { transform: optionalNumber })
+  /** The highest tier to use. */
   readonly tier = input<GlassSliderOptions['tier']>()
 
   readonly nativeInput = viewChild.required<ElementRef<HTMLInputElement>>('native')

@@ -28,7 +28,7 @@ export const GlassMenu = defineComponent({
   inheritAttrs: false,
   props: {
     ...popupProps,
-    /** The dropdown menu's: lies over its button, `edge` from its edge or `center` round its middle. */
+    /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
     over: optional<'edge' | 'center'>(String),
   },
   emits: popupEmits,

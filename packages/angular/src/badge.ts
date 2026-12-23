@@ -65,6 +65,7 @@ export class GlassBadge {
   readonly ariaLabel = input<string | undefined>(undefined, { alias: 'aria-label' })
   /** The badge's colour: a hex, rgb() or named colour, or a CSS variable. Default #3291ff. */
   readonly color = input<string>()
+  /** The highest tier to use. */
   readonly tier = input<GlassBadgeOptions['tier']>()
 
   readonly #options = computed(

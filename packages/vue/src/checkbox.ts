@@ -33,8 +33,11 @@ export const GlassCheckbox = defineComponent({
     shape: withDefault<CheckboxShape>(String, 'rounded'),
     /** The box's colour while checked: a hex, rgb() or named colour, not a CSS variable. Default #3291FF. */
     color: optional<string>(String),
+    /** How much the cap swells under a press, as a share of its size at rest. Default 1.18. */
     swell: optional<GlassCheckboxOptions['swell']>(Number),
+    /** How fast the press arrives, in rad/s (a larger number is quicker), as on the slider. Default 16. */
     pressSpeed: optional<GlassCheckboxOptions['pressSpeed']>(Number),
+    /** How much the press overshoots before it settles, 0 (none) to 1, as on the slider. Default 0.4. */
     pressBounce: optional<GlassCheckboxOptions['pressBounce']>(Number),
     /** The highest tier to use. */
     tier: optional<GlassCheckboxOptions['tier']>(String),

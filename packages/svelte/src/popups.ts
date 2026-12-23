@@ -75,7 +75,7 @@ export type GlassPopoverCloseProps = HTMLButtonAttributes & {
 export type GlassMenuReason = PopupReason
 export type GlassMenuChange = PopupChange
 export type GlassMenuProps = PopupProps & {
-  /** The dropdown menu's: lies over its button, `edge` from its edge or `center` round its middle. */
+  /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
   over?: 'edge' | 'center' | undefined
 }
 export type GlassMenuTriggerProps = PopupTriggerProps

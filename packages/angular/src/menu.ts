@@ -24,7 +24,7 @@ export type MenuFocus = 'first' | 'last' | 'content'
  */
 @Directive({ selector: '[lgGlassMenu], [lgGlassDropdownMenu]' })
 export class GlassMenu extends Popup {
-  /** The dropdown menu's: lies over its button, `edge` from its edge or `center` round its middle. */
+  /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
   readonly over = input<'edge' | 'center'>()
 
   /** Where focus goes when it opens: a key on the trigger opens it on an item. */

@@ -8,7 +8,7 @@ export type MenuFocus = 'first' | 'last' | 'content'
 export type Menu = Popup & {
   /** Where focus goes when the trigger opens it (a key opens it on an item). */
   focus: MenuFocus
-  /** The dropdown menu's `over`. */
+  /** The menu's `over`: it lies over its button. */
   over: ComputedRef<'edge' | 'center' | undefined>
 }
 

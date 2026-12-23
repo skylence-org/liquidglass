@@ -40,7 +40,7 @@ export class Popup {
     return this.#given.tempo()
   }
 
-  /** The dropdown menu's `over`. */
+  /** The menu's `over`: it lies over its button. */
   get over(): 'edge' | 'center' | undefined {
     return this.#given.over?.()
   }

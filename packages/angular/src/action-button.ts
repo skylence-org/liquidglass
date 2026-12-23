@@ -145,6 +145,7 @@ export class GlassActionButton {
   readonly live = input(undefined, { transform: optionalBoolean })
   /** Follow a pointer that holds it and drags away. Default true. */
   readonly pull = input(undefined, { transform: optionalBoolean })
+  /** The highest tier to use. */
   readonly tier = input<GlassTier | undefined>()
 
   /** The glass package writes the label from here on, letter by letter: Angular only puts the first one there. */

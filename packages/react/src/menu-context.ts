@@ -18,7 +18,7 @@ export type MenuState = {
   triggerRef: RefObject<HTMLElement | null>
   /** Where focus goes when the trigger opens it (a key opens it on an item). */
   focus: RefObject<MenuFocus>
-  /** The dropdown menu's `over`. */
+  /** The menu's `over`: it lies over its button. */
   over: 'edge' | 'center' | undefined
   /** The menu's own tempo. */
   tempo: GlassTempo | undefined

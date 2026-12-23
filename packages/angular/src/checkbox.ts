@@ -43,9 +43,13 @@ export class GlassCheckbox extends Toggle {
   readonly shape = input<CheckboxShape>('rounded')
   /** The box's colour while checked: a hex, rgb() or named colour, not a CSS variable. Default #3291FF. */
   readonly color = input<string>()
+  /** How much the cap swells under a press, as a share of its size at rest. Default 1.18. */
   readonly swell = input(undefined, { transform: optionalNumber })
+  /** How fast the press arrives, in rad/s (a larger number is quicker), as on the slider. Default 16. */
   readonly pressSpeed = input(undefined, { transform: optionalNumber })
+  /** How much the press overshoots before it settles, 0 (none) to 1, as on the slider. Default 0.4. */
   readonly pressBounce = input(undefined, { transform: optionalNumber })
+  /** The highest tier to use. */
   readonly tier = input<GlassCheckboxOptions['tier']>()
 
   readonly nativeInput = viewChild.required<ElementRef<HTMLInputElement>>('native')
