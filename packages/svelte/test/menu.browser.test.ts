@@ -136,9 +136,12 @@ describe('GlassMenu', () => {
     expect(content().getBoundingClientRect().top).toBeCloseTo(trigger().getBoundingClientRect().bottom + 8, 0)
   })
 
-  it('leaves nothing on the page when it is unmounted open', async () => {
+  it('takes its marks off as it is unmounted open', async () => {
     await edit({ defaultOpen: true })
+    const was = content()
+    expect(was.dataset['state']).toBe('open')
     await cleanup()
+    expect(was.dataset['state']).toBeUndefined()
     expect(document.querySelector('[data-glass-popup]')).toBeNull()
   })
 })

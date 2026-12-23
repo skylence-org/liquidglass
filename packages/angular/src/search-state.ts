@@ -145,11 +145,11 @@ function textAndLayer(given: SearchGiven): {
     query: computed(() => given.query() ?? ownQuery() ?? startQuery()),
     chosen: computed(() => given.layers().find((one) => one.value === layer()) ?? null),
     setQuery: (query) => {
-      ownQuery.set(query)
+      if (given.query() === undefined) ownQuery.set(query)
       given.onQuery(query)
     },
     setLayer: (value) => {
-      ownLayer.set({ value })
+      if (given.layer() === undefined) ownLayer.set({ value })
       given.onLayer(value)
     },
   }

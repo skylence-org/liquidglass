@@ -1,8 +1,8 @@
-import { afterRenderEffect, Directive, input } from '@angular/core'
+import { Directive, input } from '@angular/core'
 import type { Align, BackdropSource, GlassOptics, GlassTier, Side } from '@skylence-ai/liquidglass'
 
 import { optionalBoolean, optionalNumber, sourceOf, type GlassBackdrop } from './glass-on-host.ts'
-import { hostElement, made, type Given } from './made.ts'
+import { hostElement, made, showing, type Given } from './made.ts'
 import type { Popup } from './popup.ts'
 
 /** What the glass package is given for any popup. */
@@ -82,10 +82,8 @@ export abstract class PopupContent {
         return make(node, options, trigger)
       },
     )
-    afterRenderEffect(() => {
-      const now = pane()
-      if (popup.shown()) now?.show()
-      else now?.close()
+    showing(popup, pane, (now) => {
+      now.close()
     })
   }
 

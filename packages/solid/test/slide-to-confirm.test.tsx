@@ -110,9 +110,13 @@ describe('GlassSlideToConfirm', () => {
     expect(slide().querySelector('b')).toBeNull()
   })
 
-  it('leaves nothing on the page when it is unmounted', async () => {
+  it('puts its element back as it was when it is unmounted', async () => {
     await mount(() => <Sliding />)
+    const was = slide()
+    expect(was.querySelector('input')).not.toBeNull()
     unmount()
+    expect(was.querySelector('input')).toBeNull()
+    expect(was.dataset['glassTier']).toBeUndefined()
     expect(document.querySelector('[data-glass-slide-confirm]')).toBeNull()
   })
 })

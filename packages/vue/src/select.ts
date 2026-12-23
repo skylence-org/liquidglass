@@ -12,7 +12,7 @@ import {
   type VNode,
 } from 'vue'
 
-import { useMade } from './made.ts'
+import { useAway, useMade } from './made.ts'
 import { cardProps, carries, optional, sourceBackdrop } from './props.ts'
 import { sourceOf } from './use-glass.ts'
 
@@ -79,16 +79,20 @@ export const GlassSelect = defineComponent({
     const select = shallowRef<HTMLSelectElement | null>(null)
     // Whether the list was open when a new look took the select down: the one made again opens with it.
     let open = false
+    const away = useAway()
     const made = useMade(
       select,
-      () => ({
-        sideOffset: props.sideOffset,
-        tint: props.tint,
-        blur: props.blur,
-        backdrop: sourceOf(props.backdrop),
-        live: props.live,
-        tier: props.tier,
-      }),
+      () =>
+        away.value
+          ? null
+          : {
+              sideOffset: props.sideOffset,
+              tint: props.tint,
+              blur: props.blur,
+              backdrop: sourceOf(props.backdrop),
+              live: props.live,
+              tier: props.tier,
+            },
       (node, options) => {
         const it = createSelect(node, {
           ...options,
@@ -105,6 +109,8 @@ export const GlassSelect = defineComponent({
             it.setTempo(tempo)
           },
           destroy: () => {
+            // (Its page has been put away: the list is shut when the page comes back, and says so now.)
+            if (away.value) it.close()
             ;({ open } = it)
             it.destroy()
           },

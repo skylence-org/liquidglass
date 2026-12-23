@@ -134,7 +134,11 @@ describe('GlassSelect', () => {
 
   it('takes its button and list away when it is unmounted', async () => {
     await mount(() => select())
+    const button = trigger()
+    expect(button.parentNode).not.toBeNull()
     unmount()
+    // (Out of what held it too, which has left the page with it.)
+    expect(button.parentNode).toBeNull()
     expect(document.querySelector('[data-glass-select-trigger], [data-glass-popup]')).toBeNull()
   })
 })

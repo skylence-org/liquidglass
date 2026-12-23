@@ -185,7 +185,8 @@ function keepPainted(
     else echoes.add(canvas)
     changed = false
     if (painter !== undefined) paintBehind(painter, element, root, canvas, win, dirty)
-    if (live) schedule()
+    // (Back on the page it is measured again, which asks for the next one.)
+    if (live && element.isConnected) schedule()
   }
   const unwatch = watch(element, root, win, dirty, schedule)
   loadPainter().then(

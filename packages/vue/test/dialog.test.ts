@@ -18,6 +18,8 @@ beforeAll(async () => {
 afterEach(cleanup)
 
 const pane = (): HTMLDialogElement => must(document.querySelector<HTMLDialogElement>('dialog[data-glass-dialog]'))
+/** The id its trigger names. */
+const controls = (): string | null => must(document.querySelector('#t')).getAttribute('aria-controls')
 /** Presses something, and lets what follows from it reach the page. */
 const press = async (selector: string): Promise<void> => {
   must(document.querySelector<HTMLElement>(selector)).click()
@@ -57,6 +59,15 @@ describe('GlassDialog', () => {
     expect(pane().matches(':modal')).toBe(true)
     expect(document.querySelector('#t')?.getAttribute('aria-expanded')).toBe('true')
     expect(pane().getAttribute('aria-labelledby')).toBe(pane().querySelector('[data-glass-dialog-title]')?.id)
+  })
+
+  it('is named by its trigger under an id of its own too', async () => {
+    const id = shallowRef<string | undefined>('mine')
+    await mount(() => rename({}, { id: id.value }))
+    expect([pane().id, controls()]).toEqual(['mine', 'mine'])
+    id.value = 'other'
+    await frames(2)
+    expect([pane().id, controls()]).toEqual(['other', 'other'])
   })
 
   it('starts open with defaultOpen, and closes on a close part, telling its value', async () => {

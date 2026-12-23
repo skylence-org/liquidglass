@@ -20,7 +20,7 @@ export class GlassMenuRadioGroup {
   readonly chosen = computed(() => this.value() ?? this.#own() ?? this.#start())
 
   change(value: string): void {
-    this.#own.set(value)
+    if (this.value() === undefined) this.#own.set(value)
     this.valueChange.emit(value)
   }
 }

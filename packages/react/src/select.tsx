@@ -119,6 +119,10 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
       open.current = made?.open === true
       made?.destroy()
       controller.current = null
+      // Not made again at once: an `<Activity>` hid its page, and the list is shut when the page is back.
+      queueMicrotask(() => {
+        if (controller.current === null) open.current = false
+      })
     }
   }, [element, sideOffset, tint, blur, backdrop, live, tier])
   // The select's value is React's, set from outside the core's view: it reads it again. (A new tempo leaves an open list open.)

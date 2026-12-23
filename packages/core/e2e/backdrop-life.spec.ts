@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { create, dominant, frames, mount, near, pixel, type TestWindow } from './backdrop-page.ts'
+import { create, dominant, frames, mount, near, pixel, tierOf, type TestWindow } from './backdrop-page.ts'
 
 // The webgl2 tier: uploads, preferences, failures and the context, in every engine.
 
@@ -18,6 +18,30 @@ test('a live backdrop is uploaded again on every frame, and shows what it draws 
   })
   await frames(page)
   expect(dominant(await pixel(page, 150, 150))).toBe('blue')
+})
+
+test('a live backdrop is left alone while its glass is off the page, and uploaded again once it is back', async ({
+  page,
+}) => {
+  await mount(page)
+  await create(page, '#scene', undefined, { live: true })
+  const uploads = (): Promise<number> => page.evaluate(() => (window as unknown as TestWindow).uploads)
+  const element = await page.evaluateHandle(() => {
+    const glass = document.querySelector<HTMLElement>('#glass')
+    if (glass === null) throw new Error('no glass')
+    glass.remove()
+    return glass
+  })
+  const before = await uploads()
+  expect(before).toBeGreaterThan(0)
+  await frames(page, 5)
+  expect(await uploads()).toBe(before)
+  await element.evaluate((glass) => {
+    document.body.append(glass)
+  })
+  await frames(page, 5)
+  expect(await uploads()).toBeGreaterThan(before + 1)
+  expect(await tierOf(page)).toBe('webgl2')
 })
 
 test('a still backdrop is uploaded once: scrolling past 20 glasses uploads nothing', async ({ page }) => {

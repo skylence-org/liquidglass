@@ -180,12 +180,15 @@ describe('GlassMenu', () => {
     expect(content().getBoundingClientRect().top).toBeCloseTo(trigger().getBoundingClientRect().bottom + 8, 0)
   })
 
-  it('leaves nothing on the page when it is destroyed open', async () => {
+  it('takes its marks off as it is destroyed open', async () => {
     const there = signal(true)
     const fixture = await render(`@if (there()) {${edit('defaultOpen')}}`, imports, { there })
     expect(shown()).toBe(true)
+    const was = content()
+    expect(was.dataset['state']).toBe('open')
     there.set(false)
     await fixture.whenStable()
+    expect(was.dataset['state']).toBeUndefined()
     expect(document.querySelector('[data-glass-popup]')).toBeNull()
   })
 })

@@ -7,9 +7,9 @@ import type {
   Side,
   Align,
 } from '@skylence-ai/liquidglass'
-import { computed, shallowRef, useId, watch, type ComputedRef, type ShallowRef } from 'vue'
+import { computed, onDeactivated, shallowRef, useId, watch, type ComputedRef, type ShallowRef } from 'vue'
 
-import { useMade, type Given } from './made.ts'
+import { useAway, useMade, type Given } from './made.ts'
 import { cardProps, optional, sourceBackdrop } from './props.ts'
 import { sourceOf, type SourceBackdrop } from './use-glass.ts'
 
@@ -54,6 +54,10 @@ export function usePopup(
   tell: (open: boolean, details: PopupChange) => void,
 ): Popup {
   const own = shallowRef(props.defaultOpen)
+  // Its page has been put away (`KeepAlive`): it is shut when the page comes back, unless its owner says otherwise.
+  onDeactivated(() => {
+    own.value = false
+  })
   const change = (next: boolean, details: PopupChange): void => {
     if (props.open === undefined) own.value = next
     tell(next, details)
@@ -143,9 +147,10 @@ export function usePane(
   make: (node: HTMLElement, options: Given<Setup>, trigger: HTMLElement) => Pane,
 ): void {
   let kept: HTMLElement | null = null
+  const away = useAway()
   const made = useMade(
     element,
-    () => (popup.trigger.value === null ? null : { ...setup(), trigger: popup.trigger.value }),
+    () => (away.value || popup.trigger.value === null ? null : { ...setup(), trigger: popup.trigger.value }),
     (node, { trigger, ...given }) => {
       if (trigger === undefined) throw new Error('A popup is made against its trigger.')
       const pane = make(node, given, trigger)

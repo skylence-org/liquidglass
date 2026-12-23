@@ -89,6 +89,14 @@ describe('GlassButtonGroup', () => {
     expect(item('b').dataset['state']).toBe('off')
   })
 
+  it('keeps nothing of a change its owner refused, for when the owner lets go of it', async () => {
+    const [value, setValue] = createSignal<string[] | undefined>(['a'])
+    await mount(() => <Row selection="single" value={value()} />)
+    item('b').click()
+    setValue(undefined)
+    expect(marked('aria-checked')).toEqual([])
+  })
+
   it('takes no click while disabled, keeps its tab stop, and answers again when it is not', async () => {
     const clicked = vi.fn<() => void>()
     const click = (): void => {

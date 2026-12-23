@@ -160,10 +160,13 @@ describe('GlassPopover', () => {
     expect(told.mock.calls).toEqual([[true], [false]])
   })
 
-  it('leaves nothing on the page when it is unmounted open', async () => {
+  it('takes its marks off as it is unmounted open', async () => {
     await mount(() => popover({ defaultOpen: true }))
     await frames(2)
+    const was = content()
+    expect(was.dataset['state']).toBe('open')
     unmount()
+    expect(was.dataset['state']).toBeUndefined()
     expect(document.querySelector('[data-glass-popup]')).toBeNull()
   })
 

@@ -1,5 +1,4 @@
 import {
-  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +12,7 @@ import { createDialog, type GlassOptics, type GlassTier } from '@skylence-ai/liq
 
 import { GlassDialog } from './dialog.ts'
 import { optionalBoolean, optionalNumber, sourceOf, type GlassBackdrop } from './glass-on-host.ts'
-import { made } from './made.ts'
+import { made, showing } from './made.ts'
 
 /**
  * The pane, in the middle of the page (of its frame with `inline`), and the dim behind it: put it on a `<dialog>`. 28rem
@@ -29,7 +28,7 @@ import { made } from './made.ts'
     'data-glass-card': '',
     // The pane takes focus when nothing in it does.
     tabindex: '-1',
-    '[attr.id]': 'dialog.paneId',
+    '[attr.id]': 'dialog.paneId()',
     '[attr.data-glass-alert]': "dialog.alert() ? '' : null",
     '[attr.data-glass-inline]': "inline() ? '' : null",
     '[attr.role]': "dialog.alert() ? 'alertdialog' : null",
@@ -44,6 +43,8 @@ import { made } from './made.ts'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GlassDialogContent {
+  /** An id of your own, for the one the trigger names. */
+  readonly id = input<string>()
   /** How dark the page goes behind it, 0 to 1 (default 0.3). */
   readonly dim = input(undefined, { transform: optionalNumber })
   /** The pane's tint (0 to 1, default 0.6). */
@@ -69,6 +70,7 @@ export class GlassDialogContent {
 
   constructor() {
     const { dialog } = this
+    dialog.take(this.id)
     const { body } = inject(DOCUMENT)
     const element = inject<ElementRef<HTMLDialogElement>>(ElementRef).nativeElement
     const pane = made(
@@ -98,12 +100,11 @@ export class GlassDialogContent {
     // Destroyed while it is open in the body, the glass package puts the pane back where it stood, which is no longer
     // Angular's to take away.
     inject(DestroyRef).onDestroy(() => {
+      dialog.leave(this.id)
       element.remove()
     })
-    afterRenderEffect(() => {
-      const now = pane()
-      if (dialog.shown()) now?.show()
-      else now?.close(dialog.answer)
+    showing(dialog, pane, (now) => {
+      now.close(dialog.answer)
     })
   }
 }

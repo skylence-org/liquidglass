@@ -239,8 +239,9 @@ export class Popup {
     this.#element.dataset['state'] = 'closed'
     // Safari on macOS gives a pressed button no focus, so the overlay had no opener to give it back to: the trigger is
     // where it goes (but not on a Tab out, which goes on from where it is).
+    // (Nor when its element has left the page: focus stays where it is.)
     const active = focused(this.#element.ownerDocument)
-    if (this.#reason !== 'outside' && (active === null || this.#element.contains(active)))
+    if (this.#element.isConnected && this.#reason !== 'outside' && (active === null || this.#element.contains(active)))
       this.#options.trigger.focus({ preventScroll: true })
     this.#reason = null
     this.#release()

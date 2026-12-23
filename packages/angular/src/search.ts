@@ -6,7 +6,6 @@ import {
   Component,
   computed,
   input,
-  numberAttribute,
   output,
   signal,
   viewChild,
@@ -23,7 +22,7 @@ import {
 } from '@skylence-ai/liquidglass'
 
 import { caretAfter, templateOf, uniqueId, writeValue, type GlassContent } from './field.ts'
-import { glassOn, type GlassBackdrop } from './glass-on-host.ts'
+import { glassOn, numberOr, type GlassBackdrop } from './glass-on-host.ts'
 import { once } from './made.ts'
 import { searchMotion } from './search-motion.ts'
 import { SearchPlaceholder } from './search-placeholder.ts'
@@ -100,19 +99,19 @@ export class GlassSearch {
   readonly defaultLayer = input<string | null>(null)
   readonly layerChange = output<string | null>()
   /** How long the empty field waits, under focus or the pointer, before its layers bud off, in ms. Default 2000. */
-  readonly layersAfter = input(2000, { transform: numberAttribute })
+  readonly layersAfter = input(2000, { transform: numberOr(2000) })
   /** Play the field's arrival when it is first shown: it comes in a little large, out of a blur. Default false. */
   readonly arrive = input(false, { transform: booleanAttribute })
   /** Shown when nothing matches: a text or a template. */
   readonly empty = input<GlassContent>('No results')
   /** The most results listed at once. Default 50. */
-  readonly limit = input(50, { transform: numberAttribute })
+  readonly limit = input(50, { transform: numberOr(50) })
   /** Glass look. Default `clear`; `tinted` is the field's own background colour. */
   readonly material = input<GlassMaterial>()
   /** Clear glass: how much tint covers the backdrop (0 to 1, default 0.74). */
-  readonly tint = input(0.74, { transform: numberAttribute })
+  readonly tint = input(0.74, { transform: numberOr(0.74) })
   /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3.5). */
-  readonly blur = input(3.5, { transform: numberAttribute })
+  readonly blur = input(3.5, { transform: numberOr(3.5) })
   /** Fine-tuning of the glass, merged over the field's own. */
   readonly optics = input<GlassOptics>()
   /** `quick`: the field grows into its results in 250 ms and shuts in 200, not in about 640 ms and 1.6 s. Default: the page's tempo. */

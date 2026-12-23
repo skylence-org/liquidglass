@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, mergeProps, provide, shallowRef, useId } from 'vue'
+import { computed, defineComponent, h, mergeProps, onDeactivated, provide, shallowRef, useId } from 'vue'
 
 import { GlassButton } from './button.ts'
 import { DIALOG, useDialog, type GlassDialogChange } from './dialog-context.ts'
@@ -52,6 +52,10 @@ export const GlassDialog = defineComponent({
   },
   setup(props, { emit, slots }) {
     const own = shallowRef(props.defaultOpen)
+    // Its page has been put away (`KeepAlive`): it is shut when the page comes back, unless its owner says otherwise.
+    onDeactivated(() => {
+      own.value = false
+    })
     let answer = ''
     const change = (next: boolean, details: GlassDialogChange): void => {
       answer = details.returnValue
@@ -59,11 +63,14 @@ export const GlassDialog = defineComponent({
       emit('update:open', next)
       emit('openChange', next, details)
     }
+    const made = useId()
+    const named = shallowRef<string | undefined>()
     provide(DIALOG, {
       open: computed(() => props.open ?? own.value),
       alert: computed(() => props.alert),
       modal: computed(() => (props.alert ? true : props.modal)),
-      id: useId(),
+      id: computed(() => named.value ?? made),
+      named,
       trigger: shallowRef(null),
       answer: () => answer,
       change,
@@ -95,7 +102,7 @@ export const GlassDialogTrigger = defineComponent({
         asChild: props.asChild,
         attrs,
         slots,
-        marks: { 'aria-haspopup': 'dialog', 'aria-expanded': dialog.open.value, 'aria-controls': dialog.id },
+        marks: { 'aria-haspopup': 'dialog', 'aria-expanded': dialog.open.value, 'aria-controls': dialog.id.value },
         click,
         trigger: dialog.trigger,
       })

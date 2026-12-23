@@ -107,7 +107,7 @@ export function GlassButtonGroup(props: GlassButtonGroupProps): JSX.Element {
         value: picked(),
         disabled: state.disabled === true,
         onValueChange: (next) => {
-          setOwn(next)
+          if (state.value === undefined) setOwn(next)
           state.onValueChange?.(next)
           // A choice its owner refuses changes nothing here: the group is told what stands.
           group.setValue(untrack(picked))

@@ -36,7 +36,8 @@
     alert = false,
   }: GlassDialogProps = $props()
 
-  const id = $props.id()
+  const made = $props.id()
+  let named = $state<string | undefined>()
   const start = untrack(() => defaultOpen)
   const shown = $derived(open ?? start)
   shareDialog({
@@ -49,7 +50,15 @@
     get modal() {
       return alert ? true : modal
     },
-    id,
+    get id() {
+      return named ?? made
+    },
+    get named() {
+      return named
+    },
+    set named(id) {
+      named = id
+    },
     trigger: null,
     returnValue: '',
     change(next, details) {

@@ -131,7 +131,7 @@ export function useSearchState(given: SearchGiven): SearchState {
   const completion = computed(() => (open.value ? completionOf(current.value, query.value) : ''))
 
   const write = (next: string): void => {
-    ownQuery.value = next
+    if (given.query() === undefined) ownQuery.value = next
     given.onQuery(next)
   }
   const type = (next: string): void => {
@@ -140,7 +140,7 @@ export function useSearchState(given: SearchGiven): SearchState {
   }
   const pick = (next: string | null): void => {
     revision++
-    ownLayer.value = next
+    if (given.layer() === undefined) ownLayer.value = next
     given.onLayer(next)
     input.value?.focus()
   }

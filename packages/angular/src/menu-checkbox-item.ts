@@ -31,7 +31,7 @@ export class GlassMenuCheckboxItem extends MenuEntry {
 
   protected override picked(event: GlassMenuSelectEvent): void {
     answered(this.#menu, event, () => {
-      this.#own.set(event.detail.checked)
+      if (this.checked() === undefined) this.#own.set(event.detail.checked)
       this.checkedChange.emit(event.detail.checked)
     })
   }

@@ -8,7 +8,10 @@ export type DialogState = {
   readonly open: boolean
   readonly alert: boolean
   readonly modal: NonNullable<GlassDialogOptions['modal']>
+  /** The content's id: its own, else one made here. */
   readonly id: string
+  /** The id the content has of its own. */
+  named: string | undefined
   /** The button that opens it: a press on it is never a press outside. */
   trigger: Element | null
   /** The `value` of the close part that answered it, or ''. */

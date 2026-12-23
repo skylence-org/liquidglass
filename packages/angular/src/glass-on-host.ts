@@ -27,6 +27,11 @@ export function optionalNumber(value: number | string | null | undefined): numbe
   return Number(value)
 }
 
+/** A number input as `optionalNumber`, for one whose default is said here: `undefined` is that default. */
+export function numberOr(standard: number): (value: number | string | null | undefined) => number {
+  return (value) => optionalNumber(value) ?? standard
+}
+
 /** What the glass package takes of a `backdrop`: what an `ElementRef` holds, else the backdrop as it is. */
 export function sourceOf(backdrop: GlassBackdrop): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined

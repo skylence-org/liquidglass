@@ -272,6 +272,110 @@ test.describe('overlay: a modal dialog', () => {
   })
 })
 
+/** What the page is once an open element of it has left: Escape and a press are its own again, and it scrolls. */
+async function expectOwn(p: Page): Promise<void> {
+  expect(await p.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('visible')
+  const taken = await p.evaluate(() => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+  expect(taken).toBe(false)
+  await p.mouse.click(700, 100)
+  expect(await log(p)).toEqual([])
+}
+
+test.describe('overlay: an element that leaves the page while it is open', () => {
+  for (const [what, id, options] of [
+    ['a modal dialog', 'd', {}],
+    ['a dialog beside the page', 'd', { modal: false }],
+    ['a dialog that traps focus', 'd', { modal: 'trap-focus' }],
+    ['a dialog in a portal', 'd', { modal: false, portalBody: true }],
+    ['a popover', 'pop', {}],
+  ] as const) {
+    test(`${what} that is removed lets go of the page, moves no focus, and shows again once it is back`, async ({
+      page: p,
+    }) => {
+      await open(p)
+      await make(p, 'o', id, options)
+      await p.focus('#opener')
+      await call(p, 'o', 'show')
+      await p.focus(id === 'd' ? '#a' : '#pa')
+      await p.evaluate((i) => {
+        const w = window as unknown as { gone: Element | null }
+        w.gone = document.querySelector(`#${i}`)
+        w.gone?.remove()
+      }, id)
+      expect(await isOpen(p, 'o')).toBe(false)
+      expect(await p.evaluate((i) => document.querySelector(`#${i}`), id)).toBeNull()
+      expect(await active(p)).toBe('BODY')
+      await expectOwn(p)
+      await p.evaluate(() => {
+        document.body.append((window as unknown as { gone: Element }).gone)
+      })
+      await call(p, 'o', 'show')
+      expect(await isOpen(p, 'o')).toBe(true)
+      await p.keyboard.press('Escape')
+      expect(await log(p)).toEqual([{ reason: 'escape', returnValue: '' }])
+    })
+  }
+
+  test('one in a portal goes when the place it came from does, and goes back there', async ({ page: p }) => {
+    await open(p)
+    await make(p, 'd', 'd', { modal: false, portalBody: true })
+    await call(p, 'd', 'show')
+    const back = await p.evaluate(async () => {
+      const box = document.querySelector('#box')
+      box?.remove()
+      await Promise.resolve()
+      return box?.querySelector('#d') !== null && document.querySelector('#d') === null
+    })
+    expect(back).toBe(true)
+    expect(await isOpen(p, 'd')).toBe(false)
+    await expectOwn(p)
+  })
+
+  test('one in a shadow root goes with its host, and with a part of the root', async ({ page: p }) => {
+    await open(p)
+    const left = await p.evaluate(async () => {
+      const { lg } = window as unknown as OverlayWindow
+      const states: boolean[] = []
+      for (const part of ['host', 'inner'] as const) {
+        const host = document.createElement('div')
+        const inner = document.createElement('div')
+        const dialog = document.createElement('dialog')
+        inner.append(dialog)
+        host.attachShadow({ mode: 'open' }).append(inner)
+        document.body.append(host)
+        const overlay = lg.createOverlay(dialog)
+        overlay.show()
+        states.push(overlay.open)
+        if (part === 'host') host.remove()
+        else inner.remove()
+        // oxlint-disable-next-line no-await-in-loop
+        await Promise.resolve()
+        states.push(overlay.open)
+      }
+      return states
+    })
+    expect(left).toEqual([true, false, true, false])
+    await expectOwn(p)
+  })
+
+  test('one that is moved within the page, or beside which something else goes, stays open', async ({ page: p }) => {
+    await open(p)
+    await make(p, 'd', 'd', { modal: false })
+    await call(p, 'd', 'show')
+    await p.evaluate(() => {
+      document.querySelector('#pop')?.remove()
+      document.querySelector('#auto')?.append(document.querySelector('#e') as Element)
+    })
+    expect(await isOpen(p, 'd')).toBe(true)
+    await p.keyboard.press('Escape')
+    expect(await isOpen(p, 'd')).toBe(false)
+  })
+})
+
 test.describe('overlay: beside the page', () => {
   test('is not modal, and a press outside asks to close it, except on what is ignored', async ({ page: p }) => {
     await open(p)

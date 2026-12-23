@@ -14,16 +14,14 @@ import type { NativeAttributes } from './attributes.ts'
 import { FormValue } from './form-value.ts'
 import { optionalNumber } from './glass-on-host.ts'
 
+export { uniqueId } from './ids.ts'
+
 /** What stands where React takes a node: a text, or a template (`<ng-template #icon>`). */
 export type GlassContent = string | TemplateRef<unknown>
 
 /** The template of a content, or null for a text. */
 export const templateOf = (content: GlassContent | null | undefined): TemplateRef<unknown> | null =>
   content instanceof TemplateRef ? content : null
-
-let ids = 0
-/** An id of the page's own. */
-export const uniqueId = (name: string): string => `glass-${name}-${++ids}`
 
 /** Writes `value` into the input, and into its `value` attribute (what a form reset goes back to), as React does for a controlled input. */
 export function writeValue(node: HTMLInputElement, value: string): void {

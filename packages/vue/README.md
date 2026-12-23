@@ -182,7 +182,7 @@ toast.success({ title: 'Changes saved', description: 'Friday at 10:00' })
 toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
 ```
 
-`toast()` returns the toast's id, for `toast.update(id, …)` and `toast.dismiss(id)`. One asked for before a toaster has mounted is shown when it does.
+`toast()` returns the toast's id, for `toast.update(id, …)` and `toast.dismiss(id)`. One asked for before a toaster has mounted is shown when it does. On the server `toast()` does nothing: call it in the browser.
 
 Props: `side`, `align`, `offset`, `maxVisible`, `duration`, `expanded` (with `@expanded-change` or `v-model:expanded`), `defaultExpanded`, `container`, `title`, `labels`, `shortcut`, `gather` (default true: the page leans in towards a toast as it arrives), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`. The toasts that are showing stay when a prop changes, except for `container`, which is another stack.
 

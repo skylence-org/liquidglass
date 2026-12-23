@@ -17,6 +17,7 @@ import {
 import { GlassButton, type GlassButtonProps } from './button.tsx'
 import { DialogContext, useDialog, type DialogState, type GlassDialogChange } from './dialog-context.ts'
 import { useRefs } from './use-glass.ts'
+import { useOwnOpen } from './use-open.ts'
 
 export type { GlassDialogChange, GlassDialogReason } from './dialog-context.ts'
 
@@ -66,9 +67,11 @@ export function GlassDialog({
   modal = true,
   alert = false,
 }: GlassDialogProps): ReactElement {
-  const [state, setState] = useState(defaultOpen)
+  const [state, setState] = useOwnOpen(defaultOpen)
   const open = openProp ?? state
-  const id = useId()
+  const made = useId()
+  const [named, name] = useState<string | undefined>()
+  const id = named ?? made
   const trigger = useRef<HTMLElement | null>(null)
   const returnValue = useRef('')
   const controlled = openProp !== undefined
@@ -78,7 +81,7 @@ export function GlassDialog({
       if (!controlled) setState(next)
       onOpenChange?.(next, details)
     },
-    [controlled, onOpenChange],
+    [controlled, onOpenChange, setState],
   )
   const dismiss = useCallback(
     (dismissal: { reason: GlassDialogChange['reason']; returnValue: string }): boolean | undefined => {
@@ -88,7 +91,7 @@ export function GlassDialog({
     [change, controlled],
   )
   const value = useMemo<DialogState>(
-    () => ({ open, alert, modal: alert ? true : modal, id, trigger, returnValue, change, dismiss }),
+    () => ({ open, alert, modal: alert ? true : modal, id, name, trigger, returnValue, change, dismiss }),
     [open, alert, modal, id, change, dismiss],
   )
   return <DialogContext value={value}>{children}</DialogContext>
