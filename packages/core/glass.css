@@ -2395,7 +2395,6 @@
   :where([data-glass-menu-radio-item])::after {
     width: 8px;
     height: 8px;
-    margin-inline-end: 4px;
     border-radius: 9999px;
     mask: none;
     -webkit-mask: none;
@@ -2420,6 +2419,7 @@
   :where([data-glass-menu-label]) {
     padding: 8px 14px 4px;
     font-size: 12px;
+    line-height: 16px;
     font-weight: 500;
     opacity: 0.55;
     user-select: none;
@@ -2734,6 +2734,7 @@
   :where([data-glass-select-label]) {
     padding: 8px 14px 4px;
     font-size: 12px;
+    line-height: 16px;
     font-weight: 500;
     opacity: 0.55;
     user-select: none;

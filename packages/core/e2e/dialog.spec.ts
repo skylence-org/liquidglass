@@ -646,7 +646,20 @@ test.describe('GlassDialog inline and beside the page', () => {
   })
 })
 
-test('on the css tier the glass shows the page without the dim, as drawn glass does', async ({ page: p }) => {
+test('on the css tier the glass shows the page without the dim, as drawn glass does', async ({
+  page: p,
+  browserName,
+}) => {
+  await serve(p, { backdrop: false, markup: SPACER, options: { dim: 0.2 } })
+  await show(p)
+  const filter = await p.evaluate(() => {
+    const style = getComputedStyle(document.querySelector('#d')!)
+    return style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter')
+  })
+  // A fifth of the light is gone: 1 / 0.8 of what is left is all of it.
+  expect(filter).toContain('brightness(1.25)')
+  // (Headless screenshots in the other engines leave backdrop-filter out: material.spec.ts.)
+  if (browserName !== 'chromium') return
   // The middle of the pane, where nothing is written: 60% white over the page.
   const middle = async (dim: number): Promise<number[]> => {
     await serve(p, {

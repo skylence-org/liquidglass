@@ -441,9 +441,9 @@ test.describe('where it stands', () => {
       await expect.poll(() => state(page)).toBe('pending')
       const words = page.locator('[data-glass-slide="status-text"] > *').last()
       await expect(words).toHaveText(long)
-      const box = (await words.boundingBox())!
-      expect(box.x).toBeGreaterThanOrEqual(TRACK.x - 1)
-      expect(box.width).toBeGreaterThan(200)
+      // (It comes in from beside the slide, behind the track that draws in.)
+      await expect.poll(async () => (await words.boundingBox())!.x).toBeGreaterThanOrEqual(TRACK.x - 1)
+      expect((await words.boundingBox())!.width).toBeGreaterThan(200)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(wide)
     })
   }

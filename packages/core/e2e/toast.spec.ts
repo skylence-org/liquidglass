@@ -23,7 +23,7 @@ async function serve(p: Page, theme: 'light' | 'dark'): Promise<void> {
     }),
   )
   await p.goto(ORIGIN + '/')
-  await p.waitForSelector('body[data-ready]')
+  await p.waitForSelector('body[data-ready]', { state: 'attached' })
 }
 
 const css = (p: Page, selector: string, name: string): Promise<string> =>
