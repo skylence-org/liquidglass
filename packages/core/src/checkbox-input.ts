@@ -7,6 +7,7 @@
 /** What a checkbox hears (checkbox.ts) besides its input: a pointer pressing it, and what marks it. */
 
 import type { CheckboxShape, CheckboxSize, CheckboxState } from './checkbox-look.ts'
+import { lend } from './switch-input.ts'
 
 /**
  * A pointer on the box, as their Checkbox hears it: pressed from the press until it is let go,
@@ -49,9 +50,7 @@ export function remember(
   { size, shape, color }: { size: CheckboxSize; shape: CheckboxShape; color: string | undefined },
 ): () => void {
   const { dataset, style } = element
-  // The css tier draws the box in the colour the glass does.
-  const hadColor = style.getPropertyValue('--glass-checkbox-color')
-  if (color !== undefined) style.setProperty('--glass-checkbox-color', color)
+  const uncolour = lend(style, '--glass-checkbox-color', color)
   const had = {
     glassCheckbox: Object.hasOwn(dataset, 'glassCheckbox'),
     glassSize: Object.hasOwn(dataset, 'glassSize'),
@@ -61,11 +60,7 @@ export function remember(
   if (!had.glassSize) dataset['glassSize'] = size
   if (!had.glassShape) dataset['glassShape'] = shape
   return () => {
-    // Put back only what is still ours: a framework may have set the colour since.
-    if (color !== undefined && style.getPropertyValue('--glass-checkbox-color') === color) {
-      if (hadColor === '') style.removeProperty('--glass-checkbox-color')
-      else style.setProperty('--glass-checkbox-color', hadColor)
-    }
+    uncolour()
     delete dataset['glassTier']
     for (const key of ['glassCheckbox', 'glassSize', 'glassShape'] as const) if (!had[key]) delete dataset[key]
   }

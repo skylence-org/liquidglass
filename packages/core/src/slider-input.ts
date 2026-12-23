@@ -11,7 +11,7 @@
 
 import { clamp } from './motion.ts'
 import { fractionOf, type SliderState } from './slider-lens.ts'
-import { watchProperty } from './switch-input.ts'
+import { lend, watchProperty } from './switch-input.ts'
 
 /** Where a drag began, the value it found, and whether it has moved. */
 type Drag = { id: number; startX: number; startFraction: number; before: string; moved: boolean }
@@ -163,18 +163,13 @@ export function watchSlider(
 
 /** Marks the element as a slider, and returns what puts it back as it was. */
 export function remember(element: HTMLElement, size: string, color: string | undefined): () => void {
-  // The css tier draws the fill in the colour the glass does.
-  const hadColor = element.style.getPropertyValue('--glass-slider-color')
-  if (color !== undefined) element.style.setProperty('--glass-slider-color', color)
+  const uncolour = lend(element.style, '--glass-slider-color', color)
   const hadSlider = Object.hasOwn(element.dataset, 'glassSlider')
   const hadSize = Object.hasOwn(element.dataset, 'glassSize')
   if (!hadSlider) element.dataset['glassSlider'] = ''
   if (!hadSize) element.dataset['glassSize'] = size
   return () => {
-    if (color !== undefined) {
-      if (hadColor === '') element.style.removeProperty('--glass-slider-color')
-      else element.style.setProperty('--glass-slider-color', hadColor)
-    }
+    uncolour()
     element.style.removeProperty('--glass-slider-fill')
     delete element.dataset['glassTier']
     if (!hadSlider) delete element.dataset['glassSlider']

@@ -2555,6 +2555,23 @@
   }
 
   /*
+   * The colours a switch, a slider and a checkbox have without glass are those of the theme their glass takes (themeOf in
+   * switch-input.ts): the nearest data-theme, dark or else light, their own included; else the class of the page. The
+   * nearest one is what an inherited value says and a selector cannot.
+   */
+  :where(html.dark, [data-theme='dark']) {
+    --glass-control-track: #34353b;
+    --glass-control-well: rgb(255 255 255 / 0.06);
+    --glass-control-edge: rgb(255 255 255 / 0.3);
+  }
+
+  :where([data-theme]:not([data-theme='dark'], [data-theme=''])) {
+    --glass-control-track: #c6c5c9;
+    --glass-control-well: rgb(0 0 0 / 0.055);
+    --glass-control-edge: rgb(0 0 0 / 0.25);
+  }
+
+  /*
    * Switch (createSwitch, GlassSwitch): Liquid Glass UI's Switch, a track of 137 x 60 units of
    * 1/60 of its height. Before its glass draws, and wherever it cannot (the css tier), a plain
    * switch of the same size and colours: the track, a white knob, the accent while on. The input
@@ -2562,7 +2579,7 @@
    */
   :where([data-glass-switch]) {
     --glass-switch-height: 28px;
-    --glass-switch-track: #c6c5c9;
+    --glass-switch-track: var(--glass-control-track, #c6c5c9);
     --glass-switch-color: #3291ff;
     --glass-switch-knob: #fff;
     --glass-switch-unit: calc(var(--glass-switch-height) / 60);
@@ -2644,17 +2661,6 @@
     cursor: not-allowed;
   }
 
-  /* (On the switch itself too: its glass takes the nearest data-theme, its own included.) */
-  :where(.dark, [data-theme='dark']) :where([data-glass-switch]),
-  :where([data-glass-switch]:is(.dark, [data-theme='dark'])) {
-    --glass-switch-track: #34353b;
-  }
-
-  :where(.light, [data-theme='light']) :where([data-glass-switch]),
-  :where([data-glass-switch]:is(.light, [data-theme='light'])) {
-    --glass-switch-track: #c6c5c9;
-  }
-
   /* Drawn, the glass is the switch's whole look. */
   :where([data-glass-switch][data-glass-tier='webgl2']) {
     background: transparent;
@@ -2681,7 +2687,7 @@
    */
   :where([data-glass-slider]) {
     --glass-slider-height: 12px;
-    --glass-slider-track: #c6c5c9;
+    --glass-slider-track: var(--glass-control-track, #c6c5c9);
     --glass-slider-color: #3291ff;
     --glass-slider-thumb: #fff;
     --glass-slider-fill: 0.5;
@@ -2779,17 +2785,6 @@
   :where([data-glass-slider]:has(> input:disabled)) {
     opacity: 0.4;
     cursor: not-allowed;
-  }
-
-  /* (On the slider itself too: its glass takes the nearest data-theme, its own included.) */
-  :where(.dark, [data-theme='dark']) :where([data-glass-slider]),
-  :where([data-glass-slider]:is(.dark, [data-theme='dark'])) {
-    --glass-slider-track: #34353b;
-  }
-
-  :where(.light, [data-theme='light']) :where([data-glass-slider]),
-  :where([data-glass-slider]:is(.light, [data-theme='light'])) {
-    --glass-slider-track: #c6c5c9;
   }
 
   /* Drawn, the glass is the slider's whole look. */
@@ -3031,8 +3026,8 @@
      click. */
   :where([data-glass-checkbox]) {
     --glass-checkbox-size: 22px;
-    --glass-checkbox-well: rgb(0 0 0 / 0.055);
-    --glass-checkbox-edge: rgb(0 0 0 / 0.25);
+    --glass-checkbox-well: var(--glass-control-well, rgb(0 0 0 / 0.055));
+    --glass-checkbox-edge: var(--glass-control-edge, rgb(0 0 0 / 0.25));
     --glass-checkbox-color: #3291ff;
     --glass-checkbox-mark: #fff;
 
@@ -3122,19 +3117,6 @@
   :where([data-glass-checkbox]:has(> input:disabled)) {
     opacity: 0.4;
     cursor: not-allowed;
-  }
-
-  /* (On the checkbox itself too: its glass takes the nearest data-theme, its own included.) */
-  :where(.dark, [data-theme='dark']) :where([data-glass-checkbox]),
-  :where([data-glass-checkbox]:is(.dark, [data-theme='dark'])) {
-    --glass-checkbox-well: rgb(255 255 255 / 0.06);
-    --glass-checkbox-edge: rgb(255 255 255 / 0.3);
-  }
-
-  :where(.light, [data-theme='light']) :where([data-glass-checkbox]),
-  :where([data-glass-checkbox]:is(.light, [data-theme='light'])) {
-    --glass-checkbox-well: rgb(0 0 0 / 0.055);
-    --glass-checkbox-edge: rgb(0 0 0 / 0.25);
   }
 
   /* Drawn, the glass is the checkbox's whole look. */

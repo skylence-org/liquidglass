@@ -212,6 +212,15 @@ describe('GlassSwitch', () => {
     await expect.poll(() => getComputedStyle(track()).backgroundColor).toBe('rgb(255, 0, 0)')
   })
 
+  it('takes its colour away again when the color prop goes (#59 R1)', async () => {
+    await render(<GlassSwitch color="#ff0000" tier="css" />)
+    flushSync(() => {
+      root?.render(<GlassSwitch tier="css" />)
+    })
+    await frames()
+    expect(track().style.getPropertyValue('--glass-switch-color')).toBe('')
+  })
+
   it('passes className and style to the track, and id, aria and a ref to the input', async () => {
     let ref: HTMLInputElement | null = null
     await render(

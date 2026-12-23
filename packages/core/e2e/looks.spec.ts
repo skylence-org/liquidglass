@@ -64,3 +64,36 @@ test('text of another size in a button or a group has a line height of its own s
   expect(await heights('')).toEqual(['19.5', '20.0', '22.5', '19.5', '20.0', '22.5'])
   expect(await heights(' span')).toEqual(['30.0', '28.6', '30.0', '30.0', '28.6', '30.0'])
 })
+
+test.describe('the css tier takes the theme its glass takes: the nearest data-theme, else the class of the page (#59 R2)', () => {
+  const CONTROLS = `<span id="switch"><input type="checkbox"></span><span id="slider"><input type="range"></span><span id="checkbox"><input type="checkbox"></span>`
+  const LIGHT = ['#c6c5c9', '#c6c5c9', 'rgb(0 0 0 / 0.055)']
+  const DARK = ['#34353b', '#34353b', 'rgb(255 255 255 / 0.06)']
+  for (const [name, html, body, want] of [
+    ['light in dark', 'data-theme="dark"', `<div data-theme="light">${CONTROLS}</div>`, LIGHT],
+    ['dark in light', 'data-theme="light"', `<div data-theme="dark">${CONTROLS}</div>`, DARK],
+    ['dark by the class of the page', 'class="dark"', CONTROLS, DARK],
+    ['a data-theme over the class of the page', 'class="dark"', `<div data-theme="light">${CONTROLS}</div>`, LIGHT],
+    ['a theme of another name is light', 'class="dark"', `<div data-theme="sepia">${CONTROLS}</div>`, LIGHT],
+  ] as const) {
+    test(name, async ({ page: p }) => {
+      await serve(p, body, html)
+      const seen = await p.evaluate(() => {
+        const { lg } = window as unknown as W
+        const [toggle, range, box] = ['#switch', '#slider', '#checkbox'].map(
+          (s) => document.querySelector(s) as HTMLElement,
+        )
+        if (toggle === undefined || range === undefined || box === undefined) throw new Error('setup')
+        lg.createSwitch(toggle, { tier: 'css' })
+        lg.createSlider(range, { tier: 'css' })
+        lg.createCheckbox(box, { tier: 'css' })
+        return [
+          getComputedStyle(toggle).getPropertyValue('--glass-switch-track'),
+          getComputedStyle(range).getPropertyValue('--glass-slider-track'),
+          getComputedStyle(box).getPropertyValue('--glass-checkbox-well'),
+        ].map((v) => v.trim())
+      })
+      expect(seen).toEqual(want)
+    })
+  }
+})
