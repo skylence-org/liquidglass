@@ -1,0 +1,33 @@
+---
+import Backdrop from '../components/Backdrop.astro'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="Lean · liquidglass">
+  <h1>Lean</h1>
+  <p class="lede">The page leans in towards the button and ripples (page-effects), drawn by the glass's renderer.</p>
+  <div class="stage" id="lean">
+    <Backdrop />
+    <div class="row">
+      <button type="button" data-glass data-glass-button data-glass-size="md">Lean the page</button>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import { createGlass } from '@skylence-ai/liquidglass'
+  import { gatherPage } from '@skylence-ai/liquidglass/page-effects'
+
+  import { paintedBackdrop } from '../scripts/backdrop'
+  import { onPage } from '../scripts/on-page'
+
+  onPage('#lean', (root) => {
+    const button = root.querySelector('button')!
+    // The page leans in towards the button and ripples; the button itself is left as it is.
+    button.addEventListener('click', () => {
+      const box = button.getBoundingClientRect()
+      gatherPage({ x: box.left + box.width / 2, y: box.top + box.height / 2 }, { keep: button })
+    })
+    return [createGlass(button, { backdrop: paintedBackdrop(root), interactive: true, pull: true })]
+  })
+</script>

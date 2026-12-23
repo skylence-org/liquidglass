@@ -42,9 +42,10 @@ const bindings: Readonly<Record<string, boolean>> = {
   angular: true,
 }
 
-/** The example apps, and the binding each one uses. */
+/** The example apps, and the binding each one uses. (Astro's is the core without a framework, and islands of React.) */
 const apps: Readonly<Record<string, string>> = {
   angular: 'angular',
+  astro: 'react',
   next: 'react',
   nuxt: 'vue',
   solidstart: 'solid',

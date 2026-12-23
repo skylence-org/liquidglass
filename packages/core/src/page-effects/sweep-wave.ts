@@ -28,6 +28,7 @@ import { createPagePicture, type PagePicture, type PagePictures } from '../page-
 import { pageColour } from '../page-picture/shared.ts'
 import { clamp } from './lean-math.ts'
 import {
+  bringBack,
   bringCss,
   FREEZE,
   PATIENCE,
@@ -93,6 +94,11 @@ export function openWave(doc: Document): Wave | null {
   canvas.style.cssText = OVERLAY
   const picture = (): HTMLCanvasElement => doc.createElement('canvas')
   bringCss(doc)
+  return { canvas, renderer, pictures: [picture(), picture()], ...openCut(doc) }
+}
+
+/** The stylesheet the old page's cut is written in, on the page. */
+function openCut(doc: Document): Pick<Wave, 'sheet' | 'cut'> {
   const sheet = doc.createElement('style')
   sheet.dataset['sweepCut'] = ''
   doc.head.append(sheet)
@@ -104,7 +110,7 @@ export function openWave(doc: Document): Wave | null {
   } catch {
     cut = null
   }
-  return { canvas, renderer, pictures: [picture(), picture()], sheet, cut }
+  return { sheet, cut }
 }
 
 /** The wave's context is given back (lost on purpose, so that none is left behind), its canvases taken out. */
@@ -152,6 +158,8 @@ export class WaveTurn {
   #keptFade: Animation | null = null
   /** Both pages are in the wave: the old one ahead of the front, the new one behind it. Not so: the wave bends the page that is there. */
   #two = false
+  /** The sweep's transition was skipped: `change` started one of its own, or the browser gave none. */
+  #skipped = false
   #ended = false
   /** `change` has been called (inside the transition, or, for a turn that ended first, by `end` once its work settled), and must not be again. */
   #called = false
@@ -412,11 +420,20 @@ export class WaveTurn {
     this.#stop = drive(this.#a.core, this.#tick)
   }
 
+  /** The new page is in, and the transition is about to picture it: what is the sweep's is on it, also when the document itself was swapped. */
+  #bringBack(): void {
+    bringBack(document, this.#w.canvas)
+    if (!this.#w.sheet.isConnected) Object.assign(this.#w, openCut(document))
+    document.documentElement.setAttribute(FLAG, '')
+  }
+
   /** The wave over the page that is there, with no old page to carry: the new one took too long, or the browser gave no transition. */
   async #alone(changed: Promise<unknown>): Promise<void> {
     await Promise.race([changed.catch(ignore), wait(PATIENCE)])
+    if (this.#ended) return
     this.#leave()
     this.#two = false
+    bringBack(document, this.#w.canvas)
     const picture = await this.#take()
     if (this.#ended) return
     if (picture === null || !(await this.#paint(0, picture))) {
@@ -464,7 +481,9 @@ export class WaveTurn {
         ),
         wait(FREEZE).then(() => false),
       ]))
-      if (!late) unname(document, this.#unnamed)
+      if (late || this.#ended) return
+      if (!this.#skipped) this.#bringBack()
+      unname(document, this.#unnamed)
     })
     this.#transition = vt
     void vt.finished.catch(ignore).then(() => {
@@ -480,6 +499,7 @@ export class WaveTurn {
         await this.#ready(root)
       },
       async () => {
+        this.#skipped = true
         await this.#alone(changed)
       },
     )

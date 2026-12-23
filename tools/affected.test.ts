@@ -69,7 +69,7 @@ describe('select', () => {
       browserProjects: 'browser:react',
       e2e: false,
       matrix: [],
-      examples: ['next'],
+      examples: ['astro', 'next'],
     })
   })
 
@@ -103,7 +103,7 @@ describe('select', () => {
 })
 
 describe('select, example apps', () => {
-  const apps = ['angular', 'next', 'nuxt', 'solidstart', 'sveltekit']
+  const apps = ['angular', 'astro', 'next', 'nuxt', 'solidstart', 'sveltekit']
 
   it('runs every app for everything', () => {
     expect(pr('packages/core/src/glass.ts').examples).toEqual(apps)
@@ -119,11 +119,12 @@ describe('select, example apps', () => {
       examples: ['nuxt'],
     })
     expect(pr('examples/next/package-lock.json').examples).toEqual(['next'])
+    expect(pr('examples/astro/src/pages/glass.astro').examples).toEqual(['astro'])
     expect(pr('examples/sveltekit/src/routes/+page.svelte').examples).toEqual(['sveltekit'])
   })
 
   it('runs the app that uses a binding when the binding changes, and no other', () => {
-    expect(pr('packages/react/src/glass.tsx').examples).toEqual(['next'])
+    expect(pr('packages/react/src/glass.tsx').examples).toEqual(['astro', 'next'])
     expect(pr('packages/vue/src/glass.ts').examples).toEqual(['nuxt'])
     expect(pr('packages/svelte/src/Glass.svelte').examples).toEqual(['sveltekit'])
     expect(pr('packages/angular/src/glass.ts').examples).toEqual(['angular'])

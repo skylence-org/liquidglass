@@ -1,0 +1,46 @@
+---
+import Backdrop from '../components/Backdrop.astro'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="Sweep · liquidglass">
+  <h1>Sweep</h1>
+  <p class="lede">
+    The header's toggle turns the theme behind a wave (page-effects, <code>turnTheme</code>). The button here changes the
+    route and a wave crosses the page that comes (<code>sweepPage</code>): Astro's router turns the page in a view transition
+    of its own, and a page runs one at a time, so the wave does not reveal it. Without WebGL2 a band plays instead; under
+    reduced motion the page cross-fades.
+  </p>
+  <div class="stage" id="sweep">
+    <Backdrop />
+    <div class="row">
+      <button type="button" data-glass data-glass-button data-glass-size="md">Sweep to Card</button>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import { navigate } from 'astro:transitions/client'
+  import { createGlass } from '@skylence-ai/liquidglass'
+  import { sweepFrom, sweepPage } from '@skylence-ai/liquidglass/page-effects'
+
+  import { paintedBackdrop } from '../scripts/backdrop'
+  import { onPage } from '../scripts/on-page'
+
+  onPage('#sweep', (root) => {
+    const button = root.querySelector('button')!
+    button.addEventListener('click', () => {
+      // The router's own transition takes the place of the sweep's: the page cross-fades, and the wave runs over the new one.
+      // It is done once the new page's script has painted it (astro:page-load, just after navigate): the wave takes its picture then.
+      const change = async (): Promise<void> => {
+        const loaded = new Promise((resolve) => {
+          document.addEventListener('astro:page-load', resolve, { once: true })
+        })
+        await navigate('/card')
+        await loaded
+      }
+      if (!sweepPage({ ...sweepFrom(button), work: Promise.resolve(), change })) void change()
+    })
+    return [createGlass(button, { backdrop: paintedBackdrop(root), interactive: true, pull: true })]
+  })
+</script>

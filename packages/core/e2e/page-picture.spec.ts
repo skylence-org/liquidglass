@@ -171,6 +171,25 @@ for (const scale of [1, 2]) {
       expect(state).toEqual({ checked: true, connected: 1 })
     })
 
+    for (const snapshot of [false, true]) {
+      test(`a take after the body was swapped pictures the page that came${snapshot ? ' (dom-snapshot)' : ''}`, async ({
+        page,
+      }) => {
+        await load(page, snapshot)
+        await take(page)
+        expect(near(await at(page, 100, 100), RED)).toBe(true)
+        await page.evaluate(() => {
+          const body = document.createElement('body')
+          body.style.cssText = 'margin:0;background:#00f'
+          document.body.replaceWith(body)
+        })
+        await take(page)
+        expect(near(await at(page, 100, 100), BLUE)).toBe(true)
+        // It has a box again, which is the viewport's: a glass finds the picture by it.
+        await expect(page.locator('body > canvas[data-page-picture]')).toHaveCount(1)
+      })
+    }
+
     test('a take and a retake at once both finish', async ({ page }) => {
       await load(page)
       await take(page)

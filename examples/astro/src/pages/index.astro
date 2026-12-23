@@ -1,0 +1,17 @@
+---
+import Layout from '../layouts/Layout.astro'
+import { pages } from '../pages'
+---
+
+<Layout title="liquidglass in Astro">
+  <h1>liquidglass in Astro</h1>
+  <p class="lede">
+    The core, <code>@skylence-ai/liquidglass</code>, in plain scripts, and islands of the React components from
+    <code>@skylence-ai/liquidglass-react</code>, in an Astro app. The server renders the CSS material; the glass is drawn in
+    the browser once the page has loaded.
+  </p>
+  <ul>
+    {pages.map((page) => <li><a href={page.href}>{page.label}</a></li>)}
+    <li><a href="/islands">Late islands</a></li>
+  </ul>
+</Layout>
