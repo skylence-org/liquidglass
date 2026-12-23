@@ -77,7 +77,8 @@ const paints = (page: Page): Promise<number> => page.evaluate(() => Number(docum
 test('a selector backdrop shows what the DOM holds behind the glass, and follows it', async ({ page }) => {
   await stage(page)
   await glassOverStage(page)
-  await expect.poll(() => tierOf(page)).toBe('webgl2')
+  // The first draw of a browser that has just started can take over 5 s in WebKit on CI, and this test comes first.
+  await expect.poll(() => tierOf(page), { timeout: 15_000 }).toBe('webgl2')
   await expect.poll(() => middle(page)).toBe('green')
   await page.evaluate(() => {
     const block = document.querySelector<HTMLElement>('#block')
@@ -199,7 +200,10 @@ test.describe('at 2 device px per CSS px', () => {
       w.lg.createGlass(glass, { backdrop: '#stage' })
       w.lg.createGlass(beside, { backdrop: '#stage' })
     })
-    await expect.poll(() => middle(page)).toBe('green')
+    // One look at both once they are drawn, and not a poll: on CI's software GPU the first draw of pictures this large
+    // holds the page's pixels back for longer than the 5 s a poll waits. (The tier is there before the GPU is done.)
+    await page.waitForFunction(() => document.querySelectorAll('[data-glass-tier="webgl2"]').length === 2)
+    expect(await middle(page)).toBe('green')
     const smallest = (): Promise<number> =>
       page.evaluate(() => {
         const pictures = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-glass-backdrop]')]

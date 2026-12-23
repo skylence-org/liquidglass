@@ -256,7 +256,7 @@ test('a neighbour of a tile that opens at once has the corners it is given (redu
       backdrop: scene,
     })
   })
-  await expect(p.locator('#a')).toHaveAttribute('data-glass-tier', 'webgl2')
+  await expect(p.locator('#a')).toHaveAttribute('data-glass-tier', 'webgl2', { timeout: 15_000 })
   /** How opaque the glass of the tile above is in its bottom left corner (2 px in, both ways). */
   const corner = (): Promise<number> =>
     p.evaluate(() => {
