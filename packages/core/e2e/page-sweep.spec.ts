@@ -738,7 +738,7 @@ test.describe('a change that swaps the document', () => {
   test.setTimeout(90_000)
 
   for (const look of ['wave', 'band'] as const) {
-    test(`the ${look} goes on over the new page, the old one cut where it is`, async ({ page }) => {
+    test(`the ${look} goes on over the new page, the old one cut where it is`, async ({ page, browserName }) => {
       await mount(page)
       await glass(page)
       const still = await plain(page)
@@ -762,8 +762,10 @@ test.describe('a change that swaps the document', () => {
           undefined,
           { timeout: 15_000 },
         )
-      // And it draws there: what differs from the page itself is the sweep.
-      await expect.poll(async () => (await page.screenshot()).equals(still), { timeout: 15_000 }).toBe(false)
+      // And it draws there: what differs from the page itself is the sweep. (WebKit's screenshots leave out what is
+      // shown in a view transition, its screencast has it; the test below, with none held, looks in WebKit too.)
+      if (browserName !== 'webkit')
+        await expect.poll(async () => (await page.screenshot()).equals(still), { timeout: 15_000 }).toBe(false)
       await endSwap(page)
     })
 
