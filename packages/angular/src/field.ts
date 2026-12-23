@@ -5,14 +5,13 @@ import {
   computed,
   Directive,
   input,
-  signal,
   TemplateRef,
   type ElementRef,
   type Signal,
 } from '@angular/core'
-import type { ControlValueAccessor } from '@angular/forms'
 
 import type { NativeAttributes } from './attributes.ts'
+import { FormValue } from './form-value.ts'
 import { optionalNumber } from './glass-on-host.ts'
 
 /** What stands where React takes a node: a text, or a template (`<ng-template #icon>`). */
@@ -72,7 +71,7 @@ export function caretAfter(native: () => ElementRef<HTMLInputElement>): void {
     '[attr.tier]': 'null',
   },
 })
-export abstract class NativeField<T extends boolean | number | string> implements ControlValueAccessor {
+export abstract class NativeField<T extends boolean | number | string> extends FormValue<T> {
   /** The input's id, for a `<label for>`. */
   readonly id = input<string>()
   /** The name a form submits it under. */
@@ -93,12 +92,10 @@ export abstract class NativeField<T extends boolean | number | string> implement
   /** The native input inside. */
   abstract readonly nativeInput: Signal<ElementRef<HTMLInputElement>>
 
-  /** What a form wrote, once one has. */
-  protected readonly written = signal<{ readonly value: T } | null>(null)
   protected readonly common = computed<NativeAttributes>(() => ({
     id: this.id(),
     name: this.name(),
-    disabled: this.disabled() || this.#off(),
+    disabled: this.disabled() || this.off(),
     required: this.required(),
     title: this.title(),
     tabindex: this.tabindex(),
@@ -107,15 +104,11 @@ export abstract class NativeField<T extends boolean | number | string> implement
     'aria-describedby': this.ariaDescribedby(),
     'aria-invalid': this.ariaInvalid(),
   }))
-  protected touched: () => void = () => {}
-  readonly #off = signal(false)
-  readonly #asked = signal(0)
-  #tell: (value: T) => void = () => {}
-
   constructor() {
+    super()
     // Written after every change of it and after every change the user makes: one the owner does not take is put back.
     afterRenderEffect(() => {
-      this.#asked()
+      this.asked()
       const value = this.kept()
       const node = this.nativeInput().nativeElement
       if (typeof value === 'boolean') {
@@ -125,35 +118,9 @@ export abstract class NativeField<T extends boolean | number | string> implement
     })
   }
 
-  writeValue(value: unknown): void {
-    this.written.set({ value: this.read(value) })
-  }
-
-  registerOnChange(tell: (value: T) => void): void {
-    this.#tell = tell
-  }
-
-  registerOnTouched(touched: () => void): void {
-    this.touched = touched
-  }
-
-  setDisabledState(off: boolean): void {
-    this.#off.set(off)
-  }
-
-  /** The user changed it: a form hears it, and once the owner has answered the input is what the owner says. */
-  protected accept(value: T): void {
-    if (this.written() !== null) this.written.set({ value })
-    this.#tell(value)
-    this.#asked.update((n) => n + 1)
-  }
-
   /** Runs after the input was written; what it reads is followed. */
   protected settled(): void {}
 
   /** What the input is kept at: the owner's value, else what a form wrote; undefined for an input of its own. */
   protected abstract kept(): T | undefined
-
-  /** What a form's value means here. */
-  protected abstract read(value: unknown): T
 }
