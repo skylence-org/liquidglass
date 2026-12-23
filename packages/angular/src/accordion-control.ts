@@ -63,6 +63,7 @@ export abstract class AccordionControl {
   readonly interactive = input(undefined, { transform: optionalBoolean })
   /** Follow a pointer that holds it and drags away. Default false. */
   readonly pull = input(false, { transform: booleanAttribute })
+  /** The highest tier to use. */
   readonly tier = input<GlassTier | undefined>()
 
   protected readonly accordion = inject(GlassAccordion)

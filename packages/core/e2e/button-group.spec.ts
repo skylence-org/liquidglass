@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { tabKey } from './tab-key.ts'
+
 // The button group's behaviour, from a page of plain markup: the browser's own focus, keys and
 // clicks on real buttons. No glass is drawn here (tier css): its look is button-group-glass.spec.ts.
 const ORIGIN = 'https://liquidglass.test'
@@ -57,7 +59,7 @@ test('the group is a toolbar with one tab stop, and the arrow keys, Home and End
   expect(await attr(page, 'g', 'aria-orientation')).toBe('horizontal')
   expect(await tabindexes(page)).toEqual(['0', '-1', '-1'])
   await page.focus('#before')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey())
   expect(await focused(page)).toBe('a')
   await page.keyboard.press('ArrowRight')
   expect(await focused(page)).toBe('b')
@@ -72,9 +74,9 @@ test('the group is a toolbar with one tab stop, and the arrow keys, Home and End
   expect(await focused(page)).toBe('a')
   // The whole group is one stop: Tab leaves it, and Shift+Tab comes back to the item it left.
   await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey())
   expect(await focused(page)).toBe('after')
-  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press(`Shift+${tabKey()}`)
   expect(await focused(page)).toBe('b')
 })
 

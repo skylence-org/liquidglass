@@ -1,12 +1,12 @@
 import type { GlassTempo } from '@skylence-ai/liquidglass'
 import { useRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode, type Ref } from 'react'
 
-import { useGlass, useRefs, type UseGlassOptions } from './use-glass.ts'
+import { useGlass, useRefs, type PlainGlassOptions } from './use-glass.ts'
 
 export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
 
 export type GlassButtonProps = ComponentPropsWithoutRef<'button'> &
-  UseGlassOptions & {
+  PlainGlassOptions & {
     ref?: Ref<HTMLButtonElement> | undefined
     /** Height 32, 40, 48 or 64 px, with its padding, gap, type and icon size. Default `md`. */
     size?: GlassButtonSize | undefined

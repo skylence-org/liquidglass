@@ -48,10 +48,15 @@ export const GlassSlider = defineComponent({
     size: withDefault<SliderSize>(String, 'md'),
     /** The filled part of the track: a hex, rgb() or named colour, not a CSS variable. Default #3291FF. */
     color: optional<string>(String),
+    /** At rest: 1 (the default) a flat white pill, 0 clear glass. Held, it is always clear glass. */
     restFrost: optional<GlassSliderOptions['restFrost']>(Number),
+    /** The held lens's size: 1 (the default) is the full lens, down to 0.57, no taller than the thumb at rest. Its optics shrink with it. */
     lensScale: optional<GlassSliderOptions['lensScale']>(Number),
+    /** How far the held lens's edge reads into it, in units of 1/32 of the track's height. Default 37. */
     refraction: optional<GlassSliderOptions['refraction']>(Number),
+    /** How fast the press arrives, in rad/s (a larger number is quicker). Default 16. */
     pressSpeed: optional<GlassSliderOptions['pressSpeed']>(Number),
+    /** How much the press overshoots before it settles, 0 (none) to 1. Default 0.4. */
     pressBounce: optional<GlassSliderOptions['pressBounce']>(Number),
     /** The highest tier to use. */
     tier: optional<GlassSliderOptions['tier']>(String),

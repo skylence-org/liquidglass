@@ -62,6 +62,7 @@ export class GlassButton {
   readonly interactive = input(undefined, { transform: optionalBoolean })
   /** Follow a pointer that holds it and drags away. Default true. */
   readonly pull = input(undefined, { transform: optionalBoolean })
+  /** The highest tier to use. */
   readonly tier = input<GlassTier | undefined>()
   /** Its own tempo, over the page's (`setGlassTempo`): marked on the button as `data-glass-tempo`, for what changes inside it. */
   readonly tempo = input<GlassTempo>()

@@ -9,7 +9,7 @@ import { Trigger, type TriggerProps } from './trigger.tsx'
 export type { PopupChange as GlassMenuChange, PopupReason as GlassMenuReason } from './popup.ts'
 
 export type GlassMenuProps = PopupProps & {
-  /** The dropdown menu's: lies over its button, `edge` from its edge or `center` round its middle. */
+  /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
   over?: 'edge' | 'center' | undefined
 }
 

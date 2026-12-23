@@ -5,10 +5,14 @@ import {
   type ComponentPropsWithoutRef,
   type ReactElement,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react'
 
+import { useRefs } from './use-glass.ts'
+
 export type GlassSlideToConfirmProps = Omit<ComponentPropsWithoutRef<'div'>, 'children' | 'onError' | 'color'> & {
+  ref?: Ref<HTMLDivElement> | undefined
   /** The instruction, written in the track and used as the slider's name: "Slide to send $240". */
   children: string
   /** Runs once the thumb reaches the end. Return a promise to stay pending until it settles. */
@@ -125,6 +129,7 @@ export function GlassSlideToConfirm({
   icon,
   size = 'md',
   tier,
+  ref,
   ...rest
 }: GlassSlideToConfirmProps): ReactElement {
   const element = useRef<HTMLDivElement | null>(null)
@@ -139,7 +144,7 @@ export function GlassSlideToConfirm({
     <div
       key={custom ? 'icon' : 'plain'}
       {...props}
-      ref={element}
+      ref={useRefs(element, ref)}
       data-glass-slide-confirm=""
       data-glass-size={size}
       suppressHydrationWarning

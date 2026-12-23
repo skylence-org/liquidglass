@@ -19,13 +19,35 @@ type WorkWindow = Window & {
     emptied: Record<string, number>
     /** The last size set on the renderer's surface. */
     surface: [number, number]
+    /** The mouse as the page heard it (`heard`). */
+    mouse: string[]
   }
 }
 
 /** Wraps the methods that cost and counts their calls per frame of the page. */
 function count(): void {
   const w = window as unknown as WorkWindow
-  w.work = { frames: [], now: null, outside: {}, emptied: {}, surface: [0, 0] }
+  w.work = { frames: [], now: null, outside: {}, emptied: {}, surface: [0, 0], mouse: [] }
+  // Before the glass package hears it, in the same dispatch: what is in this list, the package has heard too.
+  for (const type of ['pointermove', 'pointerdown', 'pointerup'] as const)
+    window.addEventListener(
+      type,
+      () => {
+        w.work.mouse.push(type)
+      },
+      { capture: true },
+    )
+  // The test's mouse never leaves the page. On CI headed Firefox has a real pointer too, over the middle of its window,
+  // and now and then says that one has left: the cursor light goes out and the glass it lit is not drawn (#160).
+  window.addEventListener(
+    'pointerleave',
+    (event) => {
+      if (event.relatedTarget !== null) return
+      w.work.mouse.push('a pointer left the page')
+      event.stopImmediatePropagation()
+    },
+    { capture: true },
+  )
   const add = (what: string): void => {
     const tally = w.work.now ?? w.work.outside
     tally[what] = (tally[what] ?? 0) + 1
@@ -226,6 +248,23 @@ const atRest = async (page: Page): Promise<void> => {
     .toBe(0)
 }
 
+/**
+ * Does something with the mouse, and waits until the page has heard of it: the page's clock runs on and the frames are
+ * counted only then.
+ */
+async function heard(page: Page, what: string, act: () => Promise<void>): Promise<void> {
+  const list = (): Promise<string[]> => page.evaluate(() => (window as unknown as WorkWindow).work.mouse)
+  await page.evaluate(() => {
+    ;(window as unknown as WorkWindow).work.mouse = []
+  })
+  await act()
+  await expect.poll(list, `the page hears ${what}`).toContain(what)
+}
+const move = (page: Page, x: number, y: number): Promise<void> =>
+  heard(page, 'pointermove', () => page.mouse.move(x, y))
+const press = (page: Page): Promise<void> => heard(page, 'pointerdown', () => page.mouse.down())
+const release = (page: Page): Promise<void> => heard(page, 'pointerup', () => page.mouse.up())
+
 /** What was counted outside the frames so far (a copy). */
 const outside = (page: Page): Promise<Pick<WorkWindow['work'], 'outside' | 'emptied' | 'surface'>> =>
   page.evaluate(() => {
@@ -329,13 +368,13 @@ async function measure(
   await run(page, 1000)
   const rest = await take(page)
   const [x, y, w, h] = layout['g4'] ?? [0, 0, 0, 0]
-  await page.mouse.move(x + w / 2, y + h / 2)
+  await move(page, x + w / 2, y + h / 2)
   await run(page, 320)
-  await page.mouse.down()
+  await press(page)
   await run(page, 320)
   const moving = await take(page)
-  await page.mouse.up()
-  await page.mouse.move(700, 560)
+  await release(page)
+  await move(page, 700, 560)
   await run(page, 3000)
   return { rest, moving }
 }
@@ -738,13 +777,13 @@ test('six cards: no work at all at rest, and a press lights the card under it al
   await run(page, 1000)
   const rest = await take(page)
   // Over c1, then held down: a card does not swell under a hover, and takes the light under a press.
-  await page.mouse.move(320, 110)
+  await move(page, 320, 110)
   await run(page, 320)
-  await page.mouse.down()
+  await press(page)
   await run(page, 320)
   const moving = await take(page)
-  await page.mouse.up()
-  await page.mouse.move(700, 560)
+  await release(page)
+  await move(page, 700, 560)
   await run(page, 1000)
   await report(info, 'six cards', rest, moving)
   // At rest: not a call of any kind, and no frame asked for.
@@ -794,10 +833,10 @@ test('twelve glasses and four switches: the glass does the same work as alone, a
   const page = await mixed.newPage()
   const { rest, moving } = await measure(page, SAME, { skipDraws: true, switches: 4 })
   // A switch toggled: pressed and let go, then the knob crosses and settles.
-  await page.mouse.move(48, 454)
-  await page.mouse.down()
+  await move(page, 48, 454)
+  await press(page)
   await run(page, 32)
-  await page.mouse.up()
+  await release(page)
   await run(page, 1200)
   const toggled = await take(page)
   expect(await page.locator('#s0 input').isChecked()).toBe(true)
@@ -833,18 +872,18 @@ test('twelve glasses, four switches and four checkboxes: the glass does the same
   const page = await mixed.newPage()
   const { rest, moving } = await measure(page, SAME, { skipDraws: true, switches: 4, checkboxes: 4 })
   // A switch toggled: pressed and let go, then the knob crosses and settles.
-  await page.mouse.move(48, 454)
-  await page.mouse.down()
+  await move(page, 48, 454)
+  await press(page)
   await run(page, 32)
-  await page.mouse.up()
+  await release(page)
   await run(page, 1200)
   const toggled = await take(page)
   expect(await page.locator('#s0 input').isChecked()).toBe(true)
   // A checkbox checked: pressed and let go, then the box fills and the cap settles.
-  await page.mouse.move(51, 511)
-  await page.mouse.down()
+  await move(page, 51, 511)
+  await press(page)
   await run(page, 32)
-  await page.mouse.up()
+  await release(page)
   await run(page, 1200)
   const checked = await take(page)
   expect(await page.locator('#c0 input').isChecked()).toBe(true)
@@ -924,15 +963,15 @@ test('twelve glasses and two sliders: the glass does the same work as alone, and
   const page = await mixed.newPage()
   const { rest, moving } = await measure(page, SAME, { skipDraws: true, sliders: 2 })
   // r0's thumb (at 50 of a 180 px track, the strip 33.5 px tall) dragged 40 px right and let go.
-  await page.mouse.move(130, 517)
-  await page.mouse.down()
+  await move(page, 130, 517)
+  await press(page)
   for (let i = 1; i <= 10; i++) {
     // oxlint-disable-next-line no-await-in-loop
-    await page.mouse.move(130 + 4 * i, 517)
+    await move(page, 130 + 4 * i, 517)
     // oxlint-disable-next-line no-await-in-loop
     await run(page, 16)
   }
-  await page.mouse.up()
+  await release(page)
   await run(page, 1200)
   const dragged = await take(page)
   expect(Number(await page.locator('#r0 input').inputValue())).toBeGreaterThan(65)
@@ -964,15 +1003,15 @@ test('twelve glasses and a slide to confirm: the glass does the same work as alo
   const page = await mixed.newPage()
   const { rest, moving } = await measure(page, SAME, { skipDraws: true, slides: 1 })
   // The thumb (at 64, 564) dragged 120 px right and let go.
-  await page.mouse.move(64, 564)
-  await page.mouse.down()
+  await move(page, 64, 564)
+  await press(page)
   for (let i = 1; i <= 10; i++) {
     // oxlint-disable-next-line no-await-in-loop
-    await page.mouse.move(64 + 12 * i, 564)
+    await move(page, 64 + 12 * i, 564)
     // oxlint-disable-next-line no-await-in-loop
     await run(page, 16)
   }
-  await page.mouse.up()
+  await release(page)
   await run(page, 1200)
   const dragged = await take(page)
   const body = [
@@ -1153,13 +1192,13 @@ test('twelve glasses and two button groups: the glass does the same work as alon
   const page = await mixed.newPage()
   const { rest, moving } = await measure(page, SAME, { skipDraws: true, groups: 2 })
   // b0 hovered and pressed on its first item.
-  await page.mouse.move(60, 556)
+  await move(page, 60, 556)
   await run(page, 320)
-  await page.mouse.down()
+  await press(page)
   await run(page, 320)
   const pressed = await take(page)
-  await page.mouse.up()
-  await page.mouse.move(700, 100)
+  await release(page)
+  await move(page, 700, 100)
   await run(page, 2000)
   const body = [
     table('at rest', rest),
@@ -1189,11 +1228,11 @@ test('twelve glasses and two fields: the glass does the same work as alone, and 
   const page = await mixed.newPage()
   const { rest, moving } = await measure(page, SAME, { skipDraws: true, fields: 2 })
   // f0 pressed (its text takes the focus) and let go: it holds still and lights where the press lands.
-  await page.mouse.move(180, 570)
+  await move(page, 180, 570)
   await run(page, 320)
-  await page.mouse.down()
+  await press(page)
   await run(page, 320)
-  await page.mouse.up()
+  await release(page)
   await run(page, 1200)
   const pressed = await take(page)
   await expect(page.locator('#f0 input')).toBeFocused()
@@ -1236,12 +1275,12 @@ test('twelve glasses and a tab list: the glass does the same work as alone, the 
   const month = await page.locator('#t0 [data-value="month"]').boundingBox()
   expect(month).not.toBeNull()
   const [mx, my] = [(month?.x ?? 0) + (month?.width ?? 0) / 2, (month?.y ?? 0) + (month?.height ?? 0) / 2]
-  await page.mouse.move(mx, my)
+  await move(page, mx, my)
   await run(page, 64)
   await take(page)
-  await page.mouse.down()
+  await press(page)
   await run(page, 32)
-  await page.mouse.up()
+  await release(page)
   await run(page, 1500)
   const chosen = await take(page)
   expect(await page.locator('#t0 [aria-selected="true"]').getAttribute('data-value')).toBe('month')

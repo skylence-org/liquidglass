@@ -54,6 +54,7 @@ function useSelect(handle: (event: GlassMenuSelectEvent) => void): { current: HT
 }
 
 export type GlassMenuItemProps = ItemProps & {
+  ref?: React.Ref<HTMLButtonElement> | undefined
   /** Painted red: an action that cannot be taken back. */
   destructive?: boolean | undefined
 } & Omit<ComponentPropsWithoutRef<'button'>, 'value' | 'onSelect'>
@@ -67,7 +68,7 @@ export function GlassMenuItem({
   ref,
   type = 'button',
   ...props
-}: GlassMenuItemProps & { ref?: React.Ref<HTMLButtonElement> | undefined }): ReactElement {
+}: GlassMenuItemProps): ReactElement {
   const element = useSelect((event) => onSelect?.(event))
   return (
     <button
@@ -156,6 +157,7 @@ export function GlassMenuCheckboxItem({
 }
 
 export type GlassMenuRadioGroupProps = {
+  ref?: React.Ref<HTMLDivElement> | undefined
   /** The chosen value (controlled). */
   value?: string | undefined
   defaultValue?: string | undefined

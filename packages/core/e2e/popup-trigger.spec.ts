@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { tabKey } from './tab-key.ts'
+
 // A popup and its trigger: the trigger's glass is held still while the popup is open, the popup lies against the trigger as
 // laid out, focus goes between the two, and what a popup wrote comes off again. (What a popover, a menu and a select do on
 // their own is in their own specs.)
@@ -117,15 +119,15 @@ test.describe('focus between a popover and its trigger', () => {
     await serve(p)
     await p.click('#trigger')
     await p.focus('#first')
-    await p.keyboard.press('Shift+Tab')
+    await p.keyboard.press(`Shift+${tabKey()}`)
     expect(await active(p)).toBe('trigger')
     expect(await open(p)).toBe(true)
     // (Past the button Tab does not stop at.)
-    await p.keyboard.press('Tab')
+    await p.keyboard.press(tabKey())
     expect(await active(p)).toBe('first')
     expect(await open(p)).toBe(true)
-    await p.keyboard.press('Shift+Tab')
-    await p.keyboard.press('Shift+Tab')
+    await p.keyboard.press(`Shift+${tabKey()}`)
+    await p.keyboard.press(`Shift+${tabKey()}`)
     await expect.poll(() => open(p)).toBe(false)
     expect(await active(p)).toBe('before')
   })

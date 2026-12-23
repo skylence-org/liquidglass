@@ -976,6 +976,7 @@
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]):hover {
@@ -1139,6 +1140,7 @@
     border-radius: 16px;
     cursor: pointer;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   :where([data-glass-search]) :where([data-glass-item][data-highlighted]) {
@@ -1400,6 +1402,7 @@
     line-height: 1.4;
     list-style: none;
     user-select: none;
+    -webkit-user-select: none;
     touch-action: pan-y;
     translate: var(--glass-toast-swipe-x, 0px)
       calc(var(--glass-toast-shift, 0px) * var(--glass-toast-dir, 1) + var(--glass-toast-swipe-y, 0px));
@@ -1960,6 +1963,7 @@
     cursor: pointer;
     outline: none;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition:
       background-color 0.15s,
@@ -2252,6 +2256,7 @@
     cursor: pointer;
     outline: none;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition:
       background-color 0.15s,
@@ -2345,6 +2350,7 @@
     cursor: pointer;
     outline: none;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -2424,6 +2430,7 @@
     font-weight: 500;
     opacity: 0.55;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   :where([data-glass-menu-shortcut]) {
@@ -2462,6 +2469,8 @@
     opacity: 0;
     clip-path: inset(50%);
     pointer-events: none;
+    /* (Safari on a Mac keeps a select it draws itself 18 px high.) */
+    appearance: none;
   }
 
   :where([data-glass-select-trigger]) {
@@ -2486,6 +2495,7 @@
     cursor: pointer;
     outline: none;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -2571,6 +2581,7 @@
     cursor: pointer;
     outline: none;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -2739,6 +2750,7 @@
     font-weight: 500;
     opacity: 0.55;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   /*
@@ -2840,6 +2852,7 @@
     cursor: pointer;
     touch-action: none;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition: background-color 0.2s;
   }
@@ -2946,6 +2959,7 @@
     cursor: grab;
     touch-action: pan-y;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -3288,6 +3302,7 @@
     vertical-align: middle;
     cursor: pointer;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition:
       background-color 0.2s,
@@ -3420,6 +3435,7 @@
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   :where([data-glass-badge][hidden]) {
@@ -3664,6 +3680,7 @@
     white-space: nowrap;
     opacity: 0.6;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   :where([data-glass-input]) :where(svg) {
@@ -3873,6 +3890,7 @@
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
+    -webkit-user-select: none;
     outline: none;
     -webkit-tap-highlight-color: transparent;
     transition: color 0.2s;
@@ -4484,6 +4502,7 @@
     cursor: grab;
     touch-action: pan-y;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
 

@@ -1,12 +1,12 @@
 import type { GlassTempo } from '@skylence-ai/liquidglass'
 import { children, mergeProps, splitProps, type ComponentProps, type JSX } from 'solid-js'
 
-import { glassKeys, useGlass, type UseGlassOptions } from './use-glass.ts'
+import { glassKeys, useGlass, type PlainGlassOptions } from './use-glass.ts'
 
 export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
 
 export type GlassButtonProps = ComponentProps<'button'> &
-  UseGlassOptions & {
+  PlainGlassOptions & {
     /** Height 32, 40, 48 or 64 px, with its padding, gap, type and icon size. Default `md`. */
     size?: GlassButtonSize | undefined
     /** An icon element, beside the label. */

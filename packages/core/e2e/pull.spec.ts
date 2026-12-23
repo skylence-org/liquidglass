@@ -70,7 +70,7 @@ test("a held glass follows the drag, stretched along it, and swings back to rest
   expect(await translateOf(page, 'small')).toEqual([0, 0])
   expect(await scaleOf(page, 'small')).toBe(1)
   await expectNoFrames(page, 500)
-  expect(await canvasStyle(page, 'small')).toBe('left:-8px;top:-10px;width:80px;height:86px')
+  expect(await canvasStyle(page, 'small')).toBe('position:absolute;left:-8px;top:-10px;width:80px;height:86px')
 })
 
 test('larger glass moves only once the pointer is past its edge, by how far past', async ({ page }) => {

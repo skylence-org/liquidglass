@@ -24,6 +24,7 @@ export class GlassDirective {
   readonly live = input(undefined, { transform: optionalBoolean })
   readonly interactive = input(undefined, { transform: optionalBoolean })
   readonly pull = input(undefined, { transform: optionalBoolean })
+  /** The highest tier to use. */
   readonly tier = input<GlassTier | undefined>()
 
   constructor() {

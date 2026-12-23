@@ -65,6 +65,7 @@ export class GlassToaster {
   /** The picture under the toasts (webgl2 tier): an image or canvas, or an `ElementRef` to it. */
   readonly backdrop = input<GlassBackdrop>()
   readonly live = input(undefined, { transform: optionalBoolean })
+  /** The highest tier to use. */
   readonly tier = input<GlassTier>()
 
   readonly #settings = computed((): GlassToasterSettings =>

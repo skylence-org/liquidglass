@@ -142,6 +142,7 @@ export class GlassSelect extends FormValue<string> {
   /** The picture of the page behind the list, or an `ElementRef` to it (the webgl2 tier); without one it is the css material. */
   readonly backdrop = input<GlassBackdrop>()
   readonly live = input(undefined, { transform: optionalBoolean })
+  /** The highest tier to use. */
   readonly tier = input<GlassTier>()
   /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
   readonly tempo = input<GlassTempo>()

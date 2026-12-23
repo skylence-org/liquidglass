@@ -9,8 +9,11 @@ import {
   type ComponentPropsWithoutRef,
   type ReactElement,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react'
+
+import { useRefs } from './use-glass.ts'
 
 /** One tab of a GlassTabs. */
 export type GlassTabOption = {
@@ -27,6 +30,7 @@ export type GlassTabOption = {
 }
 
 export type GlassTabsProps = Omit<ComponentPropsWithoutRef<'div'>, 'defaultValue' | 'onChange' | 'children'> & {
+  ref?: Ref<HTMLDivElement> | undefined
   /** The tabs, in order. */
   options: readonly GlassTabOption[]
   /** The selected tab's value, for tabs the page owns (with `onValueChange`); null for none. */
@@ -143,17 +147,13 @@ export function GlassTabs({
   tier,
   children,
   id,
+  ref,
   ...props
 }: GlassTabsProps): ReactElement {
   const base = useBase(id)
   const [selected, setInner, first] = useSelected(options, value, defaultValue)
-  const list = useCoreTabs(selected, value === undefined ? setInner : undefined, onValueChange, {
-    orientation,
-    activation,
-    name,
-    size,
-    tier,
-  })
+  const own = value === undefined ? setInner : undefined
+  const list = useCoreTabs(selected, own, onValueChange, { orientation, activation, name, size, tier })
   return (
     <Context.Provider value={{ id: base, value: selected }}>
       <div
@@ -164,7 +164,7 @@ export function GlassTabs({
         data-glass-tabs=""
         data-glass-size={size}
         data-orientation={orientation}
-        ref={list}
+        ref={useRefs(list, ref)}
       >
         {options.map((option) => (
           <Tab
@@ -214,6 +214,7 @@ function Tab({
 }
 
 export type GlassTabPanelProps = Omit<ComponentPropsWithoutRef<'div'>, 'role' | 'id' | 'hidden'> & {
+  ref?: Ref<HTMLDivElement> | undefined
   /** The value of the tab that controls this panel. */
   value: string
 }

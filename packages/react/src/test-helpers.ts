@@ -140,3 +140,21 @@ export function onClock(): {
     stop,
   }
 }
+
+/** Options that are an attribute too, on the elements that know it. */
+const NATIVE = new Set(['checked', 'disabled', 'form', 'max', 'min', 'name', 'placeholder', 'readOnly', 'value'])
+
+/**
+ * Where an option of a component (a key of `options`) has become an attribute in `host`: `<button shadow>`. An attribute
+ * the element knows by that name (an input's `name`) is none, nor is one inside an icon (an svg has a `fill` of its own).
+ */
+export function leaked(host: HTMLElement, options: readonly object[]): string[] {
+  const names = new Set(options.flatMap((o) => Object.keys(o)))
+  return [...host.querySelectorAll('*')]
+    .filter((element) => element instanceof HTMLElement)
+    .flatMap((element) =>
+      [...names]
+        .filter((name) => element.hasAttribute(name) && !(NATIVE.has(name) && name in element))
+        .map((name) => `<${element.localName} ${name}>`),
+    )
+}

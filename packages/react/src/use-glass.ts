@@ -15,6 +15,12 @@ export type UseGlassOptions = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?:
   backdrop?: SourceBackdrop | string
 }
 
+/** What a button and a plain glass take of them: the rest is other components' glass. */
+export type PlainGlassOptions = Pick<
+  UseGlassOptions,
+  'refraction' | 'bevel' | 'tint' | 'material' | 'backdrop' | 'live' | 'interactive' | 'pull' | 'tier'
+>
+
 export function sourceOf(backdrop: SourceBackdrop): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined
   return 'current' in backdrop ? (backdrop.current ?? undefined) : backdrop

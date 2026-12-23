@@ -1,29 +1,29 @@
-import type { ComponentPropsWithoutRef, ReactElement } from 'react'
+import type { ComponentPropsWithRef, ReactElement } from 'react'
 
 import { useMenu } from './menu-context.ts'
 
 /** Items that belong together, named by a GlassMenuLabel inside. */
-export function GlassMenuGroup(props: ComponentPropsWithoutRef<'div'>): ReactElement {
+export function GlassMenuGroup(props: ComponentPropsWithRef<'div'>): ReactElement {
   return <div data-glass-menu-group="" {...props} />
 }
 
 /** Names the items after it. */
-export function GlassMenuLabel(props: ComponentPropsWithoutRef<'div'>): ReactElement {
+export function GlassMenuLabel(props: ComponentPropsWithRef<'div'>): ReactElement {
   return <div data-glass-menu-label="" {...props} />
 }
 
 /** A line between items. */
-export function GlassMenuSeparator(props: ComponentPropsWithoutRef<'div'>): ReactElement {
+export function GlassMenuSeparator(props: ComponentPropsWithRef<'div'>): ReactElement {
   return <div data-glass-menu-separator="" {...props} />
 }
 
 /** The keys of an item, at its end (`⌘C`). */
-export function GlassMenuShortcut(props: ComponentPropsWithoutRef<'span'>): ReactElement {
+export function GlassMenuShortcut(props: ComponentPropsWithRef<'span'>): ReactElement {
   return <span data-glass-menu-shortcut="" {...props} />
 }
 
 /** A submenu: a GlassMenuSubTrigger and a GlassMenuSubContent, inside a menu's content. */
-export function GlassMenuSub(props: ComponentPropsWithoutRef<'div'>): ReactElement {
+export function GlassMenuSub(props: ComponentPropsWithRef<'div'>): ReactElement {
   return <div data-glass-menu-sub="" {...props} />
 }
 
@@ -32,7 +32,7 @@ export function GlassMenuSubTrigger({
   disabled = false,
   type = 'button',
   ...props
-}: { disabled?: boolean | undefined } & ComponentPropsWithoutRef<'button'>): ReactElement {
+}: { disabled?: boolean | undefined } & ComponentPropsWithRef<'button'>): ReactElement {
   return (
     <button
       data-glass-menu-sub-trigger=""
@@ -45,7 +45,7 @@ export function GlassMenuSubTrigger({
 }
 
 /** The submenu: a card of the same glass beside its row. The core makes it a popup when its row opens it. */
-export function GlassMenuSubContent(props: ComponentPropsWithoutRef<'div'>): ReactElement {
+export function GlassMenuSubContent(props: ComponentPropsWithRef<'div'>): ReactElement {
   const { tempo } = useMenu()
   return <div data-glass-menu-sub-content="" data-glass-menu="" data-glass-tempo={tempo} tabIndex={-1} {...props} />
 }

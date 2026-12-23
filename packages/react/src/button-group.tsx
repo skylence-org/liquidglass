@@ -5,6 +5,7 @@ import {
   useContext,
   useRef,
   type ComponentPropsWithoutRef,
+  type ComponentPropsWithRef,
   type ReactElement,
   type Ref,
 } from 'react'
@@ -114,7 +115,7 @@ export function GlassButtonGroupItem({
 }
 
 /** A hairline between two items. It turns with the group. */
-export function GlassButtonGroupSeparator(props: Omit<ComponentPropsWithoutRef<'span'>, 'children'>): ReactElement {
+export function GlassButtonGroupSeparator(props: Omit<ComponentPropsWithRef<'span'>, 'children'>): ReactElement {
   const { vertical } = useContext(ChoiceContext)
   return (
     <span role="separator" aria-orientation={vertical ? 'horizontal' : 'vertical'} data-glass-separator="" {...props} />
@@ -122,7 +123,7 @@ export function GlassButtonGroupSeparator(props: Omit<ComponentPropsWithoutRef<'
 }
 
 /** Text that is not a button: a unit, a count, a label for the items next to it. */
-export function GlassButtonGroupText({ children, ...props }: ComponentPropsWithoutRef<'span'>): ReactElement {
+export function GlassButtonGroupText({ children, ...props }: ComponentPropsWithRef<'span'>): ReactElement {
   return (
     <span data-glass-text="" {...props}>
       {children}

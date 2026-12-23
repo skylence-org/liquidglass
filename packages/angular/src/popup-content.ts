@@ -51,6 +51,7 @@ export abstract class PopupContent {
   /** The picture of the page behind it, or an `ElementRef` to it (the webgl2 tier); without one it is the css material. */
   readonly backdrop = input<GlassBackdrop>()
   readonly live = input(undefined, { transform: optionalBoolean })
+  /** The highest tier to use. */
   readonly tier = input<GlassTier>()
   /** Which side of the trigger it lies on (default `bottom`); it flips when there is no room. */
   readonly side = input<Side>()
