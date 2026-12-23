@@ -50,10 +50,28 @@ test("tinted glass draws on the webgl2 tier with no backdrop, in the element's o
   expect(Math.max(...left.map((v, i) => Math.abs(v - (right[i] ?? 0))))).toBeLessThan(6)
 })
 
+/**
+ * The mouse comes onto #t, or leaves it, and a hover rule's colour with it. Both are made in the page: the real pointer
+ * (on CI Firefox has one, over the middle of its window) can take a real :hover away between two steps. Heard or not, it
+ * changes no colour here.
+ */
+const hover = (page: Page, on: boolean): Promise<void> =>
+  page.evaluate((over) => {
+    const rule = document.querySelector<HTMLStyleElement>('#hover')
+    if (rule?.sheet) rule.sheet.disabled = !over
+    const type = over ? 'pointerenter' : 'pointerleave'
+    document.querySelector('#t')?.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }))
+  }, on)
+
 test('a new colour cross-fades in, and a hover with a colour of its own is taken', async ({ page }) => {
   await mount(page, { t: [80, 160, 240, 80, BLUE] }, '#fff', { skipDraws: true })
   // (Important: the colour set on the element's style below would win over a hover rule otherwise.)
-  await page.addStyleTag({ content: '#t:hover { background: #ef4444 !important }' })
+  await page.evaluate(() => {
+    const rule = Object.assign(document.createElement('style'), { id: 'hover' })
+    rule.textContent = '#t { background: #ef4444 !important }'
+    document.head.append(rule)
+    if (rule.sheet) rule.sheet.disabled = true
+  })
   await glass(page, ['t'], { material: 'tinted' })
   await page.evaluate(() => {
     document.querySelector<HTMLElement>('#t')?.style.setProperty('background', '#22c55e')
@@ -65,10 +83,10 @@ test('a new colour cross-fades in, and a hover with a colour of its own is taken
   expect(between[1]).toBeLessThan(0.77)
   await run(page, 600)
   expect(await uniform(page, 'uColor')).toEqual([0.1333, 0.7725, 0.3686])
-  await page.mouse.move(200, 200)
+  await hover(page, true)
   await run(page, 1000)
   expect(await uniform(page, 'uColor')).toEqual([0.9373, 0.2667, 0.2667])
-  await page.mouse.move(600, 500)
+  await hover(page, false)
   await run(page, 1000)
   expect(await uniform(page, 'uColor')).toEqual([0.1333, 0.7725, 0.3686])
 })
