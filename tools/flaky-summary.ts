@@ -5,7 +5,6 @@ interface Test {
   status: string
   expectedStatus?: string
   projectName: string
-
   results: readonly unknown[]
 }
 
