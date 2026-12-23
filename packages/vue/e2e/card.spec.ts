@@ -97,9 +97,16 @@ test('the Vue card, tinted, draws with no backdrop', async ({ page }) => {
 test('unmounting the app takes the glass off the card', async ({ page }) => {
   await mount(page)
   await drawn(page)
-  await page.evaluate(() => {
+  // Read on the card itself, kept from before: off the page it takes its canvas along, whether or not the glass let go.
+  const left = await page.evaluate(() => {
+    const card = document.querySelector<HTMLElement>('#b')
+    if (card === null) throw new Error('no card')
     ;(window as unknown as { app: { unmount(): void } }).app.unmount()
+    return {
+      onPage: card.isConnected,
+      tier: card.dataset['glassTier'] ?? null,
+      canvases: card.querySelectorAll('canvas').length,
+    }
   })
-  expect(await page.locator('#b').count()).toBe(0)
-  expect(await page.locator('canvas[data-glass-canvas]').count()).toBe(0)
+  expect(left).toEqual({ onPage: false, tier: null, canvases: 0 })
 })

@@ -98,9 +98,16 @@ test('the Vue button, tinted, draws with no backdrop', async ({ page }) => {
 test('unmounting the app takes the glass off the button', async ({ page }) => {
   await mount(page)
   await drawn(page)
-  await page.evaluate(() => {
+  // Read on the button itself, kept from before: off the page it takes its canvas along, whether or not the glass let go.
+  const left = await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>('#b')
+    if (button === null) throw new Error('no button')
     ;(window as unknown as { app: { unmount(): void } }).app.unmount()
+    return {
+      onPage: button.isConnected,
+      tier: button.dataset['glassTier'] ?? null,
+      canvases: button.querySelectorAll('canvas').length,
+    }
   })
-  expect(await page.locator('#b').count()).toBe(0)
-  expect(await page.locator('canvas[data-glass-canvas]').count()).toBe(0)
+  expect(left).toEqual({ onPage: false, tier: null, canvases: 0 })
 })
