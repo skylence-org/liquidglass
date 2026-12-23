@@ -17,8 +17,14 @@ import type { ClassValue, HTMLAttributes, HTMLButtonAttributes, HTMLInputAttribu
 
 import type { GlassAttachmentOptions, SourceBackdrop } from './glass.js'
 
+/** What a button and a plain glass take of the glass's options: the rest is other components' glass. */
+type PlainGlassOptions = Pick<
+  GlassAttachmentOptions,
+  'refraction' | 'bevel' | 'tint' | 'material' | 'backdrop' | 'live' | 'interactive' | 'pull' | 'tier'
+>
+
 export type GlassProps = HTMLAttributes<HTMLDivElement> &
-  GlassAttachmentOptions & {
+  PlainGlassOptions & {
     /** The element, for `bind:ref`. */
     ref?: HTMLDivElement | null | undefined
   }
@@ -32,7 +38,7 @@ export type GlassCardProps = HTMLAttributes<HTMLDivElement> &
 export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
 
 export type GlassButtonProps = HTMLButtonAttributes &
-  GlassAttachmentOptions & {
+  PlainGlassOptions & {
     /** The element, for `bind:ref`. */
     ref?: HTMLButtonElement | null | undefined
     /** Height 32, 40, 48 or 64 px, with its padding, gap, type and icon size. Default `md`. */

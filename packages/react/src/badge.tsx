@@ -29,7 +29,7 @@ export type GlassBadgeProps = Omit<ComponentPropsWithoutRef<'span'>, 'color' | '
   className?: string | undefined
   /** The badge's style. */
   style?: CSSProperties | undefined
-} & GlassBadgeOptions
+} & Omit<GlassBadgeOptions, 'ariaLabel'>
 
 /** Makes the badge for the element: again for another tier, and told every other option as it changes. */
 function useBadge(node: RefObject<HTMLSpanElement | null>, options: GlassBadgeOptions): void {

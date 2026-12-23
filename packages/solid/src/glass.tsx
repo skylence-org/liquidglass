@@ -1,8 +1,8 @@
 import { splitProps, type ComponentProps, type JSX } from 'solid-js'
 
-import { glassKeys, useGlass, type UseGlassOptions } from './use-glass.ts'
+import { glassKeys, useGlass, type PlainGlassOptions } from './use-glass.ts'
 
-export type GlassProps = ComponentProps<'div'> & UseGlassOptions
+export type GlassProps = ComponentProps<'div'> & PlainGlassOptions
 
 /**
  * A div of glass. The material comes from `@skylence-ai/liquidglass/glass.css` (import it once); this

@@ -31,6 +31,9 @@ export const glassKeys = [
   'tier',
 ] as const
 
+/** What a button and a plain glass take of the options: the rest is other components' glass. */
+export type PlainGlassOptions = Pick<UseGlassOptions, (typeof glassKeys)[number]>
+
 /** What the glass package takes of a `backdrop`: a function's answer, else the backdrop as it is. */
 export function sourceOf<T>(backdrop: Accessor<T> | T): Exclude<T, null> | undefined {
   // A backdrop is never a function itself.

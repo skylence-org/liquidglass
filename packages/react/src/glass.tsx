@@ -1,9 +1,9 @@
 import { useRef, type ComponentPropsWithoutRef, type ReactElement, type Ref } from 'react'
 
-import { useGlass, useRefs, type UseGlassOptions } from './use-glass.ts'
+import { useGlass, useRefs, type PlainGlassOptions } from './use-glass.ts'
 
 export type GlassProps = ComponentPropsWithoutRef<'div'> &
-  UseGlassOptions & {
+  PlainGlassOptions & {
     ref?: Ref<HTMLDivElement> | undefined
   }
 
