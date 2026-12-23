@@ -24,7 +24,8 @@ export default defineConfig({
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   workers: 1,
-  reporter: ci ? [['list'], ['github']] : 'list',
+  // (tools/flaky-summary.ts reads the JSON report: a test that passed on its retry shows in the job summary.)
+  reporter: ci ? [['list'], ['github'], ['json', { outputFile: 'playwright-report/report.json' }]] : 'list',
   use: { trace: 'on-first-retry' },
   projects: chosen.map(([name, app]) => ({
     name,
