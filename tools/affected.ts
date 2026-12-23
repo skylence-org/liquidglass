@@ -44,6 +44,7 @@ const bindings: Readonly<Record<string, boolean>> = {
 
 /** The example apps, and the binding each one uses. */
 const apps: Readonly<Record<string, string>> = {
+  angular: 'angular',
   next: 'react',
   nuxt: 'vue',
   sveltekit: 'svelte',

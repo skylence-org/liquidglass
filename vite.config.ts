@@ -28,6 +28,7 @@ export default defineConfig({
     ignorePatterns: [
       ...ignored,
       'tools/reference/**',
+      'examples/angular/**',
       'examples/next/**',
       'examples/nuxt/**',
       'examples/sveltekit/**',
