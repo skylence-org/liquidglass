@@ -60,6 +60,18 @@ describe('GlassTabs', () => {
     expect(selected()).toBe('day')
   })
 
+  it('a column is vertical by itself: the keys and the attribute, and the markup says neither', async () => {
+    const fixture = await tabs('style="flex-direction:column"')
+    const list = must(document.querySelector<HTMLElement>('[data-glass-tabs]'))
+    expect(list.getAttribute('aria-orientation')).toBe('vertical')
+    // (glass.css lays a list of this mark out as a column: the tabs would never turn back.)
+    expect(Object.hasOwn(list.dataset, 'orientation')).toBe(false)
+    tab('day').focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await fixture.whenStable()
+    expect(selected()).toBe('week')
+  })
+
   it('manual activation: arrows move focus, Enter selects', async () => {
     const fixture = await tabs('activation="manual"')
     tab('day').focus()
