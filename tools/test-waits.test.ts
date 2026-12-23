@@ -16,10 +16,18 @@ describe('real-time waits in tests', () => {
     expect(findWaits('a.spec.ts', lines('setTimeout(() => {', '  done()', '}, 300)'))).toHaveLength(1)
   })
 
+  it('reads the delay of the setTimeout, not a 0 in or after it', () => {
+    const source = lines('setTimeout(() => r(1, 0), 50)', 'setTimeout(done, 50); r(1, 0)')
+    expect(findWaits('a.spec.ts', source)).toHaveLength(2)
+  })
+
   it('leaves the test limit, a delay of 0, comments and other names alone', () => {
     const source = lines(
       'test.setTimeout(60_000)',
+      'testInfo.setTimeout(60_000)',
       'setTimeout(resolve, 0)',
+      'setTimeout(() => r(1), 0)',
+      'setTimeout(() => done(at(1)), 0)',
       '// setTimeout(done, 50) is what this replaced',
       ' * waitForTimeout( is banned',
       'await waitForTimeoutHelper()',

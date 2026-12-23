@@ -2,11 +2,11 @@ import { afterEach } from 'vite-plus/test'
 
 /**
  * Whatever a test left faked (its `stop` was never reached: a timeout, a failed expect before its `finally`) is put back by
- * the `afterEach` below, so the next test does not run on the last one's clock.
+ * the `afterEach` below, the last one first (each puts back what it found), so the next test does not run on the last one's clock.
  */
 const faked = new Set<() => void>()
 afterEach(() => {
-  for (const stop of faked) stop()
+  for (const stop of [...faked].toReversed()) stop()
 })
 
 /** Puts what a test faked back, once: the `stop` of a helper, which the `afterEach` above calls if the test did not. */

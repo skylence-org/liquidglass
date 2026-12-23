@@ -14,13 +14,18 @@ const OPTIONS = { span: 200 }
 
 type Lean = NonNullable<EffectsWindow['lean']>
 
-type GatherWindow = EffectsWindow & { gathers: number[] }
+type GatherWindow = EffectsWindow & { gathers: number[]; begins: number[] }
 
-/** The uGather of every frame the lean pass draws, in order: what the page's lean is, as the shader is given it. */
+/**
+ * The uGather of every frame the lean pass draws, in order: what the page's lean is, as the shader is given it.
+ * `begins`: where in them each new field on the page begins.
+ */
 const recordGathers = async (page: Page): Promise<void> => {
   await page.addInitScript(() => {
     const w = window as unknown as GatherWindow
     w.gathers = []
+    w.begins = []
+    let field: Element | null = null
     const names = new WeakMap<object, string>()
     const proto = WebGL2RenderingContext.prototype
     // It is applied with the context as `this` below.
@@ -41,6 +46,9 @@ const recordGathers = async (page: Page): Promise<void> => {
     // oxlint-disable-next-line typescript/unbound-method
     const draw = proto.drawArrays
     proto.drawArrays = function (this: WebGL2RenderingContext, ...args: Parameters<typeof draw>) {
+      const now = document.querySelector('canvas[data-page-lean]')
+      if (now !== field) w.begins.push(w.gathers.length)
+      field = now
       w.gathers.push(last)
       draw.apply(this, args)
     }
@@ -366,7 +374,37 @@ test('the entries show the API and nothing else', async ({ page }) => {
   ])
 })
 
+/**
+ * Moves the mouse there, and the page's clock on until the light it brings has come to rest. The
+ * move is made in the page, and what the browser says of the real pointer is not heard: Firefox
+ * fires a pointerleave on the page by itself now and then, which takes the light out.
+ */
+const moveMouse = async (page: Page, x: number, y: number): Promise<void> => {
+  await page.evaluate(
+    ([clientX, clientY]) =>
+      document.body.dispatchEvent(
+        new PointerEvent('pointermove', { pointerType: 'mouse', clientX, clientY, bubbles: true }),
+      ),
+    [x, y] as const,
+  )
+  await page.clock.runFor(1200)
+}
+
+const deafToRealPointer = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    for (const type of ['pointermove', 'pointerleave'])
+      window.addEventListener(
+        type,
+        (event) => {
+          if (event.isTrusted) event.stopImmediatePropagation()
+        },
+        { capture: true },
+      )
+  })
+
 test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
+  await page.clock.install()
+  await deafToRealPointer(page)
   await mountEffects(page)
   await page.evaluate(() => {
     const w = window as unknown as EffectsWindow
@@ -378,44 +416,16 @@ test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
   await frames(page, 6)
   const clip = { x: 640, y: 440, width: 120, height: 120 }
   const unlit = await page.screenshot({ clip })
-  // The mouse lights the glass: it is drawn on the frames of the lean, between its passes. The light
-  // eases in and out, and Firefox now and then fires a pointerleave on the page by itself, which
-  // takes the light out until the next move. So the glass is read once two screenshots 250 ms apart
-  // are alike, and the mouse moves again when what it read is dark.
-  const lit = async (): Promise<Buffer> => {
-    let shot = unlit
-    for (let attempt = 0; attempt < 4; attempt++) {
-      // oxlint-disable-next-line no-await-in-loop
-      await page.mouse.move(600, 420)
-      // real-time: the light eases in on the browser's clock
-      // oxlint-disable-next-line no-await-in-loop
-      await page.waitForTimeout(300)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.mouse.move(610, 430)
-      // oxlint-disable-next-line no-await-in-loop
-      let last = await page.screenshot({ clip })
-      for (let i = 0; i < 20; i++) {
-        // real-time: read once two shots 250 ms apart agree
-        // oxlint-disable-next-line no-await-in-loop
-        await page.waitForTimeout(250)
-        // oxlint-disable-next-line no-await-in-loop
-        shot = await page.screenshot({ clip })
-        if (shot.equals(last)) break
-        last = shot
-      }
-      // oxlint-disable-next-line no-await-in-loop
-      if ((await channelsOver(page, unlit, shot, 0)) > 1000) break
-    }
-    return shot
-  }
-  const before = await lit()
+  // The mouse lights the glass.
+  await moveMouse(page, 610, 430)
+  const before = await page.screenshot({ clip })
   // The light is on the glass at all: without it the two readings below are alike by default.
   expect(await channelsOver(page, unlit, before, 0)).toBeGreaterThan(1000)
-  await page.mouse.move(300, 100)
-  // real-time: the light eases out on the browser's clock
-  await page.waitForTimeout(300)
+  await moveMouse(page, 300, 100)
   expect(await start(page, 2)).toBe(true)
-  const after = await lit()
+  // The light comes back on the frames of the lean: the glass is drawn between its passes.
+  await moveMouse(page, 610, 430)
+  const after = await page.screenshot({ clip })
   expect(await channelsOver(page, before, after, 4)).toBe(0)
 })
 
@@ -589,40 +599,33 @@ test('a lean taken over in its release goes on from where the page is when its f
       'position:absolute;left:0;top:10px;width:800px;height:40px;overflow:hidden;font:8px sans-serif'
     for (let i = 0; i < 600; i++) heavy.append(Object.assign(document.createElement('div'), { textContent: 'x' + i }))
     document.body.append(heavy)
+    // It lets go over 10 s (220 ms by default): a slow machine takes the picture long before the page is flat again.
+    Object.assign(w.fx.GATHER, { release: 10_000, run: 20_000 })
     w.fx.gatherPage({ x: 400, y: 300 }, { span: 200 })
   })
   // The lean has let go for a while: the page is going back. The next is asked for in the frame that sees it,
   // so that no round trip to the test lets the page go back further first.
-  const found = await page.waitForFunction(() => {
+  await page.waitForFunction(() => {
     const w = window as unknown as GatherWindow & { slow: boolean }
     const series = w.gathers
-    if (series.length <= 5 || (series.at(-1) ?? 1) >= 0.7 || (series.at(-1) ?? 1) >= (series.at(-2) ?? 0)) return null
+    if (series.length <= 5 || (series.at(-1) ?? 1) >= 0.9 || (series.at(-1) ?? 1) >= (series.at(-2) ?? 0)) return false
     w.slow = true
     w.fx.gatherPage({ x: 400, y: 300 }, { span: 200 })
-    return series.length
+    return true
   })
-  const at = Number(await found.jsonValue())
-  // The new lean has begun (a frame no lower than the one before, from the call on) and has drawn a few frames.
-  await expect
-    .poll(
-      async () => {
-        const drawn = await gathers(page)
-        return drawn.length > at + 3 && drawn.some((value, index) => index >= at && value >= (drawn[index - 1] ?? 0))
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true)
-  const series = await gathers(page)
-  // The old lean kept drawing while the picture was taken, and the new one begins where the page was at the
-  // swap. The swap is the first frame from the call on that is no lower than the one before (the release
-  // goes down, the new lean goes up). The step there is looked at, not the largest step of the series (a
-  // frame of the release is as big): it is under 0.03. And the page has not dropped on the way there: a lean
-  // that began flat would rise in small steps too, from nothing.
-  expect(series.length).toBeGreaterThan(at + 3)
-  const swap = series.findIndex((value, index) => index >= at && value >= (series[index - 1] ?? 0))
-  expect((series[swap] ?? 1) - (series[swap - 1] ?? 0)).toBeLessThan(0.03)
-  // (Measured, 10 runs under load: 0.83 of where the page was when it was asked for; flat would be 0.)
-  expect(series[swap] ?? 0).toBeGreaterThan((series[at - 1] ?? 1) / 2)
+  // The field of the new lean is on the page, and has drawn a few frames.
+  const drawn = await page.waitForFunction(() => {
+    const { gathers: series, begins } = window as unknown as GatherWindow
+    const swap = begins[1]
+    return swap !== undefined && series.length > swap + 3 ? { series, swap } : null
+  })
+  const { series, swap } = (await drawn.jsonValue()) ?? { series: [], swap: 0 }
+  // The page was not flat yet at the swap. (The old lean draws on while the picture is taken, but for WebKit, which has it
+  // before the next frame of the old one.)
+  const left = series[swap - 1] ?? 0
+  expect(left).toBeGreaterThan(0.1)
+  // The new one begins where the old one left the page: not flat, and not where it was when the new one was asked for.
+  expect(Math.abs((series[swap] ?? 0) - left)).toBeLessThan(0.002)
 })
 
 test('a lean taken over after the lean before has ended begins flat', async ({ page }) => {

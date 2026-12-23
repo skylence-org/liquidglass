@@ -49,6 +49,17 @@ describe('the clock and the frames a test runs by hand', () => {
     expect(Object.hasOwn(performance, 'now')).toBe(false)
   })
 
+  it('a clock over frames by hand: a test that stops neither leaves both faked ...', () => {
+    byHand()
+    onClock()
+    expect(window.requestAnimationFrame).not.toBe(ask)
+  })
+
+  it('... and the next test has the page frames back, not the frames by hand', () => {
+    expect(window.requestAnimationFrame).toBe(ask)
+    expect(window.cancelAnimationFrame).toBe(cancel)
+  })
+
   it("a stop given twice (the test's own, then the afterEach) is harmless", () => {
     const clock = onClock()
     clock.stop()

@@ -141,33 +141,48 @@ test('it goes up and out of a blur after hideAfter (2000 ms), in 300 ms, and the
 })
 
 test('hideAfter: 0 keeps the pill while the value is wrong, and a right value takes it away', async ({ page: p }) => {
+  await p.clock.install()
   await open(p, { options: 'hideAfter: 0' })
-  await p.locator('#submit').click()
-  // real-time: the pill must outlast the default hide delay (2 s, the browser's clock) to show it is kept
-  await p.waitForTimeout(2300)
+  await submit(p)
+  // Past the default hide delay (2000 ms).
+  await p.clock.runFor(2300)
   expect((await probe(p)).pills).toHaveLength(1)
+  // (A pill on its way out is still in the page: that none has begun to go is what is told.)
+  expect(await p.evaluate(() => (window as unknown as { shownLog: boolean[] }).shownLog)).toEqual([true])
   await p.locator('input').fill('someone@example.com')
+  // (Its way out is timed from the page's clock, which is ahead of the browser's: played to its end.)
+  await p.evaluate(() => {
+    for (const a of document.getAnimations()) a.finish()
+  })
   await expect.poll(async () => (await probe(p)).pills.length, { timeout: 3000 }).toBe(0)
   expect(await probe(p)).toMatchObject({ hidden: true, describedby: null })
 })
 
 test('the same submit sending invalid twice brings one pill', async ({ page: p }) => {
   await open(p, { options: 'hideAfter: 0' })
-  await submit(p)
+  // The second comes as the first has been heard, by the pill too: within the 100 ms it counts as the same submit's.
   await p.locator('input').evaluate((e) => {
-    e.dispatchEvent(new Event('invalid'))
+    e.addEventListener(
+      'invalid',
+      () => {
+        e.dispatchEvent(new Event('invalid'))
+      },
+      { once: true },
+    )
   })
+  await submit(p)
   expect((await probe(p)).pills).toHaveLength(1)
 })
 
 test('a second failed submit replaces the pill', async ({ page: p, browserName }) => {
   // (Measured: Firefox sends no invalid for a second submit of the same value, not within 30 s; a changed value it does.)
   test.skip(browserName === 'firefox', 'Firefox sends no second invalid for an unchanged value.')
+  await p.clock.install()
   await open(p, { options: 'hideAfter: 0' })
   await submit(p)
   expect((await probe(p)).pills).toHaveLength(1)
-  // real-time: a pause between two submits, left as it was (no state of the pill to wait for)
-  await p.waitForTimeout(200)
+  // An invalid within 100 ms of the last is the same submit's.
+  await p.clock.runFor(200)
   await submit(p)
   expect((await probe(p)).pills).toHaveLength(2)
 })
