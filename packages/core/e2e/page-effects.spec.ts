@@ -318,6 +318,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'badgeHidden',
     'badgeText',
     'completionOf',
+    'composing',
     'countText',
     'createAccordion',
     'createActionButton',

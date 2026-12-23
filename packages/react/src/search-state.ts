@@ -1,4 +1,4 @@
-import { completionOf, settle } from '@skylence-ai/liquidglass'
+import { completionOf, composing, settle } from '@skylence-ai/liquidglass'
 import { useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 
 import { useControlled, useRows, type GlassSearchItem, type GlassSearchLayer, type SearchRow } from './search-hooks.ts'
@@ -96,6 +96,8 @@ export function useSearchState(props: SearchStateProps): SearchState {
     })
   }
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
+    // (A key of an input method is its own: it chooses, takes or drops a word.)
+    if (composing(e.nativeEvent)) return
     const el = e.currentTarget
     const atEnd = el.selectionStart === query.length && el.selectionEnd === query.length
     const take = (e.key === 'Tab' && !e.shiftKey) || (e.key === 'ArrowRight' && atEnd)
@@ -105,7 +107,7 @@ export function useSearchState(props: SearchStateProps): SearchState {
     } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open) {
       e.preventDefault()
       setMark(moved(rows, current, e.key === 'ArrowDown' ? 1 : -1)?.key ?? null)
-    } else if (e.key === 'Enter' && open && current !== undefined && !e.nativeEvent.isComposing) {
+    } else if (e.key === 'Enter' && open && current !== undefined) {
       e.preventDefault()
       act(current)
     } else if (e.key === 'Backspace' && query === '' && chosen !== null) {

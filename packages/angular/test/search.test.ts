@@ -90,6 +90,21 @@ describe('GlassSearch', () => {
     await expect.poll(() => input().value).toBe('')
   })
 
+  // Safari sends the Enter that ends a composition after it, with `isComposing` false and the key code 229.
+  it('leaves the keys of an input method to it: they choose no result and empty no field', async () => {
+    const onAction = vi.fn<() => void>()
+    await search('[action]="action"', { action: onAction })
+    await userEvent.type(input(), 'mai')
+    for (const init of [
+      { key: 'Enter', keyCode: 229 },
+      { key: 'Enter', isComposing: true },
+      { key: 'Escape', isComposing: true },
+    ])
+      input().dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }))
+    expect(onAction).not.toHaveBeenCalled()
+    expect(input().value).toBe('mai')
+  })
+
   it('looks in one layer when its chip is pressed, and lets it go on Backspace in the empty field', async () => {
     const layerChange = vi.fn<(layer: string | null) => void>()
     const fixture = await search('(layerChange)="layerChange($event)"', { layerChange })

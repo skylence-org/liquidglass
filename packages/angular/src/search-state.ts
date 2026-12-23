@@ -1,6 +1,7 @@
 import { afterNextRender, computed, effect, signal, untracked, type Signal, type TemplateRef } from '@angular/core'
 import {
   completionOf,
+  composing,
   RemoteAnswers,
   rowsOf,
   settle,
@@ -205,6 +206,8 @@ export function searchState(given: SearchGiven, native: () => HTMLInputElement):
 
 /** What the keys do: the arrow keys, Enter, Tab, Escape, Backspace. */
 export function searchKey(s: SearchState, native: HTMLInputElement, event: KeyboardEvent): void {
+  // (A key of an input method is its own: it chooses, takes or drops a word.)
+  if (composing(event)) return
   const { selectionStart, selectionEnd } = native
   const { key } = event
   const text = s.query()
@@ -217,7 +220,7 @@ export function searchKey(s: SearchState, native: HTMLInputElement, event: Keybo
   } else if ((key === 'ArrowDown' || key === 'ArrowUp') && s.open()) {
     event.preventDefault()
     s.mark(moved(s.rows(), best, key === 'ArrowDown' ? 1 : -1)?.key ?? null)
-  } else if (key === 'Enter' && s.open() && best !== undefined && !event.isComposing) {
+  } else if (key === 'Enter' && s.open() && best !== undefined) {
     event.preventDefault()
     s.act(best)
   } else if (key === 'Backspace' && text === '' && s.chosen() !== null) {
