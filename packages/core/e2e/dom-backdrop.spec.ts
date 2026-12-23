@@ -149,7 +149,10 @@ test('the picture leaves the glass itself out, and goes with the glass', async (
   expect(await page.locator('canvas[data-glass-backdrop]').count()).toBe(0)
 })
 
-test('two such glasses side by side come to rest: nothing is painted while the page is still', async ({ page }) => {
+test('two such glasses side by side come to rest: nothing is painted while the page is still', async ({ browser }) => {
+  // (One device px per CSS px, in WebKit too: a large picture goes to the GPU over several frames, told apart by the
+  // document's timeline, which the test's clock does not move.)
+  const page = await browser.newPage({ deviceScaleFactor: 1 })
   // The clock is the test's: a glass is drawn once more into a new buffer 500 ms after its last draw (pictures.ts), and
   // a few frames on a fast machine end before that.
   await page.clock.install()
@@ -177,6 +180,41 @@ test('two such glasses side by side come to rest: nothing is painted while the p
   await expect.poll(() => painted(1000)).toBe(0)
   // Past the rest of both (4 s at most).
   expect(await painted(5000)).toBe(0)
+  await page.close()
+})
+
+test.describe('at 2 device px per CSS px', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  // Each picture is over 2 million px, which go to the GPU in two halves (sources.ts).
+  test('two such glasses with large pictures come to rest too', async ({ page }) => {
+    await stage(page)
+    await page.evaluate(() => {
+      const w = window as unknown as TestWindow
+      const glass = document.querySelector<HTMLElement>('#glass')
+      if (glass === null) throw new Error('missing element')
+      const beside = document.createElement('div')
+      beside.style.cssText = 'position:absolute;left:320px;top:100px;width:200px;height:200px'
+      glass.after(beside)
+      w.lg.createGlass(glass, { backdrop: '#stage' })
+      w.lg.createGlass(beside, { backdrop: '#stage' })
+    })
+    await expect.poll(() => middle(page)).toBe('green')
+    const smallest = (): Promise<number> =>
+      page.evaluate(() => {
+        const pictures = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-glass-backdrop]')]
+        return Math.min(...pictures.map(({ width, height }) => width * height))
+      })
+    await expect.poll(smallest).toBeGreaterThan(2_000_000)
+    await countPaints(page)
+    const painted = async (count: number): Promise<number> => {
+      const before = await paints(page)
+      await frames(page, count)
+      return (await paints(page)) - before
+    }
+    // (Each had the other painted again for ever, every few frames.)
+    await expect.poll(() => painted(30), { timeout: 15_000 }).toBe(0)
+  })
 })
 
 test('a selector backdrop is not painted while its glass is off screen, and is once the glass is back', async ({
