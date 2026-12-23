@@ -66,6 +66,13 @@
     if (dialog.open) pane?.show()
     else pane?.close(dialog.returnValue)
   })
+  // The trigger names the pane by its id.
+  $effect(() => {
+    dialog.named = rest.id ?? undefined
+    return () => {
+      dialog.named = undefined
+    }
+  })
   const firstStyle = untrack(() => style)
 </script>
 

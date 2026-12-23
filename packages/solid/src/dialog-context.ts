@@ -14,7 +14,10 @@ export type DialogState = {
   open: Accessor<boolean>
   alert: Accessor<boolean>
   modal: Accessor<boolean | 'trap-focus'>
-  id: string
+  /** The content's id: its own, else one made here. */
+  id: Accessor<string>
+  /** The content says which id it has of its own. */
+  name: (id?: string) => void
   /** The element that opens it, once it is there. */
   trigger: { element?: HTMLElement }
   /** The value of the close part that answered it last. */

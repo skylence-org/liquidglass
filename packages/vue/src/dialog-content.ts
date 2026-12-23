@@ -1,5 +1,16 @@
 import { createDialog } from '@skylence-ai/liquidglass'
-import { computed, defineComponent, h, mergeProps, onMounted, shallowRef, Teleport, watch } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  mergeProps,
+  onBeforeUnmount,
+  onMounted,
+  onUpdated,
+  shallowRef,
+  Teleport,
+  watch,
+} from 'vue'
 
 import { useDialog } from './dialog-context.ts'
 import { useAway, useMade } from './made.ts'
@@ -47,6 +58,16 @@ export const GlassDialogContent = defineComponent({
     onMounted(() => {
       body.value = document.body
     })
+    // The trigger names the pane by its id.
+    const name = (): void => {
+      const { id } = attrs
+      dialog.named.value = typeof id === 'string' ? id : undefined
+    }
+    onMounted(name)
+    onUpdated(name)
+    onBeforeUnmount(() => {
+      dialog.named.value = undefined
+    })
     const away = useAway()
     const made = useMade(
       element,
@@ -91,7 +112,7 @@ export const GlassDialogContent = defineComponent({
         'dialog',
         mergeProps(
           {
-            id: dialog.id,
+            id: dialog.id.value,
             'data-glass-dialog': '',
             'data-glass-card': '',
             'data-glass-alert': dialog.alert.value ? '' : undefined,

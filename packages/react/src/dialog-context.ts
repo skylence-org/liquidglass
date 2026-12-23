@@ -14,7 +14,10 @@ export type DialogState = {
   open: boolean
   alert: boolean
   modal: boolean | 'trap-focus'
+  /** The content's id: its own, else one made here. */
   id: string
+  /** The content says which id it has of its own. */
+  name: (id?: string) => void
   trigger: RefObject<HTMLElement | null>
   returnValue: RefObject<string>
   /** The trigger asks to open, or the owner asks to close. */

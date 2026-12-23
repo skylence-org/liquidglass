@@ -69,7 +69,9 @@ export function GlassDialog({
 }: GlassDialogProps): ReactElement {
   const [state, setState] = useOwnOpen(defaultOpen)
   const open = openProp ?? state
-  const id = useId()
+  const made = useId()
+  const [named, name] = useState<string | undefined>()
+  const id = named ?? made
   const trigger = useRef<HTMLElement | null>(null)
   const returnValue = useRef('')
   const controlled = openProp !== undefined
@@ -89,7 +91,7 @@ export function GlassDialog({
     [change, controlled],
   )
   const value = useMemo<DialogState>(
-    () => ({ open, alert, modal: alert ? true : modal, id, trigger, returnValue, change, dismiss }),
+    () => ({ open, alert, modal: alert ? true : modal, id, name, trigger, returnValue, change, dismiss }),
     [open, alert, modal, id, change, dismiss],
   )
   return <DialogContext value={value}>{children}</DialogContext>

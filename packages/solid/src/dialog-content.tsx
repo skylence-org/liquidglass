@@ -65,6 +65,13 @@ function Pane(props: GlassDialogContentProps): JSX.Element {
         onDismiss: (dismissal) => dialog.dismiss(dismissal),
       }),
   )
+  // The trigger names the pane by its id.
+  createEffect(() => {
+    dialog.name(rest.id)
+  })
+  onCleanup(() => {
+    dialog.name()
+  })
   createEffect(() => {
     const pane = made()
     if (dialog.open()) pane?.show()
@@ -72,7 +79,7 @@ function Pane(props: GlassDialogContentProps): JSX.Element {
   })
   return (
     <dialog
-      id={dialog.id}
+      id={dialog.id()}
       data-glass-dialog=""
       data-glass-card=""
       data-glass-alert={dialog.alert() ? '' : undefined}

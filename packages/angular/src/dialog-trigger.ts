@@ -10,7 +10,7 @@ import { onPress } from './press.ts'
   host: {
     'aria-haspopup': 'dialog',
     '[attr.aria-expanded]': 'dialog.shown()',
-    '[attr.aria-controls]': 'dialog.paneId',
+    '[attr.aria-controls]': 'dialog.paneId()',
   },
 })
 export class GlassDialogTrigger {

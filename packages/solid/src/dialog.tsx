@@ -46,6 +46,8 @@ export type GlassDialogProps = {
  */
 export function GlassDialog(props: GlassDialogProps): JSX.Element {
   const [own, setOwn] = createSignal(untrack(() => props.defaultOpen === true))
+  const made = `glass-dialog-${createUniqueId()}`
+  const [named, name] = createSignal<string | undefined>()
   let answer = ''
   const change = (next: boolean, details: GlassDialogChange): void => {
     answer = details.returnValue
@@ -58,7 +60,10 @@ export function GlassDialog(props: GlassDialogProps): JSX.Element {
         open: () => props.open ?? own(),
         alert: () => props.alert === true,
         modal: () => (props.alert === true ? true : (props.modal ?? true)),
-        id: `glass-dialog-${createUniqueId()}`,
+        id: () => named() ?? made,
+        name: (id) => {
+          name(id)
+        },
         trigger: {},
         answer: () => answer,
         change,
@@ -82,7 +87,7 @@ export function GlassDialogTrigger(props: GlassDialogTriggerProps): JSX.Element 
   return (
     <Trigger
       given={props}
-      marks={{ 'aria-haspopup': 'dialog', 'aria-expanded': dialog.open(), 'aria-controls': dialog.id }}
+      marks={{ 'aria-haspopup': 'dialog', 'aria-expanded': dialog.open(), 'aria-controls': dialog.id() }}
       press={() => {
         dialog.change(!dialog.open(), { reason: 'trigger', returnValue: '' })
       }}

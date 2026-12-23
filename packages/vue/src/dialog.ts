@@ -63,11 +63,14 @@ export const GlassDialog = defineComponent({
       emit('update:open', next)
       emit('openChange', next, details)
     }
+    const made = useId()
+    const named = shallowRef<string | undefined>()
     provide(DIALOG, {
       open: computed(() => props.open ?? own.value),
       alert: computed(() => props.alert),
       modal: computed(() => (props.alert ? true : props.modal)),
-      id: useId(),
+      id: computed(() => named.value ?? made),
+      named,
       trigger: shallowRef(null),
       answer: () => answer,
       change,
@@ -99,7 +102,7 @@ export const GlassDialogTrigger = defineComponent({
         asChild: props.asChild,
         attrs,
         slots,
-        marks: { 'aria-haspopup': 'dialog', 'aria-expanded': dialog.open.value, 'aria-controls': dialog.id },
+        marks: { 'aria-haspopup': 'dialog', 'aria-expanded': dialog.open.value, 'aria-controls': dialog.id.value },
         click,
         trigger: dialog.trigger,
       })

@@ -14,7 +14,10 @@ export type DialogState = {
   open: Readonly<Ref<boolean>>
   alert: Readonly<Ref<boolean>>
   modal: Readonly<Ref<boolean | 'trap-focus'>>
-  id: string
+  /** The content's id: its own, else one made here. */
+  id: Readonly<Ref<string>>
+  /** The id the content has of its own. */
+  named: Ref<string | undefined>
   trigger: Ref<HTMLElement | null>
   /** What the last change reported as its answer. */
   answer: () => string

@@ -1,4 +1,14 @@
-import { booleanAttribute, computed, Directive, ElementRef, inject, input, output, signal } from '@angular/core'
+import {
+  booleanAttribute,
+  computed,
+  Directive,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  type Signal,
+} from '@angular/core'
 import type { Dismissal, OverlayReason } from '@skylence-ai/liquidglass'
 
 import { uniqueId } from './field.ts'
@@ -63,13 +73,25 @@ export class GlassDialog implements Shows {
   readonly shown = computed(() => this.open() ?? this.#own() ?? this.#start())
   /** How it stands to the page: an alert is always over it. */
   readonly over = computed(() => (this.alert() ? true : this.modal()))
-  /** The id of its pane. */
-  readonly paneId = uniqueId('dialog')
+  readonly #made = uniqueId('dialog')
+  readonly #named = signal<Signal<string | undefined> | null>(null)
+  /** The id of its pane: the pane's own, else one made here. */
+  readonly paneId = computed(() => this.#named()?.() ?? this.#made)
   readonly #place = inject<ElementRef<Node>>(ElementRef).nativeElement
   /** The element that opens it, once it is there. */
   trigger: HTMLElement | null = null
   /** The value of the close part that answered it last. */
   answer = ''
+
+  /** The pane is there, with this `id` of its own. */
+  take(id: Signal<string | undefined>): void {
+    this.#named.set(id)
+  }
+
+  /** That pane has gone. */
+  leave(id: Signal<string | undefined>): void {
+    this.#named.update((last) => (last === id ? null : last))
+  }
 
   here(): boolean {
     return this.#place.isConnected

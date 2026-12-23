@@ -121,6 +121,16 @@ function usePane(
   }, [dialog.open, ready])
 }
 
+/** Tells the dialog the id its content has of its own: the trigger names the content by it. */
+function useNamed({ name }: DialogState, id: string | undefined): void {
+  useLayoutEffect(() => {
+    name(id)
+    return () => {
+      name()
+    }
+  }, [name, id])
+}
+
 /**
  * The pane, in the middle of the page (of its frame with `inline`), and the dim behind it. 28rem wide at most (20rem
  * for an alert; `className` or `--glass-dialog-width` for another), and never a scroll box itself (the glass is drawn
@@ -140,10 +150,12 @@ export function GlassDialogContent({
   inline = false,
   closeOnEscape,
   closeOnOutsidePress,
+  id,
   ref,
   ...props
 }: GlassDialogContentProps): ReactElement | null {
   const dialog = useDialog()
+  useNamed(dialog, id)
   const element = useRef<HTMLDialogElement | null>(null)
   const beside = !inline && dialog.modal !== true
   const [body, setBody] = useState<HTMLElement | null>(null)
@@ -159,7 +171,7 @@ export function GlassDialogContent({
   )
   const pane = (
     <dialog
-      id={dialog.id}
+      id={id ?? dialog.id}
       data-glass-dialog=""
       data-glass-card=""
       data-glass-alert={dialog.alert ? '' : undefined}
