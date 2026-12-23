@@ -1,3 +1,4 @@
+import type { GlassTempo } from '@skylence-ai/liquidglass'
 import { children, mergeProps, splitProps, type ComponentProps, type JSX } from 'solid-js'
 
 import { glassKeys, useGlass, type UseGlassOptions } from './use-glass.ts'
@@ -12,6 +13,8 @@ export type GlassButtonProps = ComponentProps<'button'> &
     icon?: JSX.Element
     /** Which side of the label the icon is on. Default `end`. */
     iconPosition?: 'start' | 'end' | undefined
+    /** Its own tempo, over the page's (`setGlassTempo`): marked on the button as `data-glass-tempo`, for what changes inside it. */
+    tempo?: GlassTempo | undefined
   }
 
 /**
@@ -30,7 +33,14 @@ export function GlassButton(props: GlassButtonProps): JSX.Element {
     { size: 'md', iconPosition: 'end', interactive: true, pull: true, type: 'button' } as const,
     props,
   )
-  const [options, local, rest] = splitProps(merged, glassKeys, ['size', 'icon', 'iconPosition', 'ref', 'children'])
+  const [options, local, rest] = splitProps(merged, glassKeys, [
+    'size',
+    'icon',
+    'iconPosition',
+    'tempo',
+    'ref',
+    'children',
+  ])
   let element: HTMLButtonElement | undefined
   useGlass(() => element, options)
   // Resolved once: reading `local.icon` in each position would make the icon twice.
@@ -41,6 +51,7 @@ export function GlassButton(props: GlassButtonProps): JSX.Element {
       data-glass-button=""
       data-glass-size={local.size}
       data-glass-material={options.material === 'tinted' ? 'tinted' : undefined}
+      data-glass-tempo={local.tempo}
       {...rest}
       ref={(node) => {
         element = node

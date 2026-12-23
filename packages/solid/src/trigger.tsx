@@ -1,4 +1,4 @@
-import { mergeProps, splitProps, type JSX, type ValidComponent } from 'solid-js'
+import { mergeProps, onCleanup, splitProps, type JSX, type ValidComponent } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 
 import { GlassButton, type GlassButtonProps } from './button.tsx'
@@ -13,10 +13,11 @@ export type TriggerProps = GlassButtonProps & {
 export function Trigger(props: {
   given: TriggerProps
   marks: JSX.ButtonHTMLAttributes<HTMLButtonElement>
-  /** A press that the owner's own listener did not prevent. */
-  press: (event: MouseEvent) => void
-  /** The element the visitor presses. */
+  /** A press that the owner's own listener did not prevent, for a popup that does not hear it itself. */
+  press?: (event: MouseEvent) => void
+  /** The element the visitor presses, and that it has gone. */
   take: (element: HTMLElement) => void
+  leave?: (element: HTMLElement) => void
 }): JSX.Element {
   const [local, rest] = splitProps(mergeProps({ as: GlassButton }, props.given), ['as', 'onClick', 'ref'])
   return (
@@ -26,10 +27,11 @@ export function Trigger(props: {
       {...rest}
       onClick={(event: MouseEvent & { currentTarget: HTMLButtonElement; target: Element }) => {
         hear(local.onClick, event)
-        if (!event.defaultPrevented) props.press(event)
+        if (!event.defaultPrevented) props.press?.(event)
       }}
       ref={(node: HTMLButtonElement) => {
         props.take(node)
+        onCleanup(() => props.leave?.(node))
         give(local.ref, node)
       }}
     />

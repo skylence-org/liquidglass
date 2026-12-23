@@ -1,0 +1,117 @@
+import { createSignal, type JSX } from 'solid-js'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
+
+import { GlassSelect, type GlassSelectProps } from '../src/index.ts'
+import { cleanup, frames, loadGlassCss, mount, must, scene, unmount } from './helpers.ts'
+
+beforeAll(async () => {
+  await loadGlassCss()
+})
+afterEach(cleanup)
+
+const get = (selector: string): HTMLElement => must(document.querySelector<HTMLElement>(selector))
+const trigger = (): HTMLElement => get('[data-glass-select-trigger]')
+const native = (): HTMLSelectElement => must(document.querySelector('select'))
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-glass-select-option]')]
+const row = (text: string): HTMLElement => must(rows().find((option) => option.textContent === text))
+const press = async (element: HTMLElement): Promise<void> => {
+  element.click()
+  await frames(2)
+}
+const shows = (): [string, string] => [trigger().textContent, native().value]
+
+const all = (): GlassSelectProps['options'] => [
+  { value: 'admin', label: 'Admin' },
+  { value: 'editor', label: 'Editor' },
+  { value: 'viewer', label: 'Viewer', disabled: true },
+  { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
+]
+const Role = (props: Partial<GlassSelectProps>): JSX.Element => (
+  <GlassSelect label="Role" options={all()} tier="css" {...props} />
+)
+
+describe('GlassSelect', () => {
+  it('shows the placeholder, then the value chosen from the list', async () => {
+    const told = vi.fn<(value: string) => void>()
+    const opened = vi.fn<(open: boolean) => void>()
+    await mount(() => <Role placeholder="Pick a role" onValueChange={told} onOpenChange={opened} />)
+    expect(shows()).toEqual(['Pick a role', ''])
+    await press(trigger())
+    expect(rows().map((option) => option.textContent)).toEqual(['Admin', 'Editor', 'Viewer', 'Guest'])
+    await press(row('Editor'))
+    expect(shows()).toEqual(['Editor', 'editor'])
+    expect(told.mock.calls).toEqual([['editor']])
+    expect(opened.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('starts on defaultValue, and keeps what was chosen when its options are written anew', async () => {
+    const [options, setOptions] = createSignal(all())
+    await mount(() => <Role defaultValue="guest" options={options()} />)
+    expect(shows()).toEqual(['Guest', 'guest'])
+    await press(trigger())
+    expect(document.activeElement).toBe(row('Guest'))
+    await press(row('Admin'))
+    setOptions([...all(), { value: 'owner', label: 'Owner' }])
+    await frames(2)
+    expect(native().options).toHaveLength(6)
+    expect(shows()).toEqual(['Admin', 'admin'])
+  })
+
+  it('only asks when its owner keeps the value, and follows the value its owner sets', async () => {
+    const [value, setValue] = createSignal('admin')
+    const asked = vi.fn<(value: string) => void>()
+    await mount(() => <Role value={value()} onValueChange={asked} />)
+    await press(trigger())
+    await press(row('Editor'))
+    expect(asked.mock.calls).toEqual([['editor']])
+    expect(shows()).toEqual(['Admin', 'admin'])
+    setValue('guest')
+    expect(shows()).toEqual(['Guest', 'guest'])
+  })
+
+  it('controlled: follows its owner', async () => {
+    const [value, setValue] = createSignal('admin')
+    await mount(() => <Role value={value()} onValueChange={(next) => void setValue(next)} />)
+    await press(trigger())
+    await press(row('Editor'))
+    expect(value()).toBe('editor')
+    expect(shows()).toEqual(['Editor', 'editor'])
+  })
+
+  it('lists the options it is given later', async () => {
+    const [options, setOptions] = createSignal<GlassSelectProps['options']>(all().slice(0, 1))
+    await mount(() => <Role options={options()} value="guest" />)
+    setOptions(all())
+    expect(shows()).toEqual(['Guest', 'guest'])
+    await press(trigger())
+    expect(rows()).toHaveLength(4)
+  })
+
+  it('submits under its name, takes an element as its label, and is off while disabled', async () => {
+    const [disabled, setDisabled] = createSignal(false)
+    await mount(() => (
+      <form>
+        <Role name="role" defaultValue="admin" label={<b>Role</b>} disabled={disabled()} />
+      </form>
+    ))
+    expect(get('label b').textContent).toBe('Role')
+    expect(new FormData(must(document.querySelector('form'))).get('role')).toBe('admin')
+    setDisabled(true)
+    await frames(2)
+    await press(trigger())
+    expect(trigger().matches(':disabled')).toBe(true)
+    expect(get('[data-glass-popup]').matches(':popover-open')).toBe(false)
+  })
+
+  it('draws its button from a backdrop on the webgl2 tier', async () => {
+    const picture = scene('#3b82f6', 400, 400)
+    await mount(() => <Role tier="webgl2" backdrop={() => picture} />)
+    await expect.poll(() => trigger().dataset['glassTier']).toBe('webgl2')
+  })
+
+  it('takes its button and list away when it is unmounted', async () => {
+    await mount(() => <Role />)
+    unmount()
+    expect(document.querySelector('[data-glass-select-trigger], [data-glass-popup]')).toBeNull()
+  })
+})
