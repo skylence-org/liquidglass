@@ -1,14 +1,21 @@
-import { createGlass, type BackdropSource, type GlassOptics, type GlassOptions } from '@skylence-ai/liquidglass'
-import { createEffect, createMemo, onCleanup, type Accessor } from 'solid-js'
+import { createGlass, type BackdropSource, type GlassOptions } from '@skylence-ai/liquidglass'
+import type { Accessor } from 'solid-js'
+
+import { useMade } from './made.ts'
+
+/** A picture to draw the glass from: an image, canvas or ImageData, or a function that returns it (a signal, or `() => image`). */
+export type SourceBackdrop = Accessor<BackdropSource | null | undefined> | BackdropSource | null | undefined
 
 /** What `useGlass` takes: `createGlass`'s options, with the backdrop also as an accessor. */
 export type UseGlassOptions = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?: GlassOptions[K] | undefined } & {
   /**
-   * The image or canvas under the glass, or a function that returns it (a signal, or `() => image`
-   * for an element given `ref={image}`). Where WebGL2 is available the glass then draws itself from
-   * it (the webgl2 tier). It is read after the glass mounts.
+   * The image, canvas or ImageData under the glass, or a function that returns it (a signal, or
+   * `() => image` for an element given `ref={image}`). Where WebGL2 is available the glass then draws
+   * itself from it (the webgl2 tier). It is read after the glass mounts. A string is a CSS selector, as
+   * Liquid Glass UI's `backdrop` is: the glass refracts what the DOM holds behind it, in the closest
+   * ancestor that matches (`createGlass` says how and what it costs).
    */
-  backdrop?: Accessor<BackdropSource | null | undefined> | BackdropSource | null | undefined
+  backdrop?: SourceBackdrop | string
 }
 
 /** The option names `useGlass` takes of a button or a plain glass: what a component splits off its props. */
@@ -24,15 +31,13 @@ export const glassKeys = [
   'tier',
 ] as const
 
-/** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */
-function sortKeys(_key: string, value: unknown): unknown {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
-  return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-}
-
-function sourceOf(backdrop: UseGlassOptions['backdrop']): BackdropSource | undefined {
-  const source = typeof backdrop === 'function' ? backdrop() : backdrop
-  return source ?? undefined
+/** What the glass package takes of a `backdrop`: a function's answer, else the backdrop as it is. */
+export function sourceOf<T>(backdrop: Accessor<T> | T): Exclude<T, null> | undefined {
+  // A backdrop is never a function itself.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const source = typeof backdrop === 'function' ? (backdrop as Accessor<T>)() : backdrop
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return (source ?? undefined) as Exclude<T, null> | undefined
 }
 
 /**
@@ -49,37 +54,40 @@ export function useGlass(
   element: Accessor<HTMLElement | null | undefined>,
   options: Accessor<UseGlassOptions> | UseGlassOptions = {},
 ): void {
-  // Optics written in place are a new object on every read of a changed prop: the glass is made again only when they change.
-  const optics = createMemo(() => {
-    const given = (typeof options === 'function' ? options() : options).optics
-    return given === undefined ? undefined : JSON.stringify(given, sortKeys)
-  })
-  createEffect(() => {
-    const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur } =
-      typeof options === 'function' ? options() : options
-    const shown = optics()
-    const node = element()
-    // Read here, not while rendering: a ref to a sibling is only set once Solid has mounted it.
-    const source = sourceOf(backdrop)
-    if (node === null || node === undefined) return
-    const glass = createGlass(node, {
-      ...(refraction === undefined ? {} : { refraction }),
-      ...(bevel === undefined ? {} : { bevel }),
-      ...(tint === undefined ? {} : { tint }),
-      ...(material === undefined ? {} : { material }),
-      ...(source === undefined ? {} : { backdrop: source }),
-      ...(live === undefined ? {} : { live }),
-      ...(interactive === undefined ? {} : { interactive }),
-      ...(pull === undefined ? {} : { pull }),
-      ...(tier === undefined ? {} : { tier }),
-      ...(kind === undefined ? {} : { kind }),
-      ...(blur === undefined ? {} : { blur }),
-      // The optics given, read back from what the effect hangs on.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),
-    })
-    onCleanup(() => {
-      glass.destroy()
-    })
-  })
+  useMade(
+    element,
+    () => {
+      const {
+        refraction,
+        bevel,
+        tint,
+        material,
+        backdrop,
+        live,
+        interactive,
+        pull,
+        tier,
+        kind,
+        blur,
+        optics,
+        restHeight,
+      } = typeof options === 'function' ? options() : options
+      return {
+        refraction,
+        bevel,
+        tint,
+        material,
+        backdrop: sourceOf<BackdropSource | string | null | undefined>(backdrop),
+        live,
+        interactive,
+        pull,
+        tier,
+        kind,
+        blur,
+        optics,
+        restHeight,
+      }
+    },
+    createGlass,
+  )
 }

@@ -67,6 +67,57 @@ export function byHand(): { step(): number; stop(): void } {
   }
 }
 
+/** What has to be there. */
+export function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('not there')
+  return value
+}
+
+/**
+ * The page's clock and its frames, both run by hand, for what times itself with `performance.now()` (a drum): `until`
+ * runs frames (1/60 s each) until `done` holds, with a macrotask between them for what is not a frame, and fails on the
+ * count if it never does. `stop` gives the page its own back, with what was still asked for.
+ */
+export function onClock(): { until(done: () => boolean, most?: number): Promise<number>; stop(): void } {
+  // Kept to be called with the window as `this` below.
+  // oxlint-disable-next-line typescript/unbound-method
+  const { requestAnimationFrame: ask, cancelAnimationFrame: cancel } = window
+  const queue = new Map<number, FrameRequestCallback>()
+  let ids = 1_000_000_000
+  let now = performance.now()
+  window.requestAnimationFrame = (callback) => {
+    queue.set(++ids, callback)
+    return ids
+  }
+  window.cancelAnimationFrame = (id) => {
+    queue.delete(id)
+  }
+  Object.defineProperty(performance, 'now', { value: () => now, configurable: true })
+  return {
+    async until(done, most = 600) {
+      for (let ran = 0; ran <= most; ran++) {
+        if (done()) return ran
+        now += 1000 / 60
+        const due = [...queue.values()]
+        queue.clear()
+        for (const callback of due) callback(now)
+        // oxlint-disable-next-line no-await-in-loop
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+      }
+      throw new Error(`still not there after ${most} frames`)
+    },
+    stop() {
+      Reflect.deleteProperty(performance, 'now')
+      window.requestAnimationFrame = ask
+      window.cancelAnimationFrame = cancel
+      for (const callback of queue.values()) ask.call(window, callback)
+      queue.clear()
+    },
+  }
+}
+
 /** Unmounts what `mount` rendered, as the app would. */
 export function unmount(): void {
   dispose?.()

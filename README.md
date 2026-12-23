@@ -21,7 +21,7 @@ Liquid glass UI for the web. Early work, nothing is published yet.
 - **Angular.** `@skylence-ai/liquidglass-angular` does the same in Angular: `<button lgGlassButton>` makes a real button the glass, `<div lgGlassCard>` a real div the card glass, `<lg-glass>` is a block of glass, and the `lgGlass` directive puts glass on an element of your own.
 - **Framework-free core.** The core package holds the material, the tier detection and `createGlass`. Framework bindings (React first) stay thin.
 - **Vue.** `@skylence-ai/liquidglass-vue` has the same `<Glass>`, `<GlassButton>` and `<GlassCard>` for Vue 3.5 and later, and `useGlass(target, options)` for an element of your own: the same markup as React's, with the glass added after mounting.
-- **Solid.** `@skylence-ai/liquidglass-solid` has the same `<Glass>`, `<GlassButton>` and `<GlassCard>` and a `useGlass(element, options)` primitive, rendering the same DOM as the React package; see `packages/solid`.
+- **Solid.** `@skylence-ai/liquidglass-solid` has the same `<Glass>`, `<GlassButton>` and `<GlassCard>`, the form controls (switch, slider, checkbox, input, tabs, counter, badge) and a `useGlass(element, options)` primitive, rendering the same DOM as the React package; see `packages/solid`.
 - **Behaviour from Zag.js.** Keyboard, focus and ARIA will come from Zag.js state machines where a component needs more than the native element, not from the glass.
 
 ## Development

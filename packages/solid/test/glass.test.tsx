@@ -171,6 +171,15 @@ describe('Glass', () => {
     expect(filters()).toBe(0)
   })
 
+  it('takes a selector for the closest ancestor to draw from, as Liquid Glass UI does', async () => {
+    const container = await mount(() => (
+      <section data-stage="" style={{ position: 'relative', width: '200px', height: '100px', background: '#00f' }}>
+        <Glass id="q" backdrop="[data-stage]" style={place} />
+      </section>
+    ))
+    await expect.poll(() => container.querySelector<HTMLElement>('#q')?.dataset['glassTier']).toBe('webgl2')
+  })
+
   it('makes the glass again when a backdrop signal gets its element', async () => {
     const [source, setSource] = createSignal<HTMLCanvasElement>()
     const container = await mount(() => <Glass id="s" backdrop={source} style={place} />)

@@ -4,7 +4,7 @@ import type { PackUserConfig } from 'vite-plus/pack'
 import { playwright } from 'vite-plus/test/browser-playwright'
 import solid from 'vite-plugin-solid'
 
-import { renderServer } from './test/server.ts'
+import { renderCases, renderServer } from './test/server.ts'
 
 /**
  * Solid's JSX is not React's: it compiles to DOM templates (or, for the server, to strings), which
@@ -59,7 +59,7 @@ export default defineConfig({
     alias: { '@skylence-ai/liquidglass-react': new URL('../react/dist/index.mjs', import.meta.url).pathname },
   },
   // React's modules, first met by the parity test, would be found mid-run and reload the page.
-  optimizeDeps: { include: ['react', 'react/jsx-runtime', 'react-dom/client'] },
+  optimizeDeps: { include: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'react-dom/server'] },
   test: {
     name: 'browser:solid',
     // Polls wait up to 5 s, not Vitest's 1 s: the first glass of a page sets WebGL up, and on a software GL a frame is slow.
@@ -70,7 +70,7 @@ export default defineConfig({
       headless: true,
       provider: playwright(),
       instances: [{ browser: 'chromium' }],
-      commands: { renderServer },
+      commands: { renderCases, renderServer },
     },
   },
 })
