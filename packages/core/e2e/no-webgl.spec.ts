@@ -1,8 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // Switch, slider and checkbox in a browser started with WebGL off (their #112: theirs draw nothing there). The specs of
-// each take getContext away from the page; here the browser itself has none to give. Chromium alone has such a switch.
-test.use({ launchOptions: { args: ['--disable-webgl', '--disable-webgl2'] } })
+// each take getContext away from the page; here the browser itself has none to give. Chromium alone has such switches.
+// (--disable-webgl takes it from a canvas of the page only: an OffscreenCanvas, which the glass is drawn on, still has it
+// for as long as there is a GPU, or software standing in for one.)
+test.use({
+  launchOptions: { args: ['--disable-webgl', '--disable-webgl2', '--disable-gpu', '--disable-software-rasterizer'] },
+})
 test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium is started without WebGL')
 
 const ORIGIN = 'https://liquidglass.test'
@@ -59,9 +63,12 @@ const WHITE = [255, 255, 255]
 test.beforeEach(async ({ page: p }) => {
   await open(p)
   const contexts = await p.evaluate(() =>
-    ['webgl2', 'webgl'].map((kind) => document.createElement('canvas').getContext(kind)),
+    (['webgl2', 'webgl'] as const).flatMap((kind) => [
+      document.createElement('canvas').getContext(kind) !== null,
+      new OffscreenCanvas(8, 8).getContext(kind) !== null,
+    ]),
   )
-  expect(contexts, 'the browser has no WebGL').toEqual([null, null])
+  expect(contexts, 'the browser has no WebGL').toEqual([false, false, false, false])
 })
 
 test('a switch is seen, and a press and Space toggle it', async ({ page: p }) => {
