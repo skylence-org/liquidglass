@@ -97,7 +97,7 @@ class SelectView implements GlassSelect {
     })
     this.#listen()
     this.sync()
-    if (options.open === true) this.#open()
+    if (options.open === true && !select.disabled) this.#open()
   }
 
   get open(): boolean {

@@ -98,6 +98,17 @@ test.describe('select: the native one stays', () => {
     expect(await p.evaluate(() => document.activeElement?.matches('[data-glass-select-trigger]'))).toBe(true)
   })
 
+  test('made open on a disabled select, it stays shut', async ({ page: p }) => {
+    await serve(p, OPTIONS, 'disabled')
+    await p.evaluate(() => {
+      const { lg, sel } = window as unknown as SelectWindow
+      sel.destroy()
+      lg.createSelect(document.querySelector('#role') as HTMLSelectElement, { open: true })
+    })
+    expect(await isOpen(p)).toBe(false)
+    expect(await p.getAttribute(trigger, 'aria-expanded')).toBe('false')
+  })
+
   test('disabled follows the select, also when a script changes it', async ({ page: p }) => {
     await serve(p, OPTIONS, 'disabled')
     expect(await p.locator(trigger).isDisabled()).toBe(true)
