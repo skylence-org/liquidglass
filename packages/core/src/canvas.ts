@@ -126,6 +126,9 @@ export function glassCanvas(element: HTMLElement): HTMLCanvasElement {
   const canvas = element.ownerDocument.createElement('canvas')
   canvas.dataset['glassCanvas'] = ''
   canvas.setAttribute('aria-hidden', 'true')
+  // Here and in `place`, not only in glass.css: in the flow of a page without it (forgotten, or late) the canvas, sized
+  // from the glass, would make the glass larger on every frame.
+  canvas.style.position = 'absolute'
   element.prepend(canvas)
   return canvas
 }
@@ -227,7 +230,7 @@ export function place(
   const centre = `${room.x + (at.width - 2 * room.x) / 2}px ${room.top + (at.height - room.top - room.bottom) / 2}px`
   const undo =
     sx === 1 && sy === 1 ? '' : `;scale:${(1 / sx).toFixed(6)} ${(1 / sy).toFixed(6)};transform-origin:${centre}`
-  const style = `left:${-room.x - element.clientLeft}px;top:${-room.top - element.clientTop}px;width:${at.width}px;height:${at.height}px${undo}`
+  const style = `position:absolute;left:${-room.x - element.clientLeft}px;top:${-room.top - element.clientTop}px;width:${at.width}px;height:${at.height}px${undo}`
   if (canvas.getAttribute('style') !== style) canvas.setAttribute('style', style)
 }
 
