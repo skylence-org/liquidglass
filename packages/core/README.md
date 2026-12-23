@@ -231,11 +231,13 @@ An accordion, as Liquid Glass UI's GlassAccordion: `createAccordion(root, option
 
 ```html
 <div id="faq">
-  <div data-glass-accordion-item data-value="hours">
-    <h3 data-glass-accordion-heading>
-      <button type="button" data-glass-accordion-trigger>When does the fast begin?</button>
-    </h3>
-    <div data-glass-accordion-panel><div data-glass-accordion-content>From dawn until sunset.</div></div>
+  <div data-glass-accordion-list>
+    <div data-glass-accordion-item data-value="hours">
+      <h3 data-glass-accordion-heading>
+        <button type="button" data-glass-accordion-trigger>When does the fast begin?</button>
+      </h3>
+      <div data-glass-accordion-panel><div data-glass-accordion-content>From dawn until sunset.</div></div>
+    </div>
   </div>
 </div>
 ```

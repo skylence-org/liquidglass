@@ -17,7 +17,7 @@
 
 import { type GlassOptics } from './card.ts'
 import { PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
-import { focused } from './focus.ts'
+import { focused, hearPresses, pressedKey } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { holdStill } from './interaction.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
@@ -156,6 +156,7 @@ export class Popup {
     element.addEventListener('pointerdown', this.#forget)
     element.addEventListener('focusin', this.#forget)
     this.#mark(kind)
+    this.#restore.push(hearPresses(element.ownerDocument.defaultView))
   }
 
   get open(): boolean {
@@ -176,6 +177,7 @@ export class Popup {
       element.style.getPropertyValue(name),
       element.style.getPropertyPriority(name),
     ])
+    this.#pace()
     this.#overlay.show()
     element.dataset['state'] = 'open'
     if (matchWidth === true) element.style.minWidth = `${restBox(trigger).width}px`
@@ -226,6 +228,7 @@ export class Popup {
     delete this.#element.dataset['state']
     delete this.#element.dataset['side']
     delete this.#element.dataset['align']
+    delete this.#element.dataset['glassAtOnce']
     if (!this.#styled && this.#element.getAttribute('style') === '') this.#element.removeAttribute('style')
   }
 
@@ -236,6 +239,7 @@ export class Popup {
   /** It has closed, whoever closed it. */
   readonly #hidden = (): void => {
     if (this.#destroyed) return
+    this.#pace()
     this.#element.dataset['state'] = 'closed'
     // Safari on macOS gives a pressed button no focus, so the overlay had no opener to give it back to: the trigger is
     // where it goes (but not on a Tab out, which goes on from where it is).
@@ -246,6 +250,11 @@ export class Popup {
     this.#reason = null
     this.#release()
     this.#options.onHidden?.()
+  }
+
+  /** What a key opens or shuts is there, or gone, at once (glass.css). */
+  #pace(): void {
+    this.#element.toggleAttribute('data-glass-at-once', pressedKey(this.#element.ownerDocument.defaultView))
   }
 
   #stop(): void {

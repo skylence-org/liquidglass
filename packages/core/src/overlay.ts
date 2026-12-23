@@ -15,7 +15,7 @@
  * while it is open (removed, or put away by a router that keeps its pages) closes and lets go of the page by itself.
  */
 
-import { focused, tabbables, wrapTab } from './focus.ts'
+import { composing, focused, tabbables, wrapTab } from './focus.ts'
 import { listenForDim } from './overlay-dim.ts'
 import { holdScroll, releaseScroll } from './scroll-lock.ts'
 
@@ -304,7 +304,7 @@ class OverlayView implements Overlay {
   }
 
   readonly #keydown = (event: KeyboardEvent): void => {
-    if (!this.#topmost || event.defaultPrevented || event.isComposing) return
+    if (!this.#topmost || event.defaultPrevented || composing(event)) return
     if (event.key === 'Escape' || (event.metaKey && event.key === '.')) {
       event.preventDefault()
       if (this.#options.closeOnEscape !== false) this.dismiss('escape')

@@ -207,13 +207,18 @@ class SlideView implements GlassSlideToConfirm {
     this.#restore()
   }
 
+  /** (:disabled, not .disabled: an input in a disabled fieldset is disabled too.) */
+  get #disabled(): boolean {
+    return this.#parts.input.matches(':disabled')
+  }
+
   /** The thumb can be moved: the slide is idle, enabled and not locked. */
   #usable(): boolean {
-    return !this.#slide.locked && this.#options.disabled !== true && this.state === 'idle'
+    return !this.#slide.locked && !this.#disabled && this.state === 'idle'
   }
 
   #shimmers(): boolean {
-    return (this.#options.shimmer ?? DEFAULTS.shimmer) && !this.#runner.failed && this.#options.disabled !== true
+    return (this.#options.shimmer ?? DEFAULTS.shimmer) && !this.#runner.failed && !this.#disabled
   }
 
   /** The thumb is let go at the end: it stays there, and the track draws into it. */
