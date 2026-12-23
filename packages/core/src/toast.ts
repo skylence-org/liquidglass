@@ -143,8 +143,11 @@ class Toaster implements GlassToaster {
     this.#layout()
   }
 
-  configure(settings: GlassToasterSettings): void {
-    this.#settings = { ...this.#settings, ...settings }
+  configure(settings: Parameters<GlassToaster['configure']>[0]): void {
+    const all = Object.entries({ ...this.#settings, ...settings })
+    // Only what is undefined is taken out.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    this.#settings = Object.fromEntries(all.filter(([, value]) => value !== undefined)) as GlassToasterSettings
     this.#paint()
     if (this.#settings.gather !== false) void loadGather()
     this.#promote()

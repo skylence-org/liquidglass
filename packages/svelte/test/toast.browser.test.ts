@@ -101,6 +101,15 @@ describe('GlassToaster', () => {
     expect(close()).toBe('Fermer')
   })
 
+  it('goes back to the default of a setting that is no longer given', async () => {
+    const props = reactive<GlassToasterProps>({ ...still, side: 'bottom', align: 'center' })
+    await show(props)
+    expect([region().dataset['side'], region().dataset['align']]).toEqual(['bottom', 'center'])
+    Object.assign(props, { side: undefined, align: undefined })
+    await frames()
+    expect([region().dataset['side'], region().dataset['align']]).toEqual(['top', 'end'])
+  })
+
   it('opens into a list when it is pressed, or starts open with defaultExpanded', async () => {
     const heard = vi.fn<(open: boolean) => void>()
     await show({ ...still, onExpandedChange: heard })

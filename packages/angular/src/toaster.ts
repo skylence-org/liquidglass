@@ -12,6 +12,7 @@ import {
   createToaster,
   type GlassOptics,
   type GlassTier,
+  type GlassToaster as Toaster,
   type GlassToasterOptions,
   type GlassToasterSettings,
   type ToastLabels,
@@ -104,7 +105,7 @@ export class GlassToaster {
         if (this.defaultExpanded() && this.expanded() === undefined) it.setExpanded(true)
         const gone = stand(it)
         return {
-          configure: (now: GlassToasterSettings) => {
+          configure: (now: Parameters<Toaster['configure']>[0]) => {
             it.configure(now)
           },
           destroy: () => {
@@ -114,8 +115,13 @@ export class GlassToaster {
         }
       },
     )
+    // A setting that is no longer said is its default again.
+    let told: GlassToasterSettings = {}
     afterRenderEffect(() => {
-      toaster()?.configure(this.#settings())
+      const now = this.#settings()
+      const unsaid = Object.fromEntries(Object.keys(told).map((name) => [name, undefined]))
+      toaster()?.configure({ ...unsaid, ...now })
+      told = now
     })
   }
 }

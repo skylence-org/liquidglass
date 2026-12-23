@@ -28,6 +28,10 @@ function pictured({ backdrop, ...options }: Omit<GlassToasterProps, 'container' 
   return { ...options, ...(source === undefined ? {} : { backdrop: source }) }
 }
 
+/** What was told before, as no longer said: the glass package goes back to its default for it. */
+const unsaid = (before: object): Record<string, undefined> =>
+  Object.fromEntries(Object.keys(before).map((name) => [name, undefined]))
+
 /** The toasters on the page, newest last: `toast()` shows in the last one, and what was asked before any stood waits for it. */
 const toasters: Toaster[] = []
 const waiting: (() => void)[] = []
@@ -174,8 +178,11 @@ export function GlassToaster({
     // (Once per mount: a change of the other props reaches the toaster below, and the toasts stay.)
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [container])
+  const told = useRef<GlassToasterOptions>({})
   useEffect(() => {
-    toaster.current?.configure({ ...pictured(options), ...(expanded === undefined ? {} : { expanded }) })
+    const now = { ...pictured(options), ...(expanded === undefined ? {} : { expanded }) }
+    toaster.current?.configure({ ...unsaid(told.current), ...now })
+    told.current = now
   })
   return null
 }

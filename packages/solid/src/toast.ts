@@ -6,7 +6,7 @@ import {
   type PromiseMessages,
   type ToastType,
 } from '@skylence-ai/liquidglass'
-import { createEffect, createMemo, on, splitProps, type JSX } from 'solid-js'
+import { createEffect, createMemo, on, splitProps, untrack, type JSX } from 'solid-js'
 
 import { given, same, useMade } from './made.ts'
 import { sourceOf, type SourceBackdrop } from './use-glass.ts'
@@ -20,6 +20,10 @@ export type GlassToasterProps = {
   /** The picture under the toasts (webgl2 tier): an image or canvas, or a function that returns it. */
   backdrop?: SourceBackdrop
 }
+
+/** What was told before, as no longer said: the glass package goes back to its default for it. */
+const unsaid = (before: object): Record<string, undefined> =>
+  Object.fromEntries(Object.keys(before).map((name) => [name, undefined]))
 
 /** The toasters on the page, newest last: `toast()` shows in the last one, and what was asked before any stood waits for it. */
 const toasters: Toaster[] = []
@@ -116,7 +120,7 @@ export function GlassToaster(props: GlassToasterProps): JSX.Element {
       toasters.push(toaster)
       for (const run of waiting.splice(0)) run(toaster)
       return {
-        configure: (now: ReturnType<typeof settings>) => {
+        configure: (now: Parameters<Toaster['configure']>[0]) => {
           toaster.configure(now)
         },
         destroy: () => {
@@ -126,6 +130,17 @@ export function GlassToaster(props: GlassToasterProps): JSX.Element {
       }
     },
   )
-  createEffect(on(settings, (now) => made()?.configure(now), { defer: true }))
+  // (`on` does not hand over what a deferred first run read.)
+  let told = untrack(settings)
+  createEffect(
+    on(
+      settings,
+      (now) => {
+        made()?.configure({ ...unsaid(told), ...now })
+        told = now
+      },
+      { defer: true },
+    ),
+  )
   return null
 }
