@@ -34,7 +34,7 @@ import { hostElement } from './made.ts'
           }
         </span>
       } @else {
-        {{ text() }}
+        <ng-container>{{ text() }}</ng-container>
       }
     }
   `,

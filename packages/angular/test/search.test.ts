@@ -191,9 +191,9 @@ describe('GlassSearch', () => {
     const fixture = await search(
       '[empty]="nothing"',
       {},
-      "[{ value: 'apps', label: 'Apps', icon: a, items: [{ value: 'Mail', label: 'Mail', icon: p }, { value: 'Music', label: 'Music' }] }]",
+      "[{ value: 'apps', label: 'Apps', icon: a, items: [{ value: 'Mail', label: 'Mail', icon: p }, { value: 'Music', label: 'Music' }] }, { value: 'files', label: 'Files', icon: f, items: files }]",
     )
-    expect(texts('[data-glass-drop] i')).toEqual(['apps'])
+    expect(texts('[data-glass-drop] i')).toEqual(['apps', 'files'])
     await userEvent.type(input(), 'm')
     await fixture.whenStable()
     expect(texts('[role="option"] i')).toEqual(['people', 'apps'])

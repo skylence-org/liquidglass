@@ -31,7 +31,9 @@ export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
     '[attr.type]': 'type()',
   },
   template: `
-    <ng-template #icon><ng-content select="[lgIcon]" /></ng-template>
+    <!-- The empty container is always there: without it a button with no icon has nothing at its icon's place, and
+         Angular cannot find that place again in the server's markup. -->
+    <ng-template #icon><ng-container /><ng-content select="[lgIcon]" /></ng-template>
     @if (iconPosition() === 'start') {
       <ng-container [ngTemplateOutlet]="icon" />
     }

@@ -50,8 +50,7 @@ export const SEARCH_TEMPLATE = `
               [attr.disabled]="disabled() ? '' : null"
               (click)="s.pick(null)"
             >
-              <ng-container [ngTemplateOutlet]="chosen.icon" />{{ chosen.label }}
-            </button>
+              <ng-container [ngTemplateOutlet]="chosen.icon" />{{ chosen.label }}</button>
           }
           <div data-glass-room="">
             <input
@@ -103,8 +102,7 @@ export const SEARCH_TEMPLATE = `
                     [attr.tabindex]="s.open() ? 0 : -1"
                     (click)="s.pick(layer.value)"
                   >
-                    <ng-container [ngTemplateOutlet]="layer.icon" />{{ layer.label }}
-                  </button>
+                    <ng-container [ngTemplateOutlet]="layer.icon" />{{ layer.label }}</button>
                 }
               </div>
             }
