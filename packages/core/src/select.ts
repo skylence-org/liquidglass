@@ -126,8 +126,9 @@ class SelectView implements GlassSelect {
   /** `rise`: the options come in one after another (glass.css), else they are there at once. */
   #open(rise: boolean): void {
     const list = this.#list
-    this.#opened = performance.now()
     this.#rebuild()
+    this.#opened = performance.now()
+    list.style.setProperty('--glass-arrived', '0ms')
     delete list.dataset['glassRise']
     this.#popup.show()
     // A list that fits shows no scrollbar for the px its options have yet to rise; a long one scrolls from the start.

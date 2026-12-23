@@ -677,7 +677,7 @@
     :where(button, a[href], [data-glass-item]):not(:where([data-glass-button-group] [data-glass-menu] *)):where(
       :focus-visible
     ) {
-    outline: 2px solid #3291ff;
+    box-shadow: 0 0 0 2px #3291ff;
   }
 
   :where([data-glass-button-group])
@@ -750,7 +750,7 @@
     }
   }
 
-  /* In forced colours the ring is in the system's own focus colour. */
+  /* Forced colours drop the box-shadow ring: the item shows an outline in the system's focus colour. */
   @media (forced-colors: active) {
     :where([data-glass-button-group])
       :where(button, a[href], [data-glass-item]):not(:where([data-glass-button-group] [data-glass-menu] *)):where(

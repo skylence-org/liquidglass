@@ -159,9 +159,9 @@ test.describe('focus is an outline on every control', () => {
       const page = [
         '#button',
         '#action',
-        '#item',
-        // (Its ring is a box-shadow where there is one: the picture its glass thumb reads has no outlines.)
-        ...(forced ? ['#slide input'] : []),
+        // (These two have a box-shadow ring where there is one: a group's item wears no glass of its own, as theirs, and
+        // the picture the slide's glass thumb reads has no outlines.)
+        ...(forced ? ['#item', '#slide input'] : []),
         '#switch input',
         '#checkbox input',
         '#slider input',
