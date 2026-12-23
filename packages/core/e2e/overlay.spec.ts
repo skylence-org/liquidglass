@@ -339,6 +339,47 @@ test.describe('overlay: beside the page', () => {
     expect(await place()).toBe('box:0')
   })
 
+  for (const [what, id] of [
+    ['a dialog', 'd'],
+    ['a popover', 'pop'],
+  ] as const) {
+    test(`${what} in a portal, taken off while open and made again at once, sends focus back to where it was`, async ({
+      page: p,
+    }) => {
+      await open(p)
+      await make(p, 'one', id, { modal: false, portalBody: true })
+      await make(p, 'two', id, { modal: false, portalBody: true })
+      await p.focus('#opener')
+      await call(p, 'one', 'show')
+      await p.focus(id === 'd' ? '#b' : '#pa')
+      await p.evaluate(() => {
+        const { overlays } = window as unknown as OverlayWindow
+        overlays['one']?.destroy()
+        overlays['two']?.show()
+      })
+      await p.focus(id === 'd' ? '#b' : '#pa')
+      await call(p, 'two', 'hide')
+      expect(await active(p)).toBe('opener')
+    })
+  }
+
+  test('one shown later, with nothing in focus, does not send it to what had it the time before', async ({
+    page: p,
+  }) => {
+    await open(p)
+    await make(p, 'one', 'pop', { modal: false })
+    await p.focus('#opener')
+    await call(p, 'one', 'show')
+    await call(p, 'one', 'hide')
+    await p.evaluate(() => {
+      document.querySelector<HTMLElement>('#opener')?.blur()
+    })
+    await call(p, 'one', 'show')
+    await p.focus('#pa')
+    await call(p, 'one', 'hide')
+    expect(await active(p)).not.toBe('opener')
+  })
+
   test('shows and hides an element with the popover attribute, and sends it Escape and outside presses too', async ({
     page: p,
   }) => {

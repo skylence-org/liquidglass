@@ -72,7 +72,7 @@ export type Overlay = {
 /** The open overlays, the last the topmost: only it answers Escape and a press outside. */
 const stack: OverlayView[] = []
 
-/** What had focus when an element was last shown: where focus goes back to when one made again over it (a new look) shuts. */
+/** What had focus before an element whose overlay has just been destroyed while open: one made again over it in the same task (a new look) sends focus back there. */
 const openers = new WeakMap<HTMLElement, HTMLElement>()
 
 /** Makes an overlay of `element`: a `<dialog>`, or an element with `popover="manual"`. See the file's comment. */
@@ -111,10 +111,9 @@ class OverlayView implements Overlay {
   show(): void {
     if (this.#open) return
     const active = focused(this.#doc)
-    // Focus is in it already: it was taken off while open and is made again.
+    // Focus is in it already, or nowhere (the way back from a portal takes it off): it was taken off while open and is made again.
     const within = active !== null && this.#element.contains(active)
-    this.#opener = within ? (openers.get(this.#element) ?? null) : active
-    if (this.#opener !== null) openers.set(this.#element, this.#opener)
+    this.#opener = active === null || within ? (openers.get(this.#element) ?? null) : active
     this.#moveIn()
     try {
       this.#present()
@@ -158,7 +157,9 @@ class OverlayView implements Overlay {
     const opener = this.#opener
     this.#opener = null
     this.hide()
+    if (opener !== null) openers.set(this.#element, opener)
     queueMicrotask(() => {
+      openers.delete(this.#element)
       if (!stack.some((view) => view.#element === this.#element)) this.#giveBack(opener)
     })
   }
