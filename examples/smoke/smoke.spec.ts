@@ -77,6 +77,8 @@ test('every demo page loads, server-renders the css tier and draws its glass on 
 })
 
 test('moving between pages by link keeps the glass working and leaves no canvas behind', async ({ page }) => {
+  // Seven pages with real draws, on a software GPU: 7 to 30 s on CI, by the runner. (The whole test's time: no expectation waits longer.)
+  test.setTimeout(90_000)
   const errors = errorsOf(page)
   await page.goto('/')
   // A property of the window survives a client-side navigation and is gone after a page load.
