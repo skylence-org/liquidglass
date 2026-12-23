@@ -144,6 +144,7 @@ export class Popup {
       modal: false,
       ...(options.closeOnEscape === undefined ? {} : { closeOnEscape: options.closeOnEscape }),
       ...(options.closeOnOutsidePress === undefined ? {} : { closeOnOutsidePress: options.closeOnOutsidePress }),
+      opener: options.trigger,
       ignore: () => [options.trigger, ...(options.ignore?.() ?? [])],
       ...(options.initialFocus === undefined ? {} : { initialFocus: options.initialFocus }),
       onDismiss: (dismissal) => {

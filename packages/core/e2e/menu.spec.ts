@@ -87,6 +87,20 @@ test("a group's name is as high as theirs, and a radio's dot ends where a check 
   expect(dotMargin).toBe('0px')
 })
 
+test('opened with focus nowhere, as Safari on macOS leaves it after a press, and taken off while open, focus goes to its trigger', async ({
+  page: p,
+}) => {
+  await serve(p, '<div id="one" data-glass-menu-item>One</div>')
+  await p.evaluate(() => {
+    ;(window as unknown as MenuWindow).menu.show('first')
+  })
+  await expect.poll(() => focused(p)).toBe('one')
+  await p.evaluate(() => {
+    ;(window as unknown as MenuWindow).menu.destroy()
+  })
+  await expect.poll(() => focused(p)).toBe('trigger')
+})
+
 test('made again while it is open, focus stays on the item it was on, and the marks go once it is taken off', async ({
   page: p,
 }) => {
