@@ -83,6 +83,9 @@ class BackdropGlass {
   /** Button glass with a droplet beside it (droplet.ts), and whether the host has the markup for one now. */
   readonly #droplet: Droplet | null
   #hasDroplet = false
+  /** Whether the host has a droplet's element among its children (null: not looked for since they changed), and is on screen. */
+  #drop: boolean | null = null
+  #visible = true
 
   constructor(
     element: HTMLElement,
@@ -116,7 +119,9 @@ class BackdropGlass {
         }
       : null
     options.onGlass(this.#pressable)
-    this.#watched = observe(element, source, this.#styles, this.#wake, this.#changed)
+    this.#watched = observe(element, source, this.#styles, this.#wake, this.#changed, () => {
+      this.#drop = null
+    })
     this.#offs = this.#listen()
     this.#schedule()
   }
@@ -138,6 +143,16 @@ class BackdropGlass {
     ]
     // Tinted glass shows nothing of what lies behind it: a scroll changes nothing it draws.
     if (this.#source !== null) offs.push(hearBackdrop(this.#win, this.#source, this.#wake, this.#changed))
+    if (this.#droplet !== null) {
+      const seen = new IntersectionObserver((entries) => {
+        this.#visible = entries.at(-1)?.isIntersecting ?? true
+        this.#wake()
+      })
+      seen.observe(this.#element)
+      offs.push(() => {
+        seen.disconnect()
+      })
+    }
     if (this.#pressable !== null) {
       offs.push(interact(this.#pressable, this.#loop))
       // (A card's rim keeps still; a field's leans to the mouse, as theirs does.)
@@ -234,22 +249,23 @@ class BackdropGlass {
     )
   }
 
-  /** The droplet on this frame: out or in as the host says (`data-glass-droplet`), nothing without its `data-glass-drop` child. True while it moves. */
+  /** The droplet on this frame: out or in as the host says (`data-glass-droplet`; in while it is off screen), nothing without its `data-glass-drop` child. True while it moves. */
   #stepDroplet(dt: number, still: boolean): boolean {
     const droplet = this.#droplet
     const glass = this.#pressable
     if (droplet === null || glass === null) return false
     const mode = this.#element.dataset['glassDroplet']
     const apart = mode === 'apart'
-    const has = (apart || mode === 'merged') && this.#element.querySelector(':scope > [data-glass-drop]') !== null
+    this.#drop ??= this.#element.querySelector(':scope > [data-glass-drop]') !== null
+    const has = (apart || mode === 'merged') && this.#drop
     // Springs step before shapes are read: one more frame lets a droplet that has just come begin to move.
     if (has !== this.#hasDroplet) {
       this.#hasDroplet = has
       this.#wake()
     }
     if (!has) return false
-    droplet.mode(apart ? 'apart' : 'merged', glass.motion)
-    return droplet.step(dt, { wants: apart, pressed: glass.motion.pressed }, still, glass.motion)
+    droplet.mode(apart ? 'apart' : 'merged', glass.motion, this.#element.matches(':disabled'))
+    return droplet.step(dt, { wants: apart && this.#visible, pressed: glass.motion.pressed }, still, glass.motion)
   }
 
   #show(drawn: boolean): void {

@@ -235,6 +235,14 @@ describe('the nod: the glass swells once as the droplet splits off or melts in',
     expect(motion.nod).toBe(PULSE.hold)
   })
 
+  it('does not nod on a button that is off (theirs: `host.matches(":disabled")`)', () => {
+    const drop = new Droplet()
+    const motion = new Motion()
+    drop.mode('merged', motion, true)
+    drop.mode('apart', motion, true)
+    expect(motion.nod).toBe(0)
+  })
+
   it('does not nod for the mode the button begins with', () => {
     const drop = new Droplet()
     const motion = new Motion()

@@ -164,8 +164,8 @@ export function surfaceOf(from: Element | null, view: Window): Rgb {
 
 /**
  * Hears the glass and the backdrop change size or style (and tells the style cache what to read
- * again: a size can cross a breakpoint), and the backdrop's source change. `quiet` drops what was
- * heard since it last told: a style the glass writes on itself.
+ * again: a size can cross a breakpoint), and the backdrop's source change. `children` hears the glass's
+ * own children come and go. `quiet` drops the styles written since it last told: the glass writes its own.
  */
 export function observe(
   element: HTMLElement,
@@ -173,20 +173,23 @@ export function observe(
   styles: StyleCache,
   moved: () => void,
   changed: () => void,
+  children: () => void,
 ): { stop: () => void; quiet: () => void } {
   const resize = new ResizeObserver(() => {
     styles.glassChanged()
     styles.sourceChanged()
     moved()
   })
-  const restyle = new MutationObserver((records) => {
+  const hear = (records: MutationRecord[]): void => {
+    if (records.length === 0) return
     for (const record of records) {
-      if (record.type !== 'attributes') continue
-      if (record.target === source) styles.sourceChanged()
+      if (record.type !== 'attributes') children()
+      else if (record.target === source) styles.sourceChanged()
       else styles.glassChanged()
     }
     moved()
-  })
+  }
+  const restyle = new MutationObserver(hear)
   const replaced = new MutationObserver(changed)
   resize.observe(element)
   // (A state that may bring colours of its own, as Liquid Glass UI hears it, is a change of style too.)
@@ -203,7 +206,7 @@ export function observe(
       replaced.disconnect()
     },
     quiet: () => {
-      restyle.takeRecords()
+      hear(restyle.takeRecords().filter((r) => r.attributeName !== 'style' || r.target === source))
     },
   }
 }

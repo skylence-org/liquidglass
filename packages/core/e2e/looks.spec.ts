@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { skipDraws } from './skip-draws.ts'
+
 // What a component leaves on a page beside its picture: the line height its content inherits, the room its canvas takes,
 // the theme it follows without glass, the elements and attributes it writes. (What each looks like is in its own spec.)
 const ORIGIN = 'https://liquidglass.test'
@@ -316,4 +318,40 @@ test.describe('tabs with no word of their orientation take it from how they lie,
     await makeTabs(p)
     expect(await orientation(p)).toBe('horizontal')
   })
+})
+
+test('the droplet is looked for once, not on every frame it moves (#115)', async ({ page: p }) => {
+  await skipDraws(p)
+  await serve(
+    p,
+    `<canvas id="scene" width="400" height="200" style="position:absolute;left:0;top:0"></canvas><button id="b" style="position:absolute;left:80px;top:80px">Save</button>`,
+  )
+  const asked = await p.evaluate(async () => {
+    const { lg } = window as unknown as W
+    const b = document.querySelector('#b') as HTMLButtonElement
+    const scene = document.querySelector('#scene') as HTMLCanvasElement
+    scene.getContext('2d')?.fillRect(0, 0, 400, 200)
+    let times = 0
+    let frames = 0
+    const query: unknown = Reflect.get(b, 'querySelector')
+    if (typeof query !== 'function') throw new TypeError('no querySelector')
+    Object.defineProperty(b, 'querySelector', {
+      configurable: true,
+      value: (selector: string): unknown => {
+        if (selector.includes('data-glass-drop]')) times++
+        return Reflect.apply(query, b, [selector])
+      },
+    })
+    lg.createActionButton(b, { backdrop: scene, onAction: () => {} })
+    await new Promise<void>((done) => {
+      const frame = (): void => {
+        if (b.dataset['glassTier'] === 'webgl2') frames++
+        if (frames === 20) done()
+        else requestAnimationFrame(frame)
+      }
+      frame()
+    })
+    return times
+  })
+  expect(asked).toBeLessThan(8)
 })
