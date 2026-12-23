@@ -98,7 +98,7 @@ export default defineConfig({
       },
       {
         // A Solid component is one function that runs once: its state, what it makes of the element, and its markup.
-        files: ['packages/solid/src/*.tsx'],
+        files: ['packages/solid/src/*.tsx', 'packages/solid/src/search-state.ts'],
         rules: { 'eslint/max-lines-per-function': 'off' },
       },
       {
