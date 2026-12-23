@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/
 
 import { GlassButton } from '../src/button.tsx'
 import { useGlass } from '../src/use-glass.ts'
-import { cleanup, forget, frames, given, loadGlassCss, mount, scene } from './helpers.ts'
+import { byHand, cleanup, forget, frames, given, loadGlassCss, mount, scene } from './helpers.ts'
 
 type Server = {
   renderServer: (component: 'GlassButton', props: Record<string, unknown>, text: string) => Promise<string>
@@ -278,23 +278,34 @@ describe('GlassButton', () => {
     ['Enter', 'Enter'],
   ] as const) {
     it(`lights up while ${name} is held on the focused button, and lets go when it is up`, async () => {
-      const backdrop = scene('#00ff00')
-      await mount(() => (
-        <GlassButton id="b" backdrop={backdrop} style={place}>
-          Play
-        </GlassButton>
-      ))
-      await drawn()
-      const b = button()
-      b.focus()
-      expect(document.activeElement).toBe(b)
-      b.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
-      // Polled, not waited for: on CI's software GL a frame takes longer than on a laptop.
-      await expect.poll(() => Number(given['uGlow']?.[3])).toBeGreaterThan(0)
-      await expect.poll(() => given['uLight']?.[3]).toBeCloseTo(0.3, 2)
-      b.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }))
-      await expect.poll(() => given['uGlow'], { timeout: 6000 }).toEqual([0, 0, 0, 0])
-      await expect.poll(() => given['uLight']?.[3]).toBe(0)
+      // The frames are run by hand, not waited for: on CI's software GL the light (1/30 s a frame at most) is still
+      // fading when a wait of so many seconds is up. See `byHand` in helpers.ts.
+      const by = byHand()
+      try {
+        const backdrop = scene('#00ff00')
+        await mount(
+          () => (
+            <GlassButton id="b" backdrop={backdrop} style={place}>
+              Play
+            </GlassButton>
+          ),
+          { settle: false },
+        )
+        await expect.poll(() => (by.step(), button().dataset['glassTier'])).toBe('webgl2')
+        const b = button()
+        b.focus()
+        expect(document.activeElement).toBe(b)
+        b.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+        expect(by.step()).toBeLessThan(90)
+        expect(Number(given['uGlow']?.[3])).toBeGreaterThan(0)
+        expect(given['uLight']?.[3]).toBeCloseTo(0.3, 2)
+        b.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }))
+        expect(by.step()).toBeLessThan(90)
+        expect(given['uGlow']).toEqual([0, 0, 0, 0])
+        expect(given['uLight']?.[3]).toBe(0)
+      } finally {
+        by.stop()
+      }
     })
   }
 
