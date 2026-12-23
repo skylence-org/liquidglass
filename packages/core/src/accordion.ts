@@ -26,6 +26,7 @@
  * The panel's first child holds the content: its own height is what the panel grows to.
  */
 
+import { focused } from './focus.ts'
 import { loopOf, type FrameLoop } from './frames.ts'
 import { createGlass, type Glass } from './glass.ts'
 import * as motion from './accordion-motion.ts'
@@ -210,7 +211,12 @@ class AccordionView implements GlassAccordion {
     const trigger = target instanceof Element ? target.closest<HTMLElement>('[data-glass-accordion-trigger]') : null
     if (trigger === null || trigger.closest('[data-glass-accordion]') !== this.#root) return
     const item = trigger.closest<HTMLElement>(ITEM)
-    if (item !== null && !this.#disabled(item)) this.#toggle(this.#valueOf(item, this.#items().indexOf(item)))
+    if (item === null || this.#disabled(item)) return
+    // Safari on macOS gives a pressed button no focus, and Escape and the arrows are heard where focus is: the pressed
+    // trigger takes it, unless the page keeps it on something else. (A click with no pointer behind it is a script's or a key's.)
+    const active = focused(this.#root.ownerDocument)
+    if (event.detail > 0 && (active === null || active.contains(this.#root))) trigger.focus({ preventScroll: true })
+    this.#toggle(this.#valueOf(item, this.#items().indexOf(item)))
   }
 
   readonly #keydown = (event: KeyboardEvent): void => {

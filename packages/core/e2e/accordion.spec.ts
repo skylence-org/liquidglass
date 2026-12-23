@@ -74,6 +74,38 @@ const open = (p: Page): Promise<string[]> =>
     ),
   )
 
+test('a pill pressed where a press gives a button no focus (Safari on macOS) takes focus, and Escape shuts it', async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await serve(p, PILLS)
+  await p.evaluate(() => {
+    document.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+    })
+  })
+  const trigger = p.locator('#a [data-glass-accordion-trigger]')
+  await trigger.click()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(p.locator('#a [data-glass-accordion-panel]')).toBeFocused()
+  await p.keyboard.press('Escape')
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(trigger).toBeFocused()
+})
+
+test('a press on a pill leaves focus where the page keeps it, in a field of its own', async ({ page: p }) => {
+  await serve(p, `<input id="field">${PILLS}`)
+  await p.focus('#field')
+  await p.evaluate(() => {
+    document.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+    })
+  })
+  await p.locator('#a [data-glass-accordion-trigger]').click()
+  await expect(p.locator('#a [data-glass-accordion-trigger]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(p.locator('#field')).toBeFocused()
+})
+
 /** Steps the stopped clock one 16 ms frame at a time and reads `read` after each. */
 async function trace<T>(p: Page, frames: number, read: () => T): Promise<T[]> {
   const seen: T[] = []
