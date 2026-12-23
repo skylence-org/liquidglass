@@ -37,7 +37,7 @@ export type OverlayOptions = {
    * too, but Tab cannot leave. Only a dialog is modal: other elements are shown beside the page.
    */
   modal?: boolean | 'trap-focus'
-  /** Escape asks to close (default true). When false, Escape is swallowed and closes nothing. */
+  /** Escape and Command-Period (Escape on Apple platforms) ask to close (default true). When false, both are swallowed. */
   closeOnEscape?: boolean
   /** A press outside asks to close (default true); on a modal dialog, a press on the dim. */
   closeOnOutsidePress?: boolean
@@ -241,7 +241,7 @@ class OverlayView implements Overlay {
 
   readonly #keydown = (event: KeyboardEvent): void => {
     if (!this.#topmost || event.defaultPrevented || event.isComposing) return
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' || (event.metaKey && event.key === '.')) {
       event.preventDefault()
       if (this.#options.closeOnEscape !== false) this.dismiss('escape')
     } else if (event.key === 'Tab' && this.#modal === 'trap-focus') wrapTab(this.#element, event)

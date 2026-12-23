@@ -33,7 +33,7 @@ export type GlassPopoverOptions = PopupGlassOptions & {
   alignOffset?: number
   /** Lies over the trigger instead of beside it: `edge`, from its near edge, or `center`, round it. Default beside. */
   over?: 'edge' | 'center'
-  /** Escape asks to close (default true). */
+  /** Escape and Command-Period ask to close (default true). */
   closeOnEscape?: boolean
   /**
    * A press outside, focus moving to another control and Tab out of the popover ask to close it (default true).
