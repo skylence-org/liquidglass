@@ -59,6 +59,9 @@ const badge = (): HTMLElement => {
   return found
 }
 const text = (): string | null => badge().querySelector('[data-glass-badge-text]')?.textContent ?? null
+/** The texts in the badge that assistive technology reads: its parts for the eye are hidden from it. */
+const read = (): (string | null)[] =>
+  [...badge().children].filter((part) => part.getAttribute('aria-hidden') !== 'true').map((part) => part.textContent)
 /** The picture the badge paints for its glass. */
 const picture = (): HTMLCanvasElement => {
   const found = badge().querySelector<HTMLCanvasElement>('[data-glass-badge-picture]')
@@ -202,6 +205,14 @@ describe('GlassBadge', () => {
   it('is read once on the css tier as well', async () => {
     await render(<GlassBadge tier="css">New arrivals</GlassBadge>)
     expect((await readAloud()).filter((t) => t.includes('New arrivals'))).toEqual(['New arrivals'])
+  })
+
+  it('has one text still when its tier changes, and that text follows the label', async () => {
+    await render(<GlassBadge tier="css">New</GlassBadge>)
+    await render(<GlassBadge tier="webgl2">New</GlassBadge>)
+    expect(read()).toEqual(['New'])
+    await render(<GlassBadge tier="css">Updated</GlassBadge>)
+    expect(read()).toEqual(['Updated'])
   })
 
   it('takes its glass and parts off when it unmounts', async () => {
