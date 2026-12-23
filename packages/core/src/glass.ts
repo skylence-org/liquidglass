@@ -261,7 +261,9 @@ class GlassView implements Glass {
     const bent = (this.#settings.kind ?? 'button') === 'button'
     const svg = this.#svgCapable && bent && this.#plain?.matches !== true && this.#allows('svg')
     this.#tier = this.#backdrop !== null && this.#drawn ? 'webgl2' : svg ? 'svg' : 'css'
-    if (this.#tier === 'svg' && this.#rim === null) {
+    // (A select's button is a plain pill until it is drawn, as theirs: nothing reads a filter there.)
+    const plainPill = Object.hasOwn(this.#element.dataset, 'glassSelectTrigger')
+    if (this.#tier === 'svg' && this.#rim === null && !plainPill) {
       this.#rim = new RimFilter(this.#element.ownerDocument, this.#settings.refraction)
       this.#drawRim()
       this.#element.style.setProperty('--glass-refraction', `url(#${this.#rim.id})`)

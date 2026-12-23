@@ -97,3 +97,13 @@ test.describe('the css tier takes the theme its glass takes: the nearest data-th
     })
   }
 })
+
+test('a select on the svg tier makes no filter for a button that draws none (#115)', async ({ page: p }) => {
+  await serve(p, '<select id="s" aria-label="Role"><option>One</option><option>Two</option></select>')
+  const filters = await p.evaluate(() => {
+    const { lg } = window as unknown as W
+    lg.createSelect(document.querySelector('#s') as HTMLSelectElement)
+    return document.querySelectorAll('filter').length
+  })
+  expect(filters).toBe(0)
+})
