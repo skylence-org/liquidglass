@@ -4,8 +4,10 @@ import { createGlass, type BackdropSource, type GlassOptics, type GlassOptions }
 /** A backdrop as an Angular template holds one: the element itself (a template reference variable) or an `ElementRef` to it. */
 export type GlassBackdrop = BackdropSource | ElementRef<BackdropSource> | null | undefined
 
-/** `createGlass`'s options, with the backdrop also as an `ElementRef`. */
-export type GlassInputs = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?: GlassOptions[K] | undefined } & {
+/** The options of `createGlass` that a component or directive here passes on, with the backdrop also as an `ElementRef`. */
+export type GlassInputs = {
+  [K in Exclude<keyof GlassOptions, 'backdrop' | 'shadow' | 'droplet'>]?: GlassOptions[K] | undefined
+} & {
   /**
    * The image or canvas under the glass, or an `ElementRef` to it. Where WebGL2 is available the
    * glass then draws itself from it (the webgl2 tier). It is read after the glass's element renders.
