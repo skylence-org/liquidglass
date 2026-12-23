@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common'
 import {
-  afterNextRender,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -16,7 +15,7 @@ import { NG_VALUE_ACCESSOR } from '@angular/forms'
 import { createInput, type GlassInputOptions, type GlassOptics, type InputSize } from '@skylence-ai/liquidglass'
 
 import { AttributesDirective } from './attributes.ts'
-import { NativeField, templateOf, type GlassContent } from './field.ts'
+import { caretAfter, NativeField, templateOf, type GlassContent } from './field.ts'
 import { optionalBoolean, optionalNumber, sourceOf, type GlassBackdrop } from './glass-on-host.ts'
 import { made, once, same } from './made.ts'
 
@@ -168,15 +167,7 @@ export class GlassInput extends NativeField<string> {
       }),
       createInput,
     )
-    // The text it starts with came as an attribute, which leaves the caret before it: written once, it is after it, as
-    // in any other input.
-    afterNextRender(() => {
-      const node = this.nativeInput().nativeElement
-      if (node.selectionStart === null || node.ownerDocument.activeElement === node) return
-      const { value } = node
-      node.value = ''
-      node.value = value
-    })
+    caretAfter(this.nativeInput)
   }
 
   protected changed(): void {

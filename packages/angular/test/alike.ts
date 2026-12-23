@@ -11,7 +11,14 @@ import { frames, must } from './helpers.ts'
 import { parse, shapes, type Shape } from './shape.ts'
 
 /** One component with the same props in both frameworks: React's element, and the template that reads `fields`. */
-export type Case = { name: string; react: () => ReactNode; template: string; fields: Record<string, unknown> }
+export type Case = {
+  name: string
+  react: () => ReactNode
+  template: string
+  fields: Record<string, unknown>
+  /** An element Angular has in the page where React has none: a difference, looked for and then left out. */
+  besides?: string
+}
 
 /** The props as bindings of a template: `[size]="p['size']"`. */
 export const bind = (props: object): string =>
@@ -31,6 +38,14 @@ export function list(): {
       cases.push({ name: `${name} ${JSON.stringify(p)}`, react, template, fields: { p, ...more } })
     },
   }
+}
+
+/** What Angular made, without the one element the case says it has besides, which has to be there. */
+function without(made: Shape[], besides: string | undefined): Shape[] {
+  if (besides === undefined) return made
+  const at = made.findIndex((shape) => typeof shape !== 'string' && shape.name === besides)
+  expect(at).toBeGreaterThanOrEqual(0)
+  return made.toSpliced(at, 1)
 }
 
 /** The page of a case: an app whose template is the case's. */
@@ -121,13 +136,13 @@ export function alike(cases: readonly Case[], imports: Type<unknown>[]): void {
       const root = must((await served(page(one, imports))).querySelector('app-root'))
       const made = parse(root.innerHTML)
       expect(made).not.toEqual([])
-      expect(made).toEqual(parse(renderToString(one.react())))
+      expect(without(made, one.besides)).toEqual(parse(renderToString(one.react())))
     })
 
     it('makes the same DOM once mounted', async () => {
       const expected = await mounted(one.react)
       const { made } = await started(page(one, imports), [document.createElement('app-root')], [])
-      expect(made).toEqual(expected)
+      expect(without(made, one.besides)).toEqual(expected)
     })
 
     it('hydrates what the server rendered', async () => {
@@ -140,7 +155,7 @@ export function alike(cases: readonly Case[], imports: Type<unknown>[]): void {
         const nodes = [...doc.body.childNodes].map((node) => document.importNode(node, true))
         const { lost, made } = await started(app, nodes, [provideClientHydration()])
         expect(lost).toEqual([])
-        expect(made).toEqual(expected)
+        expect(without(made, one.besides)).toEqual(expected)
         for (const spy of said) expect(spy).not.toHaveBeenCalled()
       } finally {
         for (const spy of said) spy.mockRestore()

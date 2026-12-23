@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   afterRenderEffect,
   booleanAttribute,
   computed,
@@ -26,12 +27,26 @@ let ids = 0
 export const uniqueId = (name: string): string => `glass-${name}-${++ids}`
 
 /** Writes `value` into the input, and into its `value` attribute (what a form reset goes back to), as React does for a controlled input. */
-function writeValue(node: HTMLInputElement, value: string): void {
+export function writeValue(node: HTMLInputElement, value: string): void {
   // A number still being typed ("1.") is left as it is written while it means the same.
   const typing = node.type === 'number' && node.ownerDocument.activeElement === node
   if (typing && node.value !== '' && Number(node.value) === Number(value)) return
   if (node.value !== value) node.value = value
   if (!typing && node.getAttribute('value') !== value) node.setAttribute('value', value)
+}
+
+/**
+ * The text an input starts with comes as an attribute, which leaves the caret before it: written once, it is after it,
+ * as in any other input. Call it in an injection context.
+ */
+export function caretAfter(native: () => ElementRef<HTMLInputElement>): void {
+  afterNextRender(() => {
+    const node = native().nativeElement
+    if (node.selectionStart === null || node.ownerDocument.activeElement === node) return
+    const { value } = node
+    node.value = ''
+    node.value = value
+  })
 }
 
 /**

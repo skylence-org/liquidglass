@@ -1,6 +1,8 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    // The parity tests import the React package, whose sources are JSX.
+    "jsx": "react-jsx",
     "types": []
   },
   "include": ["src", "test", "vitest.config.ts"]
