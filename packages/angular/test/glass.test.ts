@@ -118,6 +118,16 @@ describe('Glass', () => {
     expect(tiers()).toEqual([null, 'svg', 'webgl2'])
   })
 
+  it('takes a selector for the closest ancestor to draw from, as Liquid Glass UI does', async () => {
+    await render(
+      `<section data-stage style="position:relative;width:200px;height:100px;background:#00f">
+        <lg-glass id="q" backdrop="[data-stage]" style="${box}" />
+      </section>`,
+      [Glass],
+    )
+    await expect.poll(() => byId('q').dataset['glassTier']).toBe('webgl2')
+  })
+
   it('remakes its glass as tinted when the material changes, and marks it so', async () => {
     const material = signal('clear')
     const fixture = await render(

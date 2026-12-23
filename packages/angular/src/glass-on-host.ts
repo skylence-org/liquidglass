@@ -9,8 +9,10 @@ export type GlassInputs = { [K in Exclude<keyof GlassOptions, 'backdrop'>]?: Gla
   /**
    * The image or canvas under the glass, or an `ElementRef` to it. Where WebGL2 is available the
    * glass then draws itself from it (the webgl2 tier). It is read after the glass's element renders.
+   * A string is a CSS selector, as Liquid Glass UI's `backdrop` is: the glass refracts what the DOM
+   * holds behind it, in the closest ancestor that matches (`createGlass` says how and what it costs).
    */
-  backdrop?: GlassBackdrop
+  backdrop?: GlassBackdrop | string
 }
 
 /** A boolean input that also takes an attribute (`live`, `live="false"`), and leaves `undefined` to the default. */
@@ -25,13 +27,14 @@ export function optionalNumber(value: number | string | null | undefined): numbe
   return Number(value)
 }
 
-function sourceOf(backdrop: GlassBackdrop): BackdropSource | undefined {
+/** What the glass package takes of a `backdrop`: what an `ElementRef` holds, else the backdrop as it is. */
+export function sourceOf(backdrop: GlassBackdrop): BackdropSource | undefined {
   if (backdrop === null || backdrop === undefined) return undefined
   return backdrop instanceof ElementRef ? backdrop.nativeElement : backdrop
 }
 
 /** A JSON.stringify replacer that writes every object's keys in order, so the same optics written in another key order read the same. */
-function sortKeys(_key: string, value: unknown): unknown {
+export function sortKeys(_key: string, value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
   return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
 }
@@ -54,7 +57,7 @@ export function glassOnHost(options: () => GlassInputs): void {
     const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur } = options()
     const shown = optics()
     // Read here, not while rendering: a template reference to a sibling is only there once it has rendered.
-    const source = sourceOf(backdrop)
+    const source = typeof backdrop === 'string' ? backdrop : sourceOf(backdrop)
     const glass = createGlass(element, {
       ...(refraction === undefined ? {} : { refraction }),
       ...(bevel === undefined ? {} : { bevel }),

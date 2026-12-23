@@ -40,8 +40,8 @@ export class GlassCard {
   readonly live = input(undefined, { transform: optionalBoolean })
   /** Fine-tuning of the glass: tint colour, lines along the rim, frost mix, bend and saturation. Merged over the card's own. */
   readonly optics = input<GlassOptics | undefined>()
-  /** The image or canvas under the card, or an `ElementRef` to it: the glass draws itself from it (the webgl2 tier). */
-  readonly backdrop = input<GlassBackdrop>()
+  /** The image or canvas under the card, or an `ElementRef` to it: the glass draws itself from it (the webgl2 tier). A string is a selector for the closest ancestor to draw from. */
+  readonly backdrop = input<GlassBackdrop | string>()
   /** The highest tier to use. */
   readonly tier = input<GlassTier | undefined>()
 
