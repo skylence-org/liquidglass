@@ -26,6 +26,8 @@ npm run build && npm start         # the production build, then serve it
 npm run build && npm run preview   # Nuxt
 ```
 
+The build of every app checks its types, so a prop that a package renamed fails there. Nuxt is the exception: a value of the wrong type fails, and a prop the component does not have passes, since Vue hands it on as an attribute.
+
 ## Security updates
 
 Dependabot security updates cover the apps through their lockfiles. When a transitive dependency has no fixed version reachable through the app's own dependencies (Dependabot reports `security_update_not_possible`, as it did for minimatch and tar in #72), pin it with `overrides` in that app's `package.json`, run `npm install` there and rebuild. `exclude-paths` and `open-pull-requests-limit` in `dependabot.yml` only affect version updates, so they cannot switch the example apps off for security updates.
