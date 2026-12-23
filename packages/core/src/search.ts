@@ -51,6 +51,12 @@ export const SEARCH = {
   arriveScale: 1.1,
 }
 
+/** What a search field tells a screen reader of its results, where its owner has no words of its own. */
+export function searchStatus(results: number): string {
+  if (results === 0) return 'No results'
+  return results === 1 ? '1 result' : `${results} results`
+}
+
 /** The quick tempo: a list that opens within 2% of its results by 250 ms and shut by 200, critically damped. */
 export const SEARCH_QUICK = {
   opening: { mass: 1, stiffness: 545, damping: 47 },

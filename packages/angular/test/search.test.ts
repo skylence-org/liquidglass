@@ -153,6 +153,23 @@ describe('GlassSearch', () => {
     await expect.poll(() => texts('[data-glass-empty]')).toEqual(['No results'])
   })
 
+  it('says how many results there are, one in the singular', async () => {
+    const fixture = await search()
+    await userEvent.type(input(), 'mai')
+    await fixture.whenStable()
+    expect(texts('[role=status]')).toEqual(['1 result'])
+    await userEvent.type(input(), 'zz')
+    await fixture.whenStable()
+    expect(texts('[role=status]')).toEqual(['No results'])
+  })
+
+  it('says how many results there are in your words', async () => {
+    const fixture = await search('[status]="said"', { said: (n: number) => `${n} gevonden` })
+    await userEvent.type(input(), 'mai')
+    await fixture.whenStable()
+    expect(texts('[role=status]')).toEqual(['1 gevonden'])
+  })
+
   it('never shows a search still out as one that found nothing', async () => {
     const asked: ((items: GlassSearchItem[]) => void)[] = []
     const later = (): Promise<GlassSearchItem[]> =>

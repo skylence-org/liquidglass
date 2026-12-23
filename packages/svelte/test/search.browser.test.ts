@@ -180,6 +180,18 @@ describe('GlassSearch', () => {
     expect(input().getAttribute('aria-busy')).toBeNull()
   })
 
+  it('says how many results there are, one in the singular, and in your words', async () => {
+    const props = reactive<GlassSearchProps>({ ...base })
+    await show(props)
+    await type('mai')
+    expect(texts('[role=status]')).toEqual(['1 result'])
+    await type('zz')
+    expect(texts('[role=status]')).toEqual(['No results'])
+    props.status = (n) => `${n} gevonden`
+    await frames()
+    expect(texts('[role=status]')).toEqual(['0 gevonden'])
+  })
+
   it('draws the icon snippet for a layer and for a result, and the empty snippet', async () => {
     const empty = createRawSnippet(() => ({ render: () => '<b>Nothing here</b>' }))
     await show({ ...base, icon, empty })

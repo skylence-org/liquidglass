@@ -251,7 +251,7 @@ A search field that looks in several layers at once and grows over its results: 
 
 The `icon` slot draws the icon of a layer, and of a result when it is given the `item` too. The `empty` slot (or prop) is what shows when nothing matches.
 
-Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `query` (with `@query-change` or `v-model:query`), `defaultQuery`, `layer` (with `@layer-change` or `v-model:layer`), `defaultLayer`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop`, `tier`. A promise returned from `@action` keeps the text until it settles.
+Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `query` (with `@query-change` or `v-model:query`), `defaultQuery`, `layer` (with `@layer-change` or `v-model:layer`), `defaultLayer`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `status` (what a screen reader is told of the results, given how many there are; default `No results`, `1 result`, `2 results`), `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop`, `tier`. A promise returned from `@action` keeps the text until it settles.
 
 ## Popups, reels and slides
 

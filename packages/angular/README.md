@@ -285,7 +285,7 @@ A search field that looks in several layers at once and grows over its results: 
 
 A layer has `items`, or a `search(query, signal)` that returns them, now or as a promise. The `icon` of a layer, or of one of its items, is a template, since it stands in several places at once. `action` is given the item and its layer, and a promise it returns keeps the text until it settles. It is a search box and not a form field, so it takes no `formControl`: its text is `[(query)]`.
 
-Inputs: `layers`, `label`, `placeholder`, `name`, `disabled`, `action`, `query`, `defaultQuery`, `layer` (`null` is every layer), `defaultLayer`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty` (a text or a template for when nothing matches), `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (also a selector), `tier`. Outputs: `queryChange`, `layerChange`.
+Inputs: `layers`, `label`, `placeholder`, `name`, `disabled`, `action`, `query`, `defaultQuery`, `layer` (`null` is every layer), `defaultLayer`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty` (a text or a template for when nothing matches), `status` (what a screen reader is told of the results, given how many there are; default `No results`, `1 result`, `2 results`), `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (also a selector), `tier`. Outputs: `queryChange`, `layerChange`.
 
 ## Popups, reels and slides
 

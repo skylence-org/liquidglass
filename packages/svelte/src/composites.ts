@@ -203,6 +203,8 @@ export type GlassSearchProps = Omit<HTMLAttributes<HTMLDivElement>, 'children' |
     icon?: Snippet<[GlassSearchLayer, GlassSearchItem?]> | undefined
     /** Shown when nothing matches: text or a snippet. Default `No results`. */
     empty?: string | Snippet | undefined
+    /** What a screen reader is told of the results, given how many there are (0 too). Default: `No results`, `1 result`, `2 results`. */
+    status?: ((results: number) => string) | undefined
     /** The most results listed at once. Default 50. */
     limit?: number | undefined
     /** `quick`: the field grows into its results in 250 ms and shuts in 200, not in about 640 ms and 1.6 s. */

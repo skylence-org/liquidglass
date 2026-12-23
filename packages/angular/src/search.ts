@@ -15,6 +15,7 @@ import {
   SEARCH,
   SEARCH_HEIGHT,
   SEARCH_OPTICS,
+  searchStatus,
   type GlassMaterial,
   type GlassOptics,
   type GlassTempo,
@@ -104,6 +105,8 @@ export class GlassSearch {
   readonly arrive = input(false, { transform: booleanAttribute })
   /** Shown when nothing matches: a text or a template. */
   readonly empty = input<GlassContent>('No results')
+  /** What a screen reader is told of the results, given how many there are (0 too). Default: `No results`, `1 result`, `2 results`. It is called bare: give it an arrow function. */
+  readonly status = input<(results: number) => string>()
   /** The most results listed at once. Default 50. */
   readonly limit = input(50, { transform: numberOr(50) })
   /** Glass look. Default `clear`; `tinted` is the field's own background colour. */
@@ -179,9 +182,9 @@ export class GlassSearch {
     const current = this.s.current()
     return this.s.open() && !this.m.melting() && current !== undefined ? [current] : []
   })
-  protected readonly status = computed(() => {
+  protected readonly said = computed(() => {
     if (!this.s.open() || this.s.loading()) return ''
-    return this.s.rows().length === 0 ? 'No results' : `${this.s.rows().length} results`
+    return (this.status() ?? searchStatus)(this.s.rows().length)
   })
 
   constructor() {
