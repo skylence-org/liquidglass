@@ -305,7 +305,7 @@ jobs:
           name: playwright-example-${{ matrix.app }}
           path: |
             examples/playwright-report
-            examples/test-results
+            test-results
           retention-days: 7
           if-no-files-found: ignore
 
