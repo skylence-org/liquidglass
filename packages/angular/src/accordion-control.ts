@@ -1,4 +1,4 @@
-import { computed, Directive, inject, input, type Signal } from '@angular/core'
+import { booleanAttribute, computed, Directive, inject, input, type Signal } from '@angular/core'
 import type { GlassMaterial, GlassTier } from '@skylence-ai/liquidglass'
 
 import { GlassAccordion } from './accordion.ts'
@@ -62,7 +62,7 @@ export abstract class AccordionControl {
   readonly live = input(undefined, { transform: optionalBoolean })
   readonly interactive = input(undefined, { transform: optionalBoolean })
   /** Follow a pointer that holds it and drags away. Default false. */
-  readonly pull = input(false, { transform: optionalBoolean })
+  readonly pull = input(false, { transform: booleanAttribute })
   readonly tier = input<GlassTier | undefined>()
 
   protected readonly accordion = inject(GlassAccordion)

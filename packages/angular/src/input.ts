@@ -106,7 +106,9 @@ export class GlassInput extends NativeField<string> {
   /** Something after the text: an icon, `.com`. */
   readonly end = input<GlassContent>()
   /** A button that empties the field while it has text. Default true. */
-  readonly clearable = input(true, { transform: booleanAttribute })
+  readonly clearable = input(true, {
+    transform: (value: boolean | string | null | undefined) => optionalBoolean(value) ?? true,
+  })
   /** The clear button's accessible name. Default `Clear`: say it in your page's language. */
   readonly clearLabel = input('Clear')
   /** Shake from side to side when the value fails its check (a submit, or `aria-invalid` coming on). Default true. */
