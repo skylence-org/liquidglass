@@ -347,6 +347,12 @@ test.describe('overlay: beside the page', () => {
       page: p,
     }) => {
       await open(p)
+      // (In a box of its own: an element that is in the portal already is not moved.)
+      await p.evaluate((i) => {
+        const box = document.createElement('div')
+        document.body.append(box)
+        box.append(document.querySelector(`#${i}`) as Element)
+      }, id)
       await make(p, 'one', id, { modal: false, portalBody: true })
       await make(p, 'two', id, { modal: false, portalBody: true })
       await p.focus('#opener')
