@@ -129,6 +129,21 @@ export function onClock(): { until(done: () => boolean, most?: number): Promise<
   }
 }
 
+/** A promise the test settles itself. */
+export function promised<T = void>(): {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (error: Error) => void
+} {
+  let resolve!: (value: T) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
+  return { promise, resolve, reject }
+}
+
 /** Takes everything the test mounted off the page, the way a page going away would. */
 export async function cleanup(): Promise<void> {
   await Promise.all(

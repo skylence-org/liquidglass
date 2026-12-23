@@ -7,7 +7,7 @@ import { sortKeys } from './glass.js'
 export type Given<T> = { [K in keyof T]?: Exclude<T[K], undefined> }
 
 /** The options that were given: a prop left out is `undefined`. */
-function given<T extends object>(options: T): Given<T> {
+export function given<T extends object>(options: T): Given<T> {
   // Only what is undefined is taken out.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as Given<T>
@@ -51,11 +51,11 @@ export function stable<O extends object>(options: () => O): () => Given<O> {
  * in the same flush is there, and what `make` reads is not followed. `hold` is given what was made,
  * and null as it goes.
  */
-export function made<O extends object, M extends { destroy(): void }>(
+export function made<O extends object, M extends { destroy(): void }, E extends HTMLElement = HTMLElement>(
   options: O,
-  make: (node: HTMLElement, options: O) => M,
+  make: (node: E, options: O) => M,
   hold?: (made: M | null) => void,
-): Attachment<HTMLElement> {
+): Attachment<E> {
   return (node) => {
     let it: M | undefined
     let live = true

@@ -29,6 +29,15 @@ export function keep(
     else if (node.checked !== value) node.checked = value
   }
   $effect(write)
+  // The text it starts with came as an attribute, which leaves the caret before it: written once, it is after it, as in
+  // any other input.
+  $effect(() => {
+    const node = input()
+    if (!node || node.selectionStart === null || node.ownerDocument.activeElement === node) return
+    const { value } = node
+    node.value = ''
+    node.value = value
+  })
   return async () => {
     await tick()
     write()

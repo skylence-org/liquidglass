@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-svelte
 
-Svelte 5 binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`.
+Svelte 5 binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. The composites are `<GlassAccordion>`, `<GlassToaster>` with `toast()`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-svelte
@@ -152,6 +152,129 @@ A `label` that flows through the badge, a `count` or a `dot`. Its text is in the
 ```
 
 Props: `variant`, `label`, `count`, `max` (default 99: over it, "99+"), `hideZero` (hides it at 0), `speed`, `tint`, `dotColor`, `color`, `announce` (makes it a live region), `tier`.
+
+## Composites
+
+As with the form controls, bind the prop that holds the state (`bind:value`, `bind:open`, …), or leave the component its own with a `default…` prop; the callback hears a change either way.
+
+### GlassAccordion
+
+Pills that each grow into a card, or (`variant="tiles"`) a block of tiles that part to let one open. Each trigger is a `<button>` in an `<h3>`.
+
+```svelte
+<GlassAccordion bind:value={open} backdrop={image}>
+  <GlassAccordionPrevious />
+  <GlassAccordionNext />
+  <GlassAccordionList>
+    <GlassAccordionItem value="salah">
+      <GlassAccordionTrigger>Salah</GlassAccordionTrigger>
+      <GlassAccordionContent>Five prayers a day.</GlassAccordionContent>
+    </GlassAccordionItem>
+  </GlassAccordionList>
+  <GlassAccordionClose />
+</GlassAccordion>
+```
+
+`GlassAccordionPrevious`, `GlassAccordionNext` and `GlassAccordionClose` are glass buttons that show while a card is open: `class` and `style` place them, and their content replaces the icon. `GlassAccordionItem` takes `value` and `disabled`. The tiles need no `GlassAccordionList`.
+
+Props of `GlassAccordion`: `variant`, `multiple`, `collapsible` (default true), `value` (an array, bindable), `defaultValue`, `onValueChange`, `bounce`, `tempo`, `tint`, `blur`, `optics`, `backdrop` (an element), `live`, `tier`.
+
+### GlassToaster and toast
+
+`<GlassToaster>` is the stack, mounted once near the root. It renders nothing in place: the stack stands in the top layer. `toast()` shows a toast from anywhere, a component or not.
+
+```svelte
+<GlassToaster side="bottom" align="center" labels={{ close: 'Fermer' }} />
+```
+
+```ts
+import { toast } from '@skylence-ai/liquidglass-svelte'
+
+toast('Event created')
+toast.success({ title: 'Changes saved', description: 'Friday at 10:00' })
+toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
+```
+
+`toast()` returns the toast's id, for `toast.update(id, …)` and `toast.dismiss(id)`. One asked for before a toaster has mounted is shown when it does.
+
+Props: `side`, `align`, `offset`, `maxVisible`, `duration`, `expanded` (bindable), `defaultExpanded`, `onExpandedChange`, `container`, `title`, `labels`, `shortcut`, `gather` (default true: the page leans in towards a toast as it arrives), `tint`, `blur`, `optics`, `backdrop` (an element), `live`, `tier`. The toasts that are showing stay when a prop changes, except for `container`, which is another stack.
+
+### GlassActionButton
+
+A `<button>` that runs `onAction` and shows how it went. Return a promise and it stays pending until that settles. A rejection returns it to idle with `errorLabel` and calls `onActionError`.
+
+```svelte
+<GlassActionButton label="Save" pendingLabel="Saving" successLabel="Saved" onAction={save} />
+```
+
+The label is a prop and not the button's content, as the badge's is. The `icon` snippet is the icon at rest.
+
+Props: `label`, `onAction`, `onActionError`, `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `pendingLabel`, `successLabel`, `errorLabel`, `resetAfter` (ms), `resetKey` (a new one cuts off a running action and returns to idle), `sweep` (`true`, or `{ change, from, colors, tune }`: the page turns behind a band on a success, and what `change` writes to your state is on the page by the time the band shows it), `refraction`, `bevel`, `tint`, `material`, `backdrop` (an element or a selector), `live`, `pull`, `tier`.
+
+### GlassButtonGroup
+
+Buttons joined in one body of glass, with one tab stop.
+
+```svelte
+<GlassButtonGroup bind:value={align} selection="single" aria-label="Alignment">
+  <GlassButtonGroupItem value="left" aria-label="Left"><LeftIcon /></GlassButtonGroupItem>
+  <GlassButtonGroupSeparator />
+  <GlassButtonGroupItem value="right" reveal="Right"><RightIcon /></GlassButtonGroupItem>
+</GlassButtonGroup>
+```
+
+Props: `selection` (`none`, `single`, `multiple`), `value` (an array of item values, bindable), `defaultValue`, `onValueChange`, `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `loop`, `disabled`, `tempo` (marked on the group, for your own CSS), `frame`, and the glass options (`material`, default `tinted`, `refraction`, `bevel`, `tint`, `backdrop`, `live`, `interactive`, `pull`, `tier`). An item takes `value` and `reveal`, a word that opens beside its icon. `GlassButtonGroupText` is text between the buttons.
+
+A group that holds other groups is a frame: it has no body of its own. It finds that out as they mount. Svelte's server writes the outer tag before it reaches the groups inside, so give that group `frame` for the right markup before any script has run.
+
+### GlassDialog
+
+A native `<dialog>` with a pane of card glass.
+
+```svelte
+<GlassDialog bind:open>
+  <GlassDialogTrigger>Rename</GlassDialogTrigger>
+  <GlassDialogContent>
+    <GlassDialogTitle>Rename Board</GlassDialogTitle>
+    <GlassDialogDescription>Everyone on the team will see the new name.</GlassDialogDescription>
+    <GlassDialogFooter>
+      <GlassDialogClose>Cancel</GlassDialogClose>
+      <GlassDialogClose variant="solid" action={save}>Save</GlassDialogClose>
+    </GlassDialogFooter>
+  </GlassDialogContent>
+</GlassDialog>
+```
+
+`GlassDialog` takes `open` (bindable), `defaultOpen`, `onOpenChange` (also given `{ reason, returnValue }`), `modal` (`true`, `false` or `'trap-focus'`) and `alert`. `GlassDialogTrigger` is a `GlassButton` with its props. For a button of your own, give it a `child` snippet and spread what that gets:
+
+```svelte
+<GlassDialogTrigger>
+  {#snippet child(props)}<button {...props}>Rename</button>{/snippet}
+</GlassDialogTrigger>
+```
+
+`GlassDialogContent` takes `dim` (0 to 1), `tint`, `blur`, `optics`, `backdrop` (an element), `live`, `tier`, `inline`, `closeOnEscape` and `closeOnOutsidePress`; its width is a class of yours. With `modal={false}` it is moved to the body once mounted, so the server renders none. `GlassDialogClose` takes `variant` (`quiet`, `solid`, `destructive`), `value` (the `returnValue`) and `action`, whose promise keeps the dialog open until it settles. `GlassDialogIcon` stands over the title.
+
+### GlassSearch
+
+A search field that looks in several layers at once and grows over its results: a combobox on a native `<input>`.
+
+```svelte
+<GlassSearch
+  label="Search"
+  layers={[
+    { value: 'people', label: 'People', items: [{ value: 'ada', label: 'Ada Lovelace' }] },
+    { value: 'docs', label: 'Docs', search: (query, signal) => fetchDocs(query, signal) },
+  ]}
+  onAction={(item, layer) => open(layer.value, item.value)}
+>
+  {#snippet icon(layer, item)}<LayerIcon name={item?.value ?? layer.value} />{/snippet}
+</GlassSearch>
+```
+
+The `icon` snippet draws the icon of a layer, and of a result when it is given the item too. `empty` (text or a snippet) is what shows when nothing matches.
+
+Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `onAction` (a promise it returns keeps the text until it settles), `query` (bindable), `defaultQuery`, `onQueryChange`, `layer` (bindable; `null` is every layer), `defaultLayer`, `onLayerChange`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (an element or a selector), `tier`.
 
 ## Markup
 
