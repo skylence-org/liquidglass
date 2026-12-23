@@ -3,6 +3,7 @@ import { createElement, Fragment } from 'react'
 import * as react from '../../react/src/index.ts'
 import * as svelte from '../src/index.ts'
 import { COMPOSITES } from './cases-composites.ts'
+import { POPUPS } from './cases-popups.ts'
 import Field from './fixtures/Field.svelte'
 import Tabs from './fixtures/Tabs.svelte'
 import { html, ignore, list, page, tier, type Case } from './same.ts'
@@ -168,4 +169,4 @@ for (const props of [
   )
 
 /** Every component next to its React counterpart: on the server (server.ssr.test.ts) and mounted (alike.browser.test.ts). */
-export const CASES: readonly Case[] = [...cases, ...COMPOSITES]
+export const CASES: readonly Case[] = [...cases, ...COMPOSITES, ...POPUPS]

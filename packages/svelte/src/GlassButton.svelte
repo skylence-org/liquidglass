@@ -28,6 +28,7 @@
     interactive = true,
     pull = true,
     tier,
+    tempo,
     type = 'button',
     ref = $bindable(null),
     children,
@@ -43,6 +44,7 @@
   data-glass-button=""
   data-glass-size={size}
   data-glass-material={material === 'tinted' ? 'tinted' : undefined}
+  data-glass-tempo={tempo}
   {type}
   style={firstStyle}
   {...rest}

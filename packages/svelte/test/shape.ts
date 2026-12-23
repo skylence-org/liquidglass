@@ -42,6 +42,7 @@ function shapeOf(element: Element): Shape {
   // What an input shows is not in its attributes.
   if (element instanceof HTMLInputElement)
     attributes.push(['(value)', element.value], ['(checked)', String(element.checked)])
+  if (element instanceof HTMLSelectElement) attributes.push(['(value)', element.value])
   return { name: element.localName, attributes, children: shapes(element) }
 }
 
