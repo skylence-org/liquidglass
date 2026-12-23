@@ -1,7 +1,7 @@
 // Vue types a runtime prop with `String as PropType<...>`: it is the documented way to give a prop a union of
 // strings, and the cast is the only thing it does.
 /* oxlint-disable typescript/no-unsafe-type-assertion */
-import type { GlassOptics, GlassOptions } from '@skylence-ai/liquidglass'
+import type { GlassOptics, GlassOptions, GlassTempo } from '@skylence-ai/liquidglass'
 import type { PropType } from 'vue'
 
 import type { SourceBackdrop, UseGlassOptions } from './use-glass.ts'
@@ -75,4 +75,6 @@ export const buttonProps = {
   size: { type: String as PropType<GlassButtonSize>, default: 'md' },
   /** Which side of the label the icon is on. Default `end`. */
   iconPosition: { type: String as PropType<'start' | 'end'>, default: 'end' },
+  /** Its own tempo, over the page's (`setGlassTempo`): marked on the button as `data-glass-tempo`, for what changes inside it. */
+  tempo: { type: String as PropType<GlassTempo>, default: undefined },
 }

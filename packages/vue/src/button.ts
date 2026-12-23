@@ -32,6 +32,7 @@ export const GlassButton = defineComponent({
           'data-glass-button': '',
           'data-glass-size': props.size,
           'data-glass-material': props.material === 'tinted' ? 'tinted' : undefined,
+          'data-glass-tempo': props.tempo,
           type: 'button',
         },
         [

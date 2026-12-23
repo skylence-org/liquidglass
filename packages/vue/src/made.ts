@@ -31,23 +31,25 @@ function same(a: object, b: object): boolean {
  * Makes something of the element in `target` once the component has mounted, again when one of its
  * `options` changes, and takes it off (`destroy`) before that and when the component unmounts.
  * `options` is read after mounting, so a ref to another element is set by then; what `make` itself
- * reads is not followed.
+ * reads is not followed. Nothing is made while `options` answers null (a popup with no trigger yet).
  */
 export function useMade<E extends HTMLElement, O extends object, M extends { destroy: () => void }>(
   target: Readonly<ShallowRef<E | null>>,
-  options: () => O,
+  options: () => O | null,
   make: (node: E, options: Given<O>) => M,
 ): Readonly<ShallowRef<M | null>> {
   const made: ShallowRef<M | null> = shallowRef(null)
   onMounted(() => {
-    const wanted = computed<Given<O>>((old) => {
-      const next = given(options())
-      return old !== undefined && same(old, next) ? old : next
+    const wanted = computed<Given<O> | null>((old) => {
+      const now = options()
+      if (now === null) return null
+      const next = given(now)
+      return old !== undefined && old !== null && same(old, next) ? old : next
     })
     watch(
       [target, wanted] as const,
       ([node, now], _old, onCleanup) => {
-        if (node === null) return
+        if (node === null || now === null) return
         const it = make(node, now)
         made.value = it
         onCleanup(() => {
