@@ -366,7 +366,37 @@ test('the entries show the API and nothing else', async ({ page }) => {
   ])
 })
 
+/**
+ * Moves the mouse there, and the page's clock on until the light it brings has come to rest. The
+ * move is made in the page, and what the browser says of the real pointer is not heard: Firefox
+ * fires a pointerleave on the page by itself now and then, which takes the light out.
+ */
+const moveMouse = async (page: Page, x: number, y: number): Promise<void> => {
+  await page.evaluate(
+    ([clientX, clientY]) =>
+      document.body.dispatchEvent(
+        new PointerEvent('pointermove', { pointerType: 'mouse', clientX, clientY, bubbles: true }),
+      ),
+    [x, y] as const,
+  )
+  await page.clock.runFor(1200)
+}
+
+const deafToRealPointer = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    for (const type of ['pointermove', 'pointerleave'])
+      window.addEventListener(
+        type,
+        (event) => {
+          if (event.isTrusted) event.stopImmediatePropagation()
+        },
+        { capture: true },
+      )
+  })
+
 test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
+  await page.clock.install()
+  await deafToRealPointer(page)
   await mountEffects(page)
   await page.evaluate(() => {
     const w = window as unknown as EffectsWindow
@@ -378,44 +408,16 @@ test('lit glass is drawn as it was while a lean runs', async ({ page }) => {
   await frames(page, 6)
   const clip = { x: 640, y: 440, width: 120, height: 120 }
   const unlit = await page.screenshot({ clip })
-  // The mouse lights the glass: it is drawn on the frames of the lean, between its passes. The light
-  // eases in and out, and Firefox now and then fires a pointerleave on the page by itself, which
-  // takes the light out until the next move. So the glass is read once two screenshots 250 ms apart
-  // are alike, and the mouse moves again when what it read is dark.
-  const lit = async (): Promise<Buffer> => {
-    let shot = unlit
-    for (let attempt = 0; attempt < 4; attempt++) {
-      // oxlint-disable-next-line no-await-in-loop
-      await page.mouse.move(600, 420)
-      // real-time: the light eases in on the browser's clock
-      // oxlint-disable-next-line no-await-in-loop
-      await page.waitForTimeout(300)
-      // oxlint-disable-next-line no-await-in-loop
-      await page.mouse.move(610, 430)
-      // oxlint-disable-next-line no-await-in-loop
-      let last = await page.screenshot({ clip })
-      for (let i = 0; i < 20; i++) {
-        // real-time: read once two shots 250 ms apart agree
-        // oxlint-disable-next-line no-await-in-loop
-        await page.waitForTimeout(250)
-        // oxlint-disable-next-line no-await-in-loop
-        shot = await page.screenshot({ clip })
-        if (shot.equals(last)) break
-        last = shot
-      }
-      // oxlint-disable-next-line no-await-in-loop
-      if ((await channelsOver(page, unlit, shot, 0)) > 1000) break
-    }
-    return shot
-  }
-  const before = await lit()
+  // The mouse lights the glass.
+  await moveMouse(page, 610, 430)
+  const before = await page.screenshot({ clip })
   // The light is on the glass at all: without it the two readings below are alike by default.
   expect(await channelsOver(page, unlit, before, 0)).toBeGreaterThan(1000)
-  await page.mouse.move(300, 100)
-  // real-time: the light eases out on the browser's clock
-  await page.waitForTimeout(300)
+  await moveMouse(page, 300, 100)
   expect(await start(page, 2)).toBe(true)
-  const after = await lit()
+  // The light comes back on the frames of the lean: the glass is drawn between its passes.
+  await moveMouse(page, 610, 430)
+  const after = await page.screenshot({ clip })
   expect(await channelsOver(page, before, after, 4)).toBe(0)
 })
 
