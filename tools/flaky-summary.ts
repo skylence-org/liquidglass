@@ -3,7 +3,9 @@ import { pathToFileURL } from 'node:url'
 
 interface Test {
   status: string
+  expectedStatus?: string
   projectName: string
+
   results: readonly unknown[]
 }
 
@@ -33,31 +35,34 @@ export interface Flaky {
   attempts: number
 }
 
-/**
- * The tests of a Playwright JSON report that failed and then passed on a retry. A retry hides a
- * flake from the result, so the job summary names each one: every entry is a todo.
- */
-export const flakyTests = (report: Report): Flaky[] => {
-  const found: Flaky[] = []
+/** Every test of a Playwright JSON report: its title with those of its describe blocks, its place, and its runs (one per project and repeat). */
+export const specsOf = (report: Report): { title: string; file: string; tests: readonly Test[] }[] => {
+  const found: { title: string; file: string; tests: readonly Test[] }[] = []
   const walk = (suite: Suite, titles: readonly string[]): void => {
     // The top suite is the file (the project is on each test): only the describe blocks below it are titles.
     const path = suite.title === '' || suite.title === suite.file ? titles : [...titles, suite.title]
-    for (const spec of suite.specs ?? []) {
-      for (const test of spec.tests ?? []) {
-        if (test.status !== 'flaky') continue
-        found.push({
-          title: [...path, spec.title].join(' › '),
-          file: `${spec.file}:${spec.line}`,
-          project: test.projectName,
-          attempts: test.results.length,
-        })
-      }
-    }
+    for (const spec of suite.specs ?? [])
+      found.push({
+        title: [...path, spec.title].join(' › '),
+        file: `${spec.file}:${spec.line}`,
+        tests: spec.tests ?? [],
+      })
     for (const child of suite.suites ?? []) walk(child, path)
   }
   for (const suite of report.suites ?? []) walk(suite, [])
   return found
 }
+
+/**
+ * The tests of a Playwright JSON report that failed and then passed on a retry. A retry hides a
+ * flake from the result, so the job summary names each one: every entry is a todo.
+ */
+export const flakyTests = (report: Report): Flaky[] =>
+  specsOf(report).flatMap(({ title, file, tests }) =>
+    tests
+      .filter((test) => test.status === 'flaky')
+      .map((test) => ({ title, file, project: test.projectName, attempts: test.results.length })),
+  )
 
 export const summaryOf = (flaky: readonly Flaky[], label: string): string =>
   flaky.length === 0
@@ -71,7 +76,7 @@ export const summaryOf = (flaky: readonly Flaky[], label: string): string =>
         '',
       ].join('\n')
 
-const isReport = (value: unknown): value is Report => typeof value === 'object' && value !== null
+export const isReport = (value: unknown): value is Report => typeof value === 'object' && value !== null
 
 const main = (): void => {
   const [reportPath, label = ''] = process.argv.slice(2)

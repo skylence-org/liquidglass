@@ -51,7 +51,7 @@ const apps: Readonly<Record<string, string>> = {
 const chromiumShards = 3
 
 /** The scripts that pick and report the browser jobs: a change to them is first exercised by those jobs. */
-const ciScripts: ReadonlySet<string> = new Set(['tools/affected.ts', 'tools/flaky-summary.ts'])
+const ciScripts: ReadonlySet<string> = new Set(['tools/affected.ts', 'tools/flaky-summary.ts', 'tools/repeat.ts'])
 
 const isDocs = (file: string): boolean =>
   file.endsWith('.md') ||
@@ -131,17 +131,22 @@ export const outputsOf = (selection: Selection): Record<string, string> => ({
   examples: JSON.stringify(selection.examples),
 })
 
-const main = (): void => {
-  const eventName = process.env['EVENT_NAME'] ?? ''
+/** The files this pull request changes (none on another event), without those of git's `--diff-filter` kinds in `but`. */
+export const changedFiles = (but = ''): string[] => {
+  if (process.env['EVENT_NAME'] !== 'pull_request') return []
   const base = process.env['BASE_REF'] ?? 'main'
   // --no-renames: by default a move prints only its destination, so a file moved out of the core
   // into one binding would hide the core path and select that binding alone.
-  const files =
-    eventName === 'pull_request'
-      ? execFileSync('git', ['diff', '--name-only', '--no-renames', `origin/${base}...HEAD`], { encoding: 'utf8' })
-          .split('\n')
-          .filter((line) => line !== '')
-      : []
+  const args = ['diff', '--name-only', '--no-renames', ...(but === '' ? [] : [`--diff-filter=${but}`])]
+  return execFileSync('git', [...args, `origin/${base}...HEAD`], { encoding: 'utf8' })
+    .split('\n')
+    .filter((line) => line !== '')
+}
+
+const main = (): void => {
+  const eventName = process.env['EVENT_NAME'] ?? ''
+  const files = changedFiles()
+
   const outputs = outputsOf(select(files, eventName))
   console.log(JSON.stringify({ eventName, files, outputs }, null, 2))
   const target = process.env['GITHUB_OUTPUT']

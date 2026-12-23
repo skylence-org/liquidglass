@@ -68,6 +68,8 @@ jobs:
       e2e: ${{ steps.select.outputs.e2e }}
       matrix: ${{ steps.select.outputs.matrix }}
       examples: ${{ steps.select.outputs.examples }}
+      repeat: ${{ steps.repeat.outputs.repeat }}
+      repeat_smoke: ${{ steps.repeat.outputs.repeat_smoke }}
     steps:
       # The whole history: the diff against the base branch needs the merge base.
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -79,6 +81,12 @@ jobs:
       # A pull request runs the jobs its files reach (tools/affected.ts); every other event runs all of them.
       - id: select
         run: node tools/affected.ts
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+      # The test files it adds or changes, for the repeat job below: none on any other event.
+      - id: repeat
+        run: node tools/repeat.ts select
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
@@ -197,6 +205,48 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The test files a pull request adds or changes, five times over and with no retry: a test that fails
+  # one time in five is caught here, not in the merge queue. One job per engine the files run in, and one
+  # for the Vitest files (tools/repeat.ts, which stops after 15 minutes and says what it did not reach).
+  repeat:
+    name: Changed tests, 5 times (${{ matrix.engine }})
+    needs: changes
+    if: needs.changes.outputs.repeat != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.repeat) }}
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    timeout-minutes: 25
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - id: repeat
+        run: xvfb-run --auto-servernum node tools/repeat.ts run "$ENGINE"
+        env:
+          PW_FIREFOX_HEADED: '1'
+          ENGINE: ${{ matrix.engine }}
+          FILES: ${{ matrix.files }}
+      - if: ${{ !cancelled() && steps.repeat.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repeat-${{ matrix.engine }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
   # The example apps (examples/): each is built against the built packages, as an app of a user would
   # install them (its own lockfile, install-links), and smoke-tested in Chromium. One job per app, so a
   # change to the React binding runs the Next.js app only. The list comes from tools/affected.ts.
@@ -233,9 +283,31 @@ jobs:
       - run: npm run build
         working-directory: examples/${{ matrix.app }}
       # The apps' config starts the one app EXAMPLE names, from its production build.
-      - run: xvfb-run --auto-servernum npx --no playwright test --config examples/playwright.config.ts --workers 1
+      - id: playwright
+        run: xvfb-run --auto-servernum npx --no playwright test --config examples/playwright.config.ts --workers 1
         env:
           EXAMPLE: ${{ matrix.app }}
+      # A test that failed and then passed on the retry is listed in the job summary, as in the browser jobs.
+      - id: flaky
+        if: ${{ !cancelled() }}
+        run: node tools/flaky-summary.ts examples/playwright-report/report.json "example app $EXAMPLE"
+        env:
+          EXAMPLE: ${{ matrix.app }}
+      # A pull request that changes the smoke tests runs them five times here, where the app is built.
+      - id: repeat
+        if: needs.changes.outputs.repeat_smoke == 'true'
+        run: xvfb-run --auto-servernum node tools/repeat.ts run smoke
+        env:
+          EXAMPLE: ${{ matrix.app }}
+      - if: ${{ !cancelled() && (steps.playwright.outcome == 'failure' || steps.flaky.outputs.flaky == 'true' || steps.repeat.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-example-${{ matrix.app }}
+          path: |
+            examples/playwright-report
+            examples/test-results
+          retention-days: 7
+          if-no-files-found: ignore
 
   # The one check meant to be required: a skipped job (nothing it covers changed, or the merge queue
   # already ran this commit, see covered) passes, a failed or cancelled one fails. A pull request runs
@@ -243,7 +315,7 @@ jobs:
   ci-ok:
     name: CI ok
     if: ${{ always() }}
-    needs: [covered, changes, check, browser-vitest, browser, examples]
+    needs: [covered, changes, check, browser-vitest, browser, repeat, examples]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
