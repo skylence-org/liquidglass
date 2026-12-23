@@ -3598,8 +3598,12 @@
   }
 
   :where([data-glass-tabs][data-orientation='vertical']) {
-    touch-action: pan-x;
     flex-direction: column;
+  }
+
+  /* (A list that lies in a column by a style of the page's has aria-orientation alone: it turns back with that style.) */
+  :where([data-glass-tabs]:is([data-orientation='vertical'], [aria-orientation='vertical'])) {
+    touch-action: pan-x;
     align-items: stretch;
     border-radius: var(--glass-tabs-corner);
   }

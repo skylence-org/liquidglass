@@ -273,3 +273,47 @@ test('a neighbour of a tile that opens at once has the corners it is given (redu
   expect((await styles(p, 'border-bottom-left-radius', ['#a']))[0]).toBe('18px')
   await expect.poll(corner).toBeLessThan(200)
 })
+
+const tabList = (style: string, attributes = ''): string =>
+  `<div id="tabs" ${attributes} style="display:flex;${style}">${['Day', 'Week'].map((l) => `<button role="tab" data-value="${l}">${l}</button>`).join('')}</div>`
+const makeTabs = (p: Page): Promise<void> =>
+  p.evaluate(() => {
+    ;(window as unknown as W).lg.createTabs(document.querySelector('#tabs') as HTMLElement, { tier: 'css' })
+  })
+const orientation = (p: Page): Promise<string | null> => p.locator('#tabs').getAttribute('aria-orientation')
+
+test.describe('tabs with no word of their orientation take it from how they lie, as the original does (#116)', () => {
+  test('a column is vertical: the keys, the attribute and the touch', async ({ page: p }) => {
+    await serve(p, tabList('flex-direction:column'))
+    await makeTabs(p)
+    expect(await orientation(p)).toBe('vertical')
+    expect(await styles(p, 'touch-action', ['#tabs'])).toEqual(['pan-x'])
+    await p.focus('[data-value="Day"]')
+    await p.keyboard.press('ArrowDown')
+    await expect(p.locator('[data-value="Week"]')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('it turns with its layout', async ({ page: p }) => {
+    await serve(p, tabList('flex-direction:row'))
+    await makeTabs(p)
+    expect(await orientation(p)).toBe('horizontal')
+    for (const [direction, want] of [
+      ['column', 'vertical'],
+      ['row', 'horizontal'],
+    ] as const) {
+      // One after the other.
+      // oxlint-disable-next-line no-await-in-loop
+      await p.evaluate((d) => {
+        ;(document.querySelector('#tabs') as HTMLElement).style.flexDirection = d
+      }, direction)
+      // oxlint-disable-next-line no-await-in-loop
+      await expect(p.locator('#tabs')).toHaveAttribute('aria-orientation', want)
+    }
+  })
+
+  test('one that says it is horizontal stays so in a column', async ({ page: p }) => {
+    await serve(p, tabList('flex-direction:column', 'aria-orientation="horizontal"'))
+    await makeTabs(p)
+    expect(await orientation(p)).toBe('horizontal')
+  })
+})
