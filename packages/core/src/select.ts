@@ -22,6 +22,9 @@ import { buildRows, buildShell, chooseable, optionLabel, ROW, type Rows } from '
 import type { GlassSelect, GlassSelectOptions } from './select-types.ts'
 import type { GlassTier } from './tier.ts'
 
+/** How far below its place an option starts to rise, in px (glass.css: glass-select-rise). */
+const RISE = 6
+
 export type { GlassSelect, GlassSelectOptions } from './select-types.ts'
 
 const selects = new WeakMap<HTMLSelectElement, GlassSelect>()
@@ -51,6 +54,8 @@ class SelectView implements GlassSelect {
   readonly #observer: MutationObserver
   readonly #typed = new Typeahead()
   #buttons: HTMLElement[] = []
+  /** When the list was last opened (ms). */
+  #opened = 0
   #destroyed = false
 
   constructor(select: HTMLSelectElement, options: GlassSelectOptions) {
@@ -97,7 +102,7 @@ class SelectView implements GlassSelect {
     })
     this.#listen()
     this.sync()
-    if (options.open === true && !select.disabled) this.#open()
+    if (options.open === true && !select.disabled) this.#open(false)
   }
 
   get open(): boolean {
@@ -109,14 +114,24 @@ class SelectView implements GlassSelect {
   }
 
   show(): void {
+    this.#show(true)
+  }
+
+  #show(rise: boolean): void {
     if (this.#destroyed || this.#popup.open || this.#select.disabled) return
-    this.#open()
+    this.#open(rise)
     this.#options.onOpenChange?.(true)
   }
 
-  #open(): void {
+  /** `rise`: the options come in one after another (glass.css), else they are there at once. */
+  #open(rise: boolean): void {
+    const list = this.#list
+    this.#opened = performance.now()
     this.#rebuild()
+    delete list.dataset['glassRise']
     this.#popup.show()
+    // A list that fits shows no scrollbar for the px its options have yet to rise; a long one scrolls from the start.
+    if (rise) list.dataset['glassRise'] = list.scrollHeight > list.clientHeight + RISE ? 'long' : 'fits'
     this.trigger.setAttribute('aria-expanded', 'true')
   }
 
@@ -197,6 +212,8 @@ class SelectView implements GlassSelect {
 
   #rebuild(): void {
     const had = this.#list.contains(this.#list.ownerDocument.activeElement)
+    // Rows made again while the list comes in carry on from where the ones before them were.
+    this.#list.style.setProperty('--glass-arrived', `${Math.round(performance.now() - this.#opened)}ms`)
     this.#buttons = buildRows(this.#select, this.#list, this.#rows)
     if (had) this.#initial().focus({ preventScroll: true })
   }
@@ -228,7 +245,8 @@ class SelectView implements GlassSelect {
     if (event.defaultPrevented || this.#select.disabled) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      this.show()
+      // As theirs: what a key opens is there at once.
+      this.#show(false)
     } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       // A shut select chooses what typing finds, as a native one does: an option that cannot be chosen is not found.
       const options = [...this.#select.options].filter((option) => chooseable(option))

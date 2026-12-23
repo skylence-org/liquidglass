@@ -133,7 +133,7 @@ export function glassCanvas(element: HTMLElement): HTMLCanvasElement {
 export function listen(
   target: EventTarget,
   type: string,
-  handler: () => void,
+  handler: (event: Event) => void,
   options?: AddEventListenerOptions,
 ): () => void {
   target.addEventListener(type, handler, options)

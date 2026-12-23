@@ -677,7 +677,7 @@
     :where(button, a[href], [data-glass-item]):not(:where([data-glass-button-group] [data-glass-menu] *)):where(
       :focus-visible
     ) {
-    box-shadow: 0 0 0 2px #3291ff;
+    outline: 2px solid #3291ff;
   }
 
   :where([data-glass-button-group])
@@ -750,7 +750,7 @@
     }
   }
 
-  /* Forced colours drop the box-shadow ring: the item shows an outline in the system's focus colour. */
+  /* In forced colours the ring is in the system's own focus colour. */
   @media (forced-colors: active) {
     :where([data-glass-button-group])
       :where(button, a[href], [data-glass-item]):not(:where([data-glass-button-group] [data-glass-menu] *)):where(
@@ -1993,6 +1993,8 @@
     --glass-popup-danger: #dc2626;
     /* How long it takes to open: the page's tempo, whatever glass it sits in (below, its own). */
     --glass-popup-open: var(--glass-page-popup-open, 0.4s);
+    /* How much faster what follows the opening plays (a select's options). */
+    --glass-popup-pace: var(--glass-page-popup-pace, 1);
 
     position: fixed;
     display: none;
@@ -2065,14 +2067,17 @@
    */
   :where(:root[data-glass-tempo='quick']) {
     --glass-page-popup-open: 0.25s;
+    --glass-page-popup-pace: 2.12;
   }
 
   :where([data-glass-popup][data-glass-tempo='quick']) {
     --glass-popup-open: 0.25s;
+    --glass-popup-pace: 2.12;
   }
 
   :where([data-glass-popup][data-glass-tempo='default']) {
     --glass-popup-open: 0.4s;
+    --glass-popup-pace: 1;
   }
 
   /* The trigger of a popup that lies over it (`over`) goes while the popup is open: the panel grows out of it. */
@@ -2538,6 +2543,47 @@
     font-weight: 500;
     opacity: 0.55;
     user-select: none;
+  }
+
+  /*
+   * A list that a press opens comes in one option after another (`data-glass-rise`, select.ts; their GOOEY.itemsAt,
+   * itemsGap and itemsFade): the first once the popup is 85% open, each next one 60 ms later up to the eighth
+   * (`--glass-i`: its place), and the rest with that one. A list made again on the way carries on (`--glass-arrived`).
+   */
+  :where([data-glass-select-list][data-glass-rise]) :where([data-glass-select-option], [data-glass-select-label]) {
+    --glass-rise-pace: calc(1s / var(--glass-popup-pace, 1));
+
+    animation: glass-select-rise calc(0.22 * var(--glass-rise-pace)) linear backwards;
+    animation-delay: calc(
+      0.24 * var(--glass-popup-open, 0.4s) + min(var(--glass-i, 0), 7) * 0.06 * var(--glass-rise-pace) -
+        var(--glass-arrived, 0ms)
+    );
+  }
+
+  /* (What an option has yet to rise is no reason for a scrollbar, for as long as the eighth one takes.) */
+  :where([data-glass-select-list][data-glass-rise='fits']) {
+    animation: glass-select-hold calc(0.24 * var(--glass-popup-open, 0.4s) + 0.64s / var(--glass-popup-pace, 1));
+  }
+
+  @keyframes glass-select-rise {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  @keyframes glass-select-hold {
+    from,
+    to {
+      overflow-y: hidden;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-select-list][data-glass-rise]),
+    :where([data-glass-select-list][data-glass-rise]) :where([data-glass-select-option], [data-glass-select-label]) {
+      animation: none;
+    }
   }
 
   /* In forced colours the system paints over the highlight's background: a ring says where focus is. */
@@ -3011,8 +3057,9 @@
     opacity: 0;
   }
 
+  /* An outline, not a box-shadow: forced colours take every box-shadow away. */
   :where([data-glass-date-reel-input]:focus-visible:not([data-pressed])) {
-    box-shadow: 0 0 0 2px var(--glass-date-reel-focus);
+    outline: 2px solid var(--glass-date-reel-focus);
   }
 
   :where([data-glass-date-reel][data-disabled] [data-glass-date-reel-reel]) {
@@ -3758,7 +3805,6 @@
     }
 
     /* A field in system colours: the base's edge, and the system's focus colour on the field and its clear button. */
-    :where([data-glass-input]:has(> input:focus-visible)),
     :where([data-glass-input]) > :where([data-glass-clear]:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: 2px;
@@ -4575,9 +4621,13 @@
     }
   }
 
-  /* In forced colours a focused button shows the system's own focus colour. */
+  /* In forced colours a focused button or field shows the system's own focus colour, over the edge of all glass above. */
   @media (forced-colors: active) {
-    :where([data-glass-button]:focus-visible, [data-glass-slide-confirm]:has(> input:focus-visible)) {
+    :where(
+      [data-glass-button]:focus-visible,
+      [data-glass-input]:has(> input:focus-visible),
+      [data-glass-slide-confirm]:has(> input:focus-visible)
+    ) {
       outline: 2px solid Highlight;
       outline-offset: 2px;
     }
