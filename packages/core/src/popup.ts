@@ -109,8 +109,15 @@ export function ensureId(element: HTMLElement, kind: string, restore: (() => voi
   return element.id
 }
 
-/** The inline properties the popup writes while it is open (its placement, and a select list's width). */
-const PLACED = ['position', 'inset', 'margin', 'left', 'top', 'right', 'bottom', 'min-width'] as const
+/** The inline properties the popup writes while it is open: its placement (position.ts), and with `matchWidth` its width. */
+const PLACED = ['position', 'inset', 'margin', 'left', 'top', 'right', 'bottom'] as const
+const MATCHED = 'min-width'
+const VARIABLES = [
+  '--glass-anchor-width',
+  '--glass-anchor-height',
+  '--glass-available-height',
+  '--glass-origin',
+] as const
 
 export class Popup {
   readonly #element: HTMLElement
@@ -120,7 +127,7 @@ export class Popup {
   #glass: Glass | null = null
   #follow: Follow | null = null
   #destroyed = false
-  /** What the page had set of `PLACED` before the popup first wrote them (name, value, priority). */
+  /** What the page had set of what the popup writes (name, value, priority), from its opening until it has gone. */
   #placed: [string, string, string][] | null = null
   /** Whether the element had a `style` attribute of its own. */
   readonly #styled: boolean
@@ -163,14 +170,14 @@ export class Popup {
   show(): void {
     if (this.#destroyed || this.#overlay.open) return
     const element = this.#element
-    this.#placed ??= PLACED.map((name) => [
+    const { trigger, matchWidth } = this.#options
+    this.#placed ??= [...PLACED, ...(matchWidth === true ? [MATCHED] : [])].map((name) => [
       name,
       element.style.getPropertyValue(name),
       element.style.getPropertyPriority(name),
     ])
     this.#overlay.show()
     element.dataset['state'] = 'open'
-    const { trigger, matchWidth } = this.#options
     if (matchWidth === true) element.style.minWidth = `${restBox(trigger).width}px`
     this.#stop()
     this.#grow(true)
@@ -214,19 +221,8 @@ export class Popup {
     this.#overlay.destroy()
     this.#element.removeEventListener('pointerdown', this.#forget)
     this.#element.removeEventListener('focusin', this.#forget)
-    this.#stop()
-    this.#grow(false)
-    this.#glass?.destroy()
-    this.#glass = null
+    this.#gone()
     for (const restore of this.#restore.toReversed()) restore()
-    const { style } = this.#element
-    // What it wrote comes off; what the page had set before it first wrote goes back (an element never shown wrote nothing).
-    if (this.#placed !== null) {
-      for (const name of PLACED) style.removeProperty(name)
-      for (const [name, value, priority] of this.#placed) if (value !== '') style.setProperty(name, value, priority)
-    }
-    for (const name of ['--glass-anchor-width', '--glass-anchor-height', '--glass-available-height', '--glass-origin'])
-      style.removeProperty(name)
     delete this.#element.dataset['state']
     delete this.#element.dataset['side']
     delete this.#element.dataset['align']
@@ -254,6 +250,19 @@ export class Popup {
   #stop(): void {
     this.#follow?.destroy()
     this.#follow = null
+  }
+
+  /** It is out of view: nothing follows, the trigger is as it was, the glass is off, and so is all it wrote to be placed. */
+  #gone(): void {
+    this.#stop()
+    this.#grow(false)
+    this.#glass?.destroy()
+    this.#glass = null
+    if (this.#placed === null) return
+    const { style } = this.#element
+    for (const name of [...this.#placed.map(([placed]) => placed), ...VARIABLES]) style.removeProperty(name)
+    for (const [name, value, priority] of this.#placed) if (value !== '') style.setProperty(name, value, priority)
+    this.#placed = null
   }
 
   /**
@@ -309,11 +318,7 @@ export class Popup {
   #release(): void {
     const element = this.#element
     const gone = (): void => {
-      if (this.#overlay.open || this.#destroyed) return
-      this.#stop()
-      this.#grow(false)
-      this.#glass?.destroy()
-      this.#glass = null
+      if (!this.#overlay.open && !this.#destroyed) this.#gone()
     }
     const running = element.getAnimations?.() ?? []
     void Promise.allSettled(running.map((animation) => animation.finished)).then(gone)

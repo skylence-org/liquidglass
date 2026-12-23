@@ -156,3 +156,49 @@ test.describe('focus between a popover and its trigger', () => {
     expect(await active(p)).toBe('trigger')
   })
 })
+
+test.describe('what a popup writes on its element', () => {
+  test('comes off as it shuts, and what the page wrote after that stays when it is destroyed', async ({ page: p }) => {
+    await serve(p)
+    const style = (): Promise<string[]> =>
+      p.evaluate(() => {
+        const { style: s } = document.querySelector('#content') as HTMLElement
+        return [s.position, s.left, s.top, s.margin]
+      })
+    await p.click('#trigger')
+    expect((await style())[0]).toBe('fixed')
+    await p.keyboard.press('Escape')
+    await expect.poll(style).toEqual(['', '', '', ''])
+    await p.evaluate(() => {
+      const w = window as unknown as W
+      ;(document.querySelector('#content') as HTMLElement).style.left = '7px'
+      w.pop.show()
+      w.pop.close()
+      w.pop.destroy()
+    })
+    expect(await style()).toEqual(['', '7px', '', ''])
+  })
+
+  test('its name is written once: the title keeps its id however often it opens', async ({ page: p }) => {
+    await serve(p)
+    const ids = await p.evaluate(() => {
+      const { pop } = window as unknown as W
+      const title = document.querySelector('[data-glass-popover-title]') as HTMLElement
+      const seen: string[] = []
+      const observer = new MutationObserver(() => {})
+      observer.observe(document.querySelector('#content') as HTMLElement, {
+        attributes: true,
+        subtree: true,
+        attributeFilter: ['id', 'aria-labelledby'],
+      })
+      for (let i = 0; i < 3; i++) {
+        pop.show()
+        seen.push(title.id)
+        pop.close()
+      }
+      return { seen: new Set(seen).size, writes: observer.takeRecords().length }
+    })
+    // (One id, one `aria-labelledby`: the second and third opening write neither.)
+    expect(ids).toEqual({ seen: 1, writes: 2 })
+  })
+})
