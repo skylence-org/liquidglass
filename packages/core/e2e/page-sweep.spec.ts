@@ -15,6 +15,8 @@ type SweepWindow = EffectsWindow & {
   changes: boolean[]
   release?: () => void
   fail?: (reason: unknown) => void
+  /** The page has changed (see `slow`). */
+  changed?: () => void
   bitmaps: number
   /** How many of the held pictures were made (see holdBitmaps). */
   settled: number
@@ -32,8 +34,8 @@ type Sweep = {
   tune?: Record<string, unknown>
   /** The work: settled at once ('now'), held until `release` ('held'), or rejected at once ('fails'). */
   work?: 'now' | 'held' | 'fails'
-  /** The page takes this long (ms) to change: `change` returns a promise that settles then. */
-  slow?: number | 'never'
+  /** The page has not changed when `change` returns, but once `changed` is called: a promise that settles then. */
+  slow?: true
 }
 
 /**
@@ -144,8 +146,7 @@ const sweep = (page: Page, options: Sweep = {}): Promise<boolean> =>
         return o.slow === undefined
           ? undefined
           : new Promise<void>((resolve) => {
-              // real-time: the page must outlast the transition's own wait for it (200 ms, the browser's clock)
-              if (o.slow !== 'never') setTimeout(resolve, o.slow)
+              w.changed = resolve
             })
       },
     })
@@ -256,34 +257,29 @@ test.describe('a wave', () => {
 
   test('draws while it crosses: the page is not what it was', async ({ page }) => {
     await mount(page)
-    // A change that shows nothing: what differs on the screen is the wave.
+    const clip = { x: 0, y: 0, width: 800, height: 600 }
+    const still = await page.screenshot({ clip })
+    // A change that shows nothing: what differs on the screen is the wave. It takes a minute to cross, so it is there
+    // for as long as the test looks, and the test ends it.
     await page.evaluate(() => {
       const w = window as unknown as SweepWindow
       w.fx.sweepPage({
         at: { x: 400, y: 300 },
         from: 'bottom',
+        tune: { wave: { travel: 60 } },
         work: Promise.resolve(),
         change: () => {
           w.changes.push(w.vt.inside)
         },
       })
     })
-    const clip = { x: 0, y: 0, width: 800, height: 600 }
     await begun(page)
-    const shots: Buffer[] = []
-    // (Frames of the crossing are taken one after the other, in time.)
-    /* oxlint-disable-next-line eslint/no-await-in-loop */
-    for (let i = 0; i < 6; i++) {
-      // real-time: the crossing is on the compositor's clock; a frame of it is taken every 250 ms
-      /* oxlint-disable-next-line eslint/no-await-in-loop */
-      await page.waitForTimeout(250)
-      /* oxlint-disable-next-line eslint/no-await-in-loop */
-      shots.push(await page.screenshot({ clip }))
-    }
+    await expect.poll(async () => (await page.screenshot({ clip })).equals(still), { timeout: 15_000 }).toBe(false)
+    await page.evaluate(() => {
+      ;(window as unknown as EffectsWindow).fx.endSweep()
+    })
     await over(page)
-    const after = await page.screenshot({ clip })
-    // Some frame of the crossing is not the page as it is after it.
-    expect(shots.some((shot) => !shot.equals(after))).toBe(true)
+    expect((await page.screenshot({ clip })).equals(still)).toBe(true)
   })
 
   test('waits for the work, and nothing turns when the work fails', async ({ page }) => {
@@ -316,9 +312,15 @@ test.describe('a wave', () => {
   }) => {
     await mount(page)
     const before = await made(page)
-    // (The transition waits 200 ms for the page: this one takes 500.)
-    expect(await sweep(page, { slow: 500 })).toBe(true)
-    await played(page)
+    expect(await sweep(page, { slow: true })).toBe(true)
+    // The page has changed only once the transition has stopped waiting for it (200 ms).
+    await page.waitForFunction(() => {
+      const w = window as unknown as SweepWindow
+      if (w.changes.length === 0 || w.vt.inside) return false
+      w.changed?.()
+      return true
+    })
+    await over(page)
     expect(await changes(page)).toEqual([true])
     expect(await layers(page)).toBe(0)
     expect(await alive(page, before)).toBe(0)
@@ -336,7 +338,7 @@ test.describe('a wave', () => {
       // (The glass's renderer, which a lean draws with, is there before: it is not the sweep's.)
       await glass(page)
       const before = await made(page)
-      expect(await sweep(page, { slow: 'never', tune: { look, gather: 300, run: 600, release: 300 } })).toBe(true)
+      expect(await sweep(page, { slow: true, tune: { look, gather: 300, run: 600, release: 300 } })).toBe(true)
       await played(page)
       expect(await changes(page)).toEqual([true])
       expect(await layers(page)).toBe(0)

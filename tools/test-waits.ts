@@ -7,8 +7,8 @@ import { basename, join, relative } from 'node:path'
  * a clock (`page.clock`, `onClock`, `byHand`), counts frames, or waits for the end state.
  *
  * Flags, in the test files (*.spec.ts, *.test.ts, *.test.tsx, and the helpers beside them: every .ts or .tsx in an e2e or
- * test folder, and test-helpers.ts): `waitForTimeout(`, and `setTimeout(` (not `test.setTimeout`, the test's
- * own limit, and not a delay of 0 given on the same line). A wait that has to be real says why, in a comment on the
+ * test folder, and test-helpers.ts): `waitForTimeout(`, and `setTimeout(` (not `test.setTimeout` or
+ * `testInfo.setTimeout`, the test's own limit, and not a delay of 0 given on the same line). A wait that has to be real says why, in a comment on the
  * same line or in the comment lines just above it: `// real-time: <reason>`. A timer of a page whose clock the test
  * owns (`page.clock`) is not a wait on the wall clock: `// page-clock: <reason>`.
  *
@@ -23,7 +23,9 @@ export interface Wait {
 
 /** A test, or a helper of the tests: any .ts or .tsx in an e2e or test folder, and test-helpers. */
 const TEST_FILE = /\.(?:spec\.ts|test\.tsx?)$|(?:^|[/\\])(?:e2e|test)[/\\].*\.tsx?$|(?:^|[/\\])test-helpers\.tsx?$/u
-const WAIT = /\bwaitForTimeout\s*\(|(?<!\btest\.)\bsetTimeout\s*\((?![^)]*,\s*0\s*\))/u
+/** (What is before a delay of 0 may hold calls of its own, two deep: `setTimeout(() => done(at(1)), 0)`.) */
+const WAIT =
+  /\bwaitForTimeout\s*\(|(?<!\btest(?:Info)?\.)\bsetTimeout\s*\((?!(?:[^()]|\((?:[^()]|\([^()]*\))*\))*,\s*0\s*\))/u
 const REASON = /\/\/\s*(?:real-time|page-clock):\s*\S/u
 const COMMENT = /^\s*(?:\/\/|\/\*|\*)/u
 /** A `setTimeout` whose delay is a bare name, and how far above it that name's parameter list is looked for. */

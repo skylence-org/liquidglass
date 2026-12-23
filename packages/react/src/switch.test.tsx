@@ -82,26 +82,21 @@ function drag(from: number, to: number, pointerType = 'mouse'): void {
 }
 
 /**
- * A drag that stops before it is let go, so no flick decides it (events a script sends come within
- * microseconds: a drag of a few px reads as a fast flick): the knob goes to the nearer side.
+ * A drag that stops for 120 ms before it is let go, so no flick decides it (events a script sends come within
+ * microseconds: a drag of a few px reads as a fast flick): the knob goes to the nearer side. The switch reads
+ * the speed from the events' own times, which are given here.
  */
-async function place(from: number, to: number): Promise<void> {
+function place(from: number, to: number): void {
   const t = track()
   const r = t.getBoundingClientRect()
-  const at = (x: number): PointerEventInit => ({
-    clientX: r.left + x,
-    clientY: r.top + 14,
-    pointerId: 8,
-    bubbles: true,
-  })
-  t.dispatchEvent(new PointerEvent('pointerdown', { ...at(from), button: 0, pointerType: 'mouse' }))
-  t.dispatchEvent(new PointerEvent('pointermove', { ...at(to), pointerType: 'mouse' }))
-  await new Promise((resolve) => {
-    // real-time: the gap between two moves is read from the events' own times; follow-up: give them timestamps (#113)
-    setTimeout(resolve, 120)
-  })
-  t.dispatchEvent(new PointerEvent('pointermove', { ...at(to), pointerType: 'mouse' }))
-  t.dispatchEvent(new PointerEvent('pointerup', { ...at(to), pointerType: 'mouse' }))
+  const send = (type: string, x: number, time: number): void => {
+    const init = { clientX: r.left + x, clientY: r.top + 14, pointerId: 8, pointerType: 'mouse', bubbles: true }
+    t.dispatchEvent(Object.defineProperty(new PointerEvent(type, init), 'timeStamp', { value: time }))
+  }
+  send('pointerdown', from, 1000)
+  send('pointermove', to, 1001)
+  send('pointermove', to, 1121)
+  send('pointerup', to, 1121)
 }
 
 /** A switch its owner keeps in its state. */
@@ -179,7 +174,7 @@ describe('GlassSwitch', () => {
     await render(<GlassSwitch tier="css" />)
     drag(20, 60)
     expect(input().checked).toBe(true)
-    await place(50, 40)
+    place(50, 40)
     expect(input().checked).toBe(true)
     // Under 3 px a drag is a press: it toggles.
     drag(50, 52)
