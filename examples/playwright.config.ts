@@ -1,10 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
 /**
- * The smoke tests of the two example apps, run against their production builds (`next build`,
- * `nuxt build`): `npm run test:examples` from the repository root, after `npm run build` and the
- * build of both apps (examples/README.md). Playwright starts each app, one project per app; the
- * environment variable EXAMPLE (`next` or `nuxt`) runs one of them alone, as CI does.
+ * The smoke tests of the example apps, run against their production builds: `npm run test:examples`
+ * from the repository root, after `npm run build` and the build of every app (examples/README.md).
+ * Playwright starts each app, one project per app; the environment variable EXAMPLE (the name of an
+ * app's folder) runs one of them alone, as CI does.
  * Kept apart from the root config on purpose: those tests run in three engines against pages the
  * tests serve themselves, and these run in Chromium against a server.
  *
@@ -15,6 +15,7 @@ const ci = process.env['CI'] !== undefined && process.env['CI'] !== ''
 const apps = {
   next: { port: 3101, command: 'npx next start --port 3101' },
   nuxt: { port: 3102, command: 'node .output/server/index.mjs' },
+  sveltekit: { port: 3103, command: 'node build' },
 }
 const only = process.env['EXAMPLE']
 const chosen = Object.entries(apps).filter(([name]) => only === undefined || only === '' || only === name)

@@ -22,14 +22,15 @@ export default defineConfig({
   lint: {
     // The reference tools are one-off comparison scripts and a harness around another project's
     // code (tools/reference/README.md), and dom-snapshot.ts is Liquid Glass UI's painter copied with two
-    // marked patches (NOTICE): they are formatted, not held to the library's lint. The two example apps are
-    // formatted too, but typed by their own build (next build, nuxt build): they have dependencies of their
+    // marked patches (NOTICE): they are formatted, not held to the library's lint. The example apps are
+    // formatted too, but typed by their own tools: they have dependencies of their
     // own, installed in their folders and not in the root install this check runs on.
     ignorePatterns: [
       ...ignored,
       'tools/reference/**',
       'examples/next/**',
       'examples/nuxt/**',
+      'examples/sveltekit/**',
       'packages/core/src/page-picture/dom-snapshot.ts',
       'packages/core/src/page-effects/wave-model.ts',
       'packages/core/src/page-effects/wave-renderer.ts',
