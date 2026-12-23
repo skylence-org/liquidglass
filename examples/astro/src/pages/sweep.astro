@@ -31,7 +31,14 @@ import Layout from '../layouts/Layout.astro'
     const button = root.querySelector('button')!
     button.addEventListener('click', () => {
       // The router's own transition takes the place of the sweep's: the page cross-fades, and the wave runs over the new one.
-      const change = (): Promise<void> => navigate('/card')
+      // It is done once the new page's script has painted it (astro:page-load, just after navigate): the wave takes its picture then.
+      const change = async (): Promise<void> => {
+        const loaded = new Promise((resolve) => {
+          document.addEventListener('astro:page-load', resolve, { once: true })
+        })
+        await navigate('/card')
+        await loaded
+      }
       if (!sweepPage({ ...sweepFrom(button), work: Promise.resolve(), change })) void change()
     })
     return [createGlass(button, { backdrop: paintedBackdrop(root), interactive: true, pull: true })]
