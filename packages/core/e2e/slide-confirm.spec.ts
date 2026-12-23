@@ -406,3 +406,45 @@ test.describe('the action', () => {
     expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(2)
   })
 })
+
+test.describe('where it stands', () => {
+  // Their 3.4.32: a fieldset disables what is in it, and the slide in it is one of its controls.
+  test('in a disabled fieldset it looks disabled and does not move', async ({ page }) => {
+    await open(page)
+    await page.evaluate(() => {
+      const fieldset = document.createElement('fieldset')
+      fieldset.disabled = true
+      fieldset.style.display = 'contents'
+      const slide = document.querySelector('#s')!
+      slide.before(fieldset)
+      fieldset.append(slide)
+    })
+    await expect(page.locator('#s')).toHaveCSS('opacity', '0.4')
+    await drag(page, TRAVEL / 2, false)
+    await frames(page, 20)
+    expect(await value(page)).toBe(0)
+    await page.mouse.move(THUMB.x + TRAVEL + 10, THUMB.y, { steps: 4 })
+    await page.mouse.up()
+    await frames(page, 20)
+    expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(0)
+  })
+
+  for (const dir of ['ltr', 'rtl']) {
+    test('a long status keeps to the slide, ' + dir, async ({ page }) => {
+      const long = 'Sending two hundred and forty dollars to the whole of the design team'
+      await open(page, "{ pendingLabel: '" + long + "' }", '() => new Promise(() => {})')
+      await page.evaluate((to) => {
+        document.documentElement.dir = to
+      }, dir)
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+      await page.locator('#s input').press('End')
+      await expect.poll(() => state(page)).toBe('pending')
+      const words = page.locator('[data-glass-slide="status-text"] > *').last()
+      await expect(words).toHaveText(long)
+      const box = (await words.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(TRACK.x - 1)
+      expect(box.width).toBeGreaterThan(200)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(wide)
+    })
+  }
+})

@@ -645,3 +645,31 @@ test.describe('GlassDialog inline and beside the page', () => {
     expect((await logged(p)).length).toBe(1)
   })
 })
+
+test('on the css tier the glass shows the page without the dim, as drawn glass does', async ({ page: p }) => {
+  // The middle of the pane, where nothing is written: 60% white over the page.
+  const middle = async (dim: number): Promise<number[]> => {
+    await serve(p, {
+      backdrop: false,
+      bg: '#808080',
+      markup: SPACER,
+      options: { dim },
+      head: '<style>#scene{display:none}</style>',
+    })
+    await show(p)
+    await settled(p)
+    const { x, y, width, height } = await box(p, '#d')
+    const shot = await p.screenshot({ clip: { x: x + width / 2, y: y + height / 2, width: 1, height: 1 } })
+    return p.evaluate(
+      async (bytes) => {
+        const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
+        const ctx = new OffscreenCanvas(1, 1).getContext('2d')!
+        ctx.drawImage(image, 0, 0)
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3))
+      },
+      [...shot],
+    )
+  }
+  const [bare, dimmed] = [await middle(0), await middle(0.3)]
+  for (const [i, channel] of dimmed.entries()) expect(Math.abs(channel - bare[i]!)).toBeLessThanOrEqual(3)
+})
