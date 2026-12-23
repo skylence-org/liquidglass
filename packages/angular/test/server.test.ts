@@ -1,10 +1,10 @@
 import { Component, provideZonelessChangeDetection } from '@angular/core'
 import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser'
-import { provideServerRendering, renderApplication } from '@angular/platform-server'
 import { Glass, GlassButton, GlassCard } from '@skylence-ai/liquidglass-angular'
 import { expect, it } from 'vite-plus/test'
 
 import { button, children } from './helpers.ts'
+import { serverRender } from './server.ts'
 
 @Component({
   selector: 'app-root',
@@ -17,22 +17,8 @@ class App {
   readonly label = 'Play'
 }
 
-/** The page Angular renders on the server (platform-server, in this browser), parsed. */
-async function serverRender(): Promise<Document> {
-  const html = await renderApplication(
-    (context) =>
-      bootstrapApplication(
-        App,
-        { providers: [provideServerRendering(), provideClientHydration(), provideZonelessChangeDetection()] },
-        context,
-      ),
-    { document: '<!doctype html><html><head></head><body><app-root></app-root></body></html>', url: '/' },
-  )
-  return new DOMParser().parseFromString(html, 'text/html')
-}
-
 it('renders a button of type button that is the glass on the server, and never with a tier', async () => {
-  const doc = await serverRender()
+  const doc = await serverRender(App)
   const b = doc.querySelector<HTMLElement>('#b')
   expect(b?.tagName).toBe('BUTTON')
   expect(b?.getAttribute('type')).toBe('button')
@@ -45,7 +31,7 @@ it('renders a button of type button that is the glass on the server, and never w
 })
 
 it('renders a div that is the card glass on the server, with its tint and frost in CSS', async () => {
-  const doc = await serverRender()
+  const doc = await serverRender(App)
   const c = doc.querySelector<HTMLElement>('#c')
   expect(c?.tagName).toBe('DIV')
   expect(c?.dataset['glass']).toBe('')
@@ -58,7 +44,7 @@ it('renders a div that is the card glass on the server, with its tint and frost 
 })
 
 it('hydrates the server markup without a mismatch, then adds the tier', async () => {
-  const doc = await serverRender()
+  const doc = await serverRender(App)
   expect(doc.querySelector('script#ng-state')).not.toBeNull()
   // The page's body as the server sent it, its first comment (Angular's mark that the markup is whole) included.
   document.body.prepend(...[...doc.body.childNodes].map((node) => document.importNode(node, true)))

@@ -19,6 +19,8 @@ beforeAll(async () => {
 afterEach(cleanup)
 
 const pane = (): HTMLDialogElement => must(document.querySelector<HTMLDialogElement>('dialog[data-glass-dialog]'))
+/** The id its trigger names. */
+const controls = (): string | null => must(document.querySelector('#t')).getAttribute('aria-controls')
 /** Presses something, and lets what follows from it reach the page. */
 const press = async (selector: string): Promise<void> => {
   must(document.querySelector<HTMLElement>(selector)).click()
@@ -55,6 +57,19 @@ const listen = (): {
 }
 
 describe('GlassDialog', () => {
+  it('is named by its trigger under an id of its own too', async () => {
+    const [id, setId] = createSignal('mine')
+    await mount(() => (
+      <GlassDialog>
+        <GlassDialogTrigger id="t">Rename</GlassDialogTrigger>
+        <GlassDialogContent id={id()}>Board</GlassDialogContent>
+      </GlassDialog>
+    ))
+    expect([pane().id, controls()]).toEqual(['mine', 'mine'])
+    setId('other')
+    expect([pane().id, controls()]).toEqual(['other', 'other'])
+  })
+
   it('is closed to start with, opens from its trigger over the page, and is named by its title', async () => {
     await mount(() => <Rename />)
     expect(pane().open).toBe(false)

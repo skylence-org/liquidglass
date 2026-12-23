@@ -56,6 +56,26 @@ describe('GlassDialog', () => {
     expect(pane().getAttribute('aria-labelledby')).toBe(pane().querySelector('[data-glass-dialog-title]')?.id)
   })
 
+  it('is named by its trigger under an id of its own too', async () => {
+    const id = signal<string | undefined>('mine')
+    const fixture = await render(
+      `<ng-container lgGlassDialog>
+        <button lgGlassDialogTrigger id="t">Rename</button><dialog lgGlassDialogContent [id]="id()">Board</dialog>
+      </ng-container>`,
+      imports,
+      { id },
+    )
+    const ids = (): (string | null | undefined)[] => [
+      pane().id,
+      document.querySelector('#t')?.getAttribute('aria-controls'),
+    ]
+    expect(ids()).toEqual(['mine', 'mine'])
+    id.set(undefined)
+    await fixture.whenStable()
+    expect(pane().id).toMatch(/^glass-dialog-/u)
+    expect(ids()[1]).toBe(pane().id)
+  })
+
   it('starts open with defaultOpen, and closes on a close part, telling its value', async () => {
     const said = heard()
     await render(rename('defaultOpen (openChangeDetails)="said($event)"'), imports, { said })

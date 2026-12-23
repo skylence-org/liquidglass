@@ -118,6 +118,25 @@ function Owner({ accept }: { accept: boolean }): ReactNode {
   )
 }
 
+/** An owner that refuses every change, and a button outside the group that lets go of its value. */
+function LetsGo(): ReactNode {
+  const [value, setValue] = useState<readonly string[] | undefined>(['a'])
+  const go = (): void => {
+    setValue(undefined)
+  }
+  return (
+    <>
+      <button type="button" id="outside" onClick={go}>
+        go
+      </button>
+      <GlassButtonGroup tier="css" selection="single" value={value}>
+        <GlassButtonGroupItem value="a">A</GlassButtonGroupItem>
+        <GlassButtonGroupItem value="b">B</GlassButtonGroupItem>
+      </GlassButtonGroup>
+    </>
+  )
+}
+
 /** A controlled group and a button outside it that changes its value. */
 function Outside(): ReactNode {
   const [value, setValue] = useState<readonly string[]>(['a'])
@@ -289,6 +308,13 @@ describe('GlassButtonGroup', () => {
     await frames(2)
     expect(checked()).toEqual(['a'])
     expect(item('b').dataset['state']).toBe('off')
+  })
+
+  it('keeps nothing of a change its owner refused, for when the owner lets go of it', async () => {
+    await render(<LetsGo />)
+    await userEvent.click(item('b'))
+    await userEvent.click(one('#outside'))
+    expect(checked()).toEqual([])
   })
 
   it('follows the value its owner changes from outside', async () => {

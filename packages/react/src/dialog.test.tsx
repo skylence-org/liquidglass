@@ -91,7 +91,26 @@ function Rename(props: {
   )
 }
 
+/** A dialog whose content has an id of its own, or none. */
+const Named = ({ id }: { id?: string }): ReactNode => (
+  <GlassDialog>
+    <GlassDialogTrigger id="t">Rename</GlassDialogTrigger>
+    <GlassDialogContent id={id}>Board</GlassDialogContent>
+  </GlassDialog>
+)
+const controls = (): string | null | undefined => document.querySelector('#t')?.getAttribute('aria-controls')
+
 describe('GlassDialog (React), uncontrolled', () => {
+  it('is named by its trigger under an id of its own too, and under the one it is given without', async () => {
+    await render(<Named id="mine" />)
+    expect([pane().id, controls()]).toEqual(['mine', 'mine'])
+    flushSync(() => {
+      root?.render(<Named />)
+    })
+    expect(pane().id).not.toBe('')
+    expect(controls()).toBe(pane().id)
+  })
+
   it('is closed to start with, opens from its trigger, and is named by its title', async () => {
     await render(<Rename />)
     expect(pane().open).toBe(false)

@@ -125,6 +125,14 @@ describe('GlassSearch', () => {
     expect(chosen()).toEqual(['filesFiles'])
   })
 
+  it('keeps nothing of a change its owner refused, for when the owner lets go of it', async () => {
+    const [query, setQuery] = createSignal<string | undefined>('ab')
+    await mount(() => <Search query={query()} />)
+    await userEvent.type(input(), 'c')
+    setQuery(undefined)
+    expect(input().value).toBe('')
+  })
+
   it('controlled: follows its owner', async () => {
     const [query, setQuery] = createSignal('')
     await mount(() => <Search query={query()} onQueryChange={(next) => void setQuery(next)} />)

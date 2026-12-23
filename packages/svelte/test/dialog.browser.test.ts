@@ -47,6 +47,15 @@ describe('GlassDialog', () => {
     expect(pane().getAttribute('aria-labelledby')).toBe(pane().querySelector('[data-glass-dialog-title]')?.id)
   })
 
+  it('is named by its trigger under an id of its own too', async () => {
+    const props = reactive<Record<string, unknown>>({ content: { id: 'mine' } })
+    await show(props)
+    expect([pane().id, trigger().getAttribute('aria-controls')]).toEqual(['mine', 'mine'])
+    props['content'] = { id: 'other' }
+    await frames(2)
+    expect([pane().id, trigger().getAttribute('aria-controls')]).toEqual(['other', 'other'])
+  })
+
   it('starts open with defaultOpen, and closes on a close part, telling its value', async () => {
     const { seen, onOpenChange } = listen()
     await show({ defaultOpen: true, onOpenChange })

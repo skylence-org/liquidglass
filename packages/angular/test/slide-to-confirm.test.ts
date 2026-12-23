@@ -117,12 +117,16 @@ describe('GlassSlideToConfirm', () => {
     expect(slide().querySelectorAll('input')).toHaveLength(1)
   })
 
-  it('leaves nothing on the page when it is destroyed', async () => {
+  it('puts its element back as it was when it is destroyed', async () => {
     const there = signal(true)
     const fixture = await sliding('[icon]="dollar"', { there })
     expect(slide().querySelector('b')).not.toBeNull()
+    const was = slide()
+    expect(was.querySelector('input')).not.toBeNull()
     there.set(false)
     await fixture.whenStable()
+    expect(was.querySelector('input')).toBeNull()
+    expect(was.dataset['glassTier']).toBeUndefined()
     expect(document.querySelector('[data-glass-slide-confirm]')).toBeNull()
   })
 })

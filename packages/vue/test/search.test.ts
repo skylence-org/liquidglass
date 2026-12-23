@@ -113,6 +113,21 @@ describe('GlassSearch', () => {
     expect(chosen()).toEqual(['Files'])
   })
 
+  it('keeps nothing of a change its owner refused, for when the owner lets go of it', async () => {
+    const props = shallowRef<Record<string, unknown>>({ query: 'ab', layer: 'files' })
+    await mount(() => search(props.value))
+    await userEvent.type(input(), 'c')
+    await press('[data-glass-chosen]')
+    props.value = { layer: 'files' }
+    await expect.poll(() => input().value).toBe('')
+    await userEvent.type(input(), 'not')
+    await expect.poll(options).toEqual(['notes.txt'])
+    props.value = {}
+    await frames(2)
+    expect(chosen()).toEqual([])
+    expect(input().value).toBe('not')
+  })
+
   it('takes v-model:query', async () => {
     const query = shallowRef('')
     await mount(() =>

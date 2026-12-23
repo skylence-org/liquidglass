@@ -145,6 +145,8 @@ describe('GlassPopover look change', () => {
 
   it('moves focus nowhere meanwhile: neither the trigger nor the control hears it come or go', async () => {
     await render(<Tinted tint={0.5} />)
+    // (It has focus, as a press gives it: there is something to send focus back to.)
+    trigger().focus()
     trigger().click()
     await frames(2)
     byId('last').focus()
