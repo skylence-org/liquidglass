@@ -37,14 +37,19 @@ it.each([
   'svelte/src/toast.ts',
   'solid/src/toast.ts',
   'angular/src/toast.ts',
-])('%s: a toast asked for on the server is dropped, not held for a toaster', async (file) => {
-  // (By its path: this folder's type check has no JSX, which React's file is written in.)
-  const { toast } = (await import(new URL(`../packages/${file}`, import.meta.url).href)) as { toast: Toast }
-  const held = request(toast)
-  // (A weak hold keeps its object until the task that made it is over.)
-  await new Promise((resolve) => {
-    setImmediate(resolve)
-  })
-  collect()
-  expect(held.map((ref) => ref.deref())).toEqual([undefined, undefined, undefined])
-})
+])(
+  '%s: a toast asked for on the server is dropped, not held for a toaster',
+  async (file) => {
+    // (By its path: this folder's type check has no JSX, which React's file is written in.)
+    const { toast } = (await import(new URL(`../packages/${file}`, import.meta.url).href)) as { toast: Toast }
+    const held = request(toast)
+    // (A weak hold keeps its object until the task that made it is over.)
+    await new Promise((resolve) => {
+      setImmediate(resolve)
+    })
+    collect()
+    expect(held.map((ref) => ref.deref())).toEqual([undefined, undefined, undefined])
+    // (The framework itself is loaded within the test, which takes seconds beside browsers at work.)
+  },
+  60_000,
+)
