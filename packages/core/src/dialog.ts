@@ -100,7 +100,7 @@ function setAttribute(element: HTMLElement, name: string, value: string): () => 
 
 /** What a dialog that is not an alert focuses on the way in: an `autofocus` element, else what Tab reaches first, else itself. A text field has its text selected. */
 function fieldFocus(element: HTMLDialogElement): HTMLElement {
-  const target = element.querySelector<HTMLElement>('[autofocus]') ?? tabbables(element).find((n) => n.tabIndex >= 0)
+  const target = element.querySelector<HTMLElement>('[autofocus]') ?? tabbables(element)[0]
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
     target.focus({ preventScroll: true })
     target.select()
