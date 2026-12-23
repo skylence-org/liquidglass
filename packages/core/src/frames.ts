@@ -35,6 +35,7 @@ export class FrameLoop {
   readonly #due = new Set<Ticker>()
   readonly #leaning = new Set<Ticker>()
   readonly #batches = new Set<Batch>()
+  readonly #checks = new Set<() => boolean>()
   #moved = false
   #pending = false
   #framing = false
@@ -60,6 +61,16 @@ export class FrameLoop {
   /** Calls `ticker` on every frame on which the cursor light changes, until it is removed. */
   lean(ticker: Ticker): void {
     this.#leaning.add(ticker)
+  }
+
+  /** Calls `check` at the start of every frame for as long as it returns true: the glass it asks a frame for is drawn on that same one. */
+  follow(check: () => boolean): void {
+    this.#checks.add(check)
+    this.#wake()
+  }
+
+  unfollow(check: () => boolean): void {
+    this.#checks.delete(check)
   }
 
   /** Opens and flushes `batch` around every frame. Returns what stops it. */
@@ -99,17 +110,18 @@ export class FrameLoop {
     const relight = leaning && (this.#moved || this.cursor.mix !== before)
     this.#moved = false
     if (relight) for (const ticker of this.#leaning) this.#due.add(ticker)
-    const due = [...this.#due]
-    this.#due.clear()
     this.#framing = true
     for (const batch of this.#batches) batch.open()
     try {
+      for (const check of this.#checks) if (!check()) this.#checks.delete(check)
+      const due = [...this.#due]
+      this.#due.clear()
       for (const ticker of due) if (ticker(dt, relight)) this.#due.add(ticker)
     } finally {
       for (const batch of this.#batches) batch.flush()
       this.#framing = false
     }
-    if (this.#due.size > 0 || coming) this.#wake()
+    if (this.#due.size > 0 || this.#checks.size > 0 || coming) this.#wake()
     else this.#last = 0
   }
 }
