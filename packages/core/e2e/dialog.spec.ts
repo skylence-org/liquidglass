@@ -123,6 +123,11 @@ const show = (p: Page): Promise<void> =>
   p.evaluate(() => {
     ;(window as unknown as DialogWindow).dlg.show()
   })
+/** Takes focus off whatever has it: it is then on the page's body. */
+const blur = (p: Page): Promise<void> =>
+  p.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
 const logged = (p: Page): Promise<unknown[]> => p.evaluate(() => (window as unknown as DialogWindow).log)
 /** Waits until the dialog's way in has ended (a spring of 0.6 s: longer on a slow software GPU). */
 const settled = (p: Page): Promise<unknown> =>
@@ -270,6 +275,57 @@ test.describe('GlassDialog as a native dialog', () => {
     await p.keyboard.press('Meta+.')
     await p.keyboard.press('Escape')
     expect(await dialog(p, 'd.open')).toBe(true)
+    // The key is taken all the same, so that nothing else on the page answers it.
+    const taken = p.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          window.addEventListener('keydown', (event) => {
+            if (event.key === '.') resolve(event.defaultPrevented)
+          })
+        }),
+    )
+    await blur(p)
+    await p.keyboard.press('Meta+.')
+    expect(await taken).toBe(true)
+    expect(await dialog(p, 'd.open')).toBe(true)
+  })
+
+  test('answers Command-Period wherever focus is, as it does Escape: on the page too', async ({ page: p }) => {
+    await serve(p, {})
+    for (const key of ['Escape', 'Meta+.']) {
+      // oxlint-disable-next-line no-await-in-loop
+      await show(p)
+      // oxlint-disable-next-line no-await-in-loop
+      await blur(p)
+      // oxlint-disable-next-line no-await-in-loop
+      expect(await active(p)).toBe('BODY')
+      // oxlint-disable-next-line no-await-in-loop
+      await p.keyboard.press(key)
+      // oxlint-disable-next-line no-await-in-loop
+      expect(await dialog(p, 'd.open'), key).toBe(false)
+    }
+    expect((await logged(p)).map((d) => (d as { reason: string }).reason)).toEqual(['escape', 'escape'])
+  })
+
+  test('of two open dialogs the one on top answers Command-Period, then the other', async ({ page: p }) => {
+    await serve(p, {})
+    await show(p)
+    await p.evaluate(() => {
+      const top = document.createElement('dialog')
+      top.id = 'top'
+      top.textContent = 'Discard the new name?'
+      document.body.append(top)
+      ;(window as unknown as DialogWindow).lg.createDialog(top).show()
+    })
+    await blur(p)
+    const open = (): Promise<string[]> =>
+      p.evaluate(() => [...document.querySelectorAll('dialog')].filter((d) => d.open).map((d) => d.id))
+    expect(await open()).toEqual(['d', 'top'])
+    await p.keyboard.press('Meta+.')
+    expect(await open()).toEqual(['d'])
+    await blur(p)
+    await p.keyboard.press('Meta+.')
+    expect(await open()).toEqual([])
   })
 
   test('a close part closes it and reports its value; one held for its owner does not', async ({ page: p }) => {

@@ -229,17 +229,22 @@ test.describe('popover: opening and placing', () => {
 })
 
 test.describe('popover: closing', () => {
-  test('Escape asks to close it, and focus goes back to the trigger', async ({ page: p }) => {
-    await serve(p)
-    await p.focus('#trigger')
-    await p.keyboard.press('Enter')
-    expect(await isOpen(p)).toBe(true)
-    expect(await p.evaluate(() => document.activeElement?.id)).toBe('content')
-    await p.keyboard.press('Escape')
-    await expect.poll(() => isOpen(p)).toBe(false)
-    expect(await log(p)).toEqual([{ reason: 'escape', returnValue: '' }])
-    expect(await p.evaluate(() => document.activeElement?.id)).toBe('trigger')
-  })
+  for (const [name, key] of [
+    ['Escape', 'Escape'],
+    ['Command-Period', 'Meta+.'],
+  ] as const) {
+    test(`${name} asks to close it, and focus goes back to the trigger`, async ({ page: p }) => {
+      await serve(p)
+      await p.focus('#trigger')
+      await p.keyboard.press('Enter')
+      expect(await isOpen(p)).toBe(true)
+      expect(await p.evaluate(() => document.activeElement?.id)).toBe('content')
+      await p.keyboard.press(key)
+      await expect.poll(() => isOpen(p)).toBe(false)
+      expect(await log(p)).toEqual([{ reason: 'escape', returnValue: '' }])
+      expect(await p.evaluate(() => document.activeElement?.id)).toBe('trigger')
+    })
+  }
 
   test('a press outside asks to close it, a press inside does not, and Tab out of it closes it', async ({
     page: p,

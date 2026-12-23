@@ -49,7 +49,7 @@ export type PopupOptions = PlaceOptions &
     trigger: HTMLElement
     /** The popup is at least as wide as its trigger (a select's list). */
     matchWidth?: boolean
-    /** Escape asks to close (default true). */
+    /** Escape and Command-Period ask to close (default true). */
     closeOnEscape?: boolean
     /** A press outside asks to close (default true). */
     closeOnOutsidePress?: boolean

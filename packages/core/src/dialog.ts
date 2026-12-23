@@ -250,22 +250,10 @@ class DialogView implements GlassDialog {
       if (Object.hasOwn(part.dataset, 'glassDialogHold')) return
       this.#overlay.dismiss('close', part.value)
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      // Command-Period cancels, as it does an alert on Apple platforms: it is Escape.
-      if (!event.metaKey || event.key !== '.') return
-      event.preventDefault()
-      if (this.#options.closeOnEscape !== false) this.#overlay.dismiss('escape')
-    }
     element.addEventListener('click', onClick)
-    element.addEventListener('keydown', onKeyDown)
-    this.#offs.push(
-      () => {
-        element.removeEventListener('click', onClick)
-      },
-      () => {
-        element.removeEventListener('keydown', onKeyDown)
-      },
-    )
+    this.#offs.push(() => {
+      element.removeEventListener('click', onClick)
+    })
   }
 
   /** Names and describes the dialog from its title and description, as they are now. */
