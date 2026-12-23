@@ -42,7 +42,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "vp pack"
+    "build": "vp pack --unbundle"
   },
   "dependencies": {
     "@skylence-ai/liquidglass": "0.5.0"

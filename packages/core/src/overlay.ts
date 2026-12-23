@@ -22,8 +22,10 @@ import { holdScroll, releaseScroll } from './scroll-lock.ts'
 /**
  * Why the visitor closed an overlay. `form`: a `<form method="dialog">` submitted. `browser`: the browser closed it
  * by itself in another way (the page called `close()` on a dialog, or light-dismissed a `popover="auto"`).
+ * `hidden`: nobody closed it, the page it is on was put away and kept (Vue's `KeepAlive`, a router of Angular's that
+ * keeps its pages). The bindings give that one, core never does.
  */
-export type OverlayReason = 'escape' | 'outside' | 'close' | 'form' | 'browser'
+export type OverlayReason = 'escape' | 'outside' | 'close' | 'form' | 'browser' | 'hidden'
 
 export type Dismissal = {
   reason: OverlayReason

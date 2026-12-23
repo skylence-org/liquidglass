@@ -3,7 +3,7 @@ import { defineComponent, h, mergeProps, onUpdated, shallowRef, useId, type Shal
 
 import { split, useControlled } from './field.ts'
 import { useMade } from './made.ts'
-import { carries, optional, withDefault } from './props.ts'
+import { carries, optional, withDefault, type PropsOf } from './props.ts'
 
 /** The value on its drums, following the input: its own moves, and a new `value` on each render. Returns what shows the input's value now. */
 function useCounter(
@@ -134,3 +134,5 @@ export const GlassSlider = defineComponent({
     }
   },
 })
+
+export type GlassSliderProps = PropsOf<typeof GlassSlider>

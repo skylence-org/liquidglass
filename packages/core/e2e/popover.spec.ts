@@ -104,6 +104,36 @@ const log = (p: Page): Promise<{ reason: string }[]> =>
   p.evaluate(() => (window as unknown as PopoverWindow).log as { reason: string }[])
 
 test.describe('popover: opening and placing', () => {
+  test('stays open when focus comes to where it was once going, and was kept from', async ({ page: p }) => {
+    await serve(p)
+    await p.click('#trigger')
+    await p.evaluate(() => {
+      const hour = document.querySelector('#hour') as HTMLElement
+      const other = document.querySelector('#other') as HTMLElement
+      hour.focus()
+      // The page keeps focus in the popover, as it leaves for the button outside.
+      hour.addEventListener(
+        'focusout',
+        () => {
+          document.querySelector<HTMLElement>('#tomorrow')?.focus()
+        },
+        { once: true },
+      )
+      other.focus()
+    })
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('tomorrow')
+    expect(await isOpen(p)).toBe(true)
+    // Opened again, with focus nowhere: a script that focuses the button is no way out of the popover.
+    await p.keyboard.press('Escape')
+    await expect.poll(() => isOpen(p)).toBe(false)
+    await p.evaluate(() => {
+      ;(window as unknown as PopoverWindow).pop.show()
+      ;(document.activeElement as HTMLElement).blur()
+      document.querySelector<HTMLElement>('#other')?.focus()
+    })
+    expect(await isOpen(p)).toBe(true)
+  })
+
   test('opens on a press of the trigger, below it and centred, and shuts on a second press', async ({ page: p }) => {
     await serve(p)
     expect(await isOpen(p)).toBe(false)

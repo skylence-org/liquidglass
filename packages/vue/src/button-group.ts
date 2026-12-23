@@ -24,7 +24,7 @@ import {
 } from 'vue'
 
 import { useMade } from './made.ts'
-import { carries, glassProps, optional, sourceBackdrop, withDefault } from './props.ts'
+import { carries, glassProps, optional, sourceBackdrop, withDefault, type PropsOf } from './props.ts'
 import { sourceOf } from './use-glass.ts'
 
 export type GlassButtonGroupSize = 'sm' | 'md' | 'lg'
@@ -162,6 +162,8 @@ export const GlassButtonGroup = defineComponent({
   },
 })
 
+export type GlassButtonGroupProps = PropsOf<typeof GlassButtonGroup>
+
 /** One action of the group: a plain button that lies in the group's glass. */
 export const GlassButtonGroupItem = defineComponent({
   name: 'GlassButtonGroupItem',
@@ -205,6 +207,8 @@ export const GlassButtonGroupItem = defineComponent({
     }
   },
 })
+
+export type GlassButtonGroupItemProps = PropsOf<typeof GlassButtonGroupItem>
 
 /** A hairline between two items. It turns with the group. */
 export const GlassButtonGroupSeparator = defineComponent({

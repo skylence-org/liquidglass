@@ -50,8 +50,12 @@
     const place = container
     return untrack(() => make(place))
   })
+  // A setting that is no longer said is its default again.
+  let told: GlassToasterSettings = {}
   $effect(() => {
     const now = settings()
-    toaster?.configure(now)
+    const unsaid = Object.fromEntries(Object.keys(told).map((name) => [name, undefined]))
+    toaster?.configure({ ...unsaid, ...now })
+    told = now
   })
 </script>

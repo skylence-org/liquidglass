@@ -205,6 +205,16 @@ describe('GlassSearch', () => {
     expect(texts('[role="status"]')).toEqual(['No results'])
   })
 
+  it('says one result in the singular, and how many there are in your words', async () => {
+    await render(<GlassSearch tier="css" layers={layers} label="Search" />)
+    await userEvent.type(input(), 'mai')
+    expect(texts('[role="status"]')).toEqual(['1 result'])
+    commit(<GlassSearch tier="css" layers={layers} label="Search" status={(n) => `${n} gevonden`} />)
+    expect(texts('[role="status"]')).toEqual(['1 gevonden'])
+    await userEvent.type(input(), 'zz')
+    expect(texts('[role="status"]')).toEqual(['0 gevonden'])
+  })
+
   it('empties the field once the action has settled, and not under what was typed since (their review 24)', async () => {
     // Each action settles when the test says so, not after a time: what was typed meanwhile is typed before it does.
     const settle: (() => void)[] = []

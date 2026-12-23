@@ -3,7 +3,7 @@ import { defineComponent, h, mergeProps, shallowRef } from 'vue'
 
 import { split, useControlled } from './field.ts'
 import { useMade } from './made.ts'
-import { carries, optional, withDefault } from './props.ts'
+import { carries, optional, withDefault, type PropsOf } from './props.ts'
 
 /**
  * A switch made of glass, after Liquid Glass UI's Switch: a real `<input type="checkbox"
@@ -78,3 +78,5 @@ export const GlassSwitch = defineComponent({
     }
   },
 })
+
+export type GlassSwitchProps = PropsOf<typeof GlassSwitch>

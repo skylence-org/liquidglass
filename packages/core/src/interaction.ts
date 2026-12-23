@@ -43,8 +43,8 @@ const UNLIT = ':disabled, [data-disabled], [aria-disabled="true"]'
 
 const pages = new WeakMap<Document, PageInput>()
 
-/** Glass that a popup has grown out of: while it is open, a pointer neither swells nor pulls it. */
-const anchors = new WeakSet<Element>()
+/** Glass that a popup has grown out of, and how many have: while one is open, a pointer neither swells nor pulls it. */
+const anchors = new WeakMap<Element, number>()
 
 /** Whether the glass on `element` is held still (`holdStill`). */
 export const heldStill = (element: Element): boolean => anchors.has(element)
@@ -54,7 +54,8 @@ export const heldStill = (element: Element): boolean => anchors.has(element)
  * original's does (glass-popup.tsx, stepSwell). Its lights still answer a press.
  */
 export function holdStill(element: Element, still: boolean): void {
-  if (still) anchors.add(element)
+  const open = (anchors.get(element) ?? 0) + (still ? 1 : -1)
+  if (open > 0) anchors.set(element, open)
   else anchors.delete(element)
   for (const glass of pages.get(element.ownerDocument)?.glasses ?? []) if (glass.element === element) glass.wake()
 }

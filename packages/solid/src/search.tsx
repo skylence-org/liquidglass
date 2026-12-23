@@ -1,4 +1,4 @@
-import { SEARCH_HEIGHT, SEARCH_OPTICS, type GlassTempo } from '@skylence-ai/liquidglass'
+import { SEARCH_HEIGHT, SEARCH_OPTICS, searchStatus, type GlassTempo } from '@skylence-ai/liquidglass'
 import {
   createMemo,
   createSignal,
@@ -48,6 +48,8 @@ export type GlassSearchProps = Omit<ComponentProps<'div'>, 'children' | 'role'> 
   arrive?: boolean | undefined
   /** Shown when nothing matches. */
   empty?: JSX.Element
+  /** What a screen reader is told of the results, given how many there are (0 too). Default: `No results`, `1 result`, `2 results`. */
+  status?: ((results: number) => string) | undefined
   /** The most results listed at once. Default 50. */
   limit?: number | undefined
   /** Glass look. Default `clear`; `tinted` is the field's own background colour. */
@@ -79,7 +81,10 @@ export type GlassSearchProps = Omit<ComponentProps<'div'>, 'children' | 'role'> 
  */
 export function GlassSearch(props: GlassSearchProps): JSX.Element {
   const [local, heard, rest] = splitProps(
-    mergeProps({ layersAfter: 2000, empty: 'No results', limit: 50, tint: 0.74, blur: 3.5 } as const, props),
+    mergeProps(
+      { layersAfter: 2000, empty: 'No results', status: searchStatus, limit: 50, tint: 0.74, blur: 3.5 } as const,
+      props,
+    ),
     [
       'layers',
       'label',
@@ -96,6 +101,7 @@ export function GlassSearch(props: GlassSearchProps): JSX.Element {
       'layersAfter',
       'arrive',
       'empty',
+      'status',
       'limit',
       'material',
       'tint',
@@ -150,10 +156,7 @@ export function GlassSearch(props: GlassSearchProps): JSX.Element {
     restHeight: SEARCH_HEIGHT,
     optics: { ...SEARCH_OPTICS, ...local.optics, dark: { ...SEARCH_OPTICS.dark, ...local.optics?.dark } },
   }))
-  const status = (): string => {
-    if (!s.open() || s.loading()) return ''
-    return s.rows().length === 0 ? 'No results' : `${s.rows().length} results`
-  }
+  const status = (): string => (s.open() && !s.loading() ? local.status(s.rows().length) : '')
   const listId = `${id}-list`
   const optionId = (key: string): string => `${id}-${key}`
   return (

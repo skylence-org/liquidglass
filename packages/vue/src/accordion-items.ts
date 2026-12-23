@@ -1,7 +1,7 @@
 import { computed, defineComponent, h, inject, mergeProps, provide, useId } from 'vue'
 
 import { ITEM, ROOT } from './accordion-context.ts'
-import { optional } from './props.ts'
+import { optional, type PropsOf } from './props.ts'
 
 /** The pills, one under the other, each as wide as its own label. (The tiles need no list.) */
 export const GlassAccordionList = defineComponent({
@@ -10,6 +10,8 @@ export const GlassAccordionList = defineComponent({
     return () => h('div', { role: 'list', 'data-glass-accordion-list': '' }, slots['default']?.())
   },
 })
+
+export type GlassAccordionListProps = PropsOf<typeof GlassAccordionList>
 
 /** One item: a trigger and the content it opens. */
 export const GlassAccordionItem = defineComponent({
@@ -45,6 +47,8 @@ export const GlassAccordionItem = defineComponent({
     }
   },
 })
+
+export type GlassAccordionItemProps = PropsOf<typeof GlassAccordionItem>
 
 const ICON = {
   'aria-hidden': 'true',
@@ -98,6 +102,8 @@ export const GlassAccordionTrigger = defineComponent({
   },
 })
 
+export type GlassAccordionTriggerProps = PropsOf<typeof GlassAccordionTrigger>
+
 /** The content. It is out of the page (and the tab order) while closed. A card takes focus as it opens. */
 export const GlassAccordionContent = defineComponent({
   name: 'GlassAccordionContent',
@@ -122,3 +128,5 @@ export const GlassAccordionContent = defineComponent({
     }
   },
 })
+
+export type GlassAccordionContentProps = PropsOf<typeof GlassAccordionContent>

@@ -6,6 +6,9 @@ import type { PropType } from 'vue'
 
 import type { SourceBackdrop, UseGlassOptions } from './use-glass.ts'
 
+/** What a component takes: its own props, its events as `on…`, and what Vue gives every component. */
+export type PropsOf<T extends abstract new (...args: never) => { $props: unknown }> = InstanceType<T>['$props']
+
 export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
 
 /** A prop of type `T` that stays `undefined` when it is left out (a boolean too, which Vue would make `false`). */

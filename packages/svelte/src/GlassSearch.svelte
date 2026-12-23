@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SEARCH, SEARCH_HEIGHT, SEARCH_OPTICS } from '@skylence-ai/liquidglass'
+  import { SEARCH, SEARCH_HEIGHT, SEARCH_OPTICS, searchStatus } from '@skylence-ai/liquidglass'
   import { untrack } from 'svelte'
 
   import type { GlassSearchProps } from './composites.js'
@@ -33,6 +33,7 @@
     arrive = false,
     icon,
     empty = 'No results',
+    status = searchStatus,
     limit = 50,
     material,
     tint = 0.74,
@@ -93,9 +94,7 @@
   const look = $derived(
     opticsKey({ ...SEARCH_OPTICS, ...optics, dark: { ...SEARCH_OPTICS.dark, ...optics?.dark } }),
   )
-  const status = $derived(
-    s.open && !s.loading ? (s.rows.length === 0 ? 'No results' : `${s.rows.length} results`) : '',
-  )
+  const said = $derived(s.open && !s.loading ? status(s.rows.length) : '')
   const optionId = (row: SearchRow): string => `${id}-${row.key}`
   // A press on the field's own glass (not on a button or a result) goes to the text.
   const pressed = (event: PointerEvent): void => {
@@ -271,5 +270,5 @@
           >{@render icon?.(droplet)}</span
         ></button
       >{/each}</div
-  ><div role="status" aria-live="polite" data-glass-sr="">{status}</div></div
+  ><div role="status" aria-live="polite" data-glass-sr="">{said}</div></div
 >

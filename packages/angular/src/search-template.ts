@@ -177,5 +177,5 @@ export const SEARCH_TEMPLATE = `
         </button>
       }
     </div>
-    <div role="status" aria-live="polite" data-glass-sr="">{{ status() }}</div>
+    <div role="status" aria-live="polite" data-glass-sr="">{{ said() }}</div>
 `

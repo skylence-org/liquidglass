@@ -3,7 +3,7 @@ import { defineComponent, h, inject, mergeProps, provide, shallowRef, type Injec
 
 import { GlassButton } from './button.ts'
 import { contentProps, lookOf, popupEmits, popupProps, usePane, usePopup, type Popup } from './popup.ts'
-import { optional, withDefault } from './props.ts'
+import { optional, withDefault, type PropsOf } from './props.ts'
 import { triggerOf } from './trigger.ts'
 
 export type { PopupChange as GlassPopoverChange, PopupReason as GlassPopoverReason } from './popup.ts'
@@ -46,6 +46,8 @@ export const GlassPopover = defineComponent({
   },
 })
 
+export type GlassPopoverProps = PropsOf<typeof GlassPopover>
+
 /** The button the popover lies against: a GlassButton, with its props and slots (`asChild` puts it on the one element in the slot instead). */
 export const GlassPopoverTrigger = defineComponent({
   name: 'GlassPopoverTrigger',
@@ -66,6 +68,8 @@ export const GlassPopoverTrigger = defineComponent({
       })
   },
 })
+
+export type GlassPopoverTriggerProps = PropsOf<typeof GlassPopoverTrigger>
 
 /**
  * The popover itself: placed against its trigger, 18rem wide (a class or a style for another), never a scroll box
@@ -128,6 +132,8 @@ export const GlassPopoverContent = defineComponent({
   },
 })
 
+export type GlassPopoverContentProps = PropsOf<typeof GlassPopoverContent>
+
 /** Names the popover (an `h2`). */
 export const GlassPopoverTitle = defineComponent({
   name: 'GlassPopoverTitle',
@@ -175,3 +181,5 @@ export const GlassPopoverClose = defineComponent({
       )
   },
 })
+
+export type GlassPopoverCloseProps = PropsOf<typeof GlassPopoverClose>

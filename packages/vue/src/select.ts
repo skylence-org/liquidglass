@@ -13,7 +13,7 @@ import {
 } from 'vue'
 
 import { useAway, useMade } from './made.ts'
-import { cardProps, carries, optional, sourceBackdrop } from './props.ts'
+import { cardProps, carries, optional, sourceBackdrop, type PropsOf } from './props.ts'
 import { sourceOf } from './use-glass.ts'
 
 export type GlassSelectOption = {
@@ -175,3 +175,5 @@ export const GlassSelect = defineComponent({
       ])
   },
 })
+
+export type GlassSelectProps = PropsOf<typeof GlassSelect>

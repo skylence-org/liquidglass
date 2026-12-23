@@ -15,7 +15,7 @@ import {
 } from 'vue'
 
 import { useMade } from './made.ts'
-import { carries, optional, withDefault } from './props.ts'
+import { carries, optional, withDefault, type PropsOf } from './props.ts'
 
 /** One tab of a GlassTabs. */
 export type GlassTabOption = {
@@ -150,6 +150,8 @@ export const GlassTabs = defineComponent({
   },
 })
 
+export type GlassTabsProps = PropsOf<typeof GlassTabs>
+
 /** The panel of the tab of this `value`: shown while that tab is selected. Put it inside GlassTabs. */
 export const GlassTabPanel = defineComponent({
   name: 'GlassTabPanel',
@@ -174,3 +176,5 @@ export const GlassTabPanel = defineComponent({
       )
   },
 })
+
+export type GlassTabPanelProps = PropsOf<typeof GlassTabPanel>

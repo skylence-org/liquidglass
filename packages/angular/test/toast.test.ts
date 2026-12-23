@@ -107,6 +107,15 @@ describe('GlassToaster', () => {
     expect(close()).toBe('Fermer')
   })
 
+  it('goes back to the default of a setting that is no longer given', async () => {
+    const side = signal<string | undefined>('bottom')
+    const fixture = await still('[side]="side()"', { side })
+    expect(region().dataset['side']).toBe('bottom')
+    side.set(undefined)
+    await fixture.whenStable()
+    expect(region().dataset['side']).toBe('top')
+  })
+
   it('opens into a list when it is pressed', async () => {
     await still()
     toast('One')

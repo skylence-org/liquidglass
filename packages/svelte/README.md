@@ -274,7 +274,7 @@ A search field that looks in several layers at once and grows over its results: 
 
 The `icon` snippet draws the icon of a layer, and of a result when it is given the item too. `empty` (text or a snippet) is what shows when nothing matches.
 
-Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `onAction` (a promise it returns keeps the text until it settles), `query` (bindable), `defaultQuery`, `onQueryChange`, `layer` (bindable; `null` is every layer), `defaultLayer`, `onLayerChange`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (an element or a selector), `tier`.
+Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `onAction` (a promise it returns keeps the text until it settles), `query` (bindable), `defaultQuery`, `onQueryChange`, `layer` (bindable; `null` is every layer), `defaultLayer`, `onLayerChange`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `status` (what a screen reader is told of the results, given how many there are; default `No results`, `1 result`, `2 results`), `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (an element or a selector), `tier`.
 
 ## Popups, reels and slides
 

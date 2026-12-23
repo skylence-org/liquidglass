@@ -21,6 +21,8 @@ function Hero() {
 }
 ```
 
+`backdrop` is an image or a canvas, or a ref to one. `<Glass>`, `<GlassButton>`, `<GlassCard>`, `<GlassActionButton>`, `<GlassSearch>` and `useGlass` also take a CSS selector, as Liquid Glass UI's components do: `backdrop="body"` refracts what the page holds behind the glass, in the closest ancestor that matches.
+
 `<Glass interactive>` swells under the mouse and lights up under a press, as Liquid Glass UI's buttons do (webgl2 tier); with `pull` too, a held pointer drags it a little way, stretched, and it swings back. The glass sets `data-glass-tone` to `light` or `dark`, so its text can follow: `className="data-[glass-tone=dark]:text-white"`. `<Glass material="tinted">` is glass in its own background colour, with no backdrop.
 
 `<GlassButton>` is a real `<button type="button">` that is the glass, interactive by default, after Liquid Glass UI's GlassButton. Its sizes and its look before the glass draws come from `glass.css`, so it needs no Tailwind; your own classes override them. Its text follows the glass's tone by itself.
@@ -172,7 +174,7 @@ Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `onAction`, `o
 
 Props: `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `selection` (`none`, `single`, `multiple`), `loop`, `disabled`, `backdrop` and the glass options (`refraction`, `bevel`, `tint`, `material`, `live`, `interactive`, `pull`, `tier`); an item takes `value` (needed for a selection) and `reveal` (a word that opens beside its icon). `className` and `style` go to the body, everything else to the element, `ref` included. The roles and states render on the server; the tab stop and the glass are added after hydration.
 
-`<GlassDialog>` is Liquid Glass UI's GlassDialog on a native `<dialog>`. Parts: `GlassDialogTrigger` (a `GlassButton`, or `asChild` for your own), `GlassDialogContent`, `GlassDialogIcon`, `GlassDialogTitle`, `GlassDialogDescription`, `GlassDialogFooter` and `GlassDialogClose`. Use it uncontrolled (`defaultOpen`) or controlled (`open` with `onOpenChange(open, { reason, returnValue })`; a request to close changes nothing until you set `open`).
+`<GlassDialog>` is Liquid Glass UI's GlassDialog on a native `<dialog>`. Parts: `GlassDialogTrigger` (a `GlassButton`, or `asChild` for your own), `GlassDialogContent`, `GlassDialogIcon`, `GlassDialogTitle`, `GlassDialogDescription`, `GlassDialogFooter` and `GlassDialogClose`. Use it uncontrolled (`defaultOpen`) or controlled (`open` with `onOpenChange(open, { reason, returnValue })`; a request to close changes nothing until you set `open`). When an `<Activity>` hides the page, a dialog, popover, menu or select that keeps its own state shuts without a call to `onOpenChange`, since React does not let it tell that from an unmount; a dialog, popover or menu you hold open with `open` is shown again when the page is back.
 
 ```tsx
 <GlassDialog open={open} onOpenChange={setOpen}>
@@ -214,7 +216,7 @@ Props: `variant`, `label`, `count`, `max`, `hideZero`, `speed`, `tint`, `dotColo
 />
 ```
 
-Props: `layers` (`items` known up front, or an async `search(query, signal)`; a rejected or replaced search never lists its items), `label`, `placeholder`, `name`, `disabled`, `onAction`, `query`/`defaultQuery`/`onQueryChange` and `layer`/`defaultLayer`/`onLayerChange` (controlled or not), `layersAfter` (ms at rest before the layers come out, 2000), `arrive`, `empty`, `limit` (50), `tempo` (`'quick'`), `material`, `tint`, `blur`, `optics`, `backdrop` and `tier`. Arrow keys move through the results, Enter chooses, Tab or the right arrow completes the best match, Backspace on an empty field leaves the layer and Escape closes. The width comes from CSS you give it (a class or a style wins). Without WebGL2 the field is a frosted bar on a CSS transition.
+Props: `layers` (`items` known up front, or an async `search(query, signal)`; a rejected or replaced search never lists its items), `label`, `placeholder`, `name`, `disabled`, `onAction`, `query`/`defaultQuery`/`onQueryChange` and `layer`/`defaultLayer`/`onLayerChange` (controlled or not), `layersAfter` (ms at rest before the layers come out, 2000), `arrive`, `empty`, `status` (what a screen reader is told of the results, given how many there are; default `No results`, `1 result`, `2 results`), `limit` (50), `tempo` (`'quick'`), `material`, `tint`, `blur`, `optics`, `backdrop` and `tier`. Arrow keys move through the results, Enter chooses, Tab or the right arrow completes the best match, Backspace on an empty field leaves the layer and Escape closes. The width comes from CSS you give it (a class or a style wins). Without WebGL2 the field is a frosted bar on a CSS transition.
 
 `<GlassInput>` is Liquid Glass UI's GlassInput, a real `<input>` in a pill of glass. Use it controlled (`value` with `onChange`) or not (`defaultValue`). Props other than those below go to the input.
 

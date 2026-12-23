@@ -4,6 +4,7 @@ import { defineComponent, h, inject, mergeProps } from 'vue'
 import { ROOT, type Root } from './accordion-context.ts'
 import { GlassButton } from './button.ts'
 import { split } from './field.ts'
+import type { PropsOf } from './props.ts'
 
 type Kind = {
   name: string
@@ -85,6 +86,9 @@ export const GlassAccordionPrevious = control({
     accordion?.step(-1)
   },
 })
+
+/** What each of the three takes. */
+export type GlassAccordionControlProps = PropsOf<typeof GlassAccordionPrevious>
 
 /** Opens the item below the open one, without closing the card. Dimmed when there is none. */
 export const GlassAccordionNext = control({

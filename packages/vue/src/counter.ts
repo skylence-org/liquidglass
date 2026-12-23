@@ -2,7 +2,7 @@ import { createCounter } from '@skylence-ai/liquidglass'
 import { computed, defineComponent, h, onMounted, onUpdated, shallowRef } from 'vue'
 
 import { useMade } from './made.ts'
-import { optional } from './props.ts'
+import { optional, type PropsOf } from './props.ts'
 
 /**
  * A number whose digits roll to their new value, each on a drum of 0 to 9, after Liquid Glass UI's
@@ -56,3 +56,5 @@ export const GlassCounter = defineComponent({
       ])
   },
 })
+
+export type GlassCounterProps = PropsOf<typeof GlassCounter>

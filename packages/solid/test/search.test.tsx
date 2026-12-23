@@ -154,6 +154,17 @@ describe('GlassSearch', () => {
     await expect.poll(() => texts('[data-glass-empty]')).toEqual(['No results'])
   })
 
+  it('says how many results there are, one in the singular, and in your words', async () => {
+    const [status, setStatus] = createSignal<GlassSearchProps['status']>()
+    await mount(() => <Search status={status()} />)
+    await userEvent.type(input(), 'mai')
+    expect(texts('[role=status]')).toEqual(['1 result'])
+    await userEvent.type(input(), 'zz')
+    expect(texts('[role=status]')).toEqual(['No results'])
+    setStatus(() => (n: number) => `${n} gevonden`)
+    expect(texts('[role=status]')).toEqual(['0 gevonden'])
+  })
+
   it('keeps the element of a row that stays listed as the text goes on', async () => {
     await mount(() => <Search />)
     await userEvent.type(input(), 'no')

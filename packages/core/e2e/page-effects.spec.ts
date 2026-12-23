@@ -351,6 +351,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'onGlassTempo',
     'redrawBackdrop',
     'rowsOf',
+    'searchStatus',
     'setGlassTempo',
     'settle',
     'tempoOf',

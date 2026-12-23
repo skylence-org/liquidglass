@@ -9,8 +9,12 @@ import {
 import { defineComponent, onBeforeUnmount, onMounted, watch } from 'vue'
 
 import { given, type Given } from './made.ts'
-import { cardProps, carries, optional, sourceBackdrop } from './props.ts'
+import { cardProps, carries, optional, sourceBackdrop, type PropsOf } from './props.ts'
 import { sourceOf } from './use-glass.ts'
+
+/** What was told before, as no longer said: the glass package goes back to its default for it. */
+const unsaid = (before: object): Record<string, undefined> =>
+  Object.fromEntries(Object.keys(before).map((name) => [name, undefined]))
 
 /** The toasters on the page, newest last: `toast()` shows in the last one, and what was asked before any stood waits for it. */
 const toasters: Toaster[] = []
@@ -168,9 +172,11 @@ export const GlassToaster = defineComponent({
         },
         { flush: 'post' },
       )
-      watch(settings, (now) => made?.configure(now), { flush: 'post' })
+      watch(settings, (now, before) => made?.configure({ ...unsaid(before), ...now }), { flush: 'post' })
     })
     onBeforeUnmount(drop)
     return () => null
   },
 })
+
+export type GlassToasterProps = PropsOf<typeof GlassToaster>

@@ -1,8 +1,8 @@
-import { SEARCH_HEIGHT, SEARCH_OPTICS, type GlassTempo } from '@skylence-ai/liquidglass'
+import { SEARCH_HEIGHT, SEARCH_OPTICS, searchStatus, type GlassTempo } from '@skylence-ai/liquidglass'
 import { computed, defineComponent, h, mergeProps, useId, type SlotsType } from 'vue'
 
 import { useControlled } from './field.ts'
-import { cardProps, carries, glassProps, optional, withDefault } from './props.ts'
+import { cardProps, carries, glassProps, optional, withDefault, type PropsOf } from './props.ts'
 import { fieldRow, results, type Field } from './search-field.ts'
 import { useSearchMotion } from './search-motion.ts'
 import { droplet, type Icon } from './search-parts.ts'
@@ -53,6 +53,8 @@ export const GlassSearch = defineComponent({
     arrive: Boolean,
     /** Shown when nothing matches (or the `empty` slot). */
     empty: withDefault<string>(String, 'No results'),
+    /** What a screen reader is told of the results, given how many there are (0 too). Default: `No results`, `1 result`, `2 results`. */
+    status: withDefault<(results: number) => string>(Function, searchStatus),
     /** The most results listed at once. Default 50. */
     limit: withDefault<number>(Number, 50),
     /** Glass look. Default `clear`; `tinted` is the field's own background colour. */
@@ -140,10 +142,7 @@ export const GlassSearch = defineComponent({
       empty: () => slots.empty?.() ?? props.empty,
     }
 
-    const status = (): string => {
-      if (!s.open.value || s.loading.value) return ''
-      return s.rows.value.length === 0 ? 'No results' : `${s.rows.value.length} results`
-    }
+    const status = (): string => (s.open.value && !s.loading.value ? props.status(s.rows.value.length) : '')
     expose({ input: s.input })
     return () => {
       const { value: droplets } = m.droplets
@@ -212,3 +211,5 @@ export const GlassSearch = defineComponent({
     }
   },
 })
+
+export type GlassSearchProps = PropsOf<typeof GlassSearch>

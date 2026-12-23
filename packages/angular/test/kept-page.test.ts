@@ -151,6 +151,7 @@ describe.each([...Object.entries(popups), ['select', select] as const])(
       await press()
       expect(state()).toEqual([true, 'true'])
       await go(false)
+      expect(told.mock.calls).toEqual([[true], [false]])
       await expectLetGo(told)
       await go(true)
       expect(state()).toEqual([false, 'false'])
@@ -160,12 +161,23 @@ describe.each([...Object.entries(popups), ['select', select] as const])(
   },
 )
 
+describe.each(Object.entries(popups))('an open %s on a page the router puts away', (_name, popup) => {
+  it('tells its owner why it is shut', async () => {
+    const told: Told = vi.fn<(open: boolean) => void>()
+    const go = await pages(popup('(openChangeDetails)="told($event)"'), told)
+    await press()
+    await go(false)
+    expect(told.mock.lastCall).toEqual([expect.objectContaining({ open: false, reason: 'hidden' })])
+  })
+})
+
 describe.each(Object.entries(popups))('a %s its owner keeps open, on a page the router keeps', (_name, popup) => {
   it('lets go of the page, and is open when it is back', async () => {
     const told: Told = vi.fn<(open: boolean) => void>()
     const go = await pages(popup('[open]="true" (openChange)="told($event)"'), told)
     expect(state()).toEqual([true, 'true'])
     await go(false)
+    expect(told.mock.calls).toEqual([])
     await expectLetGo(told)
     await go(true)
     expect(state()).toEqual([true, 'true'])

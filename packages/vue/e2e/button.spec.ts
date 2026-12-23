@@ -23,8 +23,12 @@ async function mount(page: Page, props = '{ backdrop: scene, size: "xl" }'): Pro
   await page.route(`${ORIGIN}/core.mjs`, (route) =>
     route.fulfill({ path: 'packages/core/dist/index.mjs', contentType: 'text/javascript' }),
   )
-  await page.route(`${ORIGIN}/vue-binding.mjs`, (route) =>
-    route.fulfill({ path: 'packages/vue/dist/index.mjs', contentType: 'text/javascript' }),
+  // (A file for each module.)
+  await page.route(`${ORIGIN}/vue-binding/*.mjs`, (route) =>
+    route.fulfill({
+      path: `packages/vue/dist/${route.request().url().split('/').at(-1) ?? ''}`,
+      contentType: 'text/javascript',
+    }),
   )
   await page.route(`${ORIGIN}/vue.mjs`, (route) =>
     route.fulfill({ path: 'node_modules/vue/dist/vue.runtime.esm-browser.prod.js', contentType: 'text/javascript' }),
@@ -39,7 +43,7 @@ async function mount(page: Page, props = '{ backdrop: scene, size: "xl" }'): Pro
 <div id="app"></div>
 <script type="module">
   import { createApp, h } from 'vue'
-  import { GlassButton } from '/vue-binding.mjs'
+  import { GlassButton } from '/vue-binding/index.mjs'
   const scene = document.getElementById('scene')
   const ctx = scene.getContext('2d')
   for (const [x, y, c] of [[0, 0, '#ff0000'], [200, 0, '#00ff00'], [0, 200, '#0000ff'], [200, 200, '#ffff00']]) {

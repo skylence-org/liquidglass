@@ -3,7 +3,7 @@ import { defineComponent, h, mergeProps, shallowRef } from 'vue'
 
 import { split, useControlled } from './field.ts'
 import { useMade } from './made.ts'
-import { cardProps, carries, optional, sourceBackdrop, withDefault } from './props.ts'
+import { cardProps, carries, optional, sourceBackdrop, withDefault, type PropsOf } from './props.ts'
 import { sourceOf } from './use-glass.ts'
 
 const cross = (): ReturnType<typeof h> =>
@@ -140,3 +140,5 @@ export const GlassInput = defineComponent({
     }
   },
 })
+
+export type GlassInputProps = PropsOf<typeof GlassInput>

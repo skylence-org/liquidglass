@@ -597,6 +597,12 @@ describe('mounting', () => {
     expect(region().dataset['align']).toBe('center')
     expect(region().style.getPropertyValue('--glass-toaster-offset')).toBe('24px')
   })
+
+  it('goes back to the default of a setting that is no longer given', async () => {
+    await mount(<Toaster side="bottom" align="center" />)
+    rerender(<Toaster />)
+    expect([region().dataset['side'], region().dataset['align']]).toEqual(['top', 'end'])
+  })
 })
 
 describe('gather', () => {

@@ -1,8 +1,8 @@
-import { h, shallowRef } from 'vue'
+import { h, nextTick, shallowRef } from 'vue'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from '../src/index.ts'
+import { GlassSearch, type GlassSearchItem, type GlassSearchLayer, type GlassSearchProps } from '../src/index.ts'
 import { backdrop, cleanup, frames, mount, must, styled, unmount } from './support.ts'
 
 beforeAll(async () => {
@@ -48,7 +48,7 @@ const answer = (query: string): Promise<GlassSearchItem[]> =>
 const icon = ({ layer, item: found }: { layer: GlassSearchLayer; item?: GlassSearchItem | undefined }) =>
   h('i', found?.value ?? layer.value)
 
-const search = (props: Record<string, unknown> = {}) =>
+const search = (props: Partial<GlassSearchProps> = {}) =>
   h(GlassSearch, { tier: 'css', layers, label: 'Search', ...props })
 
 describe('GlassSearch', () => {
@@ -158,6 +158,18 @@ describe('GlassSearch', () => {
     await userEvent.type(input(), 'z')
     await expect.poll(options).toEqual([])
     await expect.poll(() => texts('[data-glass-empty]')).toEqual(['No results'])
+  })
+
+  it('says how many results there are, one in the singular, and in your words', async () => {
+    const props = shallowRef<Partial<GlassSearchProps>>({})
+    await mount(() => search(props.value))
+    await userEvent.type(input(), 'ma')
+    expect(texts('[role=status]')).toEqual(['1 result'])
+    await userEvent.type(input(), 'zz')
+    expect(texts('[role=status]')).toEqual(['No results'])
+    props.value = { status: (n) => `${n} gevonden` }
+    await nextTick()
+    expect(texts('[role=status]')).toEqual(['0 gevonden'])
   })
 
   it('draws the icon slot for a layer and for a result, and the empty slot', async () => {

@@ -2,7 +2,7 @@ import { createInputError, type GlassInputErrorOptions } from '@skylence-ai/liqu
 import { defineComponent, h, shallowRef } from 'vue'
 
 import { useMade } from './made.ts'
-import { carries, optional } from './props.ts'
+import { carries, optional, type PropsOf } from './props.ts'
 
 /**
  * The message of a GlassInput that failed its check, as a pill under the field, after Liquid Glass
@@ -40,3 +40,5 @@ export const GlassInputError = defineComponent({
       ])
   },
 })
+
+export type GlassInputErrorProps = PropsOf<typeof GlassInputError>

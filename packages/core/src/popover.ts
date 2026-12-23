@@ -183,10 +183,15 @@ class PopoverView implements GlassPopover {
     if (!this.#popup.open || this.#options.closeOnOutsidePress === false || !(next instanceof Node)) return
     if (this.#element.contains(next) || this.#options.trigger.contains(next)) return
     // (Once focus is there: on its way out it is nowhere, and a popover that closes then would fetch it back.)
-    next.addEventListener(
+    const landed = (): void => {
+      this.#popup.dismiss('outside')
+    }
+    next.addEventListener('focusin', landed, { once: true })
+    // (Wherever focus lands next, there or elsewhere, this one is over.)
+    this.#element.ownerDocument.addEventListener(
       'focusin',
       () => {
-        this.#popup.dismiss('outside')
+        next.removeEventListener('focusin', landed)
       },
       { once: true },
     )

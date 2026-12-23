@@ -102,6 +102,14 @@ describe('GlassToaster', () => {
     expect(close()).toBe('Fermer')
   })
 
+  it('goes back to the default of a setting that is no longer given', async () => {
+    const props = shallowRef<Record<string, unknown>>({ side: 'bottom', align: 'center' })
+    await mount(() => toaster(props.value))
+    expect([region().dataset['side'], region().dataset['align']]).toEqual(['bottom', 'center'])
+    props.value = { side: undefined }
+    await expect.poll(() => [region().dataset['side'], region().dataset['align']]).toEqual(['top', 'end'])
+  })
+
   it('opens into a list when it is pressed, or starts open with defaultExpanded', async () => {
     await mount(() => toaster())
     toast('One')

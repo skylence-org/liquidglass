@@ -95,8 +95,8 @@ export type GlassToaster = {
   promise<T>(promise: Promise<T>, messages: PromiseMessages<T>): Promise<T>
   /** Opens or closes the list (the stack asks `onExpandedChange` first when it is controlled). */
   setExpanded(expanded: boolean): void
-  /** Changes the settings of a stack that is already up. The glass options reach the toasts that arrive after. */
-  configure(settings: GlassToasterSettings): void
+  /** Changes the settings of a stack that is already up; one that is `undefined` is its default again. The glass options reach the toasts that arrive after. */
+  configure(settings: { [Name in keyof GlassToasterSettings]: GlassToasterSettings[Name] | undefined }): void
   /** Takes the stack away: its timers, listeners and glass. Safe to call twice. */
   destroy(): void
 }

@@ -2,7 +2,7 @@ import { computed, defineComponent, h, mergeProps, onDeactivated, provide, shall
 
 import { GlassButton } from './button.ts'
 import { DIALOG, useDialog, type GlassDialogChange } from './dialog-context.ts'
-import { optional, withDefault } from './props.ts'
+import { optional, withDefault, type PropsOf } from './props.ts'
 import { triggerOf } from './trigger.ts'
 
 export type { GlassDialogChange, GlassDialogReason } from './dialog-context.ts'
@@ -52,10 +52,6 @@ export const GlassDialog = defineComponent({
   },
   setup(props, { emit, slots }) {
     const own = shallowRef(props.defaultOpen)
-    // Its page has been put away (`KeepAlive`): it is shut when the page comes back, unless its owner says otherwise.
-    onDeactivated(() => {
-      own.value = false
-    })
     let answer = ''
     const change = (next: boolean, details: GlassDialogChange): void => {
       answer = details.returnValue
@@ -63,6 +59,10 @@ export const GlassDialog = defineComponent({
       emit('update:open', next)
       emit('openChange', next, details)
     }
+    // Its page has been put away (`KeepAlive`): one its owner says is open is shown again when the page is back, one of its own is shut.
+    onDeactivated(() => {
+      if (props.open === undefined && own.value) change(false, { reason: 'hidden', returnValue: '' })
+    })
     const made = useId()
     const named = shallowRef<string | undefined>()
     provide(DIALOG, {
@@ -83,6 +83,8 @@ export const GlassDialog = defineComponent({
     return () => slots['default']?.()
   },
 })
+
+export type GlassDialogProps = PropsOf<typeof GlassDialog>
 
 /** The button that opens the dialog: a GlassButton, with its props and slots (`asChild` puts it on the one element in the slot instead). */
 export const GlassDialogTrigger = defineComponent({
@@ -108,6 +110,8 @@ export const GlassDialogTrigger = defineComponent({
       })
   },
 })
+
+export type GlassDialogTriggerProps = PropsOf<typeof GlassDialogTrigger>
 
 /** An icon over the title, at its leading edge, as a Mac shows the app's icon in an alert. */
 export const GlassDialogIcon = defineComponent({
@@ -156,6 +160,8 @@ export const GlassDialogFooter = defineComponent({
       )
   },
 })
+
+export type GlassDialogFooterProps = PropsOf<typeof GlassDialogFooter>
 
 /**
  * A button that closes the dialog; its own `click` listeners run first (`preventDefault()` keeps it open). Its
@@ -220,3 +226,5 @@ export const GlassDialogClose = defineComponent({
       )
   },
 })
+
+export type GlassDialogCloseProps = PropsOf<typeof GlassDialogClose>

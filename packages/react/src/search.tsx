@@ -1,4 +1,10 @@
-import { SEARCH_HEIGHT, SEARCH_OPTICS, type GlassMaterial, type GlassOptics } from '@skylence-ai/liquidglass'
+import {
+  SEARCH_HEIGHT,
+  SEARCH_OPTICS,
+  searchStatus,
+  type GlassMaterial,
+  type GlassOptics,
+} from '@skylence-ai/liquidglass'
 import {
   useId,
   useMemo,
@@ -48,6 +54,8 @@ export type GlassSearchProps = Omit<
   arrive?: boolean | undefined
   /** Shown when nothing matches. */
   empty?: ReactNode
+  /** What a screen reader is told of the results, given how many there are (0 too). Default: `No results`, `1 result`, `2 results`. */
+  status?: ((results: number) => string) | undefined
   /** The most results listed at once. Default 50. */
   limit?: number | undefined
   /** Glass look. Default `clear`; `tinted` is the field's own background colour. */
@@ -87,6 +95,7 @@ export function GlassSearch(props: GlassSearchProps): ReactElement {
     layersAfter = 2000,
     arrive = false,
     empty = 'No results',
+    status = searchStatus,
     limit = 50,
     material,
     tint = 0.74,
@@ -140,7 +149,6 @@ export function GlassSearch(props: GlassSearchProps): ReactElement {
     e.preventDefault()
     s.input.current?.focus()
   }
-  const status = s.open && !s.loading ? (s.rows.length === 0 ? 'No results' : `${s.rows.length} results`) : ''
   const listId = `${id}-list`
   const optionId = (key: string): string => `${id}-${key}`
   const height: Record<`--${string}`, string> = { '--glass-search-height': String(m.goal) }
@@ -208,7 +216,7 @@ export function GlassSearch(props: GlassSearchProps): ReactElement {
         ))}
       </div>
       <div role="status" aria-live="polite" data-glass-sr="">
-        {status}
+        {s.open && !s.loading ? status(s.rows.length) : ''}
       </div>
     </div>
   )

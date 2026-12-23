@@ -8,7 +8,7 @@ import {
 } from '@skylence-ai/liquidglass'
 import { defineComponent, h, mergeProps, onBeforeUnmount, onMounted, onUpdated, shallowRef, type ShallowRef } from 'vue'
 
-import { optional } from './props.ts'
+import { optional, type PropsOf } from './props.ts'
 import { textOf } from './text.ts'
 
 /** Makes the badge for the element: again for another tier, and told every other option as it changes. `options` is what the last render was of. */
@@ -103,3 +103,5 @@ export const GlassBadge = defineComponent({
     }
   },
 })
+
+export type GlassBadgeProps = PropsOf<typeof GlassBadge>
