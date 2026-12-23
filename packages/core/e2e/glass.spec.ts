@@ -164,8 +164,10 @@ test.describe('the svg tier', () => {
     await expect(map).toHaveAttribute('width', '240')
     await page.locator('#glass').evaluate((el) => {
       el.style.scale = '1.5'
+      // A new height too: once the map has it, the size was read again with the scale on.
+      el.style.height = '130px'
     })
-    await frames(page)
+    await expect(map).toHaveAttribute('height', '130')
     await expect(map).toHaveAttribute('width', '240')
   })
 
