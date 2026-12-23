@@ -199,10 +199,10 @@ test.describe('at 2 device px per CSS px', () => {
       w.lg.createGlass(glass, { backdrop: '#stage' })
       w.lg.createGlass(beside, { backdrop: '#stage' })
     })
-    // Both first draws, before the polls below start to count: pictures this large block the page for 5 s and more in
-    // Chromium on CI (a software GPU), and a poll whose first look has not come back by then fails without a value.
+    // One look at both once they are drawn, and not a poll: on CI's software GPU the first draw of pictures this large
+    // holds the page's pixels back for longer than the 5 s a poll waits. (The tier is there before the GPU is done.)
     await page.waitForFunction(() => document.querySelectorAll('[data-glass-tier="webgl2"]').length === 2)
-    await expect.poll(() => middle(page)).toBe('green')
+    expect(await middle(page)).toBe('green')
     const smallest = (): Promise<number> =>
       page.evaluate(() => {
         const pictures = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-glass-backdrop]')]
