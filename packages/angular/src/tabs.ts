@@ -144,7 +144,7 @@ export class GlassTabs {
           value: this.selected(),
           controlled: true,
           onValueChange: (next) => {
-            this.#chosen.set(next)
+            if (this.value() === undefined) this.#chosen.set(next)
             this.valueChange.emit(next)
           },
         }),

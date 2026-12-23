@@ -1,6 +1,7 @@
 import {
   booleanAttribute,
   computed,
+  DestroyRef,
   Directive,
   ElementRef,
   inject,
@@ -77,6 +78,7 @@ export class GlassDialog implements Shows {
   readonly #named = signal<Signal<string | undefined> | null>(null)
   /** The id of its pane: the pane's own, else one made here. */
   readonly paneId = computed(() => this.#named()?.() ?? this.#made)
+  readonly #life = inject(DestroyRef)
   readonly #place = inject<ElementRef<Node>>(ElementRef).nativeElement
   /** The element that opens it, once it is there. */
   trigger: HTMLElement | null = null
@@ -104,9 +106,10 @@ export class GlassDialog implements Shows {
   /** The trigger asks to open, or a part to close. */
   change(open: boolean, reason: GlassDialogReason, returnValue: string): void {
     this.answer = returnValue
-    this.#own.set(open)
+    if (this.open() === undefined) this.#own.set(open)
     this.openChange.emit(open)
-    this.openChangeDetails.emit({ open, reason, returnValue })
+    // (Its owner may have taken it away on hearing that, and then there is nobody left to tell.)
+    if (!this.#life.destroyed) this.openChangeDetails.emit({ open, reason, returnValue })
   }
 
   /** The visitor asked to close it; false keeps it open (the owner of a controlled dialog closes it). */

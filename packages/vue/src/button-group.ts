@@ -122,7 +122,7 @@ export const GlassButtonGroup = defineComponent({
           value: picked.value,
           disabled: props.disabled,
           onValueChange: (next) => {
-            own.value = next
+            if (props.value === undefined) own.value = next
             emit('update:value', next)
             emit('valueChange', next)
             // A choice its owner refuses changes nothing here, so nothing would render: the group is told.

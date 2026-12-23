@@ -125,7 +125,7 @@ export class GlassButtonGroup {
           value: this.picked(),
           disabled: this.disabled(),
           onValueChange: (next) => {
-            this.#own.set(next)
+            if (this.value() === undefined) this.#own.set(next)
             this.valueChange.emit(next)
             // A choice its owner refuses changes nothing here: the group is told what stands.
             it.setValue(untracked(this.picked))

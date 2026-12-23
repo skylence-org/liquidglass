@@ -10,6 +10,7 @@ import {
 import {
   useEffect,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
@@ -133,6 +134,8 @@ export function useButtonGroup(element: RefObject<HTMLDivElement | null>, props:
   const { refraction, bevel, tint, material = 'tinted', backdrop, live, interactive, pull, tier } = props
   const made = useRef<ButtonGroup | null>(null)
   const [own, setOwn] = useState<readonly string[]>(defaultValue ?? NONE)
+  // A choice its owner refuses changes nothing here: it renders all the same, and the group is told what stands.
+  const [, answer] = useReducer((asked: number) => asked + 1, 0)
 
   const controlled = value !== undefined
   const picked = value ?? own
@@ -145,7 +148,8 @@ export function useButtonGroup(element: RefObject<HTMLDivElement | null>, props:
     const node = element.current
     const now = latest.current
     const choose = (next: string[]): void => {
-      setOwn(next)
+      if (latest.current.controlled) answer()
+      else setOwn(next)
       latest.current.onValueChange?.(next)
     }
     const group = node === null ? null : createButtonGroup(node, optionsOf(now.props, now.picked, choose))

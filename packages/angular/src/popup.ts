@@ -1,4 +1,14 @@
-import { booleanAttribute, computed, Directive, ElementRef, inject, input, output, signal } from '@angular/core'
+import {
+  booleanAttribute,
+  computed,
+  DestroyRef,
+  Directive,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core'
 import type { GlassTempo, OverlayReason } from '@skylence-ai/liquidglass'
 
 import { uniqueId } from './field.ts'
@@ -35,6 +45,7 @@ export abstract class Popup implements Shows {
   readonly shown = computed(() => this.open() ?? this.#own() ?? this.#start())
   /** The id of its content. */
   readonly contentId = uniqueId('popup')
+  readonly #life = inject(DestroyRef)
   readonly #place = inject<ElementRef<Node>>(ElementRef).nativeElement
   readonly #trigger = signal<HTMLElement | null>(null)
   /** The element it lies against, once it is there (it may be taken away and made again, and the popup follows it). */
@@ -58,9 +69,10 @@ export abstract class Popup implements Shows {
 
   /** The trigger asks to open or close it. */
   change(open: boolean, reason: PopupReason): void {
-    this.#own.set(open)
+    if (this.open() === undefined) this.#own.set(open)
     this.openChange.emit(open)
-    this.openChangeDetails.emit({ open, reason })
+    // (Its owner may have taken it away on hearing that, and then there is nobody left to tell.)
+    if (!this.#life.destroyed) this.openChangeDetails.emit({ open, reason })
   }
 
   /** The visitor asked to close it; false keeps it open (the owner of a controlled popup closes it). */

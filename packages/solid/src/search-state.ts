@@ -151,7 +151,7 @@ export function useSearchState(given: SearchGiven, input: Accessor<HTMLInputElem
   const completion = createMemo(() => (open() ? completionOf(current(), query()) : ''))
 
   const write = (next: string): void => {
-    setOwnQuery(next)
+    if (given.query() === undefined) setOwnQuery(next)
     given.onQuery(next)
   }
   const type = (next: string): void => {
@@ -160,7 +160,7 @@ export function useSearchState(given: SearchGiven, input: Accessor<HTMLInputElem
   }
   const pick = (next: string | null): void => {
     revision++
-    setOwnLayer(next)
+    if (given.layer() === undefined) setOwnLayer(next)
     given.onLayer(next)
     input()?.focus()
   }

@@ -128,7 +128,7 @@ export class GlassAccordion {
         ...options,
         value: [...this.open()],
         onValueChange: (next) => {
-          this.#own.set(next)
+          if (this.value() === undefined) this.#own.set(next)
           this.valueChange.emit(next)
         },
         onItemsChange: (now) => {
