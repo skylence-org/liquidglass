@@ -96,6 +96,7 @@ describe('select', () => {
   })
 
   it('runs everything for the scripts that select and report the jobs', () => {
+    expect(pr('tools/repeat.ts').full).toBe(true)
     expect(pr('tools/affected.ts').full).toBe(true)
     expect(pr('tools/flaky-summary.ts').full).toBe(true)
   })
