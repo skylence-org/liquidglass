@@ -142,6 +142,25 @@ describe('GlassPopover look change', () => {
     expect(shown()).toBe(true)
     expect(document.activeElement).toBe(byId('last'))
   })
+
+  it('moves focus nowhere meanwhile: neither the trigger nor the control hears it come or go', async () => {
+    await render(<Tinted tint={0.5} />)
+    trigger().click()
+    await frames(2)
+    byId('last').focus()
+    const heard: string[] = []
+    const hear = (event: FocusEvent): void => {
+      heard.push(event.type)
+    }
+    document.addEventListener('focusin', hear)
+    document.addEventListener('focusout', hear)
+    root?.render(<Tinted tint={0.7} />)
+    await frames(3)
+    document.removeEventListener('focusin', hear)
+    document.removeEventListener('focusout', hear)
+    expect(heard).toEqual([])
+    expect(document.activeElement).toBe(byId('last'))
+  })
 })
 
 describe('GlassPopover keyboard order', () => {

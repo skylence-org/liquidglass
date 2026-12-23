@@ -36,6 +36,8 @@
   const id = $props.id()
   const look = stable(() => ({ sideOffset, tint, blur, backdrop: backdrop ?? undefined, live, tier }))
   let select: GlassSelect | null = null
+  // Whether the list was open when a new look took the select down: the one made again opens with it.
+  let open = false
   /** Puts the select at what its owner says, and has the core read it again. (A new tempo leaves an open list open.) */
   const write = (): void => {
     if (ref && value !== undefined && ref.value !== value) ref.value = value
@@ -81,11 +83,12 @@
     {@attach made(
       look(),
       (node: HTMLSelectElement, now) => {
-        const it = createSelect(node, { ...now, onOpenChange: (open) => onOpenChange?.(open) })
+        const it = createSelect(node, { ...now, open, onOpenChange: (is) => onOpenChange?.(is) })
         it.setTempo(tempo)
         return it
       },
       (it) => {
+        open = it === null && select?.open === true
         select = it
       },
     )}

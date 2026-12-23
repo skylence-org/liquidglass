@@ -13,6 +13,8 @@ export type GlassSelectOptions = PopupGlassOptions & {
   alignOffset?: number
   closeOnEscape?: boolean
   closeOnOutsidePress?: boolean
+  /** Starts with its list open, and `onOpenChange` is not told: for a select made again (a new look) while its list was open. */
+  open?: boolean
   /** The list opened or closed, by whatever means. */
   onOpenChange?: (open: boolean) => void
 }

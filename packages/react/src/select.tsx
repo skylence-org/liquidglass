@@ -88,6 +88,8 @@ function Options({ options }: { options: GlassSelectProps['options'] }): ReactEl
 /** The core select on the element, for as long as it is mounted; it reads the value again after every render. */
 function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Look): void {
   const controller = useRef<Controller | null>(null)
+  // Whether the list was open when a new look took the select down: the one made again opens with it.
+  const open = useRef(false)
   const latest = useRef(look.onOpenChange)
   useLayoutEffect(() => {
     latest.current = look.onOpenChange
@@ -106,12 +108,14 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
             ...(source === undefined ? {} : { backdrop: source }),
             ...(live === undefined ? {} : { live }),
             ...(tier === undefined ? {} : { tier }),
-            onOpenChange: (open) => {
-              latest.current?.(open)
+            open: open.current,
+            onOpenChange: (now) => {
+              latest.current?.(now)
             },
           })
     controller.current = made
     return () => {
+      open.current = made?.open === true
       made?.destroy()
       controller.current = null
     }

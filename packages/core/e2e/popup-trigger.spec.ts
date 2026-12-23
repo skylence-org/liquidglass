@@ -155,6 +155,31 @@ test.describe('focus between a popover and its trigger', () => {
     expect(await open(p)).toBe(false)
     expect(await active(p)).toBe('trigger')
   })
+
+  test('one made again while it is open moves focus nowhere, and one taken off while open sends it to the trigger', async ({
+    page: p,
+  }) => {
+    await serve(p)
+    await p.click('#trigger')
+    await p.focus('#last')
+    await p.evaluate(() => {
+      const w = window as unknown as W
+      w.focused = []
+      w.pop.destroy()
+      w.pop = w.lg.createPopover(document.querySelector('#content') as HTMLElement, {
+        trigger: document.querySelector('#trigger') as HTMLElement,
+        tint: 0.8,
+      })
+      w.pop.show()
+    })
+    expect(await open(p)).toBe(true)
+    expect(await active(p)).toBe('last')
+    expect(await p.evaluate(() => (window as unknown as W).focused)).toEqual([])
+    await p.evaluate(() => {
+      ;(window as unknown as W).pop.destroy()
+    })
+    expect(await active(p)).toBe('trigger')
+  })
 })
 
 test.describe('what a popup writes on its element', () => {
@@ -201,4 +226,29 @@ test.describe('what a popup writes on its element', () => {
     // (One id, one `aria-labelledby`: the second and third opening write neither.)
     expect(ids).toEqual({ seen: 1, writes: 2 })
   })
+})
+
+test('a select made again while its list was open opens it again, and says nothing (`open`)', async ({ page: p }) => {
+  await serve(p)
+  const said = await p.evaluate(() => {
+    const { lg } = window as unknown as W
+    const select = document.createElement('select')
+    select.innerHTML = '<option>One</option><option selected>Two</option>'
+    document.body.append(select)
+    const log: boolean[] = []
+    const onOpenChange = (now: boolean): void => {
+      log.push(now)
+    }
+    const one = lg.createSelect(select, { onOpenChange })
+    one.show()
+    one.destroy()
+    const two = lg.createSelect(select, { onOpenChange, tint: 0.8, open: true })
+    return {
+      log,
+      open: two.open,
+      expanded: two.trigger.getAttribute('aria-expanded'),
+      row: document.activeElement?.textContent,
+    }
+  })
+  expect(said).toEqual({ log: [true], open: true, expanded: 'true', row: 'Two' })
 })
