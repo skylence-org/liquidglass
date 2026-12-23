@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { dominant, mount, pixel, tierOf, type TestWindow } from './backdrop-page.ts'
+import { dominant, frames, mount, pixel, tierOf, type TestWindow } from './backdrop-page.ts'
 
 // A CSS selector as the backdrop, as Liquid Glass UI's GlassLayer takes it: the glass pictures what its closest ancestor
 // that matches holds behind it (the middle chip of their date reel shows the tinted chips beside it, #114).
@@ -57,6 +57,22 @@ const pictured = (page: Page, x: number, y: number): Promise<number[]> =>
     },
     [x, y] as const,
   )
+
+/** Counts what is painted into the pictures there are, from here on (`paints`). */
+const countPaints = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    for (const picture of document.querySelectorAll<HTMLCanvasElement>('canvas[data-glass-backdrop]')) {
+      const ctx = picture.getContext('2d')
+      if (ctx === null) continue
+      const fill = ctx.fillRect.bind(ctx)
+      ctx.fillRect = (...box) => {
+        document.body.dataset['paints'] = String(Number(document.body.dataset['paints'] ?? 0) + 1)
+        fill(...box)
+      }
+    }
+  })
+
+const paints = (page: Page): Promise<number> => page.evaluate(() => Number(document.body.dataset['paints'] ?? 0))
 
 test('a selector backdrop shows what the DOM holds behind the glass, and follows it', async ({ page }) => {
   await stage(page)
@@ -128,30 +144,50 @@ test('two such glasses side by side come to rest: nothing is painted while the p
     w.lg.createGlass(beside, { backdrop: '#stage' })
   })
   await expect.poll(() => middle(page)).toBe('green')
-  // Counts what is painted into the pictures from here on.
-  await page.evaluate(() => {
-    for (const picture of document.querySelectorAll<HTMLCanvasElement>('canvas[data-glass-backdrop]')) {
-      const ctx = picture.getContext('2d')
-      if (ctx === null) continue
-      const fill = ctx.fillRect.bind(ctx)
-      ctx.fillRect = (...box) => {
-        document.body.dataset['paints'] = String(Number(document.body.dataset['paints'] ?? 0) + 1)
-        fill(...box)
-      }
-    }
-  })
+  await countPaints(page)
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   /** What is painted while the clock runs `ms`. */
   const painted = async (ms: number): Promise<number> => {
-    const count = (): Promise<number> => page.evaluate(() => Number(document.body.dataset['paints'] ?? 0))
-    const before = await count()
+    const before = await paints(page)
     await page.clock.runFor(ms)
-    return (await count()) - before
+    return (await paints(page)) - before
   }
   // (A loop between the two paints in every second: each glass's new buffer had the other's picture painted again.)
   await expect.poll(() => painted(1000)).toBe(0)
   // Past the rest of both (4 s at most).
   expect(await painted(5000)).toBe(0)
+})
+
+test('a selector backdrop is not painted while its glass is off screen, and is once the glass is back', async ({
+  page,
+}) => {
+  await stage(page)
+  await glassOverStage(page)
+  await expect.poll(() => middle(page)).toBe('green')
+  await countPaints(page)
+  /** Scrolls the page (3000 px tall) and lets the frames run that hear it and paint for it. */
+  const scrollTo = async (top: number): Promise<void> => {
+    await page.evaluate((y) => {
+      window.scrollTo(0, y)
+    }, top)
+    await frames(page)
+  }
+  // The glass, 300 px down the page, and all its rim reaches are above the screen from here on.
+  await scrollTo(1500)
+  const before = await paints(page)
+  await scrollTo(1800)
+  await scrollTo(2100)
+  // What changes behind it meanwhile is not painted either.
+  await page.evaluate(() => {
+    const block = document.querySelector<HTMLElement>('#block')
+    if (block !== null) block.style.background = '#0000ff'
+  })
+  await frames(page)
+  expect(await paints(page)).toBe(before)
+  // Back on screen it shows the page as it is now.
+  await scrollTo(0)
+  await expect.poll(() => middle(page)).toBe('blue')
+  expect(await paints(page)).toBeGreaterThan(before)
 })
 
 /** Stops the page's clock and runs it until every glass rests: drawn into its new buffer, its pictures given back (4 s at most). */
