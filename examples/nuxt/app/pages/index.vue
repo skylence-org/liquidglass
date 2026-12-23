@@ -8,6 +8,8 @@
     <li><NuxtLink to="/glass">Glass</NuxtLink></li>
     <li><NuxtLink to="/button">Button</NuxtLink></li>
     <li><NuxtLink to="/card">Card</NuxtLink></li>
+    <li><NuxtLink to="/switch">Switch</NuxtLink></li>
+    <li><NuxtLink to="/components">Components</NuxtLink></li>
     <li><NuxtLink to="/lean">Lean</NuxtLink></li>
     <li><NuxtLink to="/sweep">Sweep</NuxtLink></li>
   </ul>

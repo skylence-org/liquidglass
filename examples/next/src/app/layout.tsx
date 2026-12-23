@@ -17,6 +17,7 @@ const pages = [
   { href: '/button', label: 'Button' },
   { href: '/card', label: 'Card' },
   { href: '/switch', label: 'Switch' },
+  { href: '/components', label: 'Components' },
   { href: '/lean', label: 'Lean' },
   { href: '/sweep', label: 'Sweep' },
 ]

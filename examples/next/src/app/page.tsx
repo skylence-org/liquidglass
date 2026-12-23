@@ -22,6 +22,9 @@ export default function Home() {
           <Link href="/switch">Switch</Link>
         </li>
         <li>
+          <Link href="/components">Components</Link>
+        </li>
+        <li>
           <Link href="/lean">Lean</Link>
         </li>
         <li>
