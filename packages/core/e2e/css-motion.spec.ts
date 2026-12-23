@@ -69,6 +69,25 @@ const asked = (page: Page, count = 10): Promise<number> =>
     count,
   )
 
+/** What is drawn on each of the next `count` frames: how often each glass, by its id. (Counted in the page: between two calls to it frames go by.) */
+const drawnOn = (page: Page, count: number): Promise<Record<string, number>[]> =>
+  page.evaluate(
+    (n) =>
+      new Promise<Record<string, number>[]>((resolve) => {
+        const w = window as unknown as CountWindow
+        const each: Record<string, number>[] = []
+        const step = (): void => {
+          each.push(w.drawn)
+          w.drawn = {}
+          if (each.length <= n) w.frame(step)
+          // (The first holds what was drawn before it.)
+          else resolve(each.slice(1))
+        }
+        w.frame(step)
+      }),
+    count,
+  )
+
 /** Sets this style on the element, and waits until the transition or animation it starts is under way. */
 const start = (page: Page, selector: string, style: Record<string, string>): Promise<void> =>
   page.evaluate(
@@ -229,23 +248,11 @@ test('of three glasses the one that moves is drawn, once a frame, also while it 
   await start(page, '#b', { animation: 'slide 2s linear infinite alternate' })
   await page.mouse.move(130, 100)
   // (The cursor light, which leans every rim to the pointer, comes in first.)
-  const drawn = (): Promise<Record<string, number>> =>
-    page.evaluate(() => {
-      const w = window as unknown as CountWindow
-      const now = w.drawn
-      w.drawn = {}
-      return now
-    })
   await expect
-    .poll(async () => {
-      await drawn()
-      await asked(page)
-      return Object.keys(await drawn())
-    })
+    .poll(async () => [...new Set((await drawnOn(page, 10)).flatMap((frame) => Object.keys(frame)))])
     .toEqual(['b'])
-  await drawn()
-  await asked(page, 20)
-  const { b = 0 } = await drawn()
-  expect(b).toBeGreaterThan(10)
-  expect(b).toBeLessThanOrEqual(21)
+  const counts = (await drawnOn(page, 20)).map((frame) => frame['b'] ?? 0)
+  expect(Math.max(...counts)).toBe(1)
+  // (It turns round at either end, where it may stand still for a frame.)
+  expect(counts.filter((times) => times === 1).length).toBeGreaterThan(10)
 })
