@@ -15,7 +15,8 @@ import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } fr
 import { PicturePass } from './picture-pass.ts'
 import { Kept, makeTexture, Sources, type Pictures, type Uploaded } from './pictures.ts'
 import type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
-import { fit, handOff, Queue, surfaceOf, type Surface } from './surface.ts'
+import { Copies } from './slow-copy.ts'
+import { Queue, surfaceOf, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
 
 export type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
@@ -34,6 +35,7 @@ export class Renderer {
   readonly #frost: FrostPass
   readonly #pictures: PicturePass
   readonly controls: Controls
+  readonly #copies: Copies
   /** The glass whose frost was last drawn in a pass of its own (FrostPass): its picture stays while there is one. */
   readonly #frosted = new Set<HTMLCanvasElement>()
   readonly #draw = (framebuffer: WebGLFramebuffer | null, width: number, height: number): void => {
@@ -64,6 +66,7 @@ export class Renderer {
       pass: this.#draw,
     })
     this.#kept = new Kept(gl, win, this.#rest, this.#idle)
+    this.#copies = new Copies(win.performance)
     surface.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.#lost = true
@@ -75,7 +78,7 @@ export class Renderer {
       for (const listener of this.#listeners) listener(false)
     })
     this.#setup()
-    this.controls = new Controls(gl, doc, surface, this.#kept)
+    this.controls = new Controls(gl, doc, surface, this.#kept, this.#copies)
   }
 
   get lost(): boolean {
@@ -181,6 +184,7 @@ export class Renderer {
   readonly #idle = (): void => {
     this.#surface.width = 1
     this.#surface.height = 1
+    this.#copies.idle()
     this.#frosted.clear()
     this.#frost.release()
   }
@@ -207,7 +211,7 @@ export class Renderer {
   ): RenderResult {
     const width = deviceWidth(look)
     const height = deviceHeight(look)
-    fit(this.#surface, width, height)
+    this.#copies.fit(this.#surface, width, height)
     this.#gl.bindVertexArray(this.#quad)
     const glass = this.#use(this.#glass!)
     if (!this.#seen.has(target)) glass.resend()
@@ -223,7 +227,7 @@ export class Renderer {
       this.#frosted.add(target)
     } else if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
     this.#pass(null, width, height)
-    return handOff(this.#surface, target, width, height)
+    return this.#copies.handOff(this.#surface, target, width, height)
   }
 
   /** The glass drawn into `target` is gone: its pictures go too, and it is not drawn at the end of this frame. */

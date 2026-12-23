@@ -5,7 +5,8 @@
  */
 
 import { makeTexture, type Kept, type Own } from './pictures.ts'
-import { fit, handOff, type Surface } from './surface.ts'
+import type { Copies } from './slow-copy.ts'
+import type { Surface } from './surface.ts'
 import { ControlPass } from './control-pass.ts'
 import type { LensBlock } from './switch-look.ts'
 import type { RenderResult } from './webgl.ts'
@@ -37,6 +38,7 @@ export class Controls {
   readonly #doc: Document
   readonly #surface: Surface
   readonly #kept: Kept
+  readonly #copies: Copies
   /** The program: undefined until the first control draws, null where it does not link (not tried again). */
   #pass: ControlPass | null | undefined = undefined
   /** An empty texture: the foreground, which no switch paints. */
@@ -44,11 +46,12 @@ export class Controls {
   #layers = new WeakMap<HTMLCanvasElement, Layer>()
   #lost = false
 
-  constructor(gl: WebGL2RenderingContext, doc: Document, surface: Surface, kept: Kept) {
+  constructor(gl: WebGL2RenderingContext, doc: Document, surface: Surface, kept: Kept, copies: Copies) {
     this.#gl = gl
     this.#doc = doc
     this.#surface = surface
     this.#kept = kept
+    this.#copies = copies
     // (Heard after the renderer, which sets the context up again first.)
     surface.addEventListener('webglcontextlost', () => {
       this.#lost = true
@@ -126,10 +129,10 @@ export class Controls {
       pass.upload(layer.texture, canvas)
     }
     if (pass === null || this.#blank === null) return 'failed'
-    fit(this.#surface, width, height)
+    this.#copies.fit(this.#surface, width, height)
     gl.useProgram(pass.program)
     pass.draw(job.block, layer.texture, this.#blank, width, height)
-    return handOff(this.#surface, target, width, height)
+    return this.#copies.handOff(this.#surface, target, width, height)
   }
 }
 
