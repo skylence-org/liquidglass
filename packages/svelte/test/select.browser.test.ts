@@ -28,6 +28,18 @@ const options = [
   { value: 'viewer', label: 'Viewer', disabled: true },
   { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
 ]
+const cities = [
+  { value: 'ankara', label: 'Ankara', group: 'Türkiye' },
+  { value: 'berlin', label: 'Berlin', group: 'Germany' },
+  { value: 'izmir', label: 'İzmir', group: 'Türkiye' },
+]
+/** Types in the search field, as one change of its text. */
+const search = (text: string): void => {
+  const field = get('[data-glass-select-search] input')
+  if (!(field instanceof HTMLInputElement)) throw new TypeError('no search field')
+  field.value = text
+  field.dispatchEvent(new InputEvent('input', { bubbles: true }))
+}
 const base: GlassSelectProps = { label: 'Role', options, tier: 'css' }
 const show = async (props: Partial<GlassSelectProps> = {}): Promise<HTMLElement> => {
   const page = render(GlassSelect, { ...base, ...props })
@@ -95,6 +107,31 @@ describe('GlassSelect', () => {
     props.value = 'guest'
     await frames(2)
     expect(shows()).toEqual(['Guest', 'guest'])
+  })
+
+  it('gathers options under their group, in the native select too, and narrows them as you type', async () => {
+    const props = await changing({ options: cities, search: 'Search cities', empty: 'No city' })
+    expect([...native().querySelectorAll('optgroup')].map((group) => [group.label, group.children.length])).toEqual([
+      ['Türkiye', 2],
+      ['Germany', 1],
+    ])
+    await press(trigger())
+    const field = get('[data-glass-select-search] input')
+    expect(field.getAttribute('aria-label')).toBe('Search cities')
+    search('tur')
+    expect(rows().map((option) => option.textContent)).toEqual(['Ankara', 'İzmir'])
+    search('zz')
+    expect([get('[data-glass-select-empty]').textContent, get('[role="status"]').textContent]).toEqual([
+      'No city',
+      'No city',
+    ])
+    props.status = (results) => `${results} gevonden`
+    await frames(2)
+    search('ber')
+    expect(get('[role="status"]').textContent).toBe('1 gevonden')
+    expect(get('[data-glass-select-search] input')).toBe(field)
+    await press(row('Berlin'))
+    expect(shows()).toEqual(['Berlin', 'berlin'])
   })
 
   it('lists the options it is given later', async () => {

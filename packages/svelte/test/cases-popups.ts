@@ -121,12 +121,15 @@ const options = [
   { value: 'admin', label: 'Admin' },
   { value: 'viewer', label: 'Viewer', disabled: true },
   { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
+  { value: 'owner', label: 'Owner', group: 'Staff' },
+  { value: 'editor', label: 'Editor', group: 'Staff' },
 ]
 for (const props of [
   {},
   { placeholder: 'Pick a role', name: 'role', required: true },
   { defaultValue: 'guest', tempo: 'quick' },
   { value: 'admin', disabled: true, sideOffset: 20 },
+  { search: 'Search roles', empty: 'No role' },
 ] as const)
   same(
     'GlassSelect',

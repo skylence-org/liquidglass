@@ -1,4 +1,4 @@
-import { createSelect, type GlassTempo } from '@skylence-ai/liquidglass'
+import { createSelect, groupOptions, type GlassTempo } from '@skylence-ai/liquidglass'
 import {
   defineComponent,
   h,
@@ -21,6 +21,8 @@ export type GlassSelectOption = {
   /** Text only: it is rendered inside an `<option>`, which holds no markup. */
   label: string
   disabled?: boolean | undefined
+  /** The name it stands under in the list: the options with the same one are gathered in an `<optgroup>`, where the first of them is. */
+  group?: string | undefined
 }
 
 export type GlassSelectGroup = {
@@ -50,6 +52,12 @@ export const GlassSelect = defineComponent({
     defaultValue: optional<string>(String),
     /** What shows while nothing is chosen. */
     placeholder: optional<string>(String),
+    /** A field over the options that narrows them as you type, by their label or their group's name; the text is its placeholder and its name (`Search cities`). For a long list. */
+    search: optional<string>(String),
+    /** Shown when nothing matches the search. Default `No results`. */
+    empty: optional<string>(String),
+    /** What a screen reader is told of the search, given how many options match (0 too). Default: `empty`, `1 result`, `2 results`. */
+    status: optional<(results: number) => string>(Function),
     disabled: optional<boolean>(Boolean),
     required: optional<boolean>(Boolean),
     /** The name the form sends the value under. */
@@ -86,6 +94,8 @@ export const GlassSelect = defineComponent({
         away.value
           ? null
           : {
+              search: props.search,
+              empty: props.empty,
               sideOffset: props.sideOffset,
               tint: props.tint,
               blur: props.blur,
@@ -96,6 +106,7 @@ export const GlassSelect = defineComponent({
       (node, options) => {
         const it = createSelect(node, {
           ...options,
+          status: (results) => props.status?.(results),
           open,
           onOpenChange: (now) => {
             emit('openChange', now)
@@ -161,7 +172,7 @@ export const GlassSelect = defineComponent({
           },
           [
             h('option', { value: '', disabled: true, hidden: true, ...chosen('') }, props.placeholder ?? ''),
-            ...props.options.map((entry) =>
+            ...groupOptions<GlassSelectOption>(props.options).map((entry) =>
               'options' in entry
                 ? h(
                     'optgroup',

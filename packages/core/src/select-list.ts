@@ -1,6 +1,7 @@
 /** The list of a select: its rows, built from the native `<option>`s each time it opens. */
 
 import { ensureId, freshId, setAttribute } from './popup.ts'
+import { piecesOf } from './select-match.ts'
 
 export const ROW = '[data-glass-select-option]'
 
@@ -44,38 +45,65 @@ function rowOf(option: HTMLOptionElement, disabled: boolean, rows: Rows, place: 
   return row
 }
 
+/** Makes a row one of a list with a search field: it never has focus, and the letters of it that match stand out. */
+function searched(row: HTMLElement, option: HTMLOptionElement, list: HTMLElement, typed: string): void {
+  row.id = `${list.id}-${option.index}`
+  row.removeAttribute('tabindex')
+  const text = row.ownerDocument.createElement('span')
+  text.dataset['glassSelectText'] = ''
+  for (const piece of piecesOf(optionLabel(option), typed) ?? [{ text: optionLabel(option), match: true }]) {
+    if (piece.match) text.append(piece.text)
+    else {
+      const rest = row.ownerDocument.createElement('span')
+      rest.dataset['glassSelectRest'] = ''
+      rest.textContent = piece.text
+      text.append(rest)
+    }
+  }
+  row.replaceChildren(text)
+}
+
 /**
  * Fills `list` with a row for each option of `select` (grouped as its `<optgroup>`s are) and returns the rows in order.
  * A `hidden` option has none, as in a native list: a placeholder (`<option value="" disabled hidden>`) is shown by the
  * button, never listed. Each row carries its place (`--glass-i`), which the list's arrival goes by (glass.css); a group's
- * name comes with its first option.
+ * name comes with its first option. `typed`: what is in the search field, for a list that has one (which comes first, so
+ * the options are a place later): only the options it finds in their label or their group's name are listed.
  */
-export function buildRows(select: HTMLSelectElement, list: HTMLElement, rows: Rows): HTMLElement[] {
+export function buildRows(select: HTMLSelectElement, list: HTMLElement, rows: Rows, typed?: string): HTMLElement[] {
   const made: HTMLElement[] = []
+  const first = typed === undefined ? 0 : 1
+  const listed = (option: HTMLOptionElement, group = ''): boolean =>
+    !isHidden(option) &&
+    (typed === undefined ||
+      typed === '' ||
+      piecesOf(optionLabel(option), typed) !== null ||
+      piecesOf(group, typed) !== null)
+  const add = (option: HTMLOptionElement, disabled: boolean): HTMLElement => {
+    const row = rowOf(option, disabled, rows, first + made.length)
+    if (typed !== undefined) searched(row, option, list, typed)
+    made.push(row)
+    return row
+  }
   const nodes: HTMLElement[] = []
   for (const child of select.children) {
     if (child instanceof HTMLOptionElement) {
-      if (isHidden(child)) continue
-      const row = rowOf(child, child.disabled, rows, made.length)
-      made.push(row)
-      nodes.push(row)
+      if (listed(child)) nodes.push(add(child, child.disabled))
     } else if (child instanceof HTMLOptGroupElement && !isHidden(child)) {
+      const options = [...child.querySelectorAll('option')].filter((option) => listed(option, child.label))
+      // A group with nothing left goes; one that had nothing keeps its name, as in a native list.
+      if (options.length === 0 && typed !== undefined && typed !== '') continue
       const group = select.ownerDocument.createElement('div')
       const label = select.ownerDocument.createElement('div')
       label.dataset['glassSelectLabel'] = ''
       label.id = freshId('select-group')
       label.textContent = child.label
-      label.style.setProperty('--glass-i', String(made.length))
+      label.style.setProperty('--glass-i', String(first + made.length))
       group.setAttribute('role', 'group')
       group.dataset['glassSelectGroup'] = ''
       group.setAttribute('aria-labelledby', label.id)
       group.append(label)
-      for (const option of child.querySelectorAll('option')) {
-        if (isHidden(option)) continue
-        const row = rowOf(option, option.disabled || child.disabled, rows, made.length)
-        made.push(row)
-        group.append(row)
-      }
+      for (const option of options) group.append(add(option, option.disabled || child.disabled))
       nodes.push(group)
     }
   }

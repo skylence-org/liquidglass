@@ -83,6 +83,22 @@ async function gapBelow(sideOffset?: number): Promise<number> {
   return popup.getBoundingClientRect().top - trigger().getBoundingClientRect().bottom
 }
 
+const cities = [
+  { value: 'ankara', label: 'Ankara', group: 'Türkiye' },
+  { value: 'berlin', label: 'Berlin', group: 'Germany' },
+  { value: 'izmir', label: 'İzmir', group: 'Türkiye' },
+]
+/** Types in the search field, as one change of its text. */
+const search = (text: string): void => {
+  const field = get('[data-glass-select-search] input')
+  if (!(field instanceof HTMLInputElement)) throw new TypeError('no search field')
+  field.value = text
+  field.dispatchEvent(new InputEvent('input', { bubbles: true }))
+}
+const picker = (status?: GlassSelectProps['status']): ReactNode => (
+  <GlassSelect label="City" options={cities} search="Search cities" empty="No city" status={status} />
+)
+
 describe('GlassSelect', () => {
   it('shows the placeholder, then the value chosen from the list (uncontrolled)', async () => {
     const seen: string[] = []
@@ -159,6 +175,34 @@ describe('GlassSelect', () => {
     await frames(2)
     expect(trigger().textContent).toBe('Guest')
     expect(native().value).toBe('guest')
+  })
+
+  it('gathers options under their group, in the native select too, and narrows them as you type', async () => {
+    await render(picker())
+    expect([...native().querySelectorAll('optgroup')].map((group) => [group.label, group.children.length])).toEqual([
+      ['Türkiye', 2],
+      ['Germany', 1],
+    ])
+    trigger().click()
+    await frames(2)
+    const field = get('[data-glass-select-search] input')
+    expect(field.getAttribute('aria-label')).toBe('Search cities')
+    search('tur')
+    expect(rowTexts()).toEqual(['Ankara', 'İzmir'])
+    search('zz')
+    expect([get('[data-glass-select-empty]').textContent, get('[role="status"]').textContent]).toEqual([
+      'No city',
+      'No city',
+    ])
+    flushSync(() => {
+      root?.render(picker((results) => `${results} gevonden`))
+    })
+    search('ber')
+    expect(get('[role="status"]').textContent).toBe('1 gevonden')
+    expect(get('[data-glass-select-search] input')).toBe(field)
+    option('Berlin').click()
+    await frames(2)
+    expect([trigger().textContent, native().value]).toEqual(['Berlin', 'berlin'])
   })
 
   it('lists the options and leaves the placeholder out of the list', async () => {

@@ -1,4 +1,4 @@
-import { createSelect, type GlassTempo } from '@skylence-ai/liquidglass'
+import { createSelect, groupOptions, type GlassTempo } from '@skylence-ai/liquidglass'
 import { createEffect, createMemo, createUniqueId, Show, splitProps, untrack, type Accessor, type JSX } from 'solid-js'
 import { isServer } from 'solid-js/web'
 
@@ -12,12 +12,14 @@ export type GlassSelectOption = {
   /** Text only: it is rendered inside an `<option>`, which holds no markup. */
   label: string | number
   disabled?: boolean | undefined
+  /** The name it stands under in the list: the options with the same one are gathered in an `<optgroup>`, where the first of them is. */
+  group?: string | undefined
 }
 
 export type GlassSelectGroup = {
   /** What names the group. */
   label: string
-  options: GlassSelectOption[]
+  options: readonly GlassSelectOption[]
   disabled?: boolean | undefined
 }
 
@@ -34,6 +36,12 @@ export type GlassSelectProps = {
   onValueChange?: ((value: string) => void) | undefined
   /** What shows while nothing is chosen. */
   placeholder?: string | undefined
+  /** A field over the options that narrows them as you type, by their label or their group's name; the text is its placeholder and its name (`Search cities`). For a long list. */
+  search?: string | undefined
+  /** Shown when nothing matches the search. Default `No results`. */
+  empty?: string | undefined
+  /** What a screen reader is told of the search, given how many options match (0 too). Default: `empty`, `1 result`, `2 results`. */
+  status?: ((results: number) => string) | undefined
   disabled?: boolean | undefined
   required?: boolean | undefined
   /** The name the form sends the value under. */
@@ -95,6 +103,8 @@ function useCoreSelect(select: () => HTMLSelectElement | undefined, props: Glass
   const made = useMade(
     select,
     () => ({
+      search: props.search,
+      empty: props.empty,
       sideOffset: props.sideOffset,
       tint: props.tint,
       blur: props.blur,
@@ -103,7 +113,12 @@ function useCoreSelect(select: () => HTMLSelectElement | undefined, props: Glass
       tier: props.tier,
     }),
     (node, options) => {
-      const it = createSelect(node, { ...options, open, onOpenChange: (now) => props.onOpenChange?.(now) })
+      const it = createSelect(node, {
+        ...options,
+        status: (results) => props.status?.(results),
+        open,
+        onOpenChange: (now) => props.onOpenChange?.(now),
+      })
       return {
         sync: () => {
           it.sync()
@@ -178,7 +193,7 @@ export function GlassSelect(props: GlassSelectProps): JSX.Element {
         <option value="" disabled hidden {...{ 'bool:selected': first === '' }}>
           {props.placeholder ?? ''}
         </option>
-        <Keyed each={props.options} by={keyOf}>
+        <Keyed each={groupOptions<GlassSelectOption>(props.options)} by={keyOf}>
           {(entry) => {
             // (An entry of the same key is of the same kind.)
             const now = createMemo(() => {

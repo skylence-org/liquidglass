@@ -345,6 +345,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'dropletsFit',
     'fold',
     'glassTempo',
+    'groupOptions',
     'insideDistance',
     'listenSelect',
     'neighbourOf',

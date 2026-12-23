@@ -25,6 +25,18 @@ const all = (): (GlassSelectOption | GlassSelectGroup)[] => [
   { value: 'viewer', label: 'Viewer', disabled: true },
   { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
 ]
+const cities = [
+  { value: 'ankara', label: 'Ankara', group: 'Türkiye' },
+  { value: 'berlin', label: 'Berlin', group: 'Germany' },
+  { value: 'izmir', label: 'İzmir', group: 'Türkiye' },
+]
+/** Types in the search field, as one change of its text. */
+const search = (text: string): void => {
+  const field = get('[data-glass-select-search] input')
+  if (!(field instanceof HTMLInputElement)) throw new TypeError('no search field')
+  field.value = text
+  field.dispatchEvent(new InputEvent('input', { bubbles: true }))
+}
 const role = (inputs = '', fields: Record<string, unknown> = {}): ReturnType<typeof render> =>
   render(
     `<ng-template #bold><b>Role</b></ng-template>
@@ -100,6 +112,35 @@ describe('GlassSelect', () => {
     await fixture.whenStable()
     await frames(2)
     expect(trigger().matches(':disabled')).toBe(true)
+  })
+
+  it('gathers options under their group, in the native select too, and narrows them as you type', async () => {
+    const status = signal<((results: number) => string) | null>(null)
+    const fixture = await role('search="Search cities" empty="No city" [status]="status() ?? undefined"', {
+      options: signal(cities),
+      status,
+    })
+    expect([...native().querySelectorAll('optgroup')].map((group) => [group.label, group.children.length])).toEqual([
+      ['Türkiye', 2],
+      ['Germany', 1],
+    ])
+    await press(trigger())
+    const field = get('[data-glass-select-search] input')
+    expect(field.getAttribute('aria-label')).toBe('Search cities')
+    search('tur')
+    expect(rows().map((option) => option.textContent)).toEqual(['Ankara', 'İzmir'])
+    search('zz')
+    expect([get('[data-glass-select-empty]').textContent, get('[role="status"]').textContent]).toEqual([
+      'No city',
+      'No city',
+    ])
+    status.set((results) => `${results} gevonden`)
+    await fixture.whenStable()
+    search('ber')
+    expect(get('[role="status"]').textContent).toBe('1 gevonden')
+    expect(get('[data-glass-select-search] input')).toBe(field)
+    await press(row('Berlin'))
+    expect(shows()).toEqual(['Berlin', 'berlin'])
   })
 
   it('lists the options it is given later', async () => {

@@ -370,7 +370,9 @@ A native `<select>` with a glass button and list in front of it, so the form, th
 ></div>
 ```
 
-Inputs: `options` (`value`, `label`, `disabled`, or groups of them), `label` (a text or a template), `value`, `defaultValue`, `placeholder`, `name`, `required`, `disabled`, `sideOffset` (default 12), `tempo`, `tint`, `blur`, `backdrop`, `live`, `tier`. Outputs: `valueChange`, `openChange` (the list opened or closed). `nativeSelect` on the component is the `<select>`, as an `ElementRef`.
+Inputs: `options` (`value`, `label`, `disabled`, `group`, or groups of them), `label` (a text or a template), `value`, `defaultValue`, `placeholder`, `search`, `empty`, `status`, `name`, `required`, `disabled`, `sideOffset` (default 12), `tempo`, `tint`, `blur`, `backdrop`, `live`, `tier`. Outputs: `valueChange`, `openChange` (the list opened or closed). `nativeSelect` on the component is the `<select>`, as an `ElementRef`.
+
+For a long list, give an option a `group`: the options with the same one stand together under its name, as an `<optgroup>` in the native select. `search` puts a field over the list that narrows it as you type, by an option's label or its group's name, whatever the case and accents; its text is the field's placeholder and its name. `empty` shows when nothing matches (default `No results`), and `status` is what a screen reader is told, given how many match (`[status]="found"`; default `empty`, `1 result`, `2 results`). `status` is called bare: give it an arrow function.
 
 ### GlassDateReel
 

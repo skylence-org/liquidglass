@@ -2380,7 +2380,8 @@
    * its look, the rules here its size and layout) and shows its value over a chevron; its list is a
    * `data-glass-select-list` in a popup (`data-glass-popup='select'`), as wide as the button, scrolling inside at 18rem. Rows are
    * `data-glass-select-option` (`aria-selected` is bold, `data-disabled` dim); `data-glass-select-group` and
-   * `-label` name a group. An unchosen select shows its empty option's words (`data-placeholder`) as a chosen one's.
+   * `-label` name a group. With a search field (`data-searchable` on the popup) `data-glass-select-search` holds it, and
+   * `data-highlighted` is the row the arrows are on. An unchosen select shows its empty option's words (`data-placeholder`) as a chosen one's.
    */
   [data-glass-select-native] {
     position: absolute;
@@ -2506,25 +2507,31 @@
 
   /* Theirs highlights a select's option in a colour of its own (black at 8%, white at 12% in the dark), where their
      menus take 10% of the text colour. */
-  :where([data-glass-select-option]:focus),
-  :where([data-glass-select-option]:hover:not([data-disabled])) {
+  :where([data-glass-select-option]:is(:focus, [data-highlighted])),
+  :where([data-glass-select-option]:hover:not([data-disabled], [data-searchable] *)) {
     background: rgb(0 0 0 / 0.08);
   }
 
   @media (prefers-color-scheme: dark) {
-    :where([data-glass-select-option]:focus),
-    :where([data-glass-select-option]:hover:not([data-disabled])) {
+    :where([data-glass-select-option]:is(:focus, [data-highlighted])),
+    :where([data-glass-select-option]:hover:not([data-disabled], [data-searchable] *)) {
       background: rgb(255 255 255 / 0.12);
     }
   }
 
   :where(.dark, [data-theme='dark'])
-    :where([data-glass-select-option]:focus, [data-glass-select-option]:hover:not([data-disabled])) {
+    :where(
+      [data-glass-select-option]:is(:focus, [data-highlighted]),
+      [data-glass-select-option]:hover:not([data-disabled], [data-searchable] *)
+    ) {
     background: rgb(255 255 255 / 0.12);
   }
 
   :where(.light, [data-theme='light'])
-    :where([data-glass-select-option]:focus, [data-glass-select-option]:hover:not([data-disabled])) {
+    :where(
+      [data-glass-select-option]:is(:focus, [data-highlighted]),
+      [data-glass-select-option]:hover:not([data-disabled], [data-searchable] *)
+    ) {
     background: rgb(0 0 0 / 0.08);
   }
 
@@ -2535,6 +2542,125 @@
   :where([data-glass-select-option][data-disabled]) {
     cursor: not-allowed;
     opacity: 0.4;
+  }
+
+  /*
+   * With a search field (`search`): the field over the list, 40 px with a line under it, and the list as wide as the
+   * button whatever is left in it. A row's text gives way to the check of the chosen one; the letters that do not match
+   * step back.
+   */
+  :where([data-glass-popup='select'][data-searchable]) {
+    /* (Its least width, the button's, is what it gets.) */
+    width: 0;
+  }
+
+  :where([data-glass-select-search]) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    margin-bottom: 7px;
+    padding: 0 14px;
+  }
+
+  :where([data-glass-select-search])::before {
+    content: '';
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    --glass-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");
+    mask: var(--glass-mask) center / contain no-repeat;
+    -webkit-mask: var(--glass-mask) center / contain no-repeat;
+    opacity: 0.6;
+  }
+
+  :where([data-glass-select-search])::after {
+    content: '';
+    position: absolute;
+    inset: 100% 14px auto;
+    height: 1px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  :where([data-glass-select-search]) > :where(input) {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    /* (Under 16 px a phone zooms in on a field that gets focus.) */
+    font-size: 16px;
+    font-weight: 500;
+    outline: none;
+  }
+
+  @media (min-width: 640px) {
+    :where([data-glass-select-search]) > :where(input) {
+      font-size: 15px;
+    }
+  }
+
+  :where([data-glass-select-search]) > :where(input)::placeholder {
+    color: inherit;
+    font-weight: 400;
+    opacity: 0.6;
+  }
+
+  :where([data-searchable]) > :where([data-glass-select-list]) {
+    /* (Less the field and the popup's own padding.) */
+    max-height: min(18rem, var(--glass-available-height, 100vh) - 59px);
+  }
+
+  :where([data-searchable]) > :where([data-glass-select-list][hidden]) {
+    display: none;
+  }
+
+  :where([data-searchable]) :where([data-glass-select-option]) {
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  :where([data-searchable]) :where([data-glass-select-option][aria-selected='true'])::after {
+    content: '';
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    --glass-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    mask: var(--glass-mask) center / contain no-repeat;
+    -webkit-mask: var(--glass-mask) center / contain no-repeat;
+  }
+
+  :where([data-glass-select-text]) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :where([data-glass-select-rest]) {
+    opacity: 0.6;
+  }
+
+  :where([data-glass-select-empty]:not(:empty)) {
+    padding: 24px 16px;
+    font-size: 14px;
+    line-height: 1.25rem;
+    text-align: center;
+    opacity: 0.6;
+  }
+
+  :where([data-glass-select-status]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   :where([data-glass-select-label]) {
@@ -2550,6 +2676,7 @@
    * itemsGap and itemsFade): the first once the popup is 85% open, each next one 60 ms later up to the eighth
    * (`--glass-i`: its place), and the rest with that one. A list made again on the way carries on (`--glass-arrived`).
    */
+  :where([data-glass-select-search][data-glass-rise]),
   :where([data-glass-select-list][data-glass-rise]) :where([data-glass-select-option], [data-glass-select-label]) {
     --glass-rise-pace: calc(1s / var(--glass-popup-pace, 1));
 
@@ -2580,6 +2707,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    :where([data-glass-select-search][data-glass-rise]),
     :where([data-glass-select-list][data-glass-rise]),
     :where([data-glass-select-list][data-glass-rise]) :where([data-glass-select-option], [data-glass-select-label]) {
       animation: none;
@@ -2593,7 +2721,7 @@
       [data-glass-menu-checkbox-item][data-highlighted],
       [data-glass-menu-radio-item][data-highlighted],
       [data-glass-menu-sub-trigger][data-highlighted],
-      [data-glass-select-option]:focus
+      [data-glass-select-option]:is(:focus, [data-highlighted])
     ) {
       outline: 2px solid Highlight;
       outline-offset: -2px;

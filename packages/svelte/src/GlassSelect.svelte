@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createSelect, type GlassSelect as Select } from '@skylence-ai/liquidglass'
+  import { createSelect, groupOptions, type GlassSelect as Select } from '@skylence-ai/liquidglass'
   import { tick, untrack } from 'svelte'
 
   import { made, stable } from './made.svelte.js'
@@ -18,6 +18,9 @@
     defaultValue,
     onValueChange,
     placeholder,
+    search,
+    empty,
+    status,
     disabled,
     required,
     name,
@@ -34,7 +37,7 @@
   }: GlassSelectProps = $props()
 
   const id = $props.id()
-  const look = stable(() => ({ sideOffset, tint, blur, backdrop: backdrop ?? undefined, live, tier }))
+  const look = stable(() => ({ search, empty, sideOffset, tint, blur, backdrop: backdrop ?? undefined, live, tier }))
   let select: Select | null = null
   // Whether the list was open when a new look took the select down: the one made again opens with it.
   let open = false
@@ -83,7 +86,12 @@
     {@attach made(
       look(),
       (node: HTMLSelectElement, now) => {
-        const it = createSelect(node, { ...now, open, onOpenChange: (is) => onOpenChange?.(is) })
+        const it = createSelect(node, {
+          ...now,
+          status: (results) => status?.(results),
+          open,
+          onOpenChange: (is) => onOpenChange?.(is),
+        })
         it.setTempo(tempo)
         return it
       },
@@ -93,7 +101,7 @@
       },
     )}
     ><option value="" disabled hidden selected={first === ''}>{placeholder ?? ''}</option
-    >{#each options as entry}{#if 'options' in entry}<optgroup label={entry.label} disabled={entry.disabled === true}
+    >{#each groupOptions<GlassSelectOption>(options) as entry}{#if 'options' in entry}<optgroup label={entry.label} disabled={entry.disabled === true}
           >{#each entry.options as of}{@render option(of)}{/each}</optgroup
         >{:else}{@render option(entry)}{/if}{/each}</select
   ></div

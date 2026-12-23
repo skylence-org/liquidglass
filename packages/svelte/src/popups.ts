@@ -125,6 +125,8 @@ export type GlassSelectOption = {
   /** Text only: it is rendered inside an `<option>`, which holds no markup. */
   label: string
   disabled?: boolean | undefined
+  /** The name it stands under in the list: the options with the same one are gathered in an `<optgroup>`, where the first of them is. */
+  group?: string | undefined
 }
 export type GlassSelectGroup = {
   /** What names the group. */
@@ -148,6 +150,12 @@ export type GlassSelectProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> 
     onValueChange?: ((value: string) => void) | undefined
     /** What shows while nothing is chosen. */
     placeholder?: string | undefined
+    /** A field over the options that narrows them as you type, by their label or their group's name; the text is its placeholder and its name (`Search cities`). For a long list. */
+    search?: string | undefined
+    /** Shown when nothing matches the search. Default `No results`. */
+    empty?: string | undefined
+    /** What a screen reader is told of the search, given how many options match (0 too). Default: `empty`, `1 result`, `2 results`. */
+    status?: ((results: number) => string) | undefined
     disabled?: boolean | undefined
     required?: boolean | undefined
     /** The name the form sends the value under. */
