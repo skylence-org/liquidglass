@@ -39,15 +39,16 @@ function current(): Toaster | undefined {
 /** Runs now where a toaster stands, else when one mounts (a toast asked for before the first render is shown, not lost). */
 function later(run: (toaster: Toaster) => void): void {
   const toaster = current()
-  if (toaster === undefined)
+  if (toaster !== undefined) run(toaster)
+  // (On the server none ever will: what waited there would be held for as long as the server runs.)
+  else if (typeof document !== 'undefined')
     waiting.push(() => {
       const ready = current()
       if (ready !== undefined) run(ready)
     })
-  else run(toaster)
 }
 
-/** Shows a toast in the page's toaster: a title, or the toast's options. Returns its id, once it is shown; before a toaster has mounted it waits for one. */
+/** Shows a toast in the page's toaster: a title, or the toast's options. Returns its id, once it is shown; before a toaster has mounted it waits for one. On the server it does nothing. */
 function show(content: string | GlassToastOptions): string | undefined {
   const id = current()?.show(content)
   if (id === undefined)
