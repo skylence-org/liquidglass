@@ -3,6 +3,8 @@ import { pathToFileURL } from 'node:url'
 
 import type { Component, JSX } from 'solid-js'
 import { createComponent, renderToString } from 'solid-js/web'
+import { createServer } from 'vite-plus'
+import solid from 'vite-plugin-solid'
 
 /** The part of a Vitest browser command's context this one uses. */
 type Context = { project: { config: { root: string } } }
@@ -38,4 +40,36 @@ export async function renderServer(
     throw new Error('dist/server.mjs does not export Glass, GlassButton and GlassCard: build the package')
   const target = built[component]
   return renderToString((): JSX.Element => createComponent(target, { ...props, children: text }))
+}
+
+type Page = { solid: () => JSX.Element }
+const isPage = (page: unknown): page is Page => typeof page === 'object' && page !== null && 'solid' in page
+
+/**
+ * Server-renders the parity cases of a file of this folder (a `cases-*.tsx`, which exports them as `cases`), in order. A
+ * Vite server of its own loads the file in Node: it compiles Solid's JSX for the server, where the one of the tests
+ * compiles it for the browser.
+ */
+export async function renderCases({ project }: Context, file: string): Promise<string[]> {
+  const server = await createServer({
+    configFile: false,
+    root: project.config.root,
+    logLevel: 'error',
+    appType: 'custom',
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+    plugins: [solid({ ssr: true, hot: false })],
+    resolve: { alias: { '@skylence-ai/liquidglass-react': join(project.config.root, '../react/dist/index.mjs') } },
+    ssr: {
+      external: ['react', 'react-dom', 'solid-js'],
+      resolve: { conditions: ['@liquidglass/source', 'node', 'module'] },
+    },
+  })
+  try {
+    const { cases } = await server.ssrLoadModule(`/test/${file}.tsx`)
+    if (!Array.isArray(cases) || !cases.every((page) => isPage(page))) throw new Error(`no cases in ${file}`)
+    return cases.map(({ solid: page }) => renderToString(page))
+  } finally {
+    await server.close()
+  }
 }
