@@ -89,6 +89,8 @@ export type Parts = {
   glyph: HTMLElement
   ink: SVGPathElement | null
   spinner: HTMLElement
+  /** The spinner's arc. It has `data-glass-spin`, which turns it, only while the spinner shows (slide-write.ts). */
+  spin: SVGElement
   check: HTMLElement
   checkPath: SVGPathElement
   live: HTMLElement
@@ -154,7 +156,7 @@ function inputOf(doc: Document, text: string, disabled: boolean): HTMLInputEleme
   return input
 }
 
-type ThumbParts = Pick<Parts, 'thumb' | 'disc' | 'mark' | 'glyph' | 'ink' | 'spinner' | 'check' | 'checkPath'>
+type ThumbParts = Pick<Parts, 'thumb' | 'disc' | 'mark' | 'glyph' | 'ink' | 'spinner' | 'spin' | 'check' | 'checkPath'>
 
 /** The thumb: the disc, the mark (chevron or your icon), the spinner and the check. */
 function thumbOf(doc: Document, icon: Node | undefined): ThumbParts {
@@ -172,12 +174,11 @@ function thumbOf(doc: Document, icon: Node | undefined): ThumbParts {
   } else glyph.append(icon)
   const spinner = span(doc, 'spinner', thumb)
   const spin = svgOf(doc, '2.5', 'M21 12a9 9 0 1 1-6.22-8.56').svg
-  spin.dataset['glassSpin'] = ''
   spinner.append(spin)
   const check = span(doc, 'check', thumb)
   const checked = svgOf(doc, icon === undefined ? '2.25' : '2.5', markPath(1))
   check.append(checked.svg)
-  return { thumb, disc, mark, glyph, ink, spinner, check, checkPath: checked.path }
+  return { thumb, disc, mark, glyph, ink, spinner, spin, check, checkPath: checked.path }
 }
 
 /** Builds the markup into `element` (its own text is the instruction) and gives its parts. */
