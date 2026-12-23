@@ -27,7 +27,7 @@ export type PopupProps = {
   open?: boolean | undefined
   /** Whether it starts open, for one of its own. */
   defaultOpen?: boolean | undefined
-  /** It wants to open or close: the trigger, Escape, a press outside, a close part or a choice. */
+  /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a close part or a choice. */
   onOpenChange?: ((open: boolean, details: PopupChange) => void) | undefined
   /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
   tempo?: GlassTempo | undefined

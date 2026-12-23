@@ -25,7 +25,7 @@ export type PopupProps = {
   open?: boolean | undefined
   /** Whether it starts open, for one of its own. */
   defaultOpen?: boolean | undefined
-  /** It wants to open or close: the trigger, Escape, a press outside, a close part or a choice. */
+  /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a close part or a choice. */
   onOpenChange?: ((open: boolean, details: PopupChange) => void) | undefined
   /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
   tempo?: GlassTempo | undefined
@@ -94,7 +94,7 @@ export type PopupLook = {
   /** The gap between the trigger and the popup, in px (default 8; the dropdown menu's is 12). */
   sideOffset?: number | undefined
   alignOffset?: number | undefined
-  /** Escape asks to close it (default true). */
+  /** Escape and Command-Period ask to close it (default true). */
   closeOnEscape?: boolean | undefined
   /** A press outside, focus moving on and Tab out ask to close it (default true); `false` keeps it open through all three. */
   closeOnOutsidePress?: boolean | undefined

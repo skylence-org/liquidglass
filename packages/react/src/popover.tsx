@@ -27,7 +27,7 @@ export type GlassPopoverProps = {
   open?: boolean | undefined
   /** Whether it starts open (uncontrolled). */
   defaultOpen?: boolean | undefined
-  /** It wants to open or close: the trigger, Escape, a press outside, a close part. */
+  /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a close part. */
   onOpenChange?: ((open: boolean, details: GlassPopoverChange) => void) | undefined
   /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
   tempo?: GlassTempo | undefined

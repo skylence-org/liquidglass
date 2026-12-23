@@ -44,7 +44,7 @@ export const popupProps = {
 /** The events of a popup's root. */
 export const popupEmits = {
   'update:open': (_open: boolean) => true,
-  /** It wants to open or close: the trigger, Escape, a press outside, a close part or a choice. */
+  /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a close part or a choice. */
   openChange: (_open: boolean, _details: PopupChange) => true,
 }
 
@@ -91,7 +91,7 @@ export const contentProps = {
   /** The gap between the trigger and the popup, in px. */
   sideOffset: optional<number>(Number),
   alignOffset: optional<number>(Number),
-  /** Escape asks to close it (default true). */
+  /** Escape and Command-Period ask to close it (default true). */
   closeOnEscape: optional<boolean>(Boolean),
   /** A press outside, focus moving on and Tab out ask to close it (default true); `false` keeps it open through all three. */
   closeOnOutsidePress: optional<boolean>(Boolean),

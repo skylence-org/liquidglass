@@ -112,7 +112,7 @@ export type GlassDialogProps = Options<Pick<GlassDialogOptions, 'modal' | 'alert
   open?: boolean | undefined
   /** Whether it starts open, for one of its own. */
   defaultOpen?: boolean | undefined
-  /** It wants to open or close: the trigger, Escape, a press outside, a close part, a form. */
+  /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a close part, a form. */
   onOpenChange?: ((open: boolean, details: GlassDialogChange) => void) | undefined
 }
 

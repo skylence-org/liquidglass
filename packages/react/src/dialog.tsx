@@ -26,7 +26,7 @@ export type GlassDialogProps = {
   open?: boolean | undefined
   /** Whether it starts open (uncontrolled). */
   defaultOpen?: boolean | undefined
-  /** It wants to open or close: the trigger, Escape, a press outside, a close part, a form. */
+  /** It wants to open or close: the trigger, Escape or Command-Period, a press outside, a close part, a form. */
   onOpenChange?: ((open: boolean, details: GlassDialogChange) => void) | undefined
   /**
    * `true` (the default): over the page, in the top layer, the page inert and held still. `false`: beside the page,
