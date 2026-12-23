@@ -151,6 +151,8 @@ export class Motion {
   pressed = false
   /** A pointer holds the glass to pull it (pull.ts): it stays pressed while held, outside the glass too. */
   held = false
+  /** It is the trigger of an open popup, held still: it neither swells nor grows (interaction.ts, `holdStill`). */
+  anchored = false
   readonly press: Spring = { x: 0, v: 0 }
   readonly growX: Spring = { x: 0, v: 0 }
   readonly growY: Spring = { x: 0, v: 0 }
@@ -259,9 +261,9 @@ export class Motion {
       this.scale.v = 0
       return false
     }
-    const hov = this.hovered || greeting || nodding ? 1 : 0
+    const hov = !this.anchored && (this.hovered || greeting || nodding) ? 1 : 0
     const most = maxScale(width)
-    const down = this.pressed || this.held || greeting
+    const down = !this.anchored && (this.pressed || this.held || greeting)
     const target = down ? Math.min(PRESS_SCALE, most) : hov ? Math.min(HOVER_SCALE, most) : 1
     const a = stepSpring(this.press, down ? 1 : 0, SPRINGS.press, dt)
     const b = stepSpring(this.growX, hov, SPRINGS.hoverX, dt)

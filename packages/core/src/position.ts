@@ -123,50 +123,66 @@ export function place(anchor: Box, size: Size, view: Size, options: PlaceOptions
   return { x, y, side, align: alignment, availableHeight: Math.max(0, availableHeight), origin }
 }
 
-/** What the glass writes on a host that swells or is pulled: the CSS `scale` and `translate`, and where they turn from. */
+/** What the glass has on a host that swells or is pulled: how far it scales it, and how far it moves it (px). */
 export type Swell = {
   scale: { x: number; y: number }
   translate: { x: number; y: number }
-  /** The transform origin, in px from the box's top left corner. */
-  origin: { x: number; y: number }
+}
+
+/** The swell each glass has on its host now. What the page itself scales or moves is the page's layout, and not in here. */
+const swells = new WeakMap<Element, Swell>()
+
+/** The glass on `host` swells it by this much from now on (null: it lies as laid out). */
+export function noteSwell(host: Element, swell: Swell | null): void {
+  if (swell === null) swells.delete(host)
+  else swells.set(host, swell)
 }
 
 /**
  * The box a swollen (scaled, pulled) element has in its layout: `box` is what `getBoundingClientRect()` gave, with the
  * scale and the translate in it. A popup lies against that one, so it does not move with a hover that swells its
- * trigger by a pixel or two (the original holds the trigger still while its popup is open).
+ * trigger by a pixel or two. `origin` is where the scale turns from, in px from the host's top left corner. `zoom`: how
+ * far something round the host scales it. `host`: the box of the swollen element, when `box` is one inside it.
  */
-export function unswollen(box: Box, { scale, translate, origin }: Swell): Box {
-  const sx = scale.x === 0 ? 1 : scale.x
-  const sy = scale.y === 0 ? 1 : scale.y
+export function unswollen(
+  box: Box,
+  { scale, translate, origin }: Swell & { origin: { x: number; y: number } },
+  zoom = 1,
+  host: Box = box,
+): Box {
+  /** Where a point on screen is with the scale (about `turn`, which the scale leaves in place) and the move taken off. */
+  const back = (at: number, turn: number, by: number, moved: number): number => turn - zoom * moved + (at - turn) / by
   return {
-    left: box.left - translate.x - origin.x * (1 - sx),
-    top: box.top - translate.y - origin.y * (1 - sy),
-    width: box.width / sx,
-    height: box.height / sy,
+    left: back(box.left, host.left + zoom * origin.x * scale.x, scale.x, translate.x),
+    top: back(box.top, host.top + zoom * origin.y * scale.y, scale.y, translate.y),
+    width: box.width / scale.x,
+    height: box.height / scale.y,
   }
 }
 
-const number = (word: string | undefined, fallback: number): number => {
-  const value = Number(word === undefined ? Number.NaN : word.replace('px', ''))
-  return Number.isFinite(value) ? value : fallback
+const boxOf = (element: Element): Box => {
+  const { left, top, width, height } = element.getBoundingClientRect()
+  return { left, top, width, height }
 }
 
-/** The box `anchor` has in its layout, without the scale and the translate the glass puts on it for a hover or a press. */
+/**
+ * The box `anchor` has in its layout, without what the glass puts on it, or on a host round it (an item of a button
+ * group), for a hover or a press.
+ */
 export function restBox(anchor: Element): Box {
-  const rect = anchor.getBoundingClientRect()
-  const box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
-  const style = anchor.ownerDocument.defaultView?.getComputedStyle(anchor)
-  if (style === undefined) return box
-  const scale = style.scale.split(' ')
-  const translate = style.translate.split(' ')
-  const origin = style.transformOrigin.split(' ')
-  const sx = number(scale[0], 1)
-  return unswollen(box, {
-    scale: { x: sx, y: number(scale[1], sx) },
-    translate: { x: number(translate[0], 0), y: number(translate[1], 0) },
-    origin: { x: number(origin[0], 0), y: number(origin[1], 0) },
-  })
+  const box = boxOf(anchor)
+  let host: Element | null = anchor
+  while (host !== null && !swells.has(host)) host = host.parentElement
+  const swell = host === null ? undefined : swells.get(host)
+  if (swell === undefined || !(host instanceof HTMLElement)) return box
+  const around = boxOf(host)
+  const [x, y] = getComputedStyle(host)
+    .transformOrigin.split(' ')
+    .map((word) => Number(word.replace('px', '')))
+  // (offsetWidth is whole px: a difference under one is its rounding, and no ancestor's scale.)
+  const wide = around.width / swell.scale.x
+  const zoom = Math.abs(wide - host.offsetWidth) < 1 ? 1 : wide / host.offsetWidth
+  return unswollen(box, { ...swell, origin: { x: x ?? 0, y: y ?? 0 } }, zoom, around)
 }
 
 export type Follow = {

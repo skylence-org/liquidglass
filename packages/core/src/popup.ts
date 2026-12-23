@@ -19,6 +19,7 @@ import { type GlassOptics } from './card.ts'
 import { PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
 import { focused } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
+import { holdStill } from './interaction.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
 import { follow, restBox, type Follow, type PlaceOptions } from './position.ts'
 import type { GlassTempo } from './tempo.ts'
@@ -125,8 +126,8 @@ export class Popup {
   readonly #styled: boolean
   /** Why it was last asked to close, until it has closed. */
   #reason: OverlayReason | null = null
-  /** What `#cover` took away while it is open: the trigger, or the button group it is an item of. */
-  #covered: HTMLElement | null = null
+  /** What it grows out of while it is open: the trigger, or the button group it is an item of. Its glass is held still. */
+  #source: HTMLElement | null = null
 
   constructor(element: HTMLElement, kind: string, options: PopupOptions) {
     this.#element = element
@@ -169,7 +170,7 @@ export class Popup {
     const { trigger, matchWidth } = this.#options
     if (matchWidth === true) element.style.minWidth = `${restBox(trigger).width}px`
     this.#stop()
-    this.#cover(true)
+    this.#grow(true)
     this.#follow = follow(trigger, element, this.#options)
     // The glass is made once the popup is laid out, and taken off when it has gone: a shut popup costs nothing.
     this.#glass ??= createGlass(element, {
@@ -209,7 +210,7 @@ export class Popup {
     this.#destroyed = true
     this.#overlay.destroy()
     this.#stop()
-    this.#cover(false)
+    this.#grow(false)
     this.#glass?.destroy()
     this.#glass = null
     for (const restore of this.#restore.toReversed()) restore()
@@ -247,21 +248,23 @@ export class Popup {
   }
 
   /**
-   * A popup that grows out of its trigger takes the trigger away while it is open (`data-glass-covered`, glass.css):
-   * one that lies `over` it, and a menu, which the original grows out of its button. Else the trigger would stay in
-   * view under the panel with its own glass beneath it. A trigger that is an item of a button group takes the group.
+   * The trigger's glass is held still while the popup is open: hovered, it would swell under a popup that lies against it.
+   * A popup that grows out of its trigger takes the trigger away too (`data-glass-covered`, glass.css): one that lies
+   * `over` it, and a menu, which the original grows out of its button. Else the trigger would stay in view under the
+   * panel with its own glass beneath it. Of a trigger that is an item of a glass button group, both are the group's.
    */
-  #cover(on: boolean): void {
-    if (!on) {
-      if (this.#covered !== null) delete this.#covered.dataset['glassCovered']
-      this.#covered = null
-    } else if (this.#options.cover ?? this.#options.over !== undefined) {
-      // An item of a glass button group: the group's glass is what the popup grows out of, so the group goes.
-      const { trigger } = this.#options
-      const item = Object.hasOwn(trigger.dataset, 'glassItem')
-      this.#covered = (item ? trigger.closest<HTMLElement>('[data-glass][data-glass-button-group]') : null) ?? trigger
-      this.#covered.dataset['glassCovered'] = ''
+  #grow(on: boolean): void {
+    if (this.#source !== null) {
+      holdStill(this.#source, false)
+      delete this.#source.dataset['glassCovered']
+      this.#source = null
     }
+    if (!on) return
+    const { trigger, cover, over } = this.#options
+    const item = Object.hasOwn(trigger.dataset, 'glassItem')
+    this.#source = (item ? trigger.closest<HTMLElement>('[data-glass][data-glass-button-group]') : null) ?? trigger
+    holdStill(this.#source, true)
+    if (cover ?? over !== undefined) this.#source.dataset['glassCovered'] = ''
   }
 
   /** The attributes the CSS and the browser's accessibility tree read. */
@@ -299,7 +302,7 @@ export class Popup {
     const gone = (): void => {
       if (this.#overlay.open || this.#destroyed) return
       this.#stop()
-      this.#cover(false)
+      this.#grow(false)
       this.#glass?.destroy()
       this.#glass = null
     }

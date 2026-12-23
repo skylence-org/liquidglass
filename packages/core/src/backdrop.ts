@@ -20,6 +20,7 @@ import { interact, type Pressable } from './interaction.ts'
 import { roomFor, toneOf, type LookInput } from './look.ts'
 import { Motion } from './motion.ts'
 import { pressedPose, stepGlass, type Pose } from './pose.ts'
+import { noteSwell, type Swell } from './position.ts'
 import { Pull } from './pull.ts'
 import { observe, StyleCache, watchTheme } from './styles.ts'
 import { TintedColour } from './tinted.ts'
@@ -276,7 +277,16 @@ class BackdropGlass {
     this.#moved = translate
     this.#scaled = scale
     this.#bent = bend
+    noteSwell(this.#element, this.#swell())
     this.#watched.quiet()
+  }
+
+  /** What `#transform` has written, in numbers: null where the host lies as laid out. */
+  #swell(): Swell | null {
+    if (this.#moved === '' && this.#scaled === '') return null
+    const [x, y] = this.#scaled === '' ? [1] : this.#scaled.split(' ').map(Number)
+    const pull = this.#moved === '' ? null : (this.#pressable?.pull ?? null)
+    return { scale: { x: x ?? 1, y: y ?? x ?? 1 }, translate: { x: pull?.x.x ?? 0, y: pull?.y.x ?? 0 } }
   }
 
   /** Measures the glass, works out its frame and draws it, unless it is the frame already shown. */

@@ -43,6 +43,22 @@ const UNLIT = ':disabled, [data-disabled], [aria-disabled="true"]'
 
 const pages = new WeakMap<Document, PageInput>()
 
+/** Glass that a popup has grown out of: while it is open, a pointer neither swells nor pulls it. */
+const anchors = new WeakSet<Element>()
+
+/** Whether the glass on `element` is held still (`holdStill`). */
+export const heldStill = (element: Element): boolean => anchors.has(element)
+
+/**
+ * Holds the glass on `element` still, or lets it go: the trigger of an open popup stays as it is laid out, as the
+ * original's does (glass-popup.tsx, stepSwell). Its lights still answer a press.
+ */
+export function holdStill(element: Element, still: boolean): void {
+  if (still) anchors.add(element)
+  else anchors.delete(element)
+  for (const glass of pages.get(element.ownerDocument)?.glasses ?? []) if (glass.element === element) glass.wake()
+}
+
 /** Makes the glass answer the pointer and the keys. Returns what stops it. */
 export function interact(glass: Pressable, loop: FrameLoop): () => void {
   const doc = glass.element.ownerDocument
@@ -78,7 +94,6 @@ export function pressOn(glass: Pressable, centre: { x: number; y: number }): { d
   return { dx: x - centre.x, dy: y - centre.y }
 }
 
-/** The hover and the press of one glass. */
 /** The hover and the press of one glass. */
 function listenGlass({ element, motion, wake, hovered }: Pressable): () => void {
   const up = (): void => {
@@ -213,7 +228,7 @@ class PageInput {
       if (glass.pull.by !== null) return
       if (held === null || held.element.contains(glass.element)) held = glass
     }
-    if (held === null || held.pull === null) return
+    if (held === null || held.pull === null || anchors.has(held.element)) return
     held.pull.hold(held.element, { id: event.pointerId, x: event.clientX, y: event.clientY })
     held.motion.held = true
     held.wake()
