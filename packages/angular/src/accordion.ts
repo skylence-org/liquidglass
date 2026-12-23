@@ -10,7 +10,7 @@ import {
 
 import { optionalBoolean, optionalNumber, sourceOf, type GlassBackdrop } from './glass-on-host.ts'
 import { hostElement, made, once } from './made.ts'
-import { glassTempo } from './tempo.ts'
+import { injectGlassTempo } from './tempo.ts'
 
 /** Whether two lists of values say the same: another array of the same ones moves nothing. */
 const sameValues = (a: readonly string[], b: readonly string[]): boolean =>
@@ -89,7 +89,7 @@ export class GlassAccordion {
   /** The highest tier to use. */
   readonly tier = input<GlassTier>()
 
-  protected readonly pace = glassTempo(this.tempo)
+  protected readonly pace = injectGlassTempo(this.tempo)
   protected readonly cover = computed(() => {
     const tint = this.tint()
     return tint === undefined ? undefined : `${Math.min(1, Math.max(0, tint)) * 100}%`

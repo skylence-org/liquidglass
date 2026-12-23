@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common'
 import { ChangeDetectionStrategy, Component, input } from '@angular/core'
-import type { GlassMaterial, GlassTier } from '@skylence-ai/liquidglass'
+import type { GlassMaterial, GlassTempo, GlassTier } from '@skylence-ai/liquidglass'
 
 import { glassOnHost, optionalBoolean, optionalNumber, type GlassBackdrop } from './glass-on-host.ts'
 
@@ -28,6 +28,7 @@ export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
     'data-glass-button': '',
     '[attr.data-glass-size]': 'size()',
     '[attr.data-glass-material]': "material() === 'tinted' ? 'tinted' : null",
+    '[attr.data-glass-tempo]': 'tempo()',
     '[attr.type]': 'type()',
   },
   template: `
@@ -62,6 +63,8 @@ export class GlassButton {
   /** Follow a pointer that holds it and drags away. Default true. */
   readonly pull = input(undefined, { transform: optionalBoolean })
   readonly tier = input<GlassTier | undefined>()
+  /** Its own tempo, over the page's (`setGlassTempo`): marked on the button as `data-glass-tempo`, for what changes inside it. */
+  readonly tempo = input<GlassTempo>()
 
   constructor() {
     glassOnHost(() => ({

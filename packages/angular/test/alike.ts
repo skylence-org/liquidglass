@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection, type Type } from '@angular/core'
+import { Component, provideZonelessChangeDetection, type ApplicationRef, type Type } from '@angular/core'
 import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser'
 import { provideServerRendering, renderApplication } from '@angular/platform-server'
 import type { ReactNode } from 'react'
@@ -63,7 +63,8 @@ function page({ template, fields }: Case, imports: Type<unknown>[]): Type<unknow
 /** The DOM React makes, at the end of the page and gone again. */
 async function mounted(react: () => ReactNode): Promise<Shape[]> {
   const host = document.createElement('div')
-  document.body.append(host)
+  // Where Angular's page stands too: what lies against a trigger says where that is.
+  document.body.prepend(host)
   const root = createRoot(host)
   try {
     flushSync(() => {
@@ -114,13 +115,14 @@ async function started(
   document.body.prepend(...nodes)
   const root = must(document.querySelector('app-root'))
   const sent = [...root.querySelectorAll('*')]
-  const ref = await bootstrapApplication(app, { providers: [...providers, provideZonelessChangeDetection()] })
+  let ref: ApplicationRef | undefined
   try {
+    ref = await bootstrapApplication(app, { providers: [...providers, provideZonelessChangeDetection()] })
     await ref.whenStable()
     await frames(3)
     return { lost: sent.filter((node) => !root.contains(node)).map((node) => node.outerHTML), made: shapes(root) }
   } finally {
-    ref.destroy()
+    ref?.destroy()
     for (const node of nodes) node.remove()
   }
 }

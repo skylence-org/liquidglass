@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-angular
 
-Angular binding for [liquidglass](https://github.com/skylence-org/liquidglass): glass blocks, buttons, cards, form controls, dialogs, toasts, an accordion and a search field that draw themselves over an optional backdrop. Standalone components and signal inputs, for Angular 22 and later. It needs `@angular/forms` beside `@angular/core` and `@angular/common`: the form controls work with it.
+Angular binding for [liquidglass](https://github.com/skylence-org/liquidglass): glass blocks, buttons, cards, form controls, dialogs, menus, popovers, toasts, an accordion and a search field that draw themselves over an optional backdrop. Standalone components and signal inputs, for Angular 22 and later. It needs `@angular/forms` beside `@angular/core` and `@angular/common`: the form controls work with it.
 
 ```sh
 npm install @skylence-ai/liquidglass-angular
@@ -58,7 +58,7 @@ To reach the element, give it a template reference and read it with `viewChild` 
 
 Each of these goes on a plain element, a `<span>` or a `<div>`, and puts a native `<input>` inside it, so focus, the keys, labels and forms are the browser's. The markup is the React package's, with no element of Angular's own around it.
 
-There are three ways to hold the value. Bind it two ways (`[(checked)]`, `[(value)]`), and it is yours: a change you do not take is put back. Leave it to the control, with a `default…` input for where it starts. Or give it to Angular's forms: GlassSwitch, GlassCheckbox, GlassSlider and GlassInput take `formControl`, `formControlName` and `ngModel`.
+There are three ways to hold the value. Bind it two ways (`[(checked)]`, `[(value)]`), and it is yours: a change you do not take is put back. Leave it to the control, with a `default…` input for where it starts. Or give it to Angular's forms: GlassSwitch, GlassCheckbox, GlassSlider, GlassInput, [GlassSelect](#glassselect) and [GlassDateReel](#glassdatereel) take `formControl`, `formControlName` and `ngModel`.
 
 Class, style and listeners stay on the element you wrote. `id`, `name`, `disabled`, `required`, `title`, `tabindex`, `aria-label`, `aria-labelledby`, `aria-describedby` and `aria-invalid` are moved to the input, and `inputAttributes` takes any other by name: `[inputAttributes]="{ form: 'settings' }"`. The input's `input` and `change` events bubble, so `(change)` on the element hears them; `focus` and `blur` do not, so listen to `focusin` and `focusout`. `nativeInput` on the component is the input itself, as an `ElementRef`.
 
@@ -286,6 +286,125 @@ A search field that looks in several layers at once and grows over its results: 
 A layer has `items`, or a `search(query, signal)` that returns them, now or as a promise. The `icon` of a layer, or of one of its items, is a template, since it stands in several places at once. `action` is given the item and its layer, and a promise it returns keeps the text until it settles. It is a search box and not a form field, so it takes no `formControl`: its text is `[(query)]`.
 
 Inputs: `layers`, `label`, `placeholder`, `name`, `disabled`, `action`, `query`, `defaultQuery`, `layer` (`null` is every layer), `defaultLayer`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty` (a text or a template for when nothing matches), `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop` (also a selector), `tier`. Outputs: `queryChange`, `layerChange`.
+
+## Popups, reels and slides
+
+A popover, a menu and a dropdown menu each have a root on an `<ng-container>` that holds whether they are open: `open` (`[(open)]`) or `defaultOpen`, and `tempo` (see [Tempo](#tempo)). `openChange` gives the new `open`, and `openChangeDetails` gives `{ open, reason }`. The trigger goes beside `lgGlassButton`, or on a button of your own without it. The content is a card of glass in the browser's top layer, placed against the trigger and flipped when there is no room. Escape closes it, and so does Command-Period on a Mac. It takes `side`, `align`, `sideOffset`, `alignOffset`, `closeOnEscape`, `closeOnOutsidePress` (`false` also keeps it open when focus moves on), `tint`, `blur`, `optics`, `backdrop`, `live` and `tier`. Do not make the content itself a scroll box: put one inside it.
+
+### GlassPopover
+
+```html
+<ng-container lgGlassPopover>
+  <button lgGlassButton lgGlassPopoverTrigger>Remind me</button>
+  <div lgGlassPopoverContent>
+    <h2 lgGlassPopoverTitle>Remind me</h2>
+    <p lgGlassPopoverDescription>About this message.</p>
+    <button lgGlassPopoverClose variant="solid" (click)="remind(60)">In an hour</button>
+  </div>
+</ng-container>
+```
+
+The content is 18rem wide until a class or a style says otherwise, and `over` (`edge` or `center`) lays it over the trigger. `lgGlassPopoverClose` takes `variant` (`quiet` or `solid`); your `(click)` runs first, and `$event.preventDefault()` in it keeps the popover open.
+
+### GlassMenu
+
+The items take focus one at a time: the arrow keys, Home, End, or typing the start of a word.
+
+```html
+<ng-container lgGlassMenu>
+  <button lgGlassButton lgGlassMenuTrigger>View</button>
+  <div lgGlassMenuContent>
+    <button lgGlassMenuItem (itemSelect)="copy()">Copy <span lgGlassMenuShortcut>⌘C</span></button>
+    <button lgGlassMenuCheckboxItem [(checked)]="grid">Grid</button>
+    <div lgGlassMenuSeparator></div>
+    <div lgGlassMenuGroup>
+      <div lgGlassMenuLabel>Align</div>
+      <div lgGlassMenuRadioGroup [(value)]="align">
+        <button lgGlassMenuRadioItem value="left">Left</button>
+        <button lgGlassMenuRadioItem value="right">Right</button>
+      </div>
+    </div>
+    <div lgGlassMenuSub>
+      <button lgGlassMenuSubTrigger>Share</button>
+      <div lgGlassMenuSubContent>
+        <button lgGlassMenuItem>Mail</button>
+      </div>
+    </div>
+    <button lgGlassMenuItem destructive>Delete</button>
+  </div>
+</ng-container>
+```
+
+A chosen item says so with `itemSelect` and the menu closes; `$event.preventDefault()` keeps it open. An item takes `value` (told as `$event.detail.value`), `disabled` and `destructive`. A checkbox item has `checked`, `defaultChecked` and `checkedChange`, a radio group `value`, `defaultValue` and `valueChange`. A press on either leaves the menu open, unless the item has `data-close-on-select`. `lgGlassMenuContent` also takes `loop` (default true).
+
+### GlassDropdownMenu
+
+The same menu, centred on its button and 12 px clear of it. `over="edge"` or `over="center"` on `lgGlassDropdownMenu` lays it over the button.
+
+```html
+<ng-container lgGlassDropdownMenu>
+  <button lgGlassButton lgGlassDropdownMenuTrigger>Options</button>
+  <div lgGlassDropdownMenuContent>
+    <button lgGlassDropdownMenuItem (itemSelect)="rename()">Rename</button>
+    <div lgGlassDropdownMenuSeparator></div>
+    <button lgGlassDropdownMenuItem destructive (itemSelect)="remove()">Delete</button>
+  </div>
+</ng-container>
+```
+
+### GlassSelect
+
+A native `<select>` with a glass button and list in front of it, so the form, the label, `required` and `disabled` are the browser's. It takes `formControl`, `formControlName` and `ngModel`.
+
+```html
+<div
+  lgGlassSelect
+  [(value)]="role"
+  label="Role"
+  placeholder="Pick a role"
+  name="role"
+  [options]="[
+    { value: 'admin', label: 'Admin' },
+    { label: 'Guests', options: [{ value: 'guest', label: 'Guest' }] },
+  ]"
+></div>
+```
+
+Inputs: `options` (`value`, `label`, `disabled`, or groups of them), `label` (a text or a template), `value`, `defaultValue`, `placeholder`, `name`, `required`, `disabled`, `sideOffset` (default 12), `tempo`, `tint`, `blur`, `backdrop`, `live`, `tier`. Outputs: `valueChange`, `openChange` (the list opened or closed). `nativeSelect` on the component is the `<select>`, as an `ElementRef`.
+
+### GlassDateReel
+
+Date and time on reels that turn, each with a number input over it. It is no glass, so it is the same with WebGL2 off. The reels are made in the browser: the server's markup does not depend on the date or the language. It takes `formControl`, `formControlName` and `ngModel`.
+
+```html
+<div lgGlassDateReel aria-label="Send at" [(value)]="when" min="2026-01-01" name="when"></div>
+```
+
+Inputs: `mode` (`datetime`, `date`, `time`), `value` and `defaultValue` (an ISO text: `2026-12-10T09:00`, `2026-12-10` or `09:00`; `null` is no value yet), `min`, `max`, `hourCycle` (12 or 24), `locale`, `minuteStep` (1, 5, 10, 15 or 30), `intro` (default true), `disabled`, `readOnly`, `name`, `form`. Output: `valueChange`.
+
+### GlassSlideToConfirm
+
+A track whose thumb is dragged to the end to run one deliberate action. A native range input inside it takes the focus and the keys.
+
+```html
+<div lgGlassSlideToConfirm label="Slide to send $240" [confirm]="send" pendingLabel="Sending" successLabel="Sent"></div>
+```
+
+`confirm` is a function you bind, as `action` is: return a promise and the track stays pending until it settles. A rejection springs the thumb back and comes out of `confirmError`. The label is an input, because the glass writes it.
+
+Inputs: `label`, `confirm`, `pendingLabel`, `successLabel`, `errorLabel`, `threshold` (default 0.9), `resetAfter` (ms), `hint`, `shimmer`, `icon` (a template, read once as the slide is made), `size` (`sm`, `md`, `lg`, `xl`: 40 to 96 px high, default `md`), `color`, `ink`, `fill`, `mirror` (the held thumb's rim mirrors the page around the track), `disabled`, `tier`. Output: `confirmError`.
+
+## Tempo
+
+`setGlassTempo('quick')` plays every motion of the page in less time, and `setGlassTempo('default')` goes back. A component's own `tempo` input is over the page's. `injectGlassTempo()` gives the page's tempo as a signal, for a motion of your own. Call it where `inject()` works, such as a field of a component:
+
+```ts
+import { injectGlassTempo, setGlassTempo } from '@skylence-ai/liquidglass-angular'
+
+readonly tempo = injectGlassTempo()
+```
+
+On the server and until the component has rendered it reads `default`, so the two render the same markup. `glassTempo()` reads the page's tempo once.
 
 ## On the server
 

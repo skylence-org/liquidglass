@@ -10,7 +10,7 @@ import {
 } from '@angular/core'
 import { dropletsFit, SEARCH, SEARCH_HEIGHT, type GlassTempo } from '@skylence-ai/liquidglass'
 
-import { glassTempo } from './tempo.ts'
+import { injectGlassTempo } from './tempo.ts'
 import type { GlassSearchLayer, SearchRow } from './search-state.ts'
 
 /** True once `waits` has been true for `after` ms; false as soon as it is not. */
@@ -156,7 +156,7 @@ export function searchMotion(given: {
   const apart = computed(() => waits() && rested())
   const melting = melts(apart)
   const { leaving, shown } = shuts(open, live, host)
-  const tempo = glassTempo(given.tempo)
+  const tempo = injectGlassTempo(given.tempo)
   return {
     quick: computed(() => tempo() === 'quick'),
     focused,
