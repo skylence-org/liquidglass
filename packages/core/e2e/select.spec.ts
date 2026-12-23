@@ -472,6 +472,8 @@ test('in a short window the whole popup stays in it, its padding too', async ({ 
   const popup = '[data-glass-popup="select"]'
   await p.waitForFunction((s) => document.querySelector(s)!.getAnimations().length === 0, popup)
   const box = (await p.locator(popup).boundingBox())!
-  expect(box.y).toBeGreaterThanOrEqual(8)
   expect(box.y + box.height).toBeLessThanOrEqual(292.5)
+  // (It is moved up when it is too tall: over the gap to the button.)
+  const button = (await p.locator(trigger).boundingBox())!
+  expect(box.y - (button.y + button.height)).toBeGreaterThan(11)
 })
