@@ -15,7 +15,7 @@
  * while it is open (removed, or put away by a router that keeps its pages) closes and lets go of the page by itself.
  */
 
-import { focused, tabbables, wrapTab } from './focus.ts'
+import { composing, focused, tabbables, wrapTab } from './focus.ts'
 import { listenForDim } from './overlay-dim.ts'
 import { holdScroll, releaseScroll } from './scroll-lock.ts'
 
@@ -46,6 +46,8 @@ export type OverlayOptions = {
   closeOnOutsidePress?: boolean
   /** Where focus goes on the way in, after the browser's own pick; null or undefined leaves it. */
   initialFocus?: () => HTMLElement | null | undefined
+  /** Where focus goes when it is destroyed while open and nothing had focus before it (Safari on macOS gives a pressed button none). */
+  opener?: HTMLElement
   /** Elements a press on does not count as outside, as the button that opened a non-modal overlay. */
   ignore?: () => readonly Element[]
   /** Moves the element here while it is open, and back where it was when it closes. */
@@ -190,12 +192,13 @@ class OverlayView implements Overlay {
   }
 
   destroy(): void {
-    const opener = this.#opener
+    const known = this.#opener
     this.#opener = null
     if (!this.#open) {
-      this.#giveBack(opener)
+      this.#giveBack(known)
       return
     }
+    const opener = known ?? this.#options.opener ?? null
     this.hide()
     if (opener !== null) openers.set(this.#element, opener)
     queueMicrotask(() => {
@@ -304,7 +307,7 @@ class OverlayView implements Overlay {
   }
 
   readonly #keydown = (event: KeyboardEvent): void => {
-    if (!this.#topmost || event.defaultPrevented || event.isComposing) return
+    if (!this.#topmost || event.defaultPrevented || composing(event)) return
     if (event.key === 'Escape' || (event.metaKey && event.key === '.')) {
       event.preventDefault()
       if (this.#options.closeOnEscape !== false) this.dismiss('escape')

@@ -66,6 +66,31 @@ test('a still backdrop is uploaded once: scrolling past 20 glasses uploads nothi
   expect(await page.evaluate(() => (window as unknown as TestWindow).uploads)).toBe(1)
 })
 
+test('glass that a transition of its own has moved shows what lies behind it where it came to rest', async ({
+  page,
+}) => {
+  await mount(page)
+  await create(page, '#scene')
+  // Hidden, the scene is seen through the glass alone.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#scene')!.style.visibility = 'hidden'
+  })
+  await frames(page)
+  expect(dominant(await pixel(page, 170, 150))).toBe('red')
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const glass = document.querySelector<HTMLElement>('#glass')!
+        glass.addEventListener('transitionend', resolve, { once: true })
+        glass.style.transition = 'translate 0.2s linear'
+        glass.style.translate = '60px 0'
+      }),
+  )
+  await frames(page)
+  // 60 px on, this part of the glass has gone from the red quadrant to the green one.
+  expect(dominant(await pixel(page, 230, 150))).toBe('green')
+})
+
 test('glass can be capped to a lower tier', async ({ page }) => {
   await mount(page)
   expect(await create(page, '#scene', 0, { tier: 'css' })).toBe('css')

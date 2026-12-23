@@ -74,6 +74,33 @@ const selected = (p: Page): Promise<string[]> =>
 const attribute = (p: Page, selector: string, name: string): Promise<string | null> =>
   p.evaluate(([s, n]) => document.querySelector(s as string)?.getAttribute(n as string) ?? null, [selector, name])
 
+test("a group's name is as high as theirs, and a radio's dot ends where a check does", async ({ page: p }) => {
+  await serve(p, `<div data-glass-menu-label>Show</div>${ITEMS}`)
+  await p.locator('#trigger').click()
+  await expect.poll(() => isOpen(p)).toBe(true)
+  // 8 + a line of 16 + 4, whatever the page's own line height.
+  const label = p.locator('[data-glass-menu-label]')
+  expect(await label.evaluate((element: HTMLElement) => element.offsetHeight)).toBe(28)
+  const dotMargin = await p.evaluate(
+    () => getComputedStyle(document.querySelector('#left')!, '::after').marginInlineEnd,
+  )
+  expect(dotMargin).toBe('0px')
+})
+
+test('opened with focus nowhere, as Safari on macOS leaves it after a press, and taken off while open, focus goes to its trigger', async ({
+  page: p,
+}) => {
+  await serve(p, '<div id="one" data-glass-menu-item>One</div>')
+  await p.evaluate(() => {
+    ;(window as unknown as MenuWindow).menu.show('first')
+  })
+  await expect.poll(() => focused(p)).toBe('one')
+  await p.evaluate(() => {
+    ;(window as unknown as MenuWindow).menu.destroy()
+  })
+  await expect.poll(() => focused(p)).toBe('trigger')
+})
+
 test('made again while it is open, focus stays on the item it was on, and the marks go once it is taken off', async ({
   page: p,
 }) => {

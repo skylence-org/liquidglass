@@ -316,7 +316,8 @@
      the text (createActionButton), and springs to fit the new one. */
   :where([data-glass-action-button]) :where([data-glass-label]) {
     position: relative;
-    box-sizing: content-box;
+    /* (Important: an app's `* { box-sizing: border-box }` lies in no layer and would win, and leave the text no room.) */
+    box-sizing: content-box !important;
     display: inline-flex;
     margin: -16px;
     padding: 16px;
@@ -986,6 +987,11 @@
     outline-offset: 2px;
   }
 
+  /* (Inside its edge: the row of layers scrolls, and would cut a ring around it.) */
+  :where([data-glass-search]) :where([data-glass-pick]):focus-visible {
+    outline-offset: -2px;
+  }
+
   :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]) svg {
     width: 14px;
     height: 14px;
@@ -1072,7 +1078,8 @@
   }
 
   :where([data-glass-search]) :where([data-glass-from])::before {
-    content: ' \2014 ';
+    /* (The first space ends the escape, the second one is shown.) */
+    content: ' \2014  ';
   }
 
   :where([data-glass-search]) :where([data-glass-best]) {
@@ -1338,6 +1345,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* (The key to the toasts, F6, leads here: a ring round them all, as round everything else.) */
+  :where([data-glass-toaster]:focus-visible) {
+    border-radius: 22px;
+    outline: 2px solid #3291ff;
+    outline-offset: 6px;
+  }
+
   :where([data-glass-toaster][data-side='top']) {
     top: calc(env(safe-area-inset-top, 0px) + var(--glass-toaster-offset));
     --glass-toast-dir: 1;
@@ -1381,7 +1395,7 @@
     inset-inline: 0;
     z-index: var(--glass-toast-order, 1);
     height: var(--glass-toast-height, auto);
-    border: 0.5px solid rgb(0 0 0 / 0.08);
+    border: 1px solid rgb(0 0 0 / 0.024);
     font-size: 14px;
     line-height: 1.4;
     list-style: none;
@@ -1410,18 +1424,23 @@
   @media (prefers-color-scheme: dark) {
     :where([data-glass-toast]) {
       --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
-      border-color: rgb(255 255 255 / 0.79);
+      border-color: rgb(255 255 255 / 0.24);
     }
   }
 
   :where(.dark, [data-theme='dark']) :where([data-glass-toast]) {
     --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
-    border-color: rgb(255 255 255 / 0.79);
+    border-color: rgb(255 255 255 / 0.24);
   }
 
   :where(.light, [data-theme='light']) :where([data-glass-toast]) {
     --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
-    border-color: rgb(0 0 0 / 0.08);
+    border-color: rgb(0 0 0 / 0.024);
+  }
+
+  /* Drawn, the glass is the line. */
+  :where([data-glass-toast][data-glass-tier='webgl2']) {
+    border-color: transparent;
   }
 
   /* It comes in from a little smaller and transparent, and goes where it stands, a little larger. */
@@ -1453,12 +1472,13 @@
     transition: none;
   }
 
-  /* Its body is as tall as its text, whatever height the pile gives the toast: the stack measures it. */
+  /* Its body is as tall as its text and the toast's line, whatever height the pile gives the toast: the stack measures it. */
   :where([data-glass-toast-body]) {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px 12px 12px 16px;
+    margin: -1px;
+    padding: 13px 13px 13px 17px;
     transition: opacity 0.2s;
   }
 
@@ -1474,6 +1494,8 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+    padding-block: 2px;
+    line-height: 1.375;
   }
 
   :where([data-glass-toast-title]) {
@@ -1602,7 +1624,7 @@
   }
 
   :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
-    height: 28px;
+    height: 32px;
     padding: 0 14px;
     border: 0;
     border-radius: 999px;
@@ -1612,6 +1634,26 @@
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
+      background: rgb(0 0 0 / 0.9);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+      color: #fff;
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
+    background: rgb(0 0 0 / 0.9);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+    color: #fff;
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
+    background: rgb(255 255 255 / 0.9);
+    box-shadow: none;
+    color: oklch(20.5% 0 0);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1718,6 +1760,20 @@
 
   :where([data-glass-dialog][data-glass-alert]) {
     --glass-dialog-width: min(20rem, calc(100% - 2rem));
+  }
+
+  /* The frost of the css tier lies over the dim too: it is taken out again (dialog.ts), as drawn glass has the page without it. */
+  :where([data-glass-dialog]:not([data-glass-tier='webgl2'], [data-glass-material='tinted'])) {
+    -webkit-backdrop-filter: blur(var(--glass-blur)) brightness(var(--glass-dialog-lift, 1))
+      saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) brightness(var(--glass-dialog-lift, 1)) saturate(var(--glass-saturate));
+  }
+
+  :where([data-glass-dialog][data-glass-tier='svg']) {
+    -webkit-backdrop-filter: var(--glass-refraction) blur(var(--glass-blur)) brightness(var(--glass-dialog-lift, 1))
+      saturate(var(--glass-saturate));
+    backdrop-filter: var(--glass-refraction) blur(var(--glass-blur)) brightness(var(--glass-dialog-lift, 1))
+      saturate(var(--glass-saturate));
   }
 
   /* Inside the positioned box around it (an app preview), not over the page: no top layer. */
@@ -1982,15 +2038,14 @@
     --glass-card-tint: 60%;
     --glass-card-tint-dark: 60%;
     --glass-card-blur: 10.25px;
-    --glass-card-shadow:
-      0 16.5px 36px rgb(0 0 0 / 0.08), 0 26.4px 55.9px rgb(0 0 0 / 0.08), 0 28px 70px rgb(0 0 0 / 0.16);
+    --glass-card-shadow: 0 20px 48px rgb(0 0 0 / 0.105), 0 3px 10px rgb(0 0 0 / 0.045);
     --glass-popup-line: rgb(0 0 0 / 0.024);
     --glass-popup-quiet: color-mix(in oklab, currentColor 10%, transparent);
     --glass-popup-quiet-hover: color-mix(in oklab, currentColor 15%, transparent);
     --glass-popup-solid: #171717;
     --glass-popup-solid-text: #fff;
     --glass-popup-solid-hover: #262626;
-    --glass-popup-danger: #dc2626;
+    --glass-popup-danger: #e7000b;
     /* How long it takes to open: the page's tempo, whatever glass it sits in (below, its own). */
     --glass-popup-open: var(--glass-page-popup-open, 0.4s);
     /* How much faster what follows the opening plays (a select's options). */
@@ -2097,10 +2152,11 @@
     :where([data-glass-popup]) {
       --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
       --glass-popup-line: rgb(255 255 255 / 0.24);
+      --glass-card-shadow: 0 22px 55px rgb(0 0 0 / 0.34);
       --glass-popup-solid: #fff;
       --glass-popup-solid-text: #171717;
       --glass-popup-solid-hover: #e5e5e5;
-      --glass-popup-danger: #f87171;
+      --glass-popup-danger: #ff6467;
     }
   }
 
@@ -2108,25 +2164,37 @@
   :where([data-glass-popup][data-glass-tone='dark']) {
     --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
     --glass-popup-line: rgb(255 255 255 / 0.24);
+    --glass-card-shadow: 0 22px 55px rgb(0 0 0 / 0.34);
     --glass-popup-solid: #fff;
     --glass-popup-solid-text: #171717;
     --glass-popup-solid-hover: #e5e5e5;
-    --glass-popup-danger: #f87171;
+    --glass-popup-danger: #ff6467;
   }
 
   :where(.light, [data-theme='light']) :where([data-glass-popup]),
   :where([data-glass-popup][data-glass-tone='light']) {
     --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+    --glass-card-shadow: 0 20px 48px rgb(0 0 0 / 0.105), 0 3px 10px rgb(0 0 0 / 0.045);
     --glass-popup-line: rgb(0 0 0 / 0.024);
     --glass-popup-solid: #171717;
     --glass-popup-solid-text: #fff;
     --glass-popup-solid-hover: #262626;
-    --glass-popup-danger: #dc2626;
+    --glass-popup-danger: #e7000b;
+  }
+
+  /* A submenu is a card beside its menu, and casts a card's shadow, as theirs does. */
+  :where([data-glass-popup][data-glass-menu-sub-content]) {
+    --glass-card-shadow: 0 16.5px 36px rgb(0 0 0 / 0.08), 0 26.4px 55.9px rgb(0 0 0 / 0.08);
   }
 
   /* Drawn, the glass is the line and the fill. */
   :where([data-glass-popup][data-glass-tier='webgl2']) {
     outline-color: transparent;
+  }
+
+  /* Opened or shut by a key, it is there or gone at once, as theirs is (focus.ts). */
+  :where([data-glass-popup][data-glass-at-once]) {
+    transition: none;
   }
 
   /*
@@ -2328,7 +2396,6 @@
   :where([data-glass-menu-radio-item])::after {
     width: 8px;
     height: 8px;
-    margin-inline-end: 4px;
     border-radius: 9999px;
     mask: none;
     -webkit-mask: none;
@@ -2353,6 +2420,7 @@
   :where([data-glass-menu-label]) {
     padding: 8px 14px 4px;
     font-size: 12px;
+    line-height: 16px;
     font-weight: 500;
     opacity: 0.55;
     user-select: none;
@@ -2483,7 +2551,8 @@
 
   :where([data-glass-select-list]) {
     box-sizing: border-box;
-    max-height: min(18rem, var(--glass-available-height, 18rem));
+    /* (The room is the popup's: its padding is above and below the list.) */
+    max-height: min(18rem, var(--glass-available-height, 18rem) - 12px);
     overflow-y: auto;
     border-radius: 18px;
     outline: none;
@@ -2666,6 +2735,7 @@
   :where([data-glass-select-label]) {
     padding: 8px 14px 4px;
     font-size: 12px;
+    line-height: 16px;
     font-weight: 500;
     opacity: 0.55;
     user-select: none;
@@ -4261,7 +4331,7 @@
     justify-content: space-between;
     gap: 16px;
     width: 100%;
-    padding-block: 10px;
+    padding: 10px 0;
     border-radius: 8px;
     text-align: start;
     font-size: 16px;
@@ -4476,7 +4546,7 @@
     cursor: default;
   }
 
-  :where([data-glass-slide-confirm][data-disabled]) {
+  :where([data-glass-slide-confirm]:is([data-disabled], :has(> input:disabled))) {
     opacity: 0.4;
     cursor: not-allowed;
   }
@@ -4541,7 +4611,10 @@
 
   /* (The gap is the text's own: with nothing to say, there is nothing beside the track to scroll to.) */
   :where([data-glass-slide-confirm]) :where([data-glass-slide='status-text'] > :not(:empty)) {
+    overflow: hidden;
     padding-right: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='label'], [data-glass-slide='copy']) {
@@ -4577,6 +4650,11 @@
     color: var(--glass-slide-lit);
     transform: translateX(-75%);
     mask: linear-gradient(90deg, #0000, #000, #0000) center / calc(var(--glass-slide-letters, 1) * 4px) 100% no-repeat;
+  }
+
+  /* (Disabled by its fieldset, the light goes off the words here: disabled itself, it has none.) */
+  :where([data-glass-slide-confirm]:has(> input:disabled)) :where([data-glass-slide='band']) {
+    display: none;
   }
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='lit']) {

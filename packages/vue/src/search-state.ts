@@ -1,5 +1,6 @@
 import {
   completionOf,
+  composing,
   RemoteAnswers,
   rowsOf,
   settle,
@@ -157,7 +158,8 @@ export function useSearchState(given: SearchGiven): SearchState {
   }
   const onKeydown = (event: KeyboardEvent): void => {
     const el = event.currentTarget
-    if (!(el instanceof HTMLInputElement)) return
+    // (A key of an input method is its own: it chooses, takes or drops a word.)
+    if (!(el instanceof HTMLInputElement) || composing(event)) return
     const text = query.value
     const { key } = event
     const best = current.value
@@ -169,7 +171,7 @@ export function useSearchState(given: SearchGiven): SearchState {
     } else if ((key === 'ArrowDown' || key === 'ArrowUp') && open.value) {
       event.preventDefault()
       mark.value = moved(rows.value, best, key === 'ArrowDown' ? 1 : -1)?.key ?? null
-    } else if (key === 'Enter' && open.value && best !== undefined && !event.isComposing) {
+    } else if (key === 'Enter' && open.value && best !== undefined) {
       event.preventDefault()
       act(best)
     } else if (key === 'Backspace' && text === '' && chosen.value !== null) {

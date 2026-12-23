@@ -1,4 +1,4 @@
-import { completionOf, RemoteAnswers, rowsOf, settle, type Row } from '@skylence-ai/liquidglass'
+import { completionOf, composing, RemoteAnswers, rowsOf, settle, type Row } from '@skylence-ai/liquidglass'
 import { untrack } from 'svelte'
 
 import type { GlassSearchItem, GlassSearchLayer } from './composites.js'
@@ -113,6 +113,8 @@ export class SearchState {
 
   /** Answers a key of the field's; one that is the input's own is left to it. */
   key(event: KeyboardEvent): void {
+    // (A key of an input method is its own: it chooses, takes or drops a word.)
+    if (composing(event)) return
     if (this.#completes(event) || this.#moves(event) || this.#runs(event) || this.#leaves(event)) event.preventDefault()
   }
 
@@ -133,8 +135,8 @@ export class SearchState {
     return true
   }
 
-  #runs({ key, isComposing }: KeyboardEvent): boolean {
-    if (key !== 'Enter' || isComposing || !this.open || this.current === undefined) return false
+  #runs({ key }: KeyboardEvent): boolean {
+    if (key !== 'Enter' || !this.open || this.current === undefined) return false
     this.act(this.current)
     return true
   }

@@ -214,6 +214,8 @@ class DialogView implements GlassDialog {
     if (this.#modal === 'trap-focus') this.#restore.push(setAttribute(element, 'aria-modal', 'true'))
     // (The tint and frost of the css tier, until the glass draws.)
     const look: Record<string, string> = { '--glass-dialog-dim': `${dim * 100}%` }
+    // What the css tier frosts has the dim over it: as much light again takes it out. (Black stays black: 0.9 at most.)
+    if (this.#modal !== false && dim > 0) look['--glass-dialog-lift'] = String(1 / (1 - Math.min(dim, 0.9)))
     if (tint !== undefined) {
       look['--glass-card-tint'] = `${Math.min(1, Math.max(0, tint)) * 100}%`
       look['--glass-card-tint-dark'] = look['--glass-card-tint']

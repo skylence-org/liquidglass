@@ -27,6 +27,8 @@ export function measure(element: HTMLElement, parts: Parts): Geometry {
     Math.max(0, (h - d) / 2 - parts.fill.offsetTop),
   )
   parts.copy.style.width = `${geo.width - h}px`
+  // The status stands beside the track once that has drawn in to its end: the rest of the slide is its room.
+  parts.status.style.maxWidth = `${geo.width - h}px`
   return geo
 }
 

@@ -372,3 +372,21 @@ test('glass draws nothing at rest, and only while a tile moves', async ({ page: 
   await run(5000)
   expect(await count('draws')).toBe(after)
 })
+
+test('tiles: shut ones are their heading alone from the start, and a heading stands on the edge of its answer', async ({
+  page: p,
+}) => {
+  await serve(p, TILES, "{ variant: 'tiles', defaultValue: ['a'] }")
+  const tiles = await p.evaluate(() =>
+    ['a', 'b', 'c'].map((id) => {
+      const at = (part: string): DOMRect =>
+        document.querySelector('#' + id + ' [data-glass-accordion-' + part + ']')!.getBoundingClientRect()
+      const words = document.createRange()
+      words.selectNodeContents(document.querySelector('#' + id + ' [data-glass-accordion-trigger]')!)
+      return { panel: at('panel').height, inset: words.getBoundingClientRect().left - at('trigger').left }
+    }),
+  )
+  expect(tiles[0]!.panel).toBeGreaterThan(20)
+  expect(tiles.slice(1).map((tile) => tile.panel)).toEqual([0, 0])
+  for (const tile of tiles) expect(tile.inset).toBeCloseTo(0, 0)
+})

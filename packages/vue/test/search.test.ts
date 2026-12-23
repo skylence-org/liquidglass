@@ -58,6 +58,9 @@ describe('GlassSearch', () => {
     expect(options()).toEqual(['Notes', 'notes.txt', 'Voice Notes'])
     expect(input().getAttribute('aria-expanded')).toBe('true')
     expect(texts('[data-glass-rest]')).toEqual(['es'])
+    // (The layer's name stands after a dash with a space on both sides.)
+    const from = must(all('[data-glass-from]')[0])
+    expect(getComputedStyle(from, '::before').content).toBe('" \u2014 "')
     expect(marked()).toEqual(['Notes'])
     await userEvent.keyboard('{ArrowDown}')
     expect(marked()).toEqual(['notes.txt'])
@@ -85,11 +88,31 @@ describe('GlassSearch', () => {
     await expect.poll(() => input().value).toBe('')
   })
 
+  // Safari sends the Enter that ends a composition after it, with `isComposing` false and the key code 229.
+  it('leaves the keys of an input method to it: they choose no result and empty no field', async () => {
+    const onAction = vi.fn<() => void>()
+    await mount(() => search({ onAction }))
+    await userEvent.type(input(), 'mai')
+    for (const init of [
+      { key: 'Enter', keyCode: 229 },
+      { key: 'Enter', isComposing: true },
+      { key: 'Escape', isComposing: true },
+    ])
+      input().dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }))
+    expect(onAction).not.toHaveBeenCalled()
+    expect(input().value).toBe('mai')
+  })
+
   it('looks in one layer when its chip is pressed, and lets it go on Backspace in the empty field', async () => {
     const onLayerChange = vi.fn<(layer: string | null) => void>()
     await mount(() => search({ onLayerChange }))
     await userEvent.type(input(), 'not')
     expect(texts('[data-glass-pick]')).toEqual(['Apps', 'Files'])
+    // By key (the first Tab takes what completes the text), its ring lies inside it: the row scrolls, and would cut one outside.
+    await userEvent.keyboard('{Tab}{Tab}')
+    const chip = must(all('[data-glass-pick]')[0])
+    expect(document.activeElement).toBe(chip)
+    expect(getComputedStyle(chip).outlineOffset).toBe('-2px')
     await press('[data-glass-pick]', 1)
     expect(onLayerChange).toHaveBeenLastCalledWith('files')
     expect(chosen()).toEqual(['Files'])

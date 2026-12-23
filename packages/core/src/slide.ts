@@ -209,7 +209,8 @@ class SlideView implements GlassSlideToConfirm {
 
   /** The thumb can be moved: the slide is idle, enabled and not locked. */
   #usable(): boolean {
-    return !this.#slide.locked && this.#options.disabled !== true && this.state === 'idle'
+    // (:disabled, not the option alone: an input in a disabled fieldset is disabled too.)
+    return !this.#slide.locked && !this.#parts.input.matches(':disabled') && this.state === 'idle'
   }
 
   #shimmers(): boolean {

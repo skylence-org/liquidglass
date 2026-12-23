@@ -19,6 +19,7 @@
  */
 
 import { matchLabel, stepTo, Typeahead } from './menu-nav.ts'
+import { composing } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { Popup } from './popup.ts'
 import { buildRows, buildShell, chooseable, optionLabel, ROW, type Rows } from './select-list.ts'
@@ -374,7 +375,7 @@ class SelectView implements GlassSelect {
   }
 
   readonly #searchKey = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.isComposing) return
+    if (event.defaultPrevented || composing(event)) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const rows = this.#enabled

@@ -492,3 +492,40 @@ const CEILING = {
   svg: { mean: 6.5, max: 210 },
   webgl2: { mean: 2.5, max: 35 },
 }
+
+/** How many transitions the panel has started since the page asked. */
+const runs = (p: Page): Promise<number> => p.evaluate(() => (window as unknown as { runs: number }).runs)
+
+test.describe('popover: what a key opens is there at once', () => {
+  test('a key opens and shuts it with no motion; a press keeps the motion', async ({ page: p }) => {
+    await serve(p)
+    await p.evaluate(() => {
+      const w = window as unknown as { runs: number }
+      w.runs = 0
+      document.querySelector('#content')?.addEventListener('transitionrun', (event) => {
+        if (event.target === event.currentTarget) w.runs++
+      })
+      document.querySelector<HTMLElement>('#trigger')?.focus()
+    })
+    await p.keyboard.press('Enter')
+    expect(await isOpen(p)).toBe(true)
+    expect(await p.evaluate(() => getComputedStyle(document.querySelector('#content')!).opacity)).toBe('1')
+    await p.keyboard.press('Escape')
+    expect(await p.evaluate(() => getComputedStyle(document.querySelector('#content')!).display)).toBe('none')
+    expect(await runs(p)).toBe(0)
+    await p.click('#trigger')
+    await expect.poll(() => runs(p)).toBeGreaterThan(0)
+  })
+})
+
+test('its shadow is that of the original: lighter than a dialog casts', async ({ page: p }) => {
+  await serve(p)
+  await p.click('#trigger')
+  const shadow = (): Promise<string> =>
+    p.evaluate(() => getComputedStyle(document.querySelector('#content')!, '::before').boxShadow)
+  expect(await shadow()).toMatch(/0px 20px 48px 0px, .* 0px 3px 10px 0px$/u)
+  await p.evaluate(() => {
+    document.documentElement.dataset['theme'] = 'dark'
+  })
+  expect(await shadow()).toMatch(/^rgba\(0, 0, 0, 0\.34\) 0px 22px 55px 0px$/u)
+})

@@ -464,3 +464,16 @@ test.describe('select: tiers and teardown', () => {
     expect(after.label.toSorted()).toEqual(['for', 'id'])
   })
 })
+
+test('in a short window the whole popup stays in it, its padding too', async ({ page: p }) => {
+  await p.setViewportSize({ width: 800, height: 300 })
+  await serve(p, optionsOf(40))
+  await p.click(trigger)
+  const popup = '[data-glass-popup="select"]'
+  await p.waitForFunction((s) => document.querySelector(s)!.getAnimations().length === 0, popup)
+  const box = (await p.locator(popup).boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(292.5)
+  // (It is moved up when it is too tall: over the gap to the button.)
+  const button = (await p.locator(trigger).boundingBox())!
+  expect(box.y - (button.y + button.height)).toBeGreaterThan(11)
+})

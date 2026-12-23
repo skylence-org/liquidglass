@@ -62,6 +62,8 @@ export class Tiles {
           bottom: motion.spring(rest.bottom),
         }
         this.#tiles.set(host, tile)
+        // (A shut one has no height, also where no glass draws and no frame follows.)
+        if (open[i] !== true) this.#write(host, tile)
         return
       }
       tile.marginTop.to = rest.marginTop
