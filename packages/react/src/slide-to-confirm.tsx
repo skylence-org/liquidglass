@@ -75,6 +75,7 @@ function useSlide(
           })
     slide.current = made
     return () => {
+      made?.destroy()
       slide.current = null
     }
   }, [element, live, size, tier, custom])

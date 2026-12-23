@@ -314,7 +314,13 @@ export class WaveTurn {
     const ctx = target.getContext('2d')
     if (ctx === null) return false
     const { source } = picture
-    const drawn: CanvasImageSource = source instanceof ImageData ? await createImageBitmap(source) : source
+    let drawn: CanvasImageSource
+    try {
+      drawn = source instanceof ImageData ? await createImageBitmap(source) : source
+    } catch {
+      // (No picture to draw: the caller goes on without a wave.)
+      return false
+    }
     const [bs, W, H] = [this.#bs, innerWidth, innerHeight]
     ctx.setTransform(
       this.#flipX ? -bs : bs,
