@@ -130,23 +130,25 @@ describe('GlassTabs', () => {
     expect(selected()).toBe('year')
   })
 
-  // The lens is out only while it travels or is pressed: at rest the tabs are on the css tier, with an empty canvas.
-  it('draws its lens on the webgl2 tier as it travels to a tab, and takes it off when it unmounts', async () => {
+  // The lens is out only while it travels or is pressed: at rest the tabs are on the css tier, with an empty canvas. A
+  // press held on the selected tab keeps it out for as long as the machine takes to draw it; a travel may end first.
+  it('draws its lens on the webgl2 tier while a tab is held, and takes it off when it unmounts', async () => {
     await mount(() => h(GlassTabs, { ...base, tier: 'webgl2' }))
     const list = must(document.querySelector<HTMLElement>('[data-glass-tabs]'))
     expect(list.dataset['glassTier']).toBe('css')
-    const tiers: (string | undefined)[] = []
-    const watch = new MutationObserver(() => {
-      tiers.push(list.dataset['glassTier'])
-    })
-    watch.observe(list, { attributes: true, attributeFilter: ['data-glass-tier'] })
-    tab('month').click()
-    await expect.poll(() => tiers).toContain('webgl2')
-    watch.disconnect()
+    const box = tab('day').getBoundingClientRect()
+    const [clientX, clientY] = [box.x + box.width / 2, box.y + box.height / 2]
+    // Pressed until it is taken: the tabs answer no press before the page has said they are on the screen, and once one
+    // is held another changes nothing.
+    const held = (): string | undefined => {
+      tab('day').dispatchEvent(new PointerEvent('pointerdown', { clientX, clientY, pointerId: 1, bubbles: true }))
+      return list.dataset['glassTier']
+    }
+    await expect.poll(held, { timeout: 15_000 }).toBe('webgl2')
     unmount()
     expect(list.dataset['glassTier']).toBeUndefined()
     expect(list.querySelector('canvas')).toBeNull()
-  })
+  }, 20_000)
 
   it('a panel outside tabs is an error, said plainly', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})

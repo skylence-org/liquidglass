@@ -75,6 +75,19 @@ describe('GlassInput', () => {
     expect(out()).toBe(false)
   })
 
+  it('has the caret after the text it starts with, once it is focused', async () => {
+    await mount(() => [
+      h(GlassInput, { tier: 'css', id: 'own', defaultValue: 'mine' }),
+      h(GlassInput, { tier: 'css', id: 'kept', value: 'yours' }),
+    ])
+    const carets = ['own', 'kept'].map((id) => {
+      const node = must(document.querySelector<HTMLInputElement>(`#${id}`))
+      node.focus()
+      return node.selectionStart
+    })
+    expect(carets).toEqual([4, 5])
+  })
+
   it('controlled: text its owner refuses does not stay', async () => {
     const asked = vi.fn<(value: string) => void>()
     await mount(() => h(GlassInput, { tier: 'css', value: 'kept', onValueChange: asked }))

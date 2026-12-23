@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-vue
 
-Vue binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. It needs Vue 3.5 or later.
+Vue binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. `<GlassAccordion>`, `<GlassButtonGroup>`, `<GlassActionButton>`, `<GlassDialog>`, `<GlassSearch>` and `<GlassToaster>` are put together from them. It needs Vue 3.5 or later.
 
 ```sh
 npm install @skylence-ai/liquidglass-vue
@@ -142,9 +142,120 @@ A `label` (the default slot's text, or the prop) that flows through the badge, a
 
 Props: `variant`, `label`, `count`, `max` (default 99: over it, "99+"), `hideZero` (hides it at 0), `speed`, `tint`, `dotColor`, `color`, `announce` (makes it a live region), `tier`.
 
+## Composites
+
+### GlassAccordion
+
+Pills that each grow into a card, or (`variant="tiles"`) a block of tiles that part to let one open. Each trigger is a `<button>` in an `<h3>`.
+
+```vue
+<GlassAccordion v-model:value="open" :backdrop="scene">
+  <GlassAccordionPrevious />
+  <GlassAccordionNext />
+  <GlassAccordionList>
+    <GlassAccordionItem value="salah">
+      <GlassAccordionTrigger>Salah</GlassAccordionTrigger>
+      <GlassAccordionContent>Five prayers a day.</GlassAccordionContent>
+    </GlassAccordionItem>
+  </GlassAccordionList>
+  <GlassAccordionClose />
+</GlassAccordion>
+```
+
+`GlassAccordionPrevious`, `GlassAccordionNext` and `GlassAccordionClose` are glass buttons that show while a card is open: `class` and `style` place them, their default slot replaces the icon. `GlassAccordionItem` takes `value` and `disabled`. The tiles need no `GlassAccordionList`.
+
+Props of `GlassAccordion`: `variant`, `multiple`, `collapsible` (default true), `value` (an array, with `@value-change` or `v-model:value`), `defaultValue`, `bounce`, `tempo`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`.
+
+### GlassToaster and toast
+
+`<GlassToaster>` is the stack, mounted once near the root. It renders nothing in place: the stack stands in the top layer. `toast()` shows a toast from anywhere, a component or not.
+
+```vue
+<GlassToaster side="bottom" align="center" :labels="{ close: 'Fermer' }" />
+```
+
+```ts
+import { toast } from '@skylence-ai/liquidglass-vue'
+
+toast('Event created')
+toast.success({ title: 'Changes saved', description: 'Friday at 10:00' })
+toast.promise(save(), { loading: 'Saving…', success: 'Saved', error: 'Could not save' })
+```
+
+`toast()` returns the toast's id, for `toast.update(id, …)` and `toast.dismiss(id)`. One asked for before a toaster has mounted is shown when it does.
+
+Props: `side`, `align`, `offset`, `maxVisible`, `duration`, `expanded` (with `@expanded-change` or `v-model:expanded`), `defaultExpanded`, `container`, `title`, `labels`, `shortcut`, `gather` (default true: the page leans in towards a toast as it arrives), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`. The toasts that are showing stay when a prop changes, except for `container`, which is another stack.
+
+### GlassActionButton
+
+A `<button>` that runs `@action` and shows how it went. Return a promise and it stays pending until that settles. A rejection returns it to idle with `errorLabel` and emits `actionError`.
+
+```vue
+<GlassActionButton pending-label="Saving" success-label="Saved" @action="save">Save</GlassActionButton>
+```
+
+The default slot is the label, as text, and the `icon` slot the icon at rest. Pass the function itself (`@action="save"`) or an arrow that returns its promise: a statement such as `@action="save()"` returns nothing to wait for.
+
+Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `pendingLabel`, `successLabel`, `errorLabel`, `resetAfter` (ms), `resetKey` (a new one cuts off a running action and returns to idle), `sweep` (`true`, or `{ change, from, colors, tune }`: the page turns behind a band on a success, and what `change` writes to your state is rendered by the time the band shows it), `refraction`, `bevel`, `tint`, `material`, `backdrop`, `live`, `pull`, `tier`.
+
+### GlassButtonGroup
+
+Buttons joined in one body of glass, and one tab stop. A group inside a group is a frame of bodies.
+
+```vue
+<GlassButtonGroup v-model:value="align" selection="single" aria-label="Alignment">
+  <GlassButtonGroupItem value="left" aria-label="Left"><LeftIcon /></GlassButtonGroupItem>
+  <GlassButtonGroupSeparator />
+  <GlassButtonGroupItem value="right" reveal="Right"><RightIcon /></GlassButtonGroupItem>
+</GlassButtonGroup>
+```
+
+Props: `selection` (`none`, `single`, `multiple`), `value` (an array of item values, with `@value-change` or `v-model:value`), `defaultValue`, `size` (`sm`, `md`, `lg`, default `md`), `orientation`, `loop`, `disabled`, `tempo` (marked on the group, for your own CSS), and the glass options (`material`, default `tinted`, `refraction`, `bevel`, `tint`, `backdrop`, `live`, `interactive`, `pull`, `tier`). An item takes `value` and `reveal`, a word that opens beside its icon. `GlassButtonGroupText` is text between the buttons.
+
+### GlassDialog
+
+A native `<dialog>` with a pane of card glass.
+
+```vue
+<GlassDialog v-model:open="open">
+  <GlassDialogTrigger>Rename</GlassDialogTrigger>
+  <GlassDialogContent>
+    <GlassDialogTitle>Rename Board</GlassDialogTitle>
+    <GlassDialogDescription>Everyone on the team will see the new name.</GlassDialogDescription>
+    <GlassDialogFooter>
+      <GlassDialogClose>Cancel</GlassDialogClose>
+      <GlassDialogClose variant="solid" :action="save">Save</GlassDialogClose>
+    </GlassDialogFooter>
+  </GlassDialogContent>
+</GlassDialog>
+```
+
+`GlassDialog` takes `open` (with `@open-change`, which is also given `{ reason, returnValue }`, or `v-model:open`), `defaultOpen`, `modal` (`true`, `false` or `'trap-focus'`) and `alert`. `GlassDialogTrigger` is a `GlassButton` with its props, or, with `as-child`, the one element in its slot. `GlassDialogContent` takes `dim` (0 to 1), `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `inline`, `closeOnEscape` and `closeOnOutsidePress`; its width is a class of yours. With `:modal="false"` it is moved to the body once mounted, so the server renders none. `GlassDialogClose` takes `variant` (`quiet`, `solid`, `destructive`), `value` (the `returnValue`) and `action`, whose promise keeps the dialog open until it settles. `GlassDialogIcon` stands over the title.
+
+### GlassSearch
+
+A search field that looks in several layers at once and grows over its results: a combobox on a native `<input>`.
+
+```vue
+<GlassSearch
+  label="Search"
+  :layers="[
+    { value: 'people', label: 'People', items: [{ value: 'ada', label: 'Ada Lovelace' }] },
+    { value: 'docs', label: 'Docs', search: (query, signal) => fetchDocs(query, signal) },
+  ]"
+  @action="(item, layer) => open(layer.value, item.value)"
+>
+  <template #icon="{ layer, item }"><LayerIcon :name="item?.value ?? layer.value" /></template>
+</GlassSearch>
+```
+
+The `icon` slot draws the icon of a layer, and of a result when it is given the `item` too. The `empty` slot (or prop) is what shows when nothing matches.
+
+Props: `layers`, `label`, `placeholder`, `name`, `disabled`, `query` (with `@query-change` or `v-model:query`), `defaultQuery`, `layer` (with `@layer-change` or `v-model:layer`), `defaultLayer`, `layersAfter` (ms at rest before the layers come out, default 2000), `arrive`, `empty`, `limit` (default 50), `tempo`, `material`, `tint`, `blur`, `optics`, `backdrop`, `tier`. A promise returned from `@action` keeps the text until it settles.
+
 ## The backdrop
 
-`backdrop` is an image or canvas element, or a ref to one. `<Glass>`, `<GlassButton>` and `<GlassCard>` also take a CSS selector, as Liquid Glass UI's components do: `backdrop="body"` refracts what the page holds behind the glass, in the closest ancestor that matches. In a template, `:backdrop="image"` passes the element once it is mounted, and the glass is made again when it arrives. A ref passed whole (from `h()` or a render function) is read after mounting.
+`backdrop` is an image or canvas element, or a ref to one. `<Glass>`, `<GlassButton>`, `<GlassCard>`, `<GlassActionButton>` and `<GlassSearch>` also take a CSS selector, as Liquid Glass UI's components do: `backdrop="body"` refracts what the page holds behind the glass, in the closest ancestor that matches. In a template, `:backdrop="image"` passes the element once it is mounted, and the glass is made again when it arrives. A ref passed whole (from `h()` or a render function) is read after mounting.
 
 For glass on an element of your own, such as a router link, use `useGlass(target, options)` and give the element `data-glass` and `data-glass-button` (and `data-glass-material="tinted"` for tinted glass's first paint). `target` is a template ref, an element or a getter; `options` is an object (plain, reactive or a ref) or a getter, so the glass is made again when an option changes.
 
