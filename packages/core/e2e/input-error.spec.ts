@@ -160,10 +160,17 @@ test('hideAfter: 0 keeps the pill while the value is wrong, and a right value ta
 
 test('the same submit sending invalid twice brings one pill', async ({ page: p }) => {
   await open(p, { options: 'hideAfter: 0' })
-  await submit(p)
+  // The second comes as the first has been heard, by the pill too: within the 100 ms it counts as the same submit's.
   await p.locator('input').evaluate((e) => {
-    e.dispatchEvent(new Event('invalid'))
+    e.addEventListener(
+      'invalid',
+      () => {
+        e.dispatchEvent(new Event('invalid'))
+      },
+      { once: true },
+    )
   })
+  await submit(p)
   expect((await probe(p)).pills).toHaveLength(1)
 })
 
