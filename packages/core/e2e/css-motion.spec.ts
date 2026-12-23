@@ -224,8 +224,14 @@ test('an animation that is paused asks for no frame, and is followed again when 
   await page.evaluate(() => {
     document.querySelector('#panel')!.className = 'rests'
   })
-  await page.mouse.move(200, 200)
-  await expect.poll(() => asked(page)).toBe(0)
+  // (Moved again before each look: on CI Firefox has a real pointer too, beside the panel, which can take the hover.)
+  let x = 200
+  await expect
+    .poll(async () => {
+      await page.mouse.move((x ^= 1), 200)
+      return asked(page)
+    })
+    .toBe(0)
   await page.mouse.move(700, 500)
   await expect.poll(() => asked(page)).toBeGreaterThanOrEqual(9)
 })
