@@ -108,6 +108,11 @@ describe('GlassSearch', () => {
     await mount(() => search({ onLayerChange }))
     await userEvent.type(input(), 'not')
     expect(texts('[data-glass-pick]')).toEqual(['Apps', 'Files'])
+    // By key (the first Tab takes what completes the text), its ring lies inside it: the row scrolls, and would cut one outside.
+    await userEvent.keyboard('{Tab}{Tab}')
+    const chip = must(all('[data-glass-pick]')[0])
+    expect(document.activeElement).toBe(chip)
+    expect(getComputedStyle(chip).outlineOffset).toBe('-2px')
     await press('[data-glass-pick]', 1)
     expect(onLayerChange).toHaveBeenLastCalledWith('files')
     expect(chosen()).toEqual(['Files'])

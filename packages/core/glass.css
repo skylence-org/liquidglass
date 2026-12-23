@@ -986,6 +986,11 @@
     outline-offset: 2px;
   }
 
+  /* (Inside its edge: the row of layers scrolls, and would cut a ring around it.) */
+  :where([data-glass-search]) :where([data-glass-pick]):focus-visible {
+    outline-offset: -2px;
+  }
+
   :where([data-glass-search]) :where([data-glass-chosen], [data-glass-pick]) svg {
     width: 14px;
     height: 14px;
@@ -1337,6 +1342,13 @@
     contain: layout;
     transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* (The key to the toasts, F6, leads here: a ring round them all, as round everything else.) */
+  :where([data-glass-toaster]:focus-visible) {
+    border-radius: 22px;
+    outline: 2px solid #3291ff;
+    outline-offset: 6px;
   }
 
   :where([data-glass-toaster][data-side='top']) {

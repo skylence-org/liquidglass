@@ -42,6 +42,15 @@ test('a toast is as tall as theirs, with the faint line of glass that opens over
   expect(await css(p, '[data-glass-toast]', 'border-top-color')).toBe('rgba(0, 0, 0, 0.024)')
 })
 
+test('the key that leads to the toasts shows the ring of every other control round them', async ({ page: p }) => {
+  await serve(p, 'light')
+  await p.keyboard.press('F6')
+  await expect(p.locator('[data-glass-toaster]')).toBeFocused()
+  expect(await css(p, '[data-glass-toaster]', 'outline')).toContain('2px')
+  expect(await css(p, '[data-glass-toaster]', 'outline-color')).toBe('rgb(50, 145, 255)')
+  expect(await css(p, '[data-glass-toaster]', 'border-top-left-radius')).toBe('22px')
+})
+
 test("the list's buttons are dark on a dark page and light on a light one", async ({ page: p }) => {
   await serve(p, 'dark')
   const [less, clear] = ['[data-glass-toaster-less]', '[data-glass-toaster-clear]']
