@@ -11,6 +11,12 @@ export type GlassSelectOptions = PopupGlassOptions & {
   /** The gap between the button and the list, in px (default 12). */
   sideOffset?: number
   alignOffset?: number
+  /** A field over the options that narrows them as you type, by their label or their group's name; the text is its placeholder and its name (`Search cities`). */
+  search?: string
+  /** Shown when nothing matches the search (default `No results`). */
+  empty?: string
+  /** What a screen reader is told of the search, given how many options match (0 too). Default, also where it returns `undefined`: `empty`, `1 result`, `2 results`. */
+  status?: (results: number) => string | undefined
   closeOnEscape?: boolean
   closeOnOutsidePress?: boolean
   /** Starts with its list open, and `onOpenChange` is not told: for a select made again (a new look) while its list was open. */

@@ -1,4 +1,4 @@
-import { createSelect, type GlassSelect as Controller, type GlassTempo } from '@skylence-ai/liquidglass'
+import { createSelect, groupOptions, type GlassSelect as Controller, type GlassTempo } from '@skylence-ai/liquidglass'
 import { useEffect, useId, useLayoutEffect, useRef, type ReactElement, type ReactNode, type Ref } from 'react'
 
 import { sourceOf, useRefs, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
@@ -8,6 +8,8 @@ export type GlassSelectOption = {
   /** Text only: it is rendered inside an `<option>`, which holds no markup (a number or a string; an element is not shown). */
   label: ReactNode
   disabled?: boolean | undefined
+  /** The name it stands under in the list: the options with the same one are gathered in an `<optgroup>`, where the first of them is. */
+  group?: string | undefined
 }
 
 export type GlassSelectGroup = {
@@ -30,6 +32,12 @@ export type GlassSelectProps = {
   onValueChange?: ((value: string) => void) | undefined
   /** What shows while nothing is chosen. */
   placeholder?: string | undefined
+  /** A field over the options that narrows them as you type, by their label or their group's name; the text is its placeholder and its name (`Search cities`). For a long list. */
+  search?: string | undefined
+  /** Shown when nothing matches the search. Default `No results`. */
+  empty?: string | undefined
+  /** What a screen reader is told of the search, given how many options match (0 too). Default: `empty`, `1 result`, `2 results`. */
+  status?: ((results: number) => string) | undefined
   disabled?: boolean | undefined
   required?: boolean | undefined
   /** The name the form sends the value under. */
@@ -55,12 +63,18 @@ export type GlassSelectProps = {
 
 type Look = Pick<
   GlassSelectProps,
-  'sideOffset' | 'tint' | 'blur' | 'backdrop' | 'live' | 'tier' | 'tempo' | 'onOpenChange'
+  | 'search'
+  | 'empty'
+  | 'status'
+  | 'sideOffset'
+  | 'tint'
+  | 'blur'
+  | 'backdrop'
+  | 'live'
+  | 'tier'
+  | 'tempo'
+  | 'onOpenChange'
 >
-
-function isGroup(entry: GlassSelectOption | GlassSelectGroup): entry is GlassSelectGroup {
-  return 'options' in entry
-}
 
 function Option({ value, label, disabled }: GlassSelectOption): ReactElement {
   return (
@@ -72,8 +86,8 @@ function Option({ value, label, disabled }: GlassSelectOption): ReactElement {
 
 /** The `<option>`s and `<optgroup>`s of the select. */
 function Options({ options }: { options: GlassSelectProps['options'] }): ReactElement[] {
-  return options.map((entry) =>
-    isGroup(entry) ? (
+  return groupOptions<GlassSelectOption>(options).map((entry) =>
+    'options' in entry ? (
       <optgroup key={entry.label} label={entry.label} disabled={entry.disabled === true}>
         {entry.options.map((option) => (
           <Option key={option.value} {...option} />
@@ -90,11 +104,11 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
   const controller = useRef<Controller | null>(null)
   // Whether the list was open when a new look took the select down: the one made again opens with it.
   const open = useRef(false)
-  const latest = useRef(look.onOpenChange)
+  const latest = useRef(look)
   useLayoutEffect(() => {
-    latest.current = look.onOpenChange
+    latest.current = look
   })
-  const { sideOffset, tint, blur, backdrop, live, tier, tempo } = look
+  const { search, empty, sideOffset, tint, blur, backdrop, live, tier, tempo } = look
   useEffect(() => {
     const node = element.current
     // Read here, not while rendering: a ref to a sibling is only set once React has committed.
@@ -103,6 +117,9 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
       node === null
         ? null
         : createSelect(node, {
+            ...(search === undefined ? {} : { search }),
+            ...(empty === undefined ? {} : { empty }),
+            status: (results) => latest.current.status?.(results),
             ...(sideOffset === undefined ? {} : { sideOffset }),
             ...(tint === undefined ? {} : { tint }),
             ...(blur === undefined ? {} : { blur }),
@@ -111,7 +128,7 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
             ...(tier === undefined ? {} : { tier }),
             open: open.current,
             onOpenChange: (now) => {
-              latest.current?.(now)
+              latest.current.onOpenChange?.(now)
             },
           })
     controller.current = made
@@ -124,7 +141,7 @@ function useCoreSelect(element: { current: HTMLSelectElement | null }, look: Loo
         if (controller.current === null) open.current = false
       })
     }
-  }, [element, sideOffset, tint, blur, backdrop, live, tier])
+  }, [element, search, empty, sideOffset, tint, blur, backdrop, live, tier])
   // The select's value is React's, set from outside the core's view: it reads it again. (A new tempo leaves an open list open.)
   useEffect(() => {
     controller.current?.sync()
@@ -148,20 +165,13 @@ export function GlassSelect({
   disabled,
   required,
   name,
-  onOpenChange,
-  sideOffset,
-  tint,
-  blur,
-  backdrop,
-  live,
-  tier,
-  tempo,
   className,
   ref,
+  ...look
 }: GlassSelectProps): ReactElement {
   const id = useId()
   const element = useRef<HTMLSelectElement | null>(null)
-  useCoreSelect(element, { sideOffset, tint, blur, backdrop, live, tier, tempo, onOpenChange })
+  useCoreSelect(element, look)
   const chosen = value === undefined ? { defaultValue: defaultValue ?? '' } : { value }
   return (
     <div data-glass-select="" className={className}>

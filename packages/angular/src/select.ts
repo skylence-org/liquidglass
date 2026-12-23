@@ -4,6 +4,7 @@ import {
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
+  computed,
   forwardRef,
   inject,
   input,
@@ -13,7 +14,7 @@ import {
   type ElementRef,
 } from '@angular/core'
 import { NG_VALUE_ACCESSOR } from '@angular/forms'
-import { createSelect, type GlassTempo, type GlassTier } from '@skylence-ai/liquidglass'
+import { createSelect, groupOptions, type GlassTempo, type GlassTier } from '@skylence-ai/liquidglass'
 
 import { templateOf, uniqueId, type GlassContent } from './field.ts'
 import { FormValue } from './form-value.ts'
@@ -25,6 +26,8 @@ export type GlassSelectOption = {
   /** Text only: it is rendered inside an `<option>`, which holds no markup. */
   label: string | number
   disabled?: boolean | undefined
+  /** The name it stands under in the list: the options with the same one are gathered in an `<optgroup>`, where the first of them is. */
+  group?: string | undefined
 }
 
 export type GlassSelectGroup = {
@@ -53,6 +56,8 @@ type Entry = GlassSelectOption | GlassSelectGroup
     '[attr.label]': 'null',
     '[attr.value]': 'null',
     '[attr.placeholder]': 'null',
+    '[attr.search]': 'null',
+    '[attr.empty]': 'null',
     '[attr.disabled]': 'null',
     '[attr.required]': 'null',
     '[attr.name]': 'null',
@@ -88,7 +93,7 @@ type Entry = GlassSelectOption | GlassSelectGroup
       (change)="changed()"
     >
       <option value="" disabled hidden [attr.selected]="first() === '' ? '' : null">{{ placeholder() }}</option>
-      @for (entry of options(); track keyOf(entry)) {
+      @for (entry of entries(); track keyOf(entry)) {
         @if (groupOf(entry); as group) {
           <optgroup [attr.label]="group.label" [attr.disabled]="group.disabled === true ? '' : null">
             @for (option of group.options; track option.value) {
@@ -116,6 +121,12 @@ export class GlassSelect extends FormValue<string> {
   readonly valueChange = output<string>()
   /** What shows while nothing is chosen. */
   readonly placeholder = input('')
+  /** A field over the options that narrows them as you type, by their label or their group's name; the text is its placeholder and its name (`Search cities`). For a long list. */
+  readonly search = input<string>()
+  /** Shown when nothing matches the search. Default `No results`. */
+  readonly empty = input<string>()
+  /** What a screen reader is told of the search, given how many options match (0 too). Default: `empty`, `1 result`, `2 results`. It is called bare: give it an arrow function. */
+  readonly status = input<(results: number) => string>()
   readonly disabled = input(false, { transform: booleanAttribute })
   readonly required = input(false, { transform: booleanAttribute })
   /** The name the form sends the value under. */
@@ -139,6 +150,7 @@ export class GlassSelect extends FormValue<string> {
   readonly nativeSelect = viewChild.required<ElementRef<HTMLSelectElement>>('native')
 
   protected readonly templateOf = templateOf
+  protected readonly entries = computed(() => groupOptions<GlassSelectOption>(this.options()))
   protected readonly selectId = uniqueId('select')
   readonly #server = isPlatformServer(inject(PLATFORM_ID))
   /**
@@ -157,17 +169,11 @@ export class GlassSelect extends FormValue<string> {
     let open = false
     const select = made(
       () => this.nativeSelect().nativeElement,
-      () => ({
-        sideOffset: this.sideOffset(),
-        tint: this.tint(),
-        blur: this.blur(),
-        backdrop: sourceOf(this.backdrop()),
-        live: this.live(),
-        tier: this.tier(),
-      }),
+      () => this.look(),
       (node, options) => {
         const it = createSelect(node, {
           ...options,
+          status: (results) => this.status()?.(results),
           open,
           onOpenChange: (now) => {
             this.openChange.emit(now)
@@ -200,6 +206,20 @@ export class GlassSelect extends FormValue<string> {
       // (A new tempo leaves an open list open.)
       now?.setTempo(this.tempo())
     })
+  }
+
+  /** What the core select is made with, and made again with when it changes. */
+  protected look() {
+    return {
+      search: this.search(),
+      empty: this.empty(),
+      sideOffset: this.sideOffset(),
+      tint: this.tint(),
+      blur: this.blur(),
+      backdrop: sourceOf(this.backdrop()),
+      live: this.live(),
+      tier: this.tier(),
+    }
   }
 
   /** What tells an entry apart: a group by its label, an option by its value. */

@@ -24,6 +24,8 @@ export type PlaceOptions = {
   padding?: number
   /** Goes to the other side when it does not fit and there is more room there (default true). */
   flip?: boolean
+  /** Once it has gone to the other side it stays there while it fits, also when it gets smaller (default false). */
+  keepSide?: boolean
   /** Right to left: `start` and `end` swap along a horizontal side. */
   rtl?: boolean
   /**
@@ -192,6 +194,22 @@ export type Follow = {
   destroy(): void
 }
 
+/** Writes where `popup` lies, and what the CSS needs of it (see `follow`). */
+function put(popup: HTMLElement, spot: Placement, anchor: Box): void {
+  const { style } = popup
+  style.position = 'fixed'
+  style.inset = 'auto'
+  style.margin = '0'
+  style.left = `${spot.x}px`
+  style.top = `${spot.y}px`
+  style.setProperty('--glass-anchor-width', `${anchor.width}px`)
+  style.setProperty('--glass-anchor-height', `${anchor.height}px`)
+  style.setProperty('--glass-available-height', `${spot.availableHeight}px`)
+  style.setProperty('--glass-origin', `${spot.origin.x}px ${spot.origin.y}px`)
+  popup.dataset['side'] = spot.side
+  popup.dataset['align'] = spot.align
+}
+
 /**
  * Keeps `popup` (fixed, in the top layer) where `place` puts it against `anchor`, and writes what the CSS needs on it:
  * `data-side`, `data-align`, `--glass-anchor-width`, `--glass-anchor-height`, `--glass-available-height` and
@@ -202,25 +220,23 @@ export function follow(anchor: Element, popup: HTMLElement, options: PlaceOption
   const win = popup.ownerDocument.defaultView
   if (win === null) return { update() {}, destroy() {} }
   let frame = 0
-  const apply = (): void => {
-    frame = 0
+  let landed: Side | undefined
+  const lay = (): void => {
     const box = restBox(anchor)
     const size = { width: popup.offsetWidth, height: popup.offsetHeight }
     const view = { width: popup.ownerDocument.documentElement.clientWidth, height: win.innerHeight }
     const rtl = win.getComputedStyle(popup).direction === 'rtl'
-    const spot = place(box, size, view, { ...options, rtl })
-    const { style } = popup
-    style.position = 'fixed'
-    style.inset = 'auto'
-    style.margin = '0'
-    style.left = `${spot.x}px`
-    style.top = `${spot.y}px`
-    style.setProperty('--glass-anchor-width', `${box.width}px`)
-    style.setProperty('--glass-anchor-height', `${box.height}px`)
-    style.setProperty('--glass-available-height', `${spot.availableHeight}px`)
-    style.setProperty('--glass-origin', `${spot.origin.x}px ${spot.origin.y}px`)
-    popup.dataset['side'] = spot.side
-    popup.dataset['align'] = spot.align
+    const side = options.keepSide === true && landed !== undefined ? { side: landed } : {}
+    const spot = place(box, size, view, { ...options, ...side, rtl })
+    landed = spot.side
+    put(popup, spot, box)
+  }
+  const apply = (): void => {
+    frame = 0
+    const { offsetHeight } = popup
+    lay()
+    // The room it was told it has can make it another height (a list that scrolls inside): it lies for that one.
+    if (popup.offsetHeight !== offsetHeight) lay()
   }
   const update = (): void => {
     if (frame === 0) frame = win.requestAnimationFrame(apply)

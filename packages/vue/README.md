@@ -335,7 +335,9 @@ A native `<select>` with a glass button and list in front of it, so the form, th
 />
 ```
 
-Props: `options` (`value`, `label`, `disabled`, or groups of them), `label` (or the `label` slot), `value` (with `@value-change` or `v-model:value`), `defaultValue`, `placeholder`, `name`, `required`, `disabled`, `sideOffset` (default 12), `tempo`, `tint`, `blur`, `backdrop`, `live`, `tier`. `@open-change` hears the list open and close. Attributes go to the wrapper, and a template ref has the select as `ref.value.select`.
+Props: `options` (`value`, `label`, `disabled`, `group`, or groups of them), `label` (or the `label` slot), `value` (with `@value-change` or `v-model:value`), `defaultValue`, `placeholder`, `search`, `empty`, `status`, `name`, `required`, `disabled`, `sideOffset` (default 12), `tempo`, `tint`, `blur`, `backdrop`, `live`, `tier`. `@open-change` hears the list open and close. Attributes go to the wrapper, and a template ref has the select as `ref.value.select`.
+
+For a long list, give an option a `group`: the options with the same one stand together under its name, as an `<optgroup>` in the native select. `search` puts a field over the list that narrows it as you type, by an option's label or its group's name, whatever the case and accents; its text is the field's placeholder and its name. `empty` shows when nothing matches (default `No results`), and `status` is what a screen reader is told, given how many match (``:status="(n) => `${n} gevonden`"``; default `empty`, `1 result`, `2 results`).
 
 ### GlassDateReel
 
