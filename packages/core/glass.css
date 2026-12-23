@@ -316,7 +316,8 @@
      the text (createActionButton), and springs to fit the new one. */
   :where([data-glass-action-button]) :where([data-glass-label]) {
     position: relative;
-    box-sizing: content-box;
+    /* (Important: an app's `* { box-sizing: border-box }` lies in no layer and would win, and leave the text no room.) */
+    box-sizing: content-box !important;
     display: inline-flex;
     margin: -16px;
     padding: 16px;

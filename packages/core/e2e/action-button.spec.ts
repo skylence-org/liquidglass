@@ -369,6 +369,15 @@ test('under reduced motion the droplet is out or in at once', async ({ page }) =
   expect(await uniform(page, 'uDrop')).toEqual([0, 0, 0])
 })
 
+test("an app's box-sizing reset leaves the label its room", async ({ page }) => {
+  await mount(page)
+  await make(page, 'css')
+  const width = (): Promise<number> => page.evaluate(() => document.querySelector<HTMLElement>('#b')!.offsetWidth)
+  const before = await width()
+  await page.addStyleTag({ content: '*, *::before, *::after { box-sizing: border-box }' })
+  expect(await width()).toBe(before)
+})
+
 test('with no WebGL2 the droplet stays the one glass.css draws', async ({ page }) => {
   await mount(page, { webgl2: false })
   await make(page, 'css')
