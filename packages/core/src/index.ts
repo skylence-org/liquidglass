@@ -47,7 +47,7 @@ export {
 } from './accordion-options.ts'
 export { createAccordion } from './accordion.ts'
 // The page's tempo: `default` (each motion at the time it was made with) or `quick` (Emil Kowalski's timings); a component's `tempo` overrides it.
-export { glassTempo, markTempo, onGlassTempo, setGlassTempo, tempoOf, type GlassTempo } from './tempo.ts'
+export { glassTempo, onGlassTempo, setGlassTempo, tempoOf, type GlassTempo } from './tempo.ts'
 export { createCounter, type GlassCounter, type GlassCounterOptions } from './counter.ts'
 export { createToaster } from './toast.ts'
 export type {
