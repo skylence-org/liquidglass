@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { tabKey } from './tab-key.ts'
+
 // createOverlay on its own (overlay.ts): the plumbing a dialog and the popups after it share, on a plain page with no
 // glass. What the browser's own dialog gives (the top layer, the inert page) is taken as given; what is here is what the
 // overlay adds: the held scroll, Escape and the press outside, focus held in, sent in and sent back, and the portal.
@@ -414,11 +416,11 @@ test.describe('overlay: beside the page', () => {
     await make(p, 'd', 'd', { modal: 'trap-focus', initialFocusId: 'a' })
     await call(p, 'd', 'show')
     expect(await p.evaluate(() => document.querySelector('#d')?.matches(':modal'))).toBe(false)
-    await p.keyboard.press('Tab')
+    await p.keyboard.press(tabKey())
     expect(await active(p)).toBe('b')
-    await p.keyboard.press('Tab')
+    await p.keyboard.press(tabKey())
     expect(await active(p)).toBe('a')
-    await p.keyboard.press('Shift+Tab')
+    await p.keyboard.press(`Shift+${tabKey()}`)
     expect(await active(p)).toBe('b')
     await p.evaluate(() => {
       document.querySelector<HTMLElement>('#opener')?.focus()

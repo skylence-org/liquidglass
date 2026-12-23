@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
+import { tabKey } from './tab-key.ts'
+
 // createDialog against Liquid Glass UI's own GlassDialog (reference/README.md): its pictures, recorded from their harness
 // with tools/reference/dialog.mjs, over four quadrants of 400 x 300; then what a native dialog does, which theirs (on the UI
 // SDK's) does differently in places, and the bug cases of the review of their code.
@@ -586,7 +588,7 @@ test.describe('GlassDialog inline and beside the page', () => {
     expect(d.x + d.width).toBeLessThanOrEqual(frame.x + frame.width)
     const dim = await box(p, '[data-glass-dialog-dim]')
     expect([dim.x, dim.y, dim.width, dim.height]).toEqual([frame.x, frame.y, frame.width, frame.height])
-    await p.keyboard.press('Tab')
+    await p.keyboard.press(tabKey())
     expect(await dialog(p, 'd.contains(document.activeElement)')).toBe(true)
     await p.evaluate(() => {
       ;(window as unknown as DialogWindow).dlg.destroy()

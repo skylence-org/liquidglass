@@ -58,3 +58,15 @@ describe('glass.css under the production minifier', () => {
     }
   })
 })
+
+describe('glass.css in Safari', () => {
+  it('says -webkit-user-select wherever it says user-select: Safari knows no other', () => {
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map(([, selector = '', body = '']) => ({
+      selector,
+      body,
+    }))
+    const said = rules.filter(({ body }) => /(?:^|;)user-select:/u.test(body))
+    expect(said.length).toBeGreaterThan(0)
+    expect(said.filter(({ body }) => !body.includes('-webkit-user-select:')).map((r) => r.selector)).toEqual([])
+  })
+})
