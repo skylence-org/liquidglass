@@ -156,40 +156,62 @@ class PopoverView implements GlassPopover {
       if (Object.hasOwn(part.dataset, 'glassPopoverHold')) return
       this.#popup.dismiss('close')
     }
-    // Focus that leaves the popover for somewhere else on the page closes it, as it does a menu.
-    const onFocusOut = (event: FocusEvent): void => {
-      if (this.#options.closeOnOutsidePress === false) return
-      const next = event.relatedTarget
-      if (!(next instanceof Node) || element.contains(next) || trigger.contains(next)) return
-      this.#popup.dismiss('outside')
-    }
+    trigger.addEventListener('focusout', this.#focusout)
+    trigger.addEventListener('keydown', this.#triggerKey)
     trigger.addEventListener('click', onTrigger)
     element.addEventListener('click', onClick)
-    element.addEventListener('focusout', onFocusOut)
+    element.addEventListener('focusout', this.#focusout)
     element.addEventListener('keydown', this.#keydown)
     this.#offs.push(
       () => {
+        trigger.removeEventListener('focusout', this.#focusout)
+        trigger.removeEventListener('keydown', this.#triggerKey)
         trigger.removeEventListener('click', onTrigger)
       },
       () => {
         element.removeEventListener('click', onClick)
-      },
-      () => {
-        element.removeEventListener('focusout', onFocusOut)
-      },
-      () => {
+        element.removeEventListener('focusout', this.#focusout)
         element.removeEventListener('keydown', this.#keydown)
       },
     )
   }
 
-  /** Tab at either end of the popover leaves it, and so closes it (the focus then goes on from the trigger). */
+  /** Focus that goes somewhere else on the page closes it, from the popover as it does a menu, and from the trigger. */
+  readonly #focusout = (event: FocusEvent): void => {
+    const next = event.relatedTarget
+    if (!this.#popup.open || this.#options.closeOnOutsidePress === false || !(next instanceof Node)) return
+    if (this.#element.contains(next) || this.#options.trigger.contains(next)) return
+    // (Once focus is there: on its way out it is nowhere, and a popover that closes then would fetch it back.)
+    next.addEventListener(
+      'focusin',
+      () => {
+        this.#popup.dismiss('outside')
+      },
+      { once: true },
+    )
+  }
+
+  /** Tab on the trigger goes into the open popover, wherever that stands in the page. */
+  readonly #triggerKey = (event: KeyboardEvent): void => {
+    if (event.key !== 'Tab' || event.shiftKey || event.defaultPrevented || !this.#popup.open) return
+    event.preventDefault()
+    ;(tabbables(this.#element)[0] ?? this.#element).focus()
+  }
+
+  /**
+   * Shift+Tab at its start goes back to the trigger, and the popover stays open, as the original's does. Tab at its end
+   * leaves it, and so closes it (the focus then goes on from the trigger).
+   */
   readonly #keydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Tab' || this.#options.closeOnOutsidePress === false) return
+    if (event.key !== 'Tab' || event.defaultPrevented) return
     const nodes = tabbables(this.#element)
     const active = this.#element.ownerDocument.activeElement
-    const leaving = event.shiftKey ? active === nodes[0] || active === this.#element : active === nodes.at(-1)
-    if (leaving || nodes.length === 0) this.#popup.dismiss('outside')
+    if (event.shiftKey) {
+      if (active !== nodes[0] && active !== this.#element) return
+      event.preventDefault()
+      this.#options.trigger.focus()
+    } else if (this.#options.closeOnOutsidePress !== false && (nodes.length === 0 || active === nodes.at(-1)))
+      this.#popup.dismiss('outside')
   }
 
   /** Names and describes the popover from its title and description, as they are now (each time it opens). */

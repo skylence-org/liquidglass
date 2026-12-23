@@ -109,3 +109,24 @@ test.describe('the trigger of an open popup', () => {
     })
   }
 })
+
+test.describe('focus between a popover and its trigger', () => {
+  test('Shift+Tab goes back to the trigger and Tab in again, the popover open; Shift+Tab off the trigger closes it', async ({
+    page: p,
+  }) => {
+    await serve(p)
+    await p.click('#trigger')
+    await p.focus('#first')
+    await p.keyboard.press('Shift+Tab')
+    expect(await active(p)).toBe('trigger')
+    expect(await open(p)).toBe(true)
+    // (Past the button Tab does not stop at.)
+    await p.keyboard.press('Tab')
+    expect(await active(p)).toBe('first')
+    expect(await open(p)).toBe(true)
+    await p.keyboard.press('Shift+Tab')
+    await p.keyboard.press('Shift+Tab')
+    await expect.poll(() => open(p)).toBe(false)
+    expect(await active(p)).toBe('before')
+  })
+})
