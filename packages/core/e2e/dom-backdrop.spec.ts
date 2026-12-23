@@ -273,7 +273,9 @@ test('the thumb of a slide beside it is pictured as it is once its light has gon
     beside.textContent = 'Slide'
     w.lg.createSlideToConfirm(beside, { hint: false, shimmer: false, onConfirm: () => {} })
   })
-  await expect(page.locator('#beside')).toHaveAttribute('data-glass-tier', 'webgl2')
+  // The first slide of a run compiles its programs before it draws: past 5 s in Firefox on CI (a software GPU), one run
+  // in five.
+  await expect(page.locator('#beside')).toHaveAttribute('data-glass-tier', 'webgl2', { timeout: 15_000 })
   await page.locator('#beside input').focus()
   await rest(page)
   const { x, y } = await page.locator('#beside [data-glass-slide="thumb"]').evaluate((thumb) => {
