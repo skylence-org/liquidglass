@@ -1072,7 +1072,8 @@
   }
 
   :where([data-glass-search]) :where([data-glass-from])::before {
-    content: ' \2014 ';
+    /* (The first space ends the escape, the second one is shown.) */
+    content: ' \2014  ';
   }
 
   :where([data-glass-search]) :where([data-glass-best]) {

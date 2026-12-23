@@ -201,10 +201,10 @@ class BackdropGlass {
     this.#wake()
   }
 
-  /** Something the glass stands in has come to rest, a panel that grew as it opened: the glass lies over another part of its backdrop. */
+  /** The glass, or something it stands in (a panel that grew as it opened), has come to rest: it lies over another part of its backdrop. */
   readonly #settled = (event: Event): void => {
     const { target } = event
-    if (target instanceof Node && target !== this.#element && target.contains(this.#element)) this.#wake()
+    if (target instanceof Node && target.contains(this.#element)) this.#wake()
   }
 
   /** The backdrop itself changed (loaded, a new src, a new size): upload it again. */
