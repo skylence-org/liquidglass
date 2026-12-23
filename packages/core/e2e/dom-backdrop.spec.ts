@@ -76,14 +76,24 @@ test('a selector backdrop shows the glass beside it, drawn after it', async ({ p
   await expect.poll(() => tierOf(page)).toBe('webgl2')
   await expect.poll(() => middle(page)).toBe('green')
   // Tinted glass under the glass: its colour is on its canvas alone (its own fill is hidden once it draws).
-  await page.evaluate(() => {
+  const own = await page.evaluate(async () => {
     const w = window as unknown as TestWindow
     const beside = document.createElement('div')
     beside.style.cssText =
       'position:absolute;left:120px;top:160px;width:160px;height:80px;border-radius:40px;background:#ff0000'
     document.querySelector('#block')?.after(beside)
     w.lg.createGlass(beside, { material: 'tinted' })
+    // Its first frame, read back before the poll below starts to count: the first draw of tinted glass in a run blocks the
+    // page for 3 s and more in Firefox and WebKit on CI (a software GPU). Later ones take no time to speak of.
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve)
+    })
+    const canvas = beside.querySelector<HTMLCanvasElement>('canvas[data-glass-canvas]')
+    const ctx = canvas?.getContext('2d')
+    if (canvas === null || ctx === null || ctx === undefined) throw new Error('not drawn')
+    return [...ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data].slice(0, 3)
   })
+  expect(dominant(own)).toBe('red')
   await expect.poll(() => middle(page)).toBe('red')
 })
 
