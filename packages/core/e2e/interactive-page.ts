@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 import { skipDraws } from './skip-draws.ts'
 
@@ -15,6 +15,8 @@ export type TestWindow = Window & {
   counts: Counts
   /** What the glass shader was last given, by name. */
   glass: Record<string, number[]>
+  /** The page does not hear the real pointer now (`expectNoFrames`). */
+  deaf: boolean
 }
 
 /** Counts frames asked for, style reads and textures made, and keeps what the glass shader is given. */
@@ -22,6 +24,15 @@ export function instrument(): void {
   const w = window as unknown as TestWindow
   w.counts = { frames: 0, styles: 0, textures: 0 }
   w.glass = {}
+  w.deaf = false
+  for (const type of ['pointermove', 'pointerenter', 'pointerleave'])
+    window.addEventListener(
+      type,
+      (event) => {
+        if (w.deaf && event.isTrusted) event.stopImmediatePropagation()
+      },
+      { capture: true },
+    )
   // Kept to be called with `window` as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const frame = window.requestAnimationFrame
@@ -202,6 +213,24 @@ export const uniform = (page: Page, name: string): Promise<number[]> =>
   page.evaluate((n) => ((window as unknown as TestWindow).glass[n] ?? []).map((v) => Math.round(v * 1e4) / 1e4), name)
 export const counts = (page: Page): Promise<Counts> =>
   page.evaluate(() => ({ ...(window as unknown as TestWindow).counts }))
+/**
+ * Expects the glass to be at rest: no frame is asked for in `ms`, nor for what `meanwhile` does. The real pointer is not
+ * heard for as long: on CI Firefox has one over the middle of its window, and each move or leave of it asks for frames.
+ */
+export async function expectNoFrames(page: Page, ms: number, meanwhile?: () => Promise<void>): Promise<void> {
+  const deaf = (on: boolean): Promise<void> =>
+    page.evaluate((now) => {
+      ;(window as unknown as TestWindow).deaf = now
+    }, on)
+  await deaf(true)
+  // What it may have begun before ends first.
+  await run(page, 3000)
+  const before = await counts(page)
+  await meanwhile?.()
+  await run(page, ms)
+  expect((await counts(page)).frames).toBe(before.frames)
+  await deaf(false)
+}
 export const canvasStyle = (page: Page, id: string): Promise<string | null | undefined> =>
   page.evaluate((i) => document.querySelector(`#${i} > canvas`)?.getAttribute('style'), id)
 
