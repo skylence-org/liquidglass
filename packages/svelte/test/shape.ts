@@ -1,7 +1,7 @@
 export type Shape = string | { name: string; attributes: [string, string][]; children: Shape[] }
 
 /** The ids each framework makes (useId, $props.id) and the ones the glass package counts, all written the same. */
-const GENERATED = /«r[0-9a-z]+»|:r[0-9a-z]+:|_[rR]_[0-9a-z]+_|\b[cs]\d+\b|\b(?<=glass-[a-z-]+-)\d+\b/gu
+const GENERATED = /«r[0-9a-z]+»|:r[0-9a-z]+:|_[rR]_[0-9a-z]+_|\b[cs]\d+\b|\b(?<=glass-(?:[a-z-]+-)?)\d+\b/gu
 
 /** A style with its spaces and its last semicolon left out: each framework writes these its own way. */
 const plainStyle = (value: string): string =>
@@ -14,7 +14,8 @@ const plainStyle = (value: string): string =>
 const attributesOf = (attributes: [string, string][]): [string, string][] =>
   attributes
     .map(([name, value]): [string, string] => [
-      name,
+      // (React's server keeps the case of its props; HTML has none.)
+      name.toLowerCase(),
       (name === 'style' ? plainStyle(value) : value).replaceAll(GENERATED, '#'),
     ])
     .toSorted(([a], [b]) => a.localeCompare(b))

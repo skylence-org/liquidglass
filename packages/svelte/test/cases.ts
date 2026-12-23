@@ -1,30 +1,13 @@
-import { createElement, Fragment, type ReactNode } from 'react'
-import { createRawSnippet, type Component } from 'svelte'
+import { createElement, Fragment } from 'react'
 
 import * as react from '../../react/src/index.ts'
 import * as svelte from '../src/index.ts'
+import { COMPOSITES } from './cases-composites.ts'
 import Field from './fixtures/Field.svelte'
 import Tabs from './fixtures/Tabs.svelte'
+import { html, ignore, list, page, tier, type Case } from './same.ts'
 
-type Page = { component: Component<Record<string, unknown>>; props: Record<string, unknown> }
-/** One component with the same props in both frameworks. */
-export type Case = { name: string; react: () => ReactNode; svelte: () => Page }
-
-const ignore = (): void => {}
-const tier = 'css'
-/** An element as a snippet. */
-const html = (markup: string): ReturnType<typeof createRawSnippet> => createRawSnippet(() => ({ render: () => markup }))
-
-/** A component with its props, typed together, for a list that holds any component. */
-const page = <P extends object>(component: Component<P, object>, props: NoInfer<P>): Page =>
-  // The list renders each page with its own props only.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  ({ component, props }) as unknown as Page
-
-const cases: Case[] = []
-const same = (name: string, props: object, reactPage: () => ReactNode, sveltePage: () => Page): void => {
-  cases.push({ name: `${name} ${JSON.stringify(props)}`, react: reactPage, svelte: sveltePage })
-}
+const { cases, same } = list()
 
 for (const props of [
   {},
@@ -185,4 +168,4 @@ for (const props of [
   )
 
 /** Every component next to its React counterpart: on the server (server.ssr.test.ts) and mounted (alike.browser.test.ts). */
-export const CASES: readonly Case[] = cases
+export const CASES: readonly Case[] = [...cases, ...COMPOSITES]
