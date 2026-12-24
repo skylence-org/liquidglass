@@ -78,6 +78,8 @@ class BarGlass implements SelectionGlass, OwnMotion, Pressed, Lit {
     this.#loop = loopOf(win)
     this.#pill = doc.createElement('span')
     this.#pill.dataset['glassPill'] = ''
+    // (Not one of the labels the lens magnifies.)
+    this.#pill.dataset['glassSkip'] = ''
     this.#pill.setAttribute('aria-hidden', 'true')
     root.append(this.#pill)
     this.#lens = new BarLens(root, this.#pill, renderer, win, this.poke)
