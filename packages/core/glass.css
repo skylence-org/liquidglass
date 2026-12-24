@@ -2195,6 +2195,7 @@
 
   /* Its button's label goes as the glass leaves it. (Words with no element of their own only fade.) */
   [data-glass-leaving] {
+    outline-color: transparent;
     -webkit-text-fill-color: color-mix(in srgb, currentcolor calc(var(--glass-label, 1) * 100%), transparent);
   }
 
