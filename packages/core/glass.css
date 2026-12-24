@@ -2173,7 +2173,7 @@
     display: block;
   }
 
-  [data-glass-menu][data-glass-grows][data-glass-growing]:not(:popover-open) {
+  :is([data-glass-menu], [data-glass-popup='popover'])[data-glass-grows][data-glass-growing]:not(:popover-open) {
     display: flex;
   }
 

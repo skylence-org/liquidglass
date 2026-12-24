@@ -10,7 +10,7 @@
 
 import { hostOn, type Part, type Seen } from './guest.ts'
 import { alone, melted, type Bridge } from './popup-bridge.ts'
-import { castShadow, layContent, placeContent, putDown, softContent } from './popup-carry.ts'
+import { castShadow, cover, layContent, placeContent, putDown, softContent } from './popup-carry.ts'
 import { smooth, type Box } from './popup-grow.ts'
 import { PopupLight, type Lit } from './popup-light.ts'
 import { MORPH, Morph, ride, type Morphed } from './popup-morph.ts'
@@ -104,7 +104,7 @@ class Morphing implements Motion {
       faded: card,
       canvas: roomed(popupCanvas(button, popup), this.#way * MORPH.drop.by),
     }
-    this.#button.toggleAttribute('data-glass-covered', drawn)
+    cover(this.#button, drawn)
     castShadow(this.#popup, to, surface, out)
     this.#carry(shape, to, light, button.look.dpr)
   }
@@ -131,7 +131,7 @@ class Morphing implements Motion {
   end(open: boolean): void {
     this.#frame = null
     putDown(this.#button, this.#popup)
-    if (open) this.#button.dataset['glassCovered'] = ''
+    if (open) cover(this.#button, true)
     if (!this.#landed) return
     this.#landed = false
     this.#comeBack()
