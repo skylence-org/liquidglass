@@ -8,16 +8,14 @@ import {
   GlassDropdownMenuItem,
   GlassDropdownMenuTrigger,
   GlassSelect,
-  setGlassTempo,
 } from '@skylence-ai/liquidglass-angular'
 import { afterEach, beforeAll, describe, expect, it, onTestFinished } from 'vite-plus/test'
 
-import { backdrop, byHand, frames, loadGlassCss, must, removeBackdrops, render } from './helpers.ts'
+import { backdrop, byHand, frames, loadGlassCss, must, removeBackdrops, render, skipDraws } from './helpers.ts'
 
 beforeAll(async () => {
+  skipDraws()
   await loadGlassCss()
-  // (The same motion in half the frames: every one is a draw, and CI draws in software.)
-  setGlassTempo('quick')
 })
 afterEach(removeBackdrops)
 
