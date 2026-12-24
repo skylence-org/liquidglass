@@ -181,6 +181,34 @@ same(
 )
 
 for (const props of [
+  {},
+  { name: 'section', defaultValue: 'me', id: 't' },
+  { value: 'me', activation: 'manual', tint: 0.4 },
+  { value: null },
+] as const)
+  same(
+    'GlassTabBar',
+    props,
+    () => {
+      const items: react.GlassTabBarItem[] = [
+        { value: 'home', label: 'Home', icon: createElement('svg', { 'data-icon': 'home' }) },
+        { value: 'my mail', label: 'Mail', icon: createElement('svg', { 'data-icon': 'home' }), disabled: true },
+        { value: 'me', label: createElement('b', null, 'Me'), icon: createElement('svg', { 'data-icon': 'home' }) },
+      ]
+      return createElement(
+        react.GlassTabBar,
+        { ...props, items, tier, className: 'x', 'aria-label': 'Sections' },
+        createElement(react.GlassTabBarPanel, { value: 'home', className: 'x' }, 'Homes'),
+        createElement(react.GlassTabBarPanel, { value: 'me', tabIndex: -1 }, 'Mine'),
+      )
+    },
+    '<ng-template #sun><svg data-icon="home"></svg></ng-template><ng-template #me><b>Me</b></ng-template>' +
+      '<div lgGlassTabBarPanel [bar]="bar" value="home" class="x">Homes</div>' +
+      '<div lgGlassTabBarPanel [bar]="bar" value="me" tabindex="-1">Mine</div>' +
+      `<div lgGlassTabBar #bar ${bind(props)} tier="css" class="x" aria-label="Sections" [items]="[{ value: 'home', label: 'Home', icon: sun }, { value: 'my mail', label: 'Mail', icon: sun, disabled: true }, { value: 'me', label: me, icon: sun }]"></div>`,
+  )
+
+for (const props of [
   { value: 1234.5, locales: 'en-US', format: { minimumFractionDigits: 2 } },
   { value: 7, locales: 'de-DE', follow: true, id: 'c' },
 ] as const)
@@ -220,6 +248,8 @@ alike(cases, [
   angular.GlassInputError,
   angular.GlassSlider,
   angular.GlassSwitch,
+  angular.GlassTabBar,
+  angular.GlassTabBarPanel,
   angular.GlassTabPanel,
   angular.GlassTabs,
 ])

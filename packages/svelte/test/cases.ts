@@ -5,6 +5,7 @@ import * as svelte from '../src/index.ts'
 import { COMPOSITES } from './cases-composites.ts'
 import { POPUPS } from './cases-popups.ts'
 import Field from './fixtures/Field.svelte'
+import TabBar from './fixtures/TabBar.svelte'
 import Tabs from './fixtures/Tabs.svelte'
 import { html, ignore, list, page, tier, type Case } from './same.ts'
 
@@ -141,6 +142,40 @@ same(
     }),
   () => page(Tabs, { options, tier, withIcon: true }),
 )
+
+const items = [
+  { value: 'home', label: 'Home' },
+  { value: 'my mail', label: 'Mail', disabled: true },
+  { value: 'me', label: 'Me' },
+]
+for (const props of [
+  {},
+  { name: 'section', defaultValue: 'me', id: 'b', 'aria-label': 'Sections' },
+  { value: 'me', activation: 'manual', tint: 0.4, withPanels: true },
+  { value: null },
+] as const) {
+  const { withPanels = false, ...given }: { withPanels?: boolean } & Omit<react.GlassTabBarProps, 'items'> = props
+  same(
+    'GlassTabBar',
+    props,
+    () =>
+      createElement(react.GlassTabBar, {
+        ...given,
+        items: items.map((o) => ({ ...o, icon: createElement('svg', { 'data-icon': o.value }) })),
+        tier,
+        className: 'x',
+        children: withPanels
+          ? createElement(
+              Fragment,
+              null,
+              createElement(react.GlassTabBarPanel, { value: 'home', className: 'x' }, 'Homes'),
+              createElement(react.GlassTabBarPanel, { value: 'me', tabIndex: -1 }, 'Mine'),
+            )
+          : undefined,
+      }),
+    () => page(TabBar, { ...props, items, tier, class: 'x' }),
+  )
+}
 
 for (const props of [
   { value: 1234.5, locales: 'en-US', format: { minimumFractionDigits: 2 } },

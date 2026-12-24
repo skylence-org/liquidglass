@@ -166,6 +166,49 @@ same(
 )
 
 for (const props of [
+  {},
+  { name: 'section', defaultValue: 'me', id: 't', 'aria-label': 'Sections' },
+  { value: 'me', activation: 'manual', tint: 0.4 },
+  { value: null },
+] as const)
+  same(
+    'GlassTabBar',
+    props,
+    () => {
+      const items: react.GlassTabBarItem[] = [
+        { value: 'home', label: 'Home', icon: createElement('svg', { 'data-icon': 'home' }) },
+        { value: 'my mail', label: 'Mail', icon: createElement('svg'), disabled: true },
+        { value: 'me', label: createElement('b', null, 'Me'), icon: createElement('svg') },
+      ]
+      return createElement(
+        react.GlassTabBar,
+        { ...props, items, tier, className: 'x' },
+        createElement(react.GlassTabBarPanel, { value: 'home', className: 'x' }, 'Homes'),
+        createElement(react.GlassTabBarPanel, { value: 'me', tabIndex: -1 }, 'Mine'),
+      )
+    },
+    () => (
+      <solid.GlassTabBar
+        {...props}
+        tier={tier}
+        class="x"
+        items={[
+          { value: 'home', label: 'Home', icon: <svg data-icon="home" /> },
+          { value: 'my mail', label: 'Mail', icon: <svg />, disabled: true },
+          { value: 'me', label: <b>Me</b>, icon: <svg /> },
+        ]}
+      >
+        <solid.GlassTabBarPanel value="home" class="x">
+          Homes
+        </solid.GlassTabBarPanel>
+        <solid.GlassTabBarPanel value="me" tabindex={-1}>
+          Mine
+        </solid.GlassTabBarPanel>
+      </solid.GlassTabBar>
+    ),
+  )
+
+for (const props of [
   { value: 1234.5, locales: 'en-US', format: { minimumFractionDigits: 2 } },
   { value: 7, locales: 'de-DE', follow: true, id: 'c' },
 ] as const)

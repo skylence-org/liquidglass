@@ -111,6 +111,13 @@ export { GlassSelect, type GlassSelectGroup, type GlassSelectOption, type GlassS
 export { GlassSlideToConfirm, type GlassSlideToConfirmProps } from './slide-to-confirm.tsx'
 export { GlassSlider, type GlassSliderProps } from './slider.tsx'
 export { GlassSwitch, type GlassSwitchProps } from './switch.tsx'
+export {
+  GlassTabBar,
+  GlassTabBarPanel,
+  type GlassTabBarItem,
+  type GlassTabBarPanelProps,
+  type GlassTabBarProps,
+} from './tab-bar.tsx'
 export { GlassTabPanel, GlassTabs, type GlassTabOption, type GlassTabPanelProps, type GlassTabsProps } from './tabs.tsx'
 export { GlassToaster, toast, type GlassToasterProps, type ToastFunction } from './toast.ts'
 export { useGlassTempo } from './use-glass-tempo.ts'

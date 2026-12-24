@@ -6,6 +6,7 @@ import type {
   GlassInputErrorOptions,
   GlassSliderOptions,
   GlassSwitchOptions,
+  GlassTabBarOptions,
   GlassTabsOptions,
   GlassTempo,
   InputSize,
@@ -190,6 +191,55 @@ export type GlassTabsProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & 
 }
 
 export type GlassTabPanelProps = Omit<HTMLAttributes<HTMLDivElement>, 'role' | 'id' | 'hidden'> & {
+  /** The value of the tab that controls this panel. */
+  value: string
+}
+
+/** One tab of a GlassTabBar. */
+export type GlassTabBarItem = {
+  /** The tab's value: what `value` and `onValueChange` carry, and what a GlassTabBarPanel is for. */
+  value: string
+  /** The label under the icon (the `label` snippet, given the item, writes another). */
+  label: string
+  /** A tab that cannot be chosen, and that the arrow keys skip. */
+  disabled?: boolean | undefined
+}
+
+export type GlassTabBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
+  /** The bar, for `bind:ref`. */
+  ref?: HTMLDivElement | null | undefined
+  /** The tabs, in order. */
+  items: readonly GlassTabBarItem[]
+  /** The selected tab's value: `bind:value`; null for none. */
+  value?: string | null | undefined
+  /** The first selected tab's value, for a bar of its own. Default the first tab that is not disabled. */
+  defaultValue?: string | null | undefined
+  /** Called with the value of the tab the user chose. */
+  onValueChange?: ((value: string) => void) | undefined
+  /** `automatic` (the default): a tab is selected as it takes focus; `manual`: Enter or Space selects it. */
+  activation?: GlassTabBarOptions['activation']
+  /** A hidden input of this name submits the value with the form around the bar. */
+  name?: string | undefined
+  /**
+   * What lies behind the bar: an image, a canvas or an ImageData (the variable of a `bind:this`), or a CSS selector for
+   * the DOM behind it (as `GlassButton` takes it). Left out: the bar is drawn by `glass.css`, and its pill moves without the lens.
+   */
+  backdrop?: SourceBackdrop | string
+  /** How much of the glass's own colour covers what is behind the bar, 0 to 1. Default 0.6. */
+  tint?: number | undefined
+  /** The backdrop changes by itself: the bar reads it again on every frame. */
+  live?: boolean | undefined
+  /** The highest tier to use: `webgl2` (the default) or `css`. */
+  tier?: GlassTabBarOptions['tier']
+  /** A tab's icon (an svg or an image), shown at 28 px whatever its own size. */
+  icon?: Snippet<[GlassTabBarItem]> | undefined
+  /** A tab's label, for one that is more than its item's text. */
+  label?: Snippet<[GlassTabBarItem]> | undefined
+  /** The bar's panels (GlassTabBarPanel), which come before the bar in the page: each tab with one controls it. */
+  children?: Snippet | undefined
+}
+
+export type GlassTabBarPanelProps = Omit<HTMLAttributes<HTMLDivElement>, 'role' | 'id' | 'hidden'> & {
   /** The value of the tab that controls this panel. */
   value: string
 }

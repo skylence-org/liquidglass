@@ -111,6 +111,13 @@ export { GlassSlideToConfirm, type GlassSlideToConfirmProps } from './slide-to-c
 export { GlassSlider, type GlassSliderProps } from './slider.ts'
 export { sweepNavigate, type SweepNavigateOptions, type SweepRouter } from './sweep-navigate.ts'
 export { GlassSwitch, type GlassSwitchProps } from './switch.ts'
+export {
+  GlassTabBar,
+  GlassTabBarPanel,
+  type GlassTabBarItem,
+  type GlassTabBarPanelProps,
+  type GlassTabBarProps,
+} from './tab-bar.ts'
 export { GlassTabPanel, GlassTabs, type GlassTabOption, type GlassTabPanelProps, type GlassTabsProps } from './tabs.ts'
 export { GlassToaster, toast, type GlassToasterProps, type ToastFunction } from './toast.ts'
 export { useGlass, type SourceBackdrop, type UseGlassOptions } from './use-glass.ts'
