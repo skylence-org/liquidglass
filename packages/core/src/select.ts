@@ -22,6 +22,7 @@ import { matchLabel, stepTo, Typeahead } from './menu-nav.ts'
 import { composing } from './focus.ts'
 import { createGlass, type Glass } from './glass.ts'
 import { Popup } from './popup.ts'
+import { stretches } from './popup-stretching.ts'
 import { buildRows, buildShell, chooseable, optionLabel, ROW, type Rows } from './select-list.ts'
 import { SelectSearch } from './select-search.ts'
 import type { GlassSelect, GlassSelectOptions } from './select-types.ts'
@@ -29,6 +30,9 @@ import type { GlassTier } from './tier.ts'
 
 /** How far below its place an option starts to rise, in px (glass.css: glass-select-rise). */
 const RISE = 6
+
+/** The list is as wide as its button, 12px from it (theirs: glass-select.tsx, SelectContent sideOffset={12}), and swells out of its glass. */
+const LIST = { align: 'start', matchWidth: true, sideOffset: 12, opening: stretches } as const
 
 export type { GlassSelect, GlassSelectOptions } from './select-types.ts'
 
@@ -76,10 +80,7 @@ class SelectView implements GlassSelect {
     this.#list = doc.createElement('div')
     this.#popup = new Popup(this.#content, 'select', {
       trigger: this.trigger,
-      align: 'start',
-      matchWidth: true,
-      // Theirs lies 12px from the button (glass-select.tsx: SelectContent sideOffset={12}).
-      sideOffset: 12,
+      ...LIST,
       ...options,
       onHidden: this.#hidden,
       initialFocus: () => this.#search?.input ?? this.#initial() ?? this.#list,

@@ -26,9 +26,9 @@ export function frames(count = 1): Promise<void> {
  * two frames, 1/30 s at most, so a frame of 1/30 s is its longest step and the fewest draws: on a slow machine
  * (a software GL under load) every draw costs, and a wait of so many seconds for its light to fade is a wait
  * on the machine. The clock never runs behind the page's own, so a frame the page ran itself is not stepped back.
- * A step runs 90 frames at most: a glass that does not rest fails the test on its count, not on its timeout.
+ * A step runs 90 frames at most (`most`): a glass that does not rest fails the test on its count, not on its timeout.
  */
-export function byHand(): { step(): number; stop(): void } {
+export function byHand(): { step(most?: number): number; stop(): void } {
   // Kept to be called with the window as `this` below.
   // oxlint-disable-next-line typescript/unbound-method
   const real = window.requestAnimationFrame
@@ -36,9 +36,9 @@ export function byHand(): { step(): number; stop(): void } {
   let now = performance.now()
   window.requestAnimationFrame = (callback) => queue.push(callback)
   return {
-    step() {
+    step(most = 90) {
       let ran = 0
-      while (queue.length > 0 && ran < 90) {
+      while (queue.length > 0 && ran < most) {
         const due = queue
         queue = []
         now = Math.max(now + 1000 / 30, performance.now())
@@ -211,4 +211,12 @@ export const given: Record<string, number[]> = {}
     if (name !== undefined) given[name] = [value]
     set1.call(this, at, value)
   }
+}
+
+/**
+ * The page's WebGL draws do nothing from here on, for a file of tests that reads no pixels: frames, springs and what is
+ * written on the page still run, and the software rasterizer (the cost of a frame on CI) is skipped. As e2e/skip-draws.ts.
+ */
+export function skipDraws(): void {
+  Object.assign(WebGL2RenderingContext.prototype, { drawArrays() {}, generateMipmap() {} })
 }
