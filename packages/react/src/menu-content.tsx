@@ -42,9 +42,10 @@ type Look = Omit<GlassMenuContentProps, 'ref' | keyof ComponentPropsWithoutRef<'
 type Latest = { current: { menu: MenuState } }
 
 /** The core options: only what was given, so the core's own defaults stay. */
-function coreOptions(trigger: HTMLElement, look: Look, over: MenuState['over'], latest: Latest): GlassMenuOptions {
+function coreOptions(trigger: HTMLElement, look: Look, latest: Latest): GlassMenuOptions {
   const { tint, blur, optics, backdrop, live, tier, side, align, sideOffset, alignOffset, loop } = look
   const { closeOnEscape, closeOnOutsidePress } = look
+  const { over, from } = latest.current.menu
   const source: BackdropSource | undefined = sourceOf(backdrop)
   return {
     trigger,
@@ -59,6 +60,7 @@ function coreOptions(trigger: HTMLElement, look: Look, over: MenuState['over'], 
     ...(sideOffset === undefined ? {} : { sideOffset }),
     ...(alignOffset === undefined ? {} : { alignOffset }),
     ...(over === undefined ? {} : { over }),
+    ...(from === undefined ? {} : { from }),
     ...(loop === undefined ? {} : { loop }),
     ...(closeOnEscape === undefined ? {} : { closeOnEscape }),
     ...(closeOnOutsidePress === undefined ? {} : { closeOnOutsidePress }),
@@ -90,9 +92,8 @@ function useSurface(element: { current: HTMLDivElement | null }, menu: MenuState
   const optics = look.optics === undefined ? undefined : JSON.stringify(look.optics)
   useEffect(() => {
     const node = element.current
-    const { over } = latest.current.menu
     const make = dropdown ? createDropdownMenu : createMenu
-    const made = node === null || trigger === null ? null : make(node, coreOptions(trigger, look, over, latest))
+    const made = node === null || trigger === null ? null : make(node, coreOptions(trigger, look, latest))
     controller.current = made
     if (latest.current.menu.open) made?.show(latest.current.menu.focus.current)
     kept.give(node)
@@ -107,6 +108,7 @@ function useSurface(element: { current: HTMLDivElement | null }, menu: MenuState
     trigger,
     dropdown,
     menu.over,
+    menu.from,
     tint,
     blur,
     optics,

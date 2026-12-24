@@ -32,6 +32,8 @@ export type GlassPopoverContentProps = {
   alignOffset?: number | undefined
   /** Lies over the trigger instead of beside it: `edge` or `center`. */
   over?: 'edge' | 'center' | undefined
+  /** Which way it comes into place: up from below (`bottom`, the default) or down from above (`top`). */
+  from?: 'top' | 'bottom' | undefined
   closeOnEscape?: boolean | undefined
   /** A press outside, focus moving on and Tab out ask to close it (default true); `false` keeps it open through all three. */
   closeOnOutsidePress?: boolean | undefined
@@ -46,7 +48,7 @@ function coreOptions(
   look: Look,
   latest: { current: { popover: PopoverState } },
 ): GlassPopoverOptions {
-  const { tint, blur, optics, backdrop, live, tier, side, align, sideOffset, alignOffset, over } = look
+  const { tint, blur, optics, backdrop, live, tier, side, align, sideOffset, alignOffset, over, from } = look
   const { closeOnEscape, closeOnOutsidePress } = look
   const source: BackdropSource | undefined = sourceOf(backdrop)
   return {
@@ -62,6 +64,7 @@ function coreOptions(
     ...(sideOffset === undefined ? {} : { sideOffset }),
     ...(alignOffset === undefined ? {} : { alignOffset }),
     ...(over === undefined ? {} : { over }),
+    ...(from === undefined ? {} : { from }),
     ...(closeOnEscape === undefined ? {} : { closeOnEscape }),
     ...(closeOnOutsidePress === undefined ? {} : { closeOnOutsidePress }),
     // The trigger's press is the owner's to answer: the core only asks.
@@ -84,7 +87,7 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
     latest.current = { popover }
   })
   const { trigger } = popover
-  const { tint, blur, backdrop, live, tier, side, align, sideOffset, alignOffset, over } = look
+  const { tint, blur, backdrop, live, tier, side, align, sideOffset, alignOffset, over, from } = look
   const { closeOnEscape, closeOnOutsidePress } = look
   const optics = look.optics === undefined ? undefined : JSON.stringify(look.optics)
   useEffect(() => {
@@ -113,6 +116,7 @@ function usePane(element: { current: HTMLDivElement | null }, popover: PopoverSt
     sideOffset,
     alignOffset,
     over,
+    from,
     closeOnEscape,
     closeOnOutsidePress,
   ])
@@ -142,6 +146,7 @@ export function GlassPopoverContent({
   sideOffset,
   alignOffset,
   over,
+  from,
   closeOnEscape,
   closeOnOutsidePress,
   ref,
@@ -161,6 +166,7 @@ export function GlassPopoverContent({
     sideOffset,
     alignOffset,
     over,
+    from,
     closeOnEscape,
     closeOnOutsidePress,
   })

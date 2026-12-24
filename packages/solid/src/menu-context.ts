@@ -10,6 +10,8 @@ export type Menu = Popup & {
   focus: { at: MenuFocus }
   /** The menu's `over`: it lies over its button. */
   over: Accessor<'edge' | 'center' | undefined>
+  /** The menu's `from`: which way it comes into place over its button. */
+  from: Accessor<'top' | 'bottom' | undefined>
 }
 
 export const MenuContext: Context<Menu | undefined> = createContext<Menu>()

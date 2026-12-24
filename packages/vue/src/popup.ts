@@ -133,7 +133,11 @@ export const lookOf = (props: Look): Omit<Look, 'backdrop'> & { backdrop: Backdr
 })
 
 /** What a popup is made with, besides its trigger and what it asks. */
-type Setup = ReturnType<typeof lookOf> & { over?: 'edge' | 'center' | undefined; loop?: boolean | undefined }
+type Setup = ReturnType<typeof lookOf> & {
+  over?: 'edge' | 'center' | undefined
+  from?: 'top' | 'bottom' | undefined
+  loop?: boolean | undefined
+}
 type Pane = { show: () => void; close: () => void; destroy: () => void }
 
 /**

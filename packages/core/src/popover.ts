@@ -34,6 +34,8 @@ export type GlassPopoverOptions = PopupGlassOptions & {
   alignOffset?: number
   /** Lies over the trigger instead of beside it: `edge`, from its near edge, or `center`, round it. Default beside. */
   over?: 'edge' | 'center'
+  /** Which way it comes into place: up from below (`bottom`, the default) or down from above (`top`). */
+  from?: 'top' | 'bottom'
   /** Escape and Command-Period ask to close (default true). */
   closeOnEscape?: boolean
   /**
@@ -87,7 +89,7 @@ class PopoverView implements GlassPopover {
     this.#element = element
     this.#options = options
     const popupOptions: PopupOptions = {
-      opening: morphs('bottom'),
+      opening: morphs(options.from ?? 'bottom'),
       ...options,
       onHidden: () => {
         options.trigger.setAttribute('aria-expanded', 'false')

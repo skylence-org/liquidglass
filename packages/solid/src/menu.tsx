@@ -11,6 +11,8 @@ export type { PopupChange as GlassMenuChange, PopupReason as GlassMenuReason } f
 export type GlassMenuProps = PopupProps & {
   /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
   over?: 'edge' | 'center' | undefined
+  /** Which way a dropdown menu with `over` comes into place: down from above (`top`, the default) or up from below (`bottom`). */
+  from?: 'top' | 'bottom' | undefined
 }
 
 /**
@@ -29,7 +31,9 @@ export type GlassMenuProps = PopupProps & {
  */
 export function GlassMenu(props: GlassMenuProps): JSX.Element {
   return (
-    <MenuContext.Provider value={{ ...usePopup(props, 'menu'), focus: { at: 'content' }, over: () => props.over }}>
+    <MenuContext.Provider
+      value={{ ...usePopup(props, 'menu'), focus: { at: 'content' }, over: () => props.over, from: () => props.from }}
+    >
       {props.children}
     </MenuContext.Provider>
   )
@@ -67,10 +71,10 @@ function Surface(props: { given: GlassMenuContentProps; dropdown: boolean }): JS
     () => element,
     menu,
     () => {
-      const over = menu.over()
-      if (!props.dropdown) return { ...look, over }
+      const [over, from] = [menu.over(), menu.from()]
+      if (!props.dropdown) return { ...look, over, from }
       const { align = 'center', sideOffset = over === undefined ? 12 : 0 } = look
-      return { ...look, over, align, sideOffset }
+      return { ...look, over, from, align, sideOffset }
     },
     (node, options, trigger) => {
       const pane = (props.dropdown ? createDropdownMenu : createMenu)(node, {

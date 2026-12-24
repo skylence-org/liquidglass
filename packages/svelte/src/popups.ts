@@ -64,7 +64,7 @@ export type GlassPopoverChange = PopupChange
 export type GlassPopoverProps = PopupProps
 export type GlassPopoverTriggerProps = PopupTriggerProps
 /** Its `closeOnOutsidePress` is also about focus moving on and Tab out: `false` keeps it open through all three. */
-export type GlassPopoverContentProps = PopupContentProps & Options<Pick<GlassPopoverOptions, 'over'>>
+export type GlassPopoverContentProps = PopupContentProps & Options<Pick<GlassPopoverOptions, 'over' | 'from'>>
 export type GlassPopoverTitleProps = HTMLAttributes<HTMLHeadingElement>
 export type GlassPopoverDescriptionProps = HTMLAttributes<HTMLParagraphElement>
 export type GlassPopoverCloseProps = HTMLButtonAttributes & {
@@ -77,6 +77,8 @@ export type GlassMenuChange = PopupChange
 export type GlassMenuProps = PopupProps & {
   /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
   over?: 'edge' | 'center' | undefined
+  /** Which way a dropdown menu with `over` comes into place: down from above (`top`, the default) or up from below (`bottom`). */
+  from?: 'top' | 'bottom' | undefined
 }
 export type GlassMenuTriggerProps = PopupTriggerProps
 /** An arrow at the last item goes round to the first with `loop` (default true). */
