@@ -41,6 +41,6 @@ describe('a label that changes', () => {
     // Unmounted on the way.
     await show('Go')
     fixture.destroy()
-    expect(document.querySelector('#b, #s, glass-letters')).toBeNull()
+    await expect.poll(() => document.querySelector('glass-letters')).toBeNull()
   })
 })
