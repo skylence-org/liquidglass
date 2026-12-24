@@ -22,7 +22,8 @@
   },
   "files": [
     "dist",
-    "glass.css"
+    "glass.css",
+    "NOTICE"
   ],
   "type": "module",
   "sideEffects": [
