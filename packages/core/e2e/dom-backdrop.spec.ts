@@ -253,6 +253,112 @@ test('a selector backdrop is not painted while its glass is off screen, and is o
   expect(await paints(page)).toBeGreaterThan(before)
 })
 
+/** Scrolls the page by `step` px on each of `count` frames of its (stopped) clock, and looks at each. */
+async function scrollBy(page: Page, step: number, count: number, look?: () => Promise<void>): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    // One frame after the other, in order.
+    // oxlint-disable-next-line no-await-in-loop
+    await page.evaluate(
+      (by) =>
+        new Promise<void>((resolve) => {
+          window.addEventListener(
+            'scroll',
+            () => {
+              resolve()
+            },
+            { once: true },
+          )
+          window.scrollBy(0, by)
+        }),
+      step,
+    )
+    // oxlint-disable-next-line no-await-in-loop
+    await page.clock.runFor(16)
+    // oxlint-disable-next-line no-await-in-loop
+    await look?.()
+  }
+}
+
+test('a scroll that carries the glass along with the page paints no picture on the way, and one at its end', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await stage(page)
+  await glassOverStage(page)
+  await expect.poll(() => middle(page)).toBe('green')
+  await rest(page)
+  await countPaints(page)
+  await scrollBy(page, 3, 40)
+  expect(await paints(page)).toBe(0)
+  expect(dominant(await pixel(page, 200, 80))).toBe('green')
+  await page.clock.runFor(5000)
+  expect(await paints(page)).toBe(1)
+})
+
+/** #stage made 3000 px tall, in bands of 500 px (red, green, blue), and #glass fixed over it. */
+const fixedOverBands = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const stageOf = document.querySelector<HTMLElement>('#stage')
+    const glass = document.querySelector<HTMLElement>('#glass')
+    if (stageOf === null || glass === null) throw new Error('missing element')
+    stageOf.style.height = '3000px'
+    document.querySelector('#block')?.remove()
+    for (let i = 0; i < 6; i++) {
+      const band = document.createElement('div')
+      band.style.cssText = `position:absolute;left:0;top:${i * 500}px;width:400px;height:500px;background:${['#ff0000', '#00ff00', '#0000ff'][i % 3]}`
+      stageOf.prepend(band)
+    }
+    Object.assign(glass.style, { position: 'fixed', height: '80px' })
+  })
+
+test('glass that stays while the page scrolls under it reads one picture for many frames, with no gap', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await stage(page)
+  await fixedOverBands(page)
+  await glassOverStage(page)
+  // The middle of the glass is 140 px down the window.
+  await expect.poll(async () => dominant(await pixel(page, 200, 140))).toBe('red')
+  await rest(page)
+  await countPaints(page)
+  // A fast scroll, 60 px a frame: on each of them the picture holds what is on screen above, behind and below the glass.
+  let top = 0
+  await scrollBy(page, 60, 30, async () => {
+    top += 60
+    for (const y of [90, 140, 190]) {
+      const colour = ['red', 'green', 'blue'][Math.floor((top + y) / 500) % 3]
+      // oxlint-disable-next-line no-await-in-loop
+      expect(dominant(await pictured(page, 200, y)), `${y} px down the window at ${top}`).toBe(colour)
+    }
+  })
+  // The glass's middle is 1940 px down the page: in the fourth band.
+  expect(dominant(await pixel(page, 200, 140))).toBe('red')
+  expect(await paints(page)).toBeLessThanOrEqual(6)
+})
+
+test('what stays on screen between the glass and a page that scrolls is pictured where it is', async ({ page }) => {
+  await page.clock.install()
+  await stage(page)
+  await fixedOverBands(page)
+  await page.evaluate(() => {
+    // A bar behind the upper part of the glass, which stays at the top of the window as a sticky header does.
+    const bar = document.createElement('div')
+    bar.style.cssText = 'position:sticky;top:0;width:400px;height:150px;background:#0000ff;z-index:1'
+    document.querySelector('#stage')?.prepend(bar)
+    document.querySelector<HTMLElement>('#glass')!.style.zIndex = '2'
+  })
+  await glassOverStage(page)
+  await expect.poll(async () => dominant(await pixel(page, 200, 140))).toBe('blue')
+  await rest(page)
+  await scrollBy(page, 40, 10, async () => {
+    expect(dominant(await pictured(page, 200, 140))).toBe('blue')
+  })
+  expect(dominant(await pixel(page, 200, 140))).toBe('blue')
+  // Below the bar the page has gone by: 570 px down it is the green band.
+  expect(dominant(await pictured(page, 200, 170))).toBe('green')
+})
+
 /** Stops the page's clock and runs it until every glass rests: drawn into its new buffer, its pictures given back (4 s at most). */
 async function rest(page: Page): Promise<void> {
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
