@@ -142,6 +142,18 @@ A `label` (the default slot's text, or the prop) that flows through the badge, a
 
 Props: `variant`, `label`, `count`, `max` (default 99: over it, "99+"), `hideZero` (hides it at 0), `speed`, `tint`, `dotColor`, `color`, `announce` (makes it a live region), `tier`.
 
+### GlassSwap
+
+A label of your own inside glass that changes as a glass button's does: new text comes in letter by letter out of a blur, and an icon that becomes another rises in as one piece. `GlassButton` and the items of a `GlassButtonGroup` do this by themselves.
+
+```vue
+<GlassCard :backdrop="image">
+  <GlassSwap>{{ saved ? 'Saved' : 'Saving' }}</GlassSwap>
+</GlassCard>
+```
+
+It renders a `<span>` and everything you give it goes there. Nothing plays for what it holds at first, nor under reduced motion. A screen reader has the new text at once and whole. The nearest `data-glass-tempo`, else the page's [tempo](#tempo), sets the pace.
+
 ## Composites
 
 ### GlassAccordion

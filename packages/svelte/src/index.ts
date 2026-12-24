@@ -56,6 +56,7 @@ export { default as GlassSearch } from './GlassSearch.svelte'
 export { default as GlassSelect } from './GlassSelect.svelte'
 export { default as GlassSlider } from './GlassSlider.svelte'
 export { default as GlassSlideToConfirm } from './GlassSlideToConfirm.svelte'
+export { default as GlassSwap } from './GlassSwap.svelte'
 export { default as GlassSwitch } from './GlassSwitch.svelte'
 export { default as GlassTabPanel } from './GlassTabPanel.svelte'
 export { default as GlassTabs } from './GlassTabs.svelte'
@@ -135,6 +136,7 @@ export type {
   GlassInputProps,
   GlassProps,
   GlassSliderProps,
+  GlassSwapProps,
   GlassSwitchProps,
   GlassTabOption,
   GlassTabPanelProps,

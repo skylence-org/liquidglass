@@ -17,6 +17,7 @@
 import { itemsOf, keysOf, marks, stepTo, unusable, valueOf, type Marks } from './button-group-dom.ts'
 import { createGlass, type Glass, type GlassMaterial, type GlassOptions } from './glass.ts'
 import { watchReveal } from './button-group-reveal.ts'
+import { watchSwap } from './swap.ts'
 
 export type ButtonGroupOrientation = 'horizontal' | 'vertical'
 /** What the items are: `none` (actions), `single` (one picked: radios) or `multiple` (any number: toggle buttons). */
@@ -172,8 +173,10 @@ class GroupView implements GlassButtonGroup {
     })
     const watch = new MutationObserver(this.#sync)
     watch.observe(element, { childList: true, subtree: true, attributeFilter: ['disabled'], attributes: true })
+    const swap = watchSwap(element, ':is(button, a[href], [data-glass-item]):not([data-glass-reveal])')
     this.#offs.push(() => {
       watch.disconnect()
+      swap.destroy()
     }, watchReveal(element))
   }
 

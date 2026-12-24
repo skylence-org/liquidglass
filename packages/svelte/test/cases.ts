@@ -153,6 +153,13 @@ for (const props of [
     () => page(svelte.GlassCounter, { ...props, class: 'x' }),
   )
 
+same(
+  'GlassSwap',
+  {},
+  () => createElement(react.GlassSwap, { id: 's', className: 'x' }, 'Share'),
+  () => page(svelte.GlassSwap, { id: 's', class: 'x', children: html('Share') }),
+)
+
 for (const props of [
   {},
   { label: 'New', color: '#ff0000', id: 'b' },

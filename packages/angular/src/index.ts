@@ -66,6 +66,7 @@ export { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from './sear
 export { GlassSelect, type GlassSelectGroup, type GlassSelectOption } from './select.ts'
 export { GlassSlideToConfirm } from './slide-to-confirm.ts'
 export { GlassSlider } from './slider.ts'
+export { GlassSwap } from './swap.ts'
 export { GlassSwitch } from './switch.ts'
 export { GlassTabPanel } from './tab-panel.ts'
 export { GlassTabs, type GlassTabOption } from './tabs.ts'

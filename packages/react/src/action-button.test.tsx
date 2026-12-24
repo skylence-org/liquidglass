@@ -381,9 +381,9 @@ describe('GlassActionButton', () => {
 
   it('animates a label letter by letter, but only after the first press', async () => {
     await render(make({ onAction: pending().work, ...labels }))
-    expect(button().querySelectorAll('[data-glass-letter]').length).toBe(0)
+    expect(button().querySelector('glass-letters')).toBe(null)
     button().click()
-    expect(button().querySelectorAll('[data-glass-letter]').length).toBe('Deploying'.length)
+    expect(button().querySelector('glass-letters')?.shadowRoot?.children.length).toBe('Deploying'.length)
     expect(shown('text')).toBe('Deploying')
   })
 
