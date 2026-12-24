@@ -80,11 +80,10 @@ export function part<K extends keyof HTMLElementTagNameMap>(
 const FOLD = { top: 'M6 15l6-6 6 6', bottom: 'M6 9l6 6 6-6' }
 
 /** Gives a button of the header its word: its name at all times, and what it opens into. */
-function name(button: HTMLButtonElement, word: string): void {
+function nameButton(button: HTMLButtonElement, word: string): void {
   if (button.getAttribute('aria-label') === word) return
   button.setAttribute('aria-label', word)
-  const text = button.querySelector('[data-glass-word] > *')
-  if (text !== null) text.textContent = word
+  button.querySelector('[data-glass-word] > *')?.replaceChildren(word)
 }
 
 /** The stack's region: a header for the open list, and the list of toasts. */
@@ -177,8 +176,8 @@ export function paintRegion(
   region.style.setProperty('--glass-toaster-offset', `${Math.max(0, settings.offset ?? 16)}px`)
   region.setAttribute('aria-label', word('region'))
   title.textContent = settings.title ?? ''
-  name(less, word('less'))
-  name(clear, word('clear'))
+  nameButton(less, word('less'))
+  nameButton(clear, word('clear'))
   less.querySelector('path')?.setAttribute('d', FOLD[side])
 }
 

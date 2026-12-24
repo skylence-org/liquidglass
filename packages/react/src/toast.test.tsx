@@ -464,7 +464,7 @@ describe('the stack', () => {
     expect(clear?.getAttribute('aria-label')).toBe('Alles weg')
     await userEvent.hover(front())
     await expect.poll(() => clear?.offsetWidth).toBe(32)
-    await userEvent.hover(clear ?? document.body)
+    await userEvent.hover(clear!)
     await expect.poll(() => clear?.offsetWidth).toBeGreaterThan(50)
     await press(clear)
     await vi.waitFor(() => {
