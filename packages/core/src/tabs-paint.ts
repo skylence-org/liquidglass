@@ -113,7 +113,7 @@ function paintText(paint: Paint, node: Node, style: CSSStyleDeclaration): void {
 }
 
 function walk(paint: Paint, el: Element): void {
-  if (el instanceof HTMLCanvasElement) return
+  if (el instanceof HTMLCanvasElement || (el instanceof HTMLElement && 'glassPill' in el.dataset)) return
   const style = getComputedStyle(el)
   if (style.display === 'none' || style.visibility === 'hidden') return
   const r = el.getBoundingClientRect()

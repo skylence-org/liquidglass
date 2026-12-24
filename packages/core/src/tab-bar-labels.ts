@@ -15,7 +15,7 @@ const WHOLE = { x: 0, y: 0, width: 1, height: 1 }
 
 export class Labels {
   readonly canvas: HTMLCanvasElement
-  /** What paints everything beneath the labels: nothing reads it. */
+  /** Takes the second picture the painter makes, for the lens of tabs: nothing reads it. */
   readonly #none: HTMLCanvasElement
   /** They are painted again before they are next shown. */
   stale = true
@@ -46,7 +46,8 @@ export class Labels {
     front.setTransform(dpr, 0, 0, dpr, -box.x * dpr, -box.y * dpr)
     const { translate, scale } = root.style
     root.style.translate = root.style.scale = ''
-    paintTabs(none, front, root, { selected: colour, through: (own) => own, surface: 'transparent' }, redraw)
+    // (Into `back`, as theirs: an icon may be a box, which the painter leaves out of `front`.)
+    paintTabs(front, none, root, { selected: colour, through: () => colour, surface: 'transparent' }, redraw)
     root.style.translate = translate
     root.style.scale = scale
   }

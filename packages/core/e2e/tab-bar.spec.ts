@@ -13,6 +13,8 @@ test.describe('the lens of a tab bar', () => {
 
   test('a bar at rest draws nothing, and its lens has no pixels', async ({ page: p }) => {
     await open(p)
+    // (The renderer draws a glass once more when it has been still for a while.)
+    await run(p, 1000)
     const before = await draws(p)
     await run(p, 1000)
     expect(await draws(p)).toBe(before)

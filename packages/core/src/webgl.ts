@@ -123,7 +123,7 @@ export class Renderer {
     if (own === undefined) return this.#glass
     const learnt = this.#learnt.get(own.shader)
     if (learnt === undefined) return null
-    learnt.program ??= learnt.ready()
+    if (learnt.program === undefined) learnt.program = learnt.ready()
     return learnt.program
   }
 
