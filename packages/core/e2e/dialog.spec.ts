@@ -134,6 +134,15 @@ const logged = (p: Page): Promise<unknown[]> => p.evaluate(() => (window as unkn
 /** Waits until the dialog's way in has ended (a spring of 0.6 s: longer on a slow software GPU). */
 const settled = (p: Page): Promise<unknown> =>
   p.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: 20000 })
+/**
+ * Waits until the glass is drawn at the screen's resolution. Where its copy is slow, as on CI's software GPU, it moves at
+ * a lower one until it rests (slow-copy.ts).
+ */
+const inFull = (p: Page): Promise<unknown> =>
+  p.waitForFunction(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#d canvas[data-glass-canvas]')
+    return canvas !== null && Math.abs(canvas.width - canvas.offsetWidth * devicePixelRatio) <= devicePixelRatio
+  })
 
 /**
  * How far our picture is from the reference over the whole picture, per channel: the largest difference and the mean.
@@ -234,6 +243,7 @@ test.describe("GlassDialog looks as Liquid Glass UI's does (dpr 2)", () => {
       await p.click('#trigger')
       await p.waitForFunction(() => document.querySelector<HTMLElement>('#d')?.dataset['glassTier'] === 'webgl2')
       await settled(p)
+      await inFull(p)
       const { max, mean } = await difference(p, name, !name.includes('empty'))
       console.log(`${name}: mean ${mean.toFixed(4)}, max ${max}`)
       expect(mean).toBeLessThan(0.3)

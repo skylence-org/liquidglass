@@ -109,6 +109,10 @@ export function lookUniforms(input: LookInput): Record<string, Uniform> {
   return values
 }
 
+/** One design unit of this glass, in CSS px. */
+export const unitOf = (input: LookInput): number =>
+  Math.max(input.field?.restHeight ?? input.height, 1) / (input.badge === true ? BADGE_DESIGN_HEIGHT : DESIGN_HEIGHT)
+
 const BEVEL = DESIGN_HEIGHT * 0.42
 const BADGE_BEVEL = BADGE_DESIGN_HEIGHT * 0.42
 /** The bevel of glass pressed all the way. */
@@ -119,8 +123,7 @@ const PRESSED_BEVEL = 62
  * nothing on the way (no object, no array), as it runs for every glass on every frame drawn.
  */
 export function writeLook(input: LookInput, put: Put): void {
-  const unit =
-    Math.max(input.field?.restHeight ?? input.height, 1) / (input.badge === true ? BADGE_DESIGN_HEIGHT : DESIGN_HEIGHT)
+  const unit = unitOf(input)
   // The samplers, by texture unit.
   put('uBack', 0)
   put('uFront', 1)
