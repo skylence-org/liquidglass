@@ -23,6 +23,7 @@ import { roomFor, toneOf, type LookInput } from './look.ts'
 import { Motion } from './motion.ts'
 import { pressedPose, stepGlass, type Pose } from './pose.ts'
 import { noteSwell, type Swell } from './position.ts'
+import { lightMiddle } from './pulse.ts'
 import { Pull } from './pull.ts'
 import { observe, StyleCache, watchTheme } from './styles.ts'
 import { TintedColour } from './tinted.ts'
@@ -117,6 +118,10 @@ class BackdropGlass {
     nod: () => {
       this.#pressable?.motion.playNod()
       this.#wake()
+    },
+    light: () => {
+      // (Under a press, or just after one, it is lit already.)
+      if (this.#pressable !== null && this.#pressable.motion.flash.glow.x < 0.08) lightMiddle(this.#pressable)
     },
   }
 

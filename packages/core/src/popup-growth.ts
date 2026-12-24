@@ -103,6 +103,8 @@ export class Growth {
       this.#end()
       return
     }
+    // (Opened by no press, it is lit as by one: turned round on its way back it is not.)
+    if (open && !this.#moving) hostOn(this.#button)?.light()
     this.#moving = true
     this.#waited = 0
     this.#motion.start()
