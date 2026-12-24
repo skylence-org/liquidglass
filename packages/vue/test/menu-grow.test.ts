@@ -9,9 +9,10 @@ import {
   GlassMenuItem,
   GlassMenuTrigger,
 } from '../src/index.ts'
-import { backdrop, byHand, cleanup, frames, mount, must, styled } from './support.ts'
+import { backdrop, byHand, cleanup, frames, mount, must, skipDraws, styled } from './support.ts'
 
 beforeAll(async () => {
+  skipDraws()
   await styled()
 })
 afterEach(cleanup)
