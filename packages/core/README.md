@@ -223,6 +223,32 @@ tabs.tier // 'css' | 'webgl2'
 
 The element gets `data-glass-tabs` (glass.css's mark, unless it has it) and `role="tablist"`, and the tabs `aria-selected`, ids and a roving `tabindex` (one tab stop); a tab's `aria-controls` names its panel, which gets `role="tabpanel"`, `aria-labelledby`, `tabindex="0"` and `hidden` unless selected. Without an `orientation` the tabs take the list's `aria-orientation` or `data-orientation`, else how they lie: a list your styles lay out as a column is vertical, and turns when they do. Arrow keys (up and down when `orientation` is `vertical`, reversed in right-to-left text), Home and End move focus and wrap, skipping disabled tabs; with `activation: 'manual'` Enter or Space selects the focused tab instead of focus alone. Controlled: pass `controlled: true` and move the selection yourself with `select` (a tab chosen only calls `onValueChange`). A `name` adds a hidden input that holds the value for a form. Options: `value`, `controlled`, `onValueChange`, `orientation`, `activation`, `name`, `size` (`sm` 28, `md` 32, `lg` 40 px tabs), `tier`. Restyle the css tier with `--glass-tabs-track`, `--glass-tabs-highlight`, `--glass-tabs-ink`, `--glass-tabs-dim`, `--glass-tabs-ring`, `--glass-tabs-height`, `--glass-tabs-pad`, `--glass-tabs-font`, `--glass-tabs-gap` and `--glass-tabs-corner`; the lens takes its colour from the selected tab's background. A press opens the lens where it lands; a press held on another tab (or dragged) has glass appear under it, a drag moves it, and letting go chooses the tab it is over. A tab that cannot be chosen opens no lens. Differences from theirs: tablist, tab and tabpanel in place of their radiogroup (their lens accepts both); the surroundings the rim mirrors are the colour the tabs sit on, in place of a picture of the page (so the pill is not seen reflecting a page behind it); a disabled tab takes no press. Memory (computed from the frame, not a GPU-process measurement): none at rest, as every canvas of the tabs is emptied to no size and its textures are freed when the lens goes in; while it is out, for `md` tabs with `Day`, `Week` and `Month` (a picture 228 × 99 CSS px, the list plus 16 px each side and the room the lens swells into): the lens's canvas, the painted track and labels and the same labels again in the selected colour (three canvases of 90 KB at dpr 1, 361 KB at dpr 2), the two painted pictures again as mipmapped textures (about 120 KB each at dpr 1, 480 KB at dpr 2) and the picture of the surroundings at a fifth of a pixel per CSS px (about 20 KB at most), so about 0.5 MB at dpr 1 and 2.1 MB at dpr 2. The shared surface grows to this frame only if no glass is larger. No context of its own.
 
+A tab bar, as Liquid Glass UI's GlassTabBar on its `liquid` glass: icons over labels in one bar, whose selected tab is a pill. A press lifts the pill into a lens that follows the pointer along the bar, magnifying the labels in the accent colour, and settles on the tab it is let go over. The bar swells under the press and stretches after a pointer that leaves it.
+
+```html
+<div id="places" data-glass data-glass-tab-bar aria-label="Main">
+  <button type="button" role="tab" data-value="home">
+    <span data-glass-icon aria-hidden="true"><svg>…</svg></span>
+    <span data-glass-label>Home</span>
+  </button>
+  <button type="button" role="tab" data-value="search">
+    <span data-glass-icon aria-hidden="true"><svg>…</svg></span>
+    <span data-glass-label>Search</span>
+  </button>
+</div>
+```
+
+```ts
+const bar = createTabBar(document.querySelector('#places'), {
+  backdrop: document.querySelector('#photo'),
+  value: 'home',
+  onValueChange: (value) => console.log(value),
+})
+bar.select('search') // the pill slides there; does not call onValueChange
+```
+
+Roles, keys, panels, `controlled`, `activation` and `name` are as `createTabs` has them; the bar lies in a row. `backdrop`, `tint` and `live` are the glass's (see `createGlass`). Without a `backdrop`, without WebGL2 and under reduced motion the pill moves to the chosen tab and there is no lens. Restyle it with `--glass-tab-bar-accent`, `--glass-tab-bar-ink`, `--glass-tab-bar-pill` and `--glass-tab-bar-ring`. At rest the lens has no pixels and no textures, and the bar asks for no frame.
+
 An action button, as Liquid Glass UI's GlassActionButton: a button that runs one action and shows where it is. Pressed, it goes pending (the label changes letter by letter, a spinner takes the icon's place, `aria-busy` and `aria-disabled` are set and a second press does nothing, not even a form submit); when the action resolves it shows a drawn check, and the glass answers with a pulse: light at its centre, a swell, and the content stretching with the glass (`--glass-bend` on the element). It takes the button glass as it is (`createGlass`, interactive), so it needs a backdrop for the full glass and falls back to the button's look from `glass.css` without WebGL2; there the pulse is a CSS swell (the Web Animations API, none under reduced motion).
 
 ```html

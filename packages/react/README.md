@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. `<GlassAccordion>`, `<GlassToaster>` with `toast()`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>` are put together from them, and `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>` open, turn and slide.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassTabBar>`, `<GlassCounter>` and `<GlassBadge>`. `<GlassAccordion>`, `<GlassToaster>` with `toast()`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>` are put together from them, and `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>` open, turn and slide.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -109,6 +109,28 @@ Props: `size` (`sm`, `md`, `lg`: 18 to 28 px, default `md`), `shape` (`rounded` 
 ```
 
 Props: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`), `orientation` (`horizontal` or `vertical`; left out, as the tabs lie on the page), `activation` (`automatic` or `manual`), `size` (`sm`, `md`, `lg`), `name`, `tier`, `onValueChange`; every other prop (`className`, `style`, `aria-label`) goes to the tab list. The tab list and its tabs are rendered with their roles and `aria-selected` on the server.
+
+`<GlassTabBar>` is Liquid Glass UI's GlassTabBar: icons over labels in one bar of glass, whose selected tab is a pill. A press lifts the pill into a lens that follows the pointer along the bar and settles on the tab it is let go over, and the bar stretches after a pointer that leaves it. It is a tab list with the keys, the panels and the `name` that `<GlassTabs>` has.
+
+```tsx
+<GlassTabBar
+  value={place}
+  onValueChange={setPlace}
+  aria-label="Main"
+  backdrop={photo}
+  items={[
+    { value: 'home', label: 'Home', icon: <HomeIcon /> },
+    { value: 'search', label: 'Search', icon: <SearchIcon /> },
+  ]}
+>
+  <GlassTabBarPanel value="home">…</GlassTabBarPanel>
+  <GlassTabBarPanel value="search">…</GlassTabBarPanel>
+</GlassTabBar>
+```
+
+Give it a `backdrop` to draw the glass and the lens. Without one, without WebGL2 and under reduced motion the pill moves to the chosen tab without a lens. The panels are its children, one `<GlassTabBarPanel value>` for each tab, and come before the bar in the page.
+
+Props: `items` (`value`, `label`, `icon`, `disabled`), `value` (`null` selects none), `defaultValue`, `onValueChange`, `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `backdrop`, `tint`, `live`, `tier`; every other prop goes to the bar. Restyle it with `--glass-tab-bar-accent`, `--glass-tab-bar-ink`, `--glass-tab-bar-pill` and `--glass-tab-bar-ring`.
 
 `<GlassCounter>` is Liquid Glass UI's GlassCounter: a number whose digits roll to each new `value`, each on a drum of 0 to 9. Not glass, so it draws no canvas and is the same with WebGL2 off. The number is written with `Intl.NumberFormat` (`locales`, `format`), is on the page before any script has run, and is read out as one text (the drums are `aria-hidden`). Pass `locales` for the same text on the server and in the browser; a page prerendered in one language and hydrated in another does not report a hydration error, and says the browser's text.
 
