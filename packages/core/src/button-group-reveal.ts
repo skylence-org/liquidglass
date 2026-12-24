@@ -7,7 +7,8 @@
 
 /**
  * An item that is an icon opens into its word under the pointer and with the keyboard's focus
- * (GlassReveal, with `keep`: the icon stays and the word comes in beside it). glass.css does the
+ * (GlassReveal, with `keep`: the icon stays and the word comes in beside it). So do the buttons of a
+ * toaster's header, where the word takes the icon's place. glass.css does the
  * opening (`[data-glass-reveal]`, its `[data-glass-word]` and the item's padding, over 320 ms); this
  * measures the word, so the width has a number to go to, and marks the item `data-glass-open` while
  * a pointer is on it. Focus needs no script: glass.css opens an item on :focus-visible.

@@ -55,6 +55,22 @@ describe('GlassToaster', () => {
     await expect.poll(toasts).toHaveLength(0)
   })
 
+  it('gives the two buttons of the open list their names, and opens the cross into its word', async () => {
+    await show({ ...still, expanded: true, labels: { less: 'Minder', clear: 'Alles weg' } })
+    toast('One')
+    toast('Two')
+    await frames()
+    const [less, clear] = ['less', 'clear'].map((name) =>
+      must(region().querySelector<HTMLElement>(`[data-glass-toaster-${name}]`)),
+    )
+    expect([less, clear].map((button) => button?.getAttribute('aria-label'))).toEqual(['Minder', 'Alles weg'])
+    expect([less, clear].map((button) => button?.textContent)).toEqual(['Minder', 'Alles weg'])
+    await expect.poll(() => clear?.offsetWidth).toBe(32)
+    await userEvent.hover(must(clear))
+    await expect.poll(() => less?.offsetWidth).toBe(32)
+    expect(clear?.offsetWidth).toBeGreaterThan(50)
+  })
+
   it('follows a promise, and hands it back', async () => {
     await show()
     const { promise, resolve } = promised<number>()
