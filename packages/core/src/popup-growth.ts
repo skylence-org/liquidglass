@@ -11,8 +11,8 @@
  * measures both boxes once, has the motion write what follows the glass (the label, the content, the shadow: custom
  * properties that glass.css reads) and asks both glasses for that frame. At rest it asks for nothing.
  *
- * Shut, the popup stays displayed on a `display` transition far longer than any closing (glass.css), which is finished
- * the moment the glass is back in its button.
+ * Shut, the popup stays displayed for as long as it moves (`data-glass-growing`, glass.css), and says when the glass is
+ * back in its button.
  */
 
 import { loopOf, type FrameLoop } from './frames.ts'
@@ -39,6 +39,8 @@ export class Growth {
   #waited = 0
   /** The glass has come back into the button by itself, and greets it once it is let go. */
   #landed = false
+  /** Told when the glass is back in the button and the popup has gone. */
+  #shut: (() => void) | null = null
   readonly #marks: (() => void)[] = []
 
   /** `button`: the element whose glass the popup comes out of. Both have glass already. */
@@ -78,11 +80,13 @@ export class Growth {
 
   /** Opens, from wherever it is; `atOnce` with no motion. */
   open(atOnce: boolean): void {
+    this.#shut = null
     this.#go(true, atOnce)
   }
 
-  /** Goes back into the button, from wherever it is; `atOnce` with no motion. */
-  close(atOnce: boolean): void {
+  /** Goes back into the button, from wherever it is; `atOnce` with no motion. `shut` hears that it is there, unless it opens again before. */
+  close(atOnce: boolean, shut: () => void): void {
+    this.#shut = shut
     this.#go(false, atOnce)
   }
 
@@ -116,9 +120,12 @@ export class Growth {
   #end(): void {
     this.#motion.jump(this.#open)
     this.#stop(this.#open)
-    // (Shut, the popup leaves now.)
+    // (Shut, the popup leaves now, wherever a transition of its own keeps it.)
     if (!this.#open) for (const animation of this.#popup.getAnimations()) animation.finish()
     this.#wake()
+    // (Not within the frame: what hears it takes both glasses down.)
+    if (this.#shut !== null) queueMicrotask(this.#shut)
+    this.#shut = null
   }
 
   /** No more frames, and nothing left of what they wrote. */

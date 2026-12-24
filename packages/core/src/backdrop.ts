@@ -378,6 +378,8 @@ class BackdropGlass {
     const part: Part | null = guest === undefined ? mine : guest(mine)
     if (part === null) {
       this.#canvas.style.visibility = 'hidden'
+      // (What it held of its surroundings is read again when it is drawn again: no frame is due for it now.)
+      this.#around.held = false
       return { result: 'same', relit, recoloured }
     }
     const { look, left, top } = part

@@ -6,7 +6,7 @@
 /** A menu's opening: the button's glass grows into the menu and shrinks back (popup-grow.ts), one shape that both canvases draw. */
 
 import type { Part, Seen } from './guest.ts'
-import { carry, layContent, putDown } from './popup-carry.ts'
+import { carry, cover, layContent, putDown } from './popup-carry.ts'
 import { MENU, Grow, smooth } from './popup-grow.ts'
 import type { Motion, Opening } from './popup-motion.ts'
 import { bodyOf, boxOf, buttonPart, popupPart, restPart, type Frame } from './popup-parts.ts'
@@ -86,6 +86,6 @@ class Growing implements Motion {
   end(open: boolean): void {
     this.#frame = null
     putDown(this.#button, this.#popup)
-    if (open) this.#button.dataset['glassCovered'] = ''
+    if (open) cover(this.#button, true)
   }
 }
