@@ -176,6 +176,17 @@ for (const props of [
     () => <solid.GlassCounter {...props} class="x" />,
   )
 
+same(
+  'GlassSwap',
+  {},
+  () => createElement(react.GlassSwap, { id: 's', className: 'x' }, 'Share'),
+  () => (
+    <solid.GlassSwap id="s" class="x">
+      Share
+    </solid.GlassSwap>
+  ),
+)
+
 for (const props of [
   {},
   { label: 'New', color: '#ff0000', id: 'b' },

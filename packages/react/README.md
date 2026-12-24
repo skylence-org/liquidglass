@@ -119,6 +119,14 @@ Props: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`), `orientat
 
 Props: `value`, `follow` (the drum turns the way the value went; without it always onward, like a counter), `locales`, `format`; the drums are made again when `follow`, `locales` or `format` change (by what they say, not by the object); `className`, `style`, `ref` and the rest go to the outer span.
 
+`<GlassSwap>` is Liquid Glass UI's GlassSwap: a label of your own inside glass that changes as a glass button's does: new text comes in letter by letter out of a blur, and an icon that becomes another rises in as one piece. `<GlassButton>` and the items of a `<GlassButtonGroup>` do this by themselves. It renders a `<span>` and everything you give it goes there. Nothing plays for what it holds at first, nor under reduced motion. A screen reader has the new text at once and whole. The nearest `data-glass-tempo`, else the page's tempo (`setGlassTempo`), sets the pace.
+
+```tsx
+<GlassCard backdrop={image}>
+  <GlassSwap>{saved ? 'Saved' : 'Saving'}</GlassSwap>
+</GlassCard>
+```
+
 `<GlassAccordion>` is Liquid Glass UI's GlassAccordion: pills that each grow into a card, or (`variant="tiles"`) a block of tiles that part to let one open. Use it controlled (`value` with `onValueChange`) or not (`defaultValue`); `multiple` and `collapsible` as in core. Each trigger is a `<button>` in an `<h3>`.
 
 ```tsx

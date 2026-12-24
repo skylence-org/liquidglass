@@ -35,6 +35,11 @@ export type GlassCardProps = HTMLAttributes<HTMLDivElement> &
     ref?: HTMLDivElement | null | undefined
   }
 
+export type GlassSwapProps = HTMLAttributes<HTMLSpanElement> & {
+  /** The element, for `bind:ref`. */
+  ref?: HTMLSpanElement | null | undefined
+}
+
 export type GlassButtonSize = 'sm' | 'md' | 'lg' | 'xl'
 
 export type GlassButtonProps = HTMLButtonAttributes &

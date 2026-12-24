@@ -4,6 +4,7 @@ import { PULSE, pulseGlass } from './pulse.ts'
 import { CardGlass, type GlassOptics } from './card.ts'
 import { FieldGlass } from './field-look.ts'
 import { drawsSvgBackdrop, RimFilter, shapeOf } from './svg.ts'
+import { watchSwap, type GlassSwap } from './swap.ts'
 import { PLAIN_QUERY, type GlassTier } from './tier.ts'
 import type { Shadow } from './shadow-look.ts'
 import type { BackdropSource } from './webgl.ts'
@@ -172,6 +173,8 @@ class GlassView implements Glass {
   readonly #svgCapable: boolean
   readonly #plain: MediaQueryList | undefined
   readonly #unwatch: () => void
+  /** A button's label and icon that change (an action button writes its own, a select's button shows what is picked). */
+  readonly #swap: GlassSwap | null
   #tier: GlassTier = 'css'
   #rim: RimFilter | null = null
   #backdrop: ReturnType<typeof attachAnyBackdrop> = null
@@ -187,6 +190,8 @@ class GlassView implements Glass {
     this.#svgCapable = drawsSvgBackdrop(win)
     this.#plain = win?.matchMedia(PLAIN_QUERY)
     this.#unwatch = watchShape(element, this.#drawRim)
+    const says = Object.hasOwn(element.dataset, 'glassButton') && !Object.hasOwn(element.dataset, 'glassSelectTrigger')
+    this.#swap = says && settings.droplet !== true ? watchSwap(element) : null
     this.#plain?.addEventListener('change', this.#update)
     this.#update()
   }
@@ -205,6 +210,7 @@ class GlassView implements Glass {
     glasses.delete(this.#element)
     this.#plain?.removeEventListener('change', this.#update)
     this.#unwatch()
+    this.#swap?.destroy()
     this.#backdrop?.()
     this.#backdrop = null
     this.#dropRim()

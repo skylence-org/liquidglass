@@ -171,6 +171,14 @@ describe('GlassCounter next to the React one', () => {
     )
 })
 
+describe('GlassSwap next to the React one', () => {
+  alike(
+    'a label',
+    () => createElement(react.GlassSwap, { id: 's', className: 'x' }, 'Share'),
+    () => h(vue.GlassSwap, { id: 's', class: 'x' }, () => 'Share'),
+  )
+})
+
 describe('GlassBadge next to the React one', () => {
   const cases = [
     {},

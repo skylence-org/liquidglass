@@ -7,14 +7,14 @@
 import { adopt, remember, type ActionParts } from './action-markup.ts'
 import { loadSweep, settle, turnOf, type GlassActionSweep } from './action-sweep.ts'
 import { createGlass, type Glass, type GlassOptions } from './glass.ts'
+import { playLetters } from './swap-letters.ts'
 
 /** Where the action is: at rest, running, or done. */
 export type GlassActionState = 'idle' | 'pending' | 'success'
 
 /**
- * Letter by letter: each letter takes 0.25 s on a strong ease-out (Emil Kowalski's timing) and
- * starts 0.01 s after the one before it. A label that changes in one piece would take 0.25 s;
- * the check has drawn itself 0.54 s in. On a success the glass stays swollen until the label and
+ * Letter by letter (swap-letters.ts, at its quick tempo): each letter takes 0.25 s on a strong ease-out (Emil
+ * Kowalski's timing) and starts 0.01 s after the one before it. The check has drawn itself 0.54 s in. On a success the glass stays swollen until the label and
  * the check are in, and SUCCESS_WAIT seconds longer.
  */
 const LETTER = { duration: 0.25, gap: 0.01 }
@@ -103,6 +103,8 @@ class ActionView implements GlassActionButton {
   #touched = false
   /** The label shown, so that a label that is shown already is not played again. */
   #shown: string | null = null
+  /** Ends the letters that are coming in. */
+  #letters: (() => void) | null = null
   /** Counts the presses and the resets: a result that comes back to an older one is dropped. */
   #run = 0
   #alive = true
@@ -184,17 +186,13 @@ class ActionView implements GlassActionButton {
   /** Writes the label, letter by letter once the button has been pressed (never on load). */
   #show(text: string, animate: boolean): void {
     const { text: box, sizer } = this.#parts
-    if (text === this.#shown && box.firstElementChild !== null) return
+    if (text === this.#shown) return
     this.#shown = text
+    this.#letters?.()
     sizer.textContent = text
-    const letters = Array.from(text, (char, i) => {
-      const letter = this.#element.ownerDocument.createElement('span')
-      if (animate) letter.dataset['glassLetter'] = ''
-      letter.style.setProperty('--glass-c', String(i))
-      letter.textContent = char
-      return letter
-    })
-    box.replaceChildren(...letters)
+    const written = this.#element.ownerDocument.createTextNode(text)
+    box.replaceChildren(written)
+    this.#letters = animate ? playLetters(written, 'quick') : null
   }
 
   #write(animate: boolean): void {

@@ -115,6 +115,8 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   (src/components/liquid-glass/glass-action-button.tsx) and
   the `pulse` and the single droplet of its GlassLayer (glass-layer.tsx, engine.ts): the label's
   letters, the pending and success timings, the drawn check, and the glass's swell, light at its centre and bend of the content.
+- packages/core/src/swap.ts and swap-letters.ts, and the GlassSwap of each package: its GlassSwap (src/components/liquid-glass/glass-layer.tsx): how a letter and an
+  icon come in, their times, curves and stagger, and those of the quick tempo.
 - packages/core/src/button-group.ts, button-group-dom.ts, button-group-reveal.ts and shadow-look.ts, the
   button group section of packages/core/glass.css and packages/react/src/button-group.tsx and
   use-button-group.ts: its GlassButtonGroup (src/components/liquid-glass/glass-button-group.tsx): the
