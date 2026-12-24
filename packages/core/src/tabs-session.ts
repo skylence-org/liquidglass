@@ -174,7 +174,10 @@ export class Session {
       this.stop()
       return false
     }
-    const lit = this.motion.step(dt, root.offsetWidth, false) || this.landing.step(dt, false)
+    // Both on every frame: the light of a press may still fade as the lens lands.
+    const fading = this.motion.step(dt, root.offsetWidth, false)
+    const landing = this.landing.step(dt, false)
+    const lit = fading || landing
     const moving = slid || pressing || growing
     // The lens has landed, and stays for as long as its light does: handed back to the flat
     // highlight sooner, the rest of the light would go out in one frame.

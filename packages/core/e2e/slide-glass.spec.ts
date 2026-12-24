@@ -71,7 +71,7 @@ function record(): void {
   }
 }
 
-type Options = { size?: string; fill?: boolean; scheme?: string }
+type Options = { size?: string; fill?: boolean; scheme?: string; wait?: number }
 
 /** Serves the core, its painter and glass.css. */
 async function serve(p: Page, body: string): Promise<void> {
@@ -96,7 +96,7 @@ const FONT =
   "ui-sans-serif,system-ui,sans-serif,'Apple Color Emoji','Segoe UI Emoji','Segoe UI Symbol','Noto Color Emoji'"
 
 /** Serves a slide (from packages/core/dist) at 40, 40 and opens it on a stopped clock once it has drawn, at rest. */
-async function open(p: Page, { size = 'md', fill = true, scheme = 'light' }: Options = {}): Promise<void> {
+async function open(p: Page, { size = 'md', fill = true, scheme = 'light', wait = 600 }: Options = {}): Promise<void> {
   const background = scheme === 'dark' ? '000000' : 'ffffff'
   await p.clock.install()
   await p.addInitScript(record)
@@ -109,7 +109,7 @@ async function open(p: Page, { size = 'md', fill = true, scheme = 'light' }: Opt
   window.slideUnderTest = createSlideToConfirm(document.getElementById('s'), {
     size: '${size}', fill: ${String(fill)}, shimmer: false, hint: false, pendingLabel: 'Sending', successLabel: 'Sent',
     // page-clock: the page's clock is paused once the glass has drawn; the frames stepped by run() move it
-    onConfirm: () => new Promise((done) => setTimeout(done, 600)),
+    onConfirm: () => new Promise((done) => setTimeout(done, ${wait})),
   })
 </script></body></html>`,
   )
@@ -160,7 +160,7 @@ const thumbOf = (p: Page): Promise<{ x: number; y: number }> =>
     return { x: (r?.left ?? 0) + (r?.width ?? 0) / 2, y: (r?.top ?? 0) + (r?.height ?? 0) / 2 }
   })
 
-type Sequence = 'rest' | 'hover' | 'focus' | 'press' | 'drag' | 'release' | 'success' | 'key'
+type Sequence = 'rest' | 'hover' | 'focus' | 'press' | 'drag' | 'release' | 'success' | 'key' | 'quick'
 
 /** A sequence of the recorder's (tools/reference/slide.mjs), step by step: the frames of each stage. */
 async function play(p: Page, sequence: Sequence): Promise<(Draw | null)[]> {
@@ -190,7 +190,7 @@ async function play(p: Page, sequence: Sequence): Promise<(Draw | null)[]> {
     await p.keyboard.down('Enter')
     await add(3200)
   }
-  if (['press', 'drag', 'release', 'success'].includes(sequence)) {
+  if (['press', 'drag', 'release', 'success', 'quick'].includes(sequence)) {
     await p.mouse.move(thumb.x, thumb.y)
     await add(16)
     await p.mouse.down()
@@ -207,6 +207,11 @@ async function play(p: Page, sequence: Sequence): Promise<(Draw | null)[]> {
   if (sequence === 'success') {
     await drag(400)
     await add(3200)
+  }
+  if (sequence === 'quick') {
+    await drag(400)
+    await p.mouse.up()
+    await add(1600)
   }
   return frames
 }
@@ -336,6 +341,20 @@ for (const name of ['drag', 'release', 'key'] as const) {
     }
   })
 }
+
+const colorOf = (d: Draw | undefined): string => JSON.stringify(d?.values['uColor'])
+
+test('a success lights the thumb as its colour begins to change, also while the light of the press still fades', async ({
+  page: p,
+}) => {
+  await open(p, { wait: 0 })
+  const draws = (await play(p, 'quick')).filter((d) => d !== null)
+  const changed = draws.findIndex((d) => colorOf(d) !== colorOf(draws[0]))
+  const lit = draws.findIndex((d) => ([d.values['uGlow']].flat()[3] ?? 0) > 0)
+  expect(changed).toBeGreaterThan(0)
+  expect(lit).toBe(changed)
+  expect([draws[lit]?.values['uLight']].flat()[3]).toBeGreaterThan(0)
+})
 
 test.describe('the tiers', () => {
   test('the thumb is the glass at rest: a canvas the size of the track and its room, the flat disc hidden', async ({
