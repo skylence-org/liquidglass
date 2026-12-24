@@ -151,9 +151,9 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   radii, the 40 px rows and their highlight, the popover's layout and the placement its menus and select take. The
   keyboard and ARIA follow native elements and Zag.js (MIT); no code of Zag.js or UI SDK is copied. packages/core/src/overlay.ts
   and position.ts are our own.
-- packages/core/src/popup-grow.ts, popup-growth.ts, popup-parts.ts, popup-carry.ts, popup-look.ts and popup-picture.ts, and the
-  growing popup in the popup section of packages/core/glass.css: the menu that grows out of its button (`opening: 'grow'` of
-  its GlassPopup, src/components/liquid-glass/glass-popup.tsx, as of its commit 1517fee): MENU, its springs and shape, the
+- packages/core/src/popup-grow.ts, popup-growing.ts, popup-growth.ts, popup-parts.ts, popup-carry.ts, popup-look.ts
+  and popup-picture.ts, and the growing popup in the popup section of packages/core/glass.css: the menu that grows out of
+  its button (`opening: 'grow'` of its GlassPopup, src/components/liquid-glass/glass-popup.tsx, as of its commit 1517fee): MENU, its springs and shape, the
   label and the content on their way, the two canvases of one body, and the values it gives the shader for them.
 - packages/core/src/tempo.ts: its two tempos (GlassTempo in src/components/liquid-glass/engine.ts) and
   the times of the quick one.
