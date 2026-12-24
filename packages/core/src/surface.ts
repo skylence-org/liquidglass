@@ -45,11 +45,16 @@ export function surfaceOf(doc: Document): { surface: Surface; gl: WebGL2Renderin
 /** How much the surface grows by at least, in device pixels: glass that swells does not grow it on every frame. */
 const STEP = 64
 
-/** Makes room on the surface for a glass this size (device pixels). */
-export function fit(surface: Surface, width: number, height: number): void {
-  if (surface.width < width) surface.width = Math.ceil(width / STEP) * STEP
-  if (surface.height < height) surface.height = Math.ceil(height / STEP) * STEP
+/** Makes room on the surface for a glass this size (device pixels). `tight`: and takes away what it does not need. */
+export function fit(surface: Surface, width: number, height: number, tight = false): void {
+  const roomy = tight && isRoomy(surface, width, height)
+  if (surface.width < width || roomy) surface.width = Math.ceil(width / STEP) * STEP
+  if (surface.height < height || roomy) surface.height = Math.ceil(height / STEP) * STEP
 }
+
+/** Whether the surface is larger than a glass this size needs. */
+export const isRoomy = (surface: Surface, width: number, height: number): boolean =>
+  surface.width >= width + STEP || surface.height >= height + STEP
 
 /** A glass waiting to be drawn at the end of a frame (Queue): its canvas, look and pictures. */
 type Pass = {
