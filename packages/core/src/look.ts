@@ -86,6 +86,43 @@ export type LookInput = {
   lens?: LensGlass | undefined
   /** A slide to confirm's thumb (slide-look.ts): written over this look. Left out: button glass. */
   slide?: SlideLook | undefined
+  /** A shape of its own in place of the glass's box: a popup on its way out of its button (popup-look.ts). Left out: its box. */
+  grown?: GrownLook | undefined
+}
+
+/** A shape drawn in place of a glass's box, and what writes it over the look (popup-look.ts). */
+export type GrownLook = {
+  /** The button's height as it is on screen: what the glass is shaded for, however large it grows. */
+  height: number
+  /** The middle of the shape, from the middle of the glass it is drawn on, and its corners (its half size is the pose's). */
+  x: number
+  y: number
+  radius: number
+  /** How far along it is, 0 to 1. */
+  at: number
+  /** How much of the button's light is left, 0 to 1. */
+  light: number
+  /** The rim shows the page around it, as a button's does. */
+  mirrors: boolean
+  /** A second body melted into it, in glass of its own. */
+  blob?: BlobLook
+  /** How much of a press's light spills past the edge (the blob's, where there is one), and whether the blob is spared it. */
+  halo?: number
+  spares?: boolean
+  write(input: LookInput, put: Put, unit: number): void
+}
+
+/** A rounded box melted into a shape: its middle from the shape's, half its sides, its corners; how softly it melts, how wide the neck is, how that fades. In px. */
+export type BlobLook = {
+  x: number
+  y: number
+  hx: number
+  hy: number
+  r: number
+  soft: number
+  neck: number
+  fade: readonly [amount: number, reach: number]
+  glass: CardLook
 }
 
 const DESIGN_HEIGHT = 120
@@ -111,7 +148,8 @@ export function lookUniforms(input: LookInput): Record<string, Uniform> {
 
 /** One design unit of this glass, in CSS px. */
 export const unitOf = (input: LookInput): number =>
-  Math.max(input.field?.restHeight ?? input.height, 1) / (input.badge === true ? BADGE_DESIGN_HEIGHT : DESIGN_HEIGHT)
+  Math.max(input.grown?.height ?? input.field?.restHeight ?? input.height, 1) /
+  (input.badge === true ? BADGE_DESIGN_HEIGHT : DESIGN_HEIGHT)
 
 const BEVEL = DESIGN_HEIGHT * 0.42
 const BADGE_BEVEL = BADGE_DESIGN_HEIGHT * 0.42
@@ -169,6 +207,7 @@ export function writeLook(input: LookInput, put: Put): void {
   light(input, put, unit, pressed)
   mirror(input, put, unit, dx, dy)
   putKind(input, put, unit)
+  input.grown?.write(input, put, unit)
 }
 
 /**

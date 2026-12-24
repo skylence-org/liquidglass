@@ -25,6 +25,7 @@
     onOpenChange,
     tempo,
     over,
+    from,
   }: GlassMenuProps = $props()
 
   const start = untrack(() => defaultOpen)
@@ -38,6 +39,7 @@
       },
       tempo: () => tempo,
       over: () => over,
+      from: () => from,
     }),
   )
 </script>

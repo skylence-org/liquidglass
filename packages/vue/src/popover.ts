@@ -82,6 +82,8 @@ export const GlassPopoverContent = defineComponent({
     ...contentProps,
     /** Lies over the trigger instead of beside it: `edge` or `center`. */
     over: optional<'edge' | 'center'>(String),
+    /** Which way it comes into place: up from below (`bottom`, the default) or down from above (`top`). */
+    from: optional<'top' | 'bottom'>(String),
   },
   setup(props, { slots }) {
     const popover = usePopover()
@@ -89,7 +91,7 @@ export const GlassPopoverContent = defineComponent({
     usePane(
       element,
       popover,
-      () => ({ ...lookOf(props), over: props.over }),
+      () => ({ ...lookOf(props), over: props.over, from: props.from }),
       (node, options, trigger) => {
         const pane = createPopover(node, {
           ...options,

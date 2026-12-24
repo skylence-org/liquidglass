@@ -46,6 +46,7 @@
       sideOffset: sideOffset ?? place?.sideOffset,
       alignOffset,
       over: menu.over,
+      from: menu.from,
       loop,
       closeOnEscape,
       closeOnOutsidePress,

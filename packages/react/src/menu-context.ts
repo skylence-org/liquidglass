@@ -20,6 +20,8 @@ export type MenuState = {
   focus: RefObject<MenuFocus>
   /** The menu's `over`: it lies over its button. */
   over: 'edge' | 'center' | undefined
+  /** The menu's `from`: which way it comes into place over its button. */
+  from: 'top' | 'bottom' | undefined
   /** The menu's own tempo. */
   tempo: GlassTempo | undefined
   /** The trigger asks to open or close it, or the owner does. */

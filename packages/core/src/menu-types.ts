@@ -15,6 +15,8 @@ export type GlassMenuOptions = PopupGlassOptions & {
   alignOffset?: number
   /** Lies over the trigger instead of beside it: `edge` or `center`. */
   over?: 'edge' | 'center'
+  /** Which way a dropdown menu with `over` comes into place: down from above (`top`, the default) or up from below (`bottom`). */
+  from?: 'top' | 'bottom'
   /** An arrow at the last item goes round to the first (default true). */
   loop?: boolean
   closeOnEscape?: boolean

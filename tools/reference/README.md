@@ -128,6 +128,8 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
 
 - `popover.mjs <theirs|ours> <out> [dpr] [light|dark]` takes their GlassPopover (`/popover.html` of the harness: `HARNESS=`, `QUERY=` with `?empty=1`, `?over=edge|center`, `?side=`, `?bg=`, `?x=` and `?y=` for where the trigger stands) or ours (`createPopover` from `packages/core/dist`, built first; `TRIGGER=w,h` is the size of the button it lies against, `TIER=css|svg` leaves out the backdrop) and writes `<out>.png`, the popover and its shadow room clipped to 180, 150, 440 × 300, and `<out>.json` with the pane's box and the uniforms its shader was last given. `popover-light.png` in `packages/core/e2e/reference` comes from it.
 
+- `node popup.mjs <theirs|ours> <out> [steps] [dpr] [light|dark]` records a menu that grows out of its button, on Playwright's clock: `theirs` is `/popup.html` of the harness (their GlassMenu at 1517fee: copy `glass-popup.tsx`, `glass-menu.tsx` and what they import into `src/kit/`), `ours` is `createMenu` from `packages/core/dist`. `steps` is what happens and for how long (`open:1600,close:800`, or `open:160,close:112,open:1200` for one reversed half way). It writes `<out>.json`, every draw of the glass shader with where the button and the menu are, and with `SHOTS=` (ms, by commas) and `CLIP=` a picture at each of those times. `node popup-fixture.mjs <fixture.json> <name>=<recording.json> ...` makes `src/popup-grow.json` of them, which `popup-grow-trace.test.ts` compares.
+
 Ours is the same scene with `createGlass(element, { backdrop: canvas })` (or `material: 'tinted'`);
 see `packages/core/e2e/reference.spec.ts`, which keeps the result.
 

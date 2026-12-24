@@ -353,7 +353,7 @@ describe.each(POPUPS)('$name, open, given another tempo of its own', ({ make, op
 })
 
 describe('a submenu and the tempo', () => {
-  it("opens in its menu's own tempo", async () => {
+  it('fades in at one pace, whatever the tempo of its menu', async () => {
     await render(
       <GlassMenu defaultOpen tempo="quick">
         <GlassMenuTrigger>More</GlassMenuTrigger>
@@ -374,12 +374,12 @@ describe('a submenu and the tempo', () => {
     await frames(2)
     const sub = get('#sub')
     expect(sub.matches(':popover-open')).toBe(true)
-    expect(opensIn(sub)).toBe(250)
+    expect(opensIn(sub)).toBe(150)
   })
 })
 
 describe('a core menu and the tempo', () => {
-  it('takes it as an option, its submenu too, and leaves no mark once destroyed', async () => {
+  it('takes it as an option, its submenu fades in at its own pace, and no mark is left once destroyed', async () => {
     await render(
       <>
         <button type="button" id="trigger">
@@ -405,7 +405,7 @@ describe('a core menu and the tempo', () => {
     await frames(2)
     expect(get('#sub').matches(':popover-open')).toBe(true)
     expect(opensIn(get('#menu'))).toBe(250)
-    expect(opensIn(get('#sub'))).toBe(250)
+    expect(opensIn(get('#sub'))).toBe(150)
     menu.destroy()
     expect(marked(get('#menu'))).toBeUndefined()
     expect(marked(get('#sub'))).toBeUndefined()
