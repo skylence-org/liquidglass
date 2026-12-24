@@ -84,20 +84,23 @@ export function setter(gl: WebGL2RenderingContext, linked: WebGLProgram): Setter
   return { put, resend }
 }
 
-export function program(gl: WebGL2RenderingContext, fragment: string): Program | null {
+/** A program, or null where it does not compile. */
+export const program = (gl: WebGL2RenderingContext, fragment: string): Program | null => begin(gl, fragment)()
+
+/** Starts a program: the browser compiles it beside the page. What is returned waits for it, and gives it. */
+export function begin(gl: WebGL2RenderingContext, fragment: string): () => Program | null {
   const p = gl.createProgram()
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
     [gl.FRAGMENT_SHADER, fragment],
   ] as const) {
     const shader = gl.createShader(type)
-    if (shader === null) return null
+    if (shader === null) return () => null
     gl.shaderSource(shader, source)
     gl.compileShader(shader)
     gl.attachShader(p, shader)
   }
   gl.bindAttribLocation(p, 0, 'a')
   gl.linkProgram(p)
-  if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true) return null
-  return { program: p, ...setter(gl, p) }
+  return () => (gl.getProgramParameter(p, gl.LINK_STATUS) === true ? { program: p, ...setter(gl, p) } : null)
 }

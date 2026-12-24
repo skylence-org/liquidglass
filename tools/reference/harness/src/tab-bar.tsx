@@ -4,8 +4,8 @@ import { GlassSurfaceProvider } from './kit/glass-surface'
 import { GlassTabBar } from './kit/glass-tab-bar'
 
 // Their GlassTabBar alone on their `liquid` glass, its top left corner at 40, 170, over four squares of 200 px in flow.
-// ?value=, ?theme=dark, ?plain=1 (no squares), ?labels=a,b,c, ?blank=1 (each label is an empty box: no text, so the
-// picture is the same in any font), ?bg= (page colour, hex), ?w= (the bar's width).
+// ?value=, ?theme=dark, ?plain=1 (no squares), ?labels=a,b,c, ?blank=1 (no label has text and each icon is a filled
+// box, so the picture is the same in any font), ?bg= (page colour, hex), ?w= (the bar's width).
 const params = new URLSearchParams(location.search)
 const dark = params.get('theme') === 'dark'
 if (params.get('bg') || dark)
@@ -29,7 +29,7 @@ const Icon = ({ i }: { i: number }) => (
 const items = labels.map((label, i) => ({
   value: label.toLowerCase(),
   label: blank ? '\u00a0' : label,
-  icon: <Icon i={i} />,
+  icon: blank ? <span style={{ display: 'block', borderRadius: 8, background: 'currentColor' }} /> : <Icon i={i} />,
 }))
 const COLOURS = ['#e11d48', '#2563eb', '#16a34a', '#f59e0b']
 

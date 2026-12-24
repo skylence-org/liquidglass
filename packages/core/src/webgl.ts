@@ -17,7 +17,7 @@ import { Kept, makeTexture, Sources, type Pictures, type Uploaded } from './pict
 import type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
 import { Copies, putStep } from './slow-copy.ts'
 import { Queue, surfaceOf, type Surface } from './surface.ts'
-import { program, type Program } from './uniforms.ts'
+import { begin, program, type Program } from './uniforms.ts'
 
 export type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
 
@@ -34,7 +34,7 @@ export class Renderer {
   readonly #fronts = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
   #glass: Program | null = null
   /** The shaders single components bring (`learn`), by name. */
-  readonly #learnt = new Map<string, { source: string; program: Program | null }>()
+  readonly #learnt = new Map<string, { source: string; ready: () => Program | null; program?: Program | null }>()
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
   readonly #frost: FrostPass
@@ -101,12 +101,12 @@ export class Renderer {
   }
 
   /**
-   * A fragment shader of one component's own, which a lens asks for by this name (lens-look.ts): compiled now, and again
-   * when the context comes back. An app without that component has none of it.
+   * A fragment shader of one component's own, which a lens asks for by this name (lens-look.ts): the browser compiles
+   * it from now on beside the page, and again when the context comes back. An app without that component has none of it.
    */
   learn(name: string, source: string): void {
     if (this.#learnt.has(name)) return
-    this.#learnt.set(name, { source, program: this.#lost ? null : program(this.#gl, source) })
+    this.#learnt.set(name, { source, ready: this.#lost ? () => null : begin(this.#gl, source) })
   }
 
   /**
@@ -120,7 +120,11 @@ export class Renderer {
   /** The program a look is drawn with: null where it did not compile. */
   #programOf(look: LookInput): Program | null {
     const own = look.lens?.own
-    return own === undefined ? this.#glass : (this.#learnt.get(own.shader)?.program ?? null)
+    if (own === undefined) return this.#glass
+    const learnt = this.#learnt.get(own.shader)
+    if (learnt === undefined) return null
+    learnt.program ??= learnt.ready()
+    return learnt.program
   }
 
   /** The backdrop has changed: it is uploaded again before it is next drawn. */
@@ -309,7 +313,7 @@ export class Renderer {
     const gl = this.#gl
     this.#pictures.reset()
     this.#glass = program(gl, FRAGMENT)
-    for (const own of this.#learnt.values()) own.program = program(gl, own.source)
+    for (const [name, { source }] of this.#learnt) this.#learnt.set(name, { source, ready: begin(gl, source) })
     // (The context's objects went with it: nothing to delete.)
     this.#kept.reset()
     this.#beneath.clear()
