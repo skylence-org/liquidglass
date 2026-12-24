@@ -1,12 +1,14 @@
 import { afterEach, beforeAll, describe, expect, it, onTestFinished } from 'vite-plus/test'
 
-import { GlassSelect } from '../src/index.ts'
+import { GlassSelect, setGlassTempo } from '../src/index.ts'
 import Stretch from './fixtures/Stretch.svelte'
 import { byHand, cleanup, frames, must, render, scene, styled } from './helpers.ts'
 import { reactive } from './reactive.svelte.ts'
 
 beforeAll(async () => {
   await styled()
+  // (The same motion in half the frames: every one is a draw, and CI draws in software.)
+  setGlassTempo('quick')
 })
 afterEach(cleanup)
 

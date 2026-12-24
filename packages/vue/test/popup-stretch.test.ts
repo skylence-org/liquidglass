@@ -9,11 +9,14 @@ import {
   GlassDropdownMenuItem,
   GlassDropdownMenuTrigger,
   GlassSelect,
+  setGlassTempo,
 } from '../src/index.ts'
 import { backdrop, byHand, cleanup, frames, mount, must, styled } from './support.ts'
 
 beforeAll(async () => {
   await styled()
+  // (The same motion in half the frames: every one is a draw, and CI draws in software.)
+  setGlassTempo('quick')
 })
 afterEach(cleanup)
 
