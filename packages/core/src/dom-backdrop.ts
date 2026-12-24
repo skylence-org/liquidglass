@@ -6,10 +6,11 @@
  * The picture is the page picture's (page-picture/): its hidden canvas, fixed in the page, and its painter of elements
  * (dom-snapshot.ts, a chunk of its own that loads when first asked for), painted here over this glass and what its rim
  * reaches, not over the viewport. It is painted again when something may have changed it: the ancestor's subtree, a
- * transition or an animation that ends in it, other glass in it drawing something new, a scroll, a resize or a change of
- * theme; and, while CSS moves the glass, whenever it leaves what the picture covers (or, where the DOM behind it moves
- * too, on every frame of that). That is at most once a frame, nothing on a page at rest (`live`: on every frame), and
- * nothing while the glass is off screen. Two such glasses in each other's picture are each painted once more for the
+ * transition or an animation that ends in it, other glass in it drawing something new, a resize or a change of theme. A
+ * scroll moves the picture with the page (dom-shot.ts): it is painted again when the scroll is over, and on the way where
+ * the glass leaves it, or something behind the glass stays on screen. While CSS moves the glass it is painted again
+ * whenever the glass leaves it (or, where the DOM behind it moves too, on every frame of that). That is at most once a
+ * frame, nothing on a page at rest (`live`: on every frame), and nothing while the glass is off screen. Two such glasses in each other's picture are each painted once more for the
  * other, and no further (`echoes`). It does not see what changes without any of these, such as a playing video or a
  * canvas of your own: take `live` for those.
  */
@@ -17,7 +18,7 @@
 import { attachBackdrop } from './backdrop.ts'
 import { echoes, listen, redrawBackdrop, redrawn, type BackdropOptions } from './canvas.ts'
 import { followCss } from './css-motion.ts'
-import { reachOf } from './look-room.ts'
+import { ahead, onScreen, regionOf, Shot, STILL, within, type Found, type Way } from './dom-shot.ts'
 import { loadPainter } from './slide-picture.ts'
 import { surfaceOf, watchTheme } from './styles.ts'
 import type { BackdropSource } from './webgl.ts'
@@ -47,9 +48,9 @@ function attachDomBackdrop(element: HTMLElement, selector: string, options: Back
     canvas.remove()
     return null
   }
-  const stop = keepPainted(element, root, canvas, win, options.live)
+  const kept = new Kept(element, root, canvas, win, options.live)
   return () => {
-    stop()
+    kept.stop()
     off()
     canvas.remove()
   }
@@ -99,72 +100,45 @@ function isBuffer(record: MutationRecord): boolean {
 
 type Painter = Awaited<ReturnType<typeof loadPainter>>
 
-type Region = { left: number; top: number; right: number; bottom: number }
-
-/** What a picture for `element` covers, in the viewport: the glass and what its rim reaches, and `spare` px. Null for glass without a size. */
-function regionOf(element: HTMLElement, spare = element.offsetHeight): Region | null {
-  const rect = element.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0) return null
-  // The glass's canvas (its shadow lies below, up to its own height) and what its rim reads past that.
-  const margin = reachOf(element.offsetHeight) + spare
-  return {
-    left: Math.floor(rect.left - margin),
-    top: Math.floor(rect.top - margin),
-    right: Math.ceil(rect.right + margin),
-    bottom: Math.ceil(rect.bottom + margin),
-  }
-}
-
-/**
- * Whether any of `region` is in the viewport: the larger of the window's and the document's, which differ by the
- * scrollbars and, on a phone, by the browser's bars and a pinch.
- */
-function onScreen(region: Region, win: Window): boolean {
-  const page = win.document.documentElement
-  return (
-    region.right > 0 &&
-    region.bottom > 0 &&
-    region.left < Math.max(win.innerWidth, page.clientWidth) &&
-    region.top < Math.max(win.innerHeight, page.clientHeight)
-  )
-}
-
 /**
  * Whether the picture still holds what lies behind the glass once CSS has moved it: it covers the glass where it is now,
  * and what moved (`movers`) is the glass alone, or something beside `root`, so that what it pictures has not moved.
  */
 function holds(canvas: HTMLElement, element: HTMLElement, root: HTMLElement, movers: readonly Element[]): boolean {
   if (movers.some((mover) => mover !== element && (root.contains(mover) || mover.contains(root)))) return false
-  const has = canvas.getBoundingClientRect()
   const needs = regionOf(element, 0)
-  if (needs === null) return true
-  return has.left <= needs.left && has.top <= needs.top && has.right >= needs.right && has.bottom >= needs.bottom
+  return needs === null || within(needs, canvas.getBoundingClientRect())
 }
 
 /**
  * Paints `root` behind the glass `element` into `canvas`; `changed`: for a change of the page, not only of other glass in
- * the picture. False for glass off screen: what changed waits for the scroll, or whatever else is heard, that brings it
- * back. (A page that scrolls asked for a picture of every such glass on every frame, wherever it was.)
+ * the picture; `gone`: how far the glass goes over the page (dom-shot.ts, `ahead`). Null for glass off screen: what changed waits for the scroll, or whatever else is
+ * heard, that brings it back. (A page that scrolls asked for a picture of every such glass on every frame, wherever it was.)
  */
 function paintBehind(
   painter: Painter,
   element: HTMLElement,
   root: HTMLElement,
   canvas: HTMLCanvasElement,
-  win: Window,
-  changed: boolean,
-  onStale: () => void,
-): boolean {
-  const region = regionOf(element)
+  { win, changed, gone, onStale }: { win: Window; changed: boolean; gone: Way; onStale: () => void },
+): Shot | null {
+  const near = regionOf(element)
   const ctx = canvas.getContext('2d')
-  if (ctx === null || region === null || !onScreen(region, win)) return false
+  if (ctx === null || near === null || !onScreen(near, win)) return null
   if (changed) echoes.delete(canvas)
   else echoes.add(canvas)
+  const region = ahead(near, gone)
   const { left, top } = region
   const width = region.right - left
   const height = region.bottom - top
   const scale = Math.min(2, Math.max(1, win.devicePixelRatio))
-  Object.assign(canvas.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
+  Object.assign(canvas.style, {
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+    translate: '',
+  })
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
@@ -172,13 +146,22 @@ function paintBehind(
   ctx.fillStyle = `rgb(${r * 255} ${g * 255} ${b * 255})`
   ctx.fillRect(0, 0, width, height)
   const skip = (el: Element): boolean => el === element || el.matches('[data-glass-skip]')
-  painter.paint(ctx, root, { origin: region, region, skip, onStale })
+  const found: Found = { pinned: [], touched: false, loose: false }
+  painter.paint(ctx, root, { origin: region, region, pinnedIn: near, skip, onStale, found })
   redrawBackdrop(canvas)
-  return true
+  return new Shot(root, element, near, found)
 }
 
-/** Calls `dirty` for whatever may change what `root` shows behind `element`, `echo` for other glass in it drawn again. Returns what stops. */
-function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () => void, echo: () => void): () => void {
+/**
+ * Calls `dirty` for whatever may change what `root` shows behind `element`, `echo` for other glass in it drawn again, and
+ * `scrolled` when the page has scrolled with all of `root`. Returns what stops.
+ */
+function watch(
+  element: HTMLElement,
+  root: HTMLElement,
+  win: Window,
+  { dirty, echo, scrolled }: Record<'dirty' | 'echo' | 'scrolled', () => void>,
+): () => void {
   const mutations = new MutationObserver((records) => {
     // (What the glass writes on itself is not in the picture.)
     if (records.some((record) => !element.contains(record.target) && !isPicture(record) && !isBuffer(record))) dirty()
@@ -193,7 +176,16 @@ function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () =
   redrawn.add(hear)
   const passive = { capture: true, passive: true }
   const offs = [
-    listen(win, 'scroll', dirty, passive),
+    listen(
+      win,
+      'scroll',
+      ({ target }) => {
+        // (A box in `root` that scrolls, or `root` itself, moves a part of what is pictured.)
+        if (target instanceof Element && root.contains(target)) dirty()
+        else scrolled()
+      },
+      passive,
+    ),
     listen(win, 'resize', dirty, passive),
     listen(root, 'transitionend', dirty, passive),
     listen(root, 'animationend', dirty, passive),
@@ -208,53 +200,99 @@ function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () =
   }
 }
 
-/** Paints `root` behind `element` into `canvas`, now and whenever it may have changed. Returns what stops. */
-function keepPainted(
-  element: HTMLElement,
-  root: HTMLElement,
-  canvas: HTMLCanvasElement,
-  win: Window,
-  live: boolean,
-): () => void {
-  let painter: Painter | undefined
-  let frame = 0
-  let stopped = false
+/** A page that has not scrolled for this long has come to rest, in ms. */
+const SETTLED_MS = 120
+
+/** Keeps `root` behind `element` painted in `canvas`: now, and whenever it may have changed, until `stop`. */
+class Kept {
+  readonly #element: HTMLElement
+  readonly #root: HTMLElement
+  readonly #canvas: HTMLCanvasElement
+  readonly #win: Window
+  readonly #live: boolean
+  readonly #offs: (() => void)[]
+  #painter: Painter | undefined
+  #frame = 0
+  #settled = 0
+  #stopped = false
   /** The page changed since the last paint, not only other glass in the picture. */
-  let changed = false
-  const schedule = (): void => {
-    if (frame === 0 && !stopped && painter !== undefined) frame = win.requestAnimationFrame(paint)
+  #changed = false
+  #shot: Shot | null = null
+
+  constructor(element: HTMLElement, root: HTMLElement, canvas: HTMLCanvasElement, win: Window, live: boolean) {
+    this.#element = element
+    this.#root = root
+    this.#canvas = canvas
+    this.#win = win
+    this.#live = live
+    this.#offs = [
+      watch(element, root, win, { dirty: this.#dirty, echo: this.#schedule, scrolled: this.#scrolled }),
+      followCss(element, win, this.#moved),
+    ]
+    loadPainter().then(
+      (loaded) => {
+        this.#painter = loaded
+        this.#dirty()
+      },
+      // (A chunk that does not load leaves the glass on the tier below.)
+      () => {},
+    )
   }
-  const dirty = (): void => {
-    changed = true
-    schedule()
+
+  stop(): void {
+    this.#stopped = true
+    this.#win.cancelAnimationFrame(this.#frame)
+    this.#win.clearTimeout(this.#settled)
+    for (const off of this.#offs) off()
   }
-  const paint = (): void => {
-    win.cancelAnimationFrame(frame)
-    frame = 0
-    const was = changed
-    changed = false
-    if (painter === undefined || !paintBehind(painter, element, root, canvas, win, was, dirty)) changed = was
+
+  readonly #schedule = (): void => {
+    if (this.#frame !== 0 || this.#stopped || this.#painter === undefined) return
+    this.#frame = this.#win.requestAnimationFrame(() => {
+      this.#paint()
+    })
+  }
+
+  readonly #dirty = (): void => {
+    this.#changed = true
+    this.#schedule()
+  }
+
+  /** `gone`: how far the glass goes over the page (dom-shot.ts, `ahead`). */
+  #paint(gone: Way = STILL): void {
+    this.#win.cancelAnimationFrame(this.#frame)
+    this.#frame = 0
+    if (this.#painter !== undefined) {
+      const changed = this.#changed
+      const shot = paintBehind(this.#painter, this.#element, this.#root, this.#canvas, {
+        win: this.#win,
+        changed,
+        gone,
+        onStale: this.#dirty,
+      })
+      if (shot !== null) {
+        this.#shot = shot
+        this.#changed = false
+      }
+    }
     // (Back on the page it is measured again, which asks for the next one.)
-    if (live && element.isConnected) schedule()
+    if (this.#live && this.#element.isConnected) this.#schedule()
   }
+
   /** CSS moves the glass: painted now, not on the next frame, since the glass is drawn from it on this one. */
-  const moved = (movers: readonly Element[]): void => {
-    if (holds(canvas, element, root, movers)) return
-    changed = true
-    paint()
+  readonly #moved = (movers: readonly Element[]): void => {
+    if (holds(this.#canvas, this.#element, this.#root, movers)) return
+    this.#changed = true
+    this.#paint()
   }
-  const offs = [watch(element, root, win, dirty, schedule), followCss(element, win, moved)]
-  loadPainter().then(
-    (loaded) => {
-      painter = loaded
-      dirty()
-    },
-    // (A chunk that does not load leaves the glass on the tier below.)
-    () => {},
-  )
-  return () => {
-    stopped = true
-    win.cancelAnimationFrame(frame)
-    for (const off of offs) off()
+
+  /** The page scrolled: its picture goes with it, or is painted now where that does not do, and once more at the end. */
+  readonly #scrolled = (): void => {
+    this.#win.clearTimeout(this.#settled)
+    this.#settled = this.#win.setTimeout(this.#dirty, SETTLED_MS)
+    const gone = this.#shot === null ? STILL : this.#shot.follow(this.#canvas, this.#element)
+    if (gone === null && !this.#changed) return
+    this.#changed = true
+    this.#paint(gone ?? STILL)
   }
 }
