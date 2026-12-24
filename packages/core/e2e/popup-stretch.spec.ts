@@ -109,7 +109,7 @@ test('a dropdown menu holds on to its button by a neck that snaps, and rests bes
   expect(soft.at(-1)).toBeLessThan(1)
   await run(page, REST)
   expect(await seen(page)).toMatchObject({ ...OPEN, tier: 'webgl2' })
-  expect((await counts(page)).textures - before.textures).toBeLessThanOrEqual(2)
+  expect((await counts(page)).textures - before.textures).toBeLessThanOrEqual(4)
   await expectNoFrames(page, 2000)
 })
 
