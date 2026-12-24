@@ -1,5 +1,5 @@
 import { createSignal, For, type JSX } from 'solid-js'
-import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeAll, describe, expect, it, onTestFinished } from 'vite-plus/test'
 
 import {
   GlassButtonGroup,
@@ -21,7 +21,14 @@ const get = (selector: string): HTMLElement => must(document.querySelector<HTMLE
 /** The glass `selector` names has drawn: from here on the frames are the test's. */
 const drawn = async (selector: string): Promise<ReturnType<typeof byHand>> => {
   await expect.poll(() => get(selector).dataset['glassTier']).toBe('webgl2')
-  return byHand()
+  // (A frame the page has been asked for already is its own: it runs first.)
+  const own = frames()
+  const hand = byHand()
+  onTestFinished(() => {
+    hand.stop()
+  })
+  await own
+  return hand
 }
 const growing = (): string | undefined => get('[data-glass-popup]').dataset['glassGrowing']
 /** The button (or its whole group) takes the pull of the neck. */
@@ -62,7 +69,7 @@ describe('a list out of a button with drawn glass', () => {
     await expect.poll(growing).toBe('stretch')
     hand.step(3)
     expect(swaying('#b')).toBe(true)
-    hand.step()
+    hand.step(200)
     expect(growing()).toBeUndefined()
     expect(swaying('#b')).toBe(false)
     expect(get('[data-glass-popup]').dataset['glassTier']).toBe('webgl2')
@@ -70,11 +77,10 @@ describe('a list out of a button with drawn glass', () => {
     await expect.poll(growing).toBe('stretch')
     hand.step(3)
     expect(swaying('#b')).toBe(true)
-    hand.step()
+    hand.step(200)
     expect(growing()).toBeUndefined()
     expect(swaying('#b')).toBe(false)
     await expect.poll(() => getComputedStyle(get('[data-glass-popup]')).display).toBe('none')
-    hand.stop()
   })
 
   it('swells out of the whole group from an item of it, opened by its owner', async () => {
@@ -94,17 +100,16 @@ describe('a list out of a button with drawn glass', () => {
     await expect.poll(growing).toBe('stretch')
     hand.step(3)
     expect(swaying('#g')).toBe(true)
-    hand.step()
+    hand.step(200)
     expect(growing()).toBeUndefined()
     expect(swaying('#g')).toBe(false)
     setOpen(false)
     await expect.poll(growing).toBe('stretch')
     hand.step(3)
     expect(swaying('#g')).toBe(true)
-    hand.step()
+    hand.step(200)
     expect(growing()).toBeUndefined()
     expect(swaying('#g')).toBe(false)
-    hand.stop()
   })
 
   it('swells out of a trigger that was mounted again', async () => {
@@ -118,10 +123,9 @@ describe('a list out of a button with drawn glass', () => {
     await expect.poll(growing).toBe('stretch')
     hand.step(3)
     expect(swaying('#two')).toBe(true)
-    hand.step()
+    hand.step(200)
     expect(growing()).toBeUndefined()
     expect(swaying('#two')).toBe(false)
-    hand.stop()
   })
 
   it('a GlassSelect: its list swells out of the control', async () => {
@@ -137,9 +141,8 @@ describe('a list out of a button with drawn glass', () => {
     await expect.poll(growing).toBe('stretch')
     hand.step(3)
     expect(swaying(control)).toBe(true)
-    hand.step()
+    hand.step(200)
     expect(growing()).toBeUndefined()
     expect(swaying(control)).toBe(false)
-    hand.stop()
   })
 })
