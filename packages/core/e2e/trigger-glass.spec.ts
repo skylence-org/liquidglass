@@ -78,7 +78,9 @@ const concentric = async (
 
 for (const selector of ['#plain', '#own']) {
   test.describe(`the glass of ${selector}, a trigger`, () => {
-    test('lies where it does at rest when hovered and with its popup open', async ({ page: p }) => {
+    test('lies where it does at rest when hovered, and with its popup open or once that has taken it and is shut', async ({
+      page: p,
+    }) => {
       await drawn(p)
       const rest = await concentric(p, selector)
       // Centred on its host: an offset that is the same in every state would pass what follows.
@@ -95,6 +97,17 @@ for (const selector of ['#plain', '#own']) {
         expect(Math.abs(hovered[key] - rest[key])).toBeLessThanOrEqual(1)
       await p.click(selector)
       await p.waitForFunction((s) => document.querySelector(s)?.getAttribute('aria-expanded') === 'true', selector)
+      const popup = p.locator('[data-glass-popup]:popover-open')
+      // (Its glass may be the popup's while that is open: it goes with it, and is back in its place once that is shut.)
+      const taken = (await popup.getAttribute('data-glass-grows')) !== null
+      if (taken) {
+        await expect(popup).not.toHaveAttribute('data-glass-growing', { timeout: 20_000 })
+        await expect(p.locator(`${selector} > canvas`)).toBeHidden()
+        await p.evaluate((s) => {
+          document.querySelector<HTMLElement>(s)?.click()
+        }, selector)
+        await expect(p.locator('[data-glass-popup][data-glass-grows]')).toHaveCount(0, { timeout: 20_000 })
+      }
       const open = await concentric(p, selector)
       for (const key of ['dx', 'dy', 'roomX', 'roomY'] as const)
         expect(Math.abs(open[key] - rest[key])).toBeLessThanOrEqual(1)
