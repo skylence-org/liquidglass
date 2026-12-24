@@ -11,9 +11,12 @@ import {
 } from '@skylence-ai/liquidglass-angular'
 import { afterEach, beforeAll, describe, expect, it, onTestFinished } from 'vite-plus/test'
 
-import { backdrop, byHand, frames, loadGlassCss, must, removeBackdrops, render } from './helpers.ts'
+import { backdrop, byHand, frames, loadGlassCss, must, removeBackdrops, render, skipDraws } from './helpers.ts'
 
-beforeAll(loadGlassCss)
+beforeAll(async () => {
+  skipDraws()
+  await loadGlassCss()
+})
 afterEach(removeBackdrops)
 
 const get = (selector: string): HTMLElement => must(document.querySelector<HTMLElement>(selector))

@@ -6,9 +6,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plu
 import { GlassButtonGroup, GlassButtonGroupItem } from './button-group.tsx'
 import { GlassPopoverContent } from './popover-content.tsx'
 import { GlassPopover, GlassPopoverClose, GlassPopoverTitle, GlassPopoverTrigger } from './popover.tsx'
-import { byHand, frames } from './test-helpers.ts'
+import { byHand, frames, skipDraws } from './test-helpers.ts'
 
 beforeAll(async () => {
+  skipDraws()
   const link = document.createElement('link')
   link.rel = 'stylesheet'
   link.href = new URL('../../core/glass.css', import.meta.url).href
