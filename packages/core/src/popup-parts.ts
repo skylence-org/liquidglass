@@ -21,8 +21,6 @@ import { aimOf, type Cursor, type Pose } from './pose.ts'
 const BUTTON_ROOM = 16
 const ROOM = 28
 const ROOM_BELOW = 56
-/** How far the button's canvas reaches under the popup's where they meet: cut on one line, the page would show between them. */
-const OVERLAP = 1
 
 /** What the shape hangs on, measured on this frame: the button's glass, the popup's, and the page's pixels. */
 export type Frame = {
@@ -74,7 +72,7 @@ export function buttonPart(own: Seen, frame: Frame, cursor: Cursor, drawn: boole
     left + canvas.width - seam.right,
     top + canvas.height - seam.bottom,
     seam.left - left,
-  ].map((v) => `${v - OVERLAP}px`)
+  ].map((v) => `${v}px`)
   return {
     ...part(own, canvas, frame, cursor),
     undo: body.undo,
