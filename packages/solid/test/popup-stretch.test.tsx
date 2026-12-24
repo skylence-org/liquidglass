@@ -9,14 +9,12 @@ import {
   GlassDropdownMenuItem,
   GlassDropdownMenuTrigger,
   GlassSelect,
-  setGlassTempo,
 } from '../src/index.ts'
-import { byHand, cleanup, frames, loadGlassCss, mount, must, scene } from './helpers.ts'
+import { byHand, cleanup, frames, loadGlassCss, mount, must, scene, skipDraws } from './helpers.ts'
 
 beforeAll(async () => {
+  skipDraws()
   await loadGlassCss()
-  // (The same motion in half the frames: every one is a draw, and CI draws in software.)
-  setGlassTempo('quick')
 })
 afterEach(cleanup)
 
