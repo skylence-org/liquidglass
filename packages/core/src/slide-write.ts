@@ -10,7 +10,7 @@ import { lerp } from './motion.ts'
 import type { Frame } from './slide-shape.ts'
 import { markPath, type Parts } from './slide-options.ts'
 
-/** The track's and the fill's shape at rest: their boxes are 8 px taller on both sides, to leave the swell room. */
+/** The track's shape at rest: its box, as the fill's, is 8 px taller on both sides, to leave the swell room. */
 const REST = 'inset(8px 0 round 999px)'
 /** A custom icon and the check swap in place: one shrinks to this scale, blurs by this many px and fades. */
 const SWAP_SCALE = 0.25
@@ -21,7 +21,7 @@ const tidy = (v: number, n = 3): string => String(+v.toFixed(n))
 export class SlideWriter {
   readonly #parts: Parts
   #veil = ''
-  #shaped = false
+  #shape = ''
   #bulged = false
   #marks = ''
   #value = ''
@@ -36,14 +36,9 @@ export class SlideWriter {
   #writeFill(f: Frame, root: Parts): void {
     const { fill } = root
     fill.style.translate = `${f.fillAt.toFixed(2)}px`
-    fill.style.width = `${f.fillWidth.toFixed(2)}px`
-    if (f.fillPath !== null) {
-      fill.style.clipPath = f.fillPath
-      this.#shaped = true
-    } else if (this.#shaped) {
-      fill.style.clipPath = REST
-      this.#shaped = false
-    }
+    fill.style.width = `${f.fillBox.toFixed(2)}px`
+    const shape = f.fillPath ?? `inset(8px ${(f.fillBox - f.fillWidth).toFixed(2)}px 8px 0 round 999px)`
+    if (shape !== this.#shape) fill.style.clipPath = this.#shape = shape
     const veil = f.veil < 0.01 ? 'hidden' : f.veil > 0.99 ? '' : tidy(f.veil)
     if (veil === this.#veil) return
     this.#veil = veil

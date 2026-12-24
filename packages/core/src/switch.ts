@@ -105,7 +105,8 @@ class SwitchView implements GlassSwitch, Lit {
     this.#allowed = options.tier !== 'css'
     this.#frame = look.frameOf(this.#options.size)
     this.#state = knob.switchState(input.checked)
-    this.#job = { width: 2, height: 2, dpr: 1, repaint: true, paint: this.#paint, block: this.#block }
+    const part = look.trackOf(this.#frame.unit)
+    this.#job = { width: 2, height: 2, dpr: 1, repaint: true, part, paint: this.#paint, block: this.#block }
     this.#plain = element.ownerDocument.defaultView?.matchMedia(PLAIN_QUERY)
     this.#plain?.addEventListener('change', this.#update)
     this.#offs = [

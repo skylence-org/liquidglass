@@ -17,11 +17,11 @@ import type { ControlJob } from './control.ts'
 import { loopOf, type FrameLoop } from './frames.ts'
 import { fractionNow, remember, SliderGesture, watchSlider, type Reach } from './slider-input.ts'
 import * as thumb from './slider-lens.ts'
+import { Painted } from './slider-painted.ts'
 import { themeOf } from './switch-input.ts'
 import * as look from './switch-look.ts'
 import { beamOf, hitOf, pageOf, watchScreen, type Lit } from './switch-page.ts'
 import { PLAIN_QUERY } from './tier.ts'
-import type { Renderer } from './webgl.ts'
 
 export type { GlassSliderOptions, SliderSize } from './slider-lens.ts'
 
@@ -51,6 +51,8 @@ export function createSlider(element: HTMLElement, options: thumb.GlassSliderOpt
   return view
 }
 
+type Renderer = NonNullable<ReturnType<typeof acquire>>
+
 /** What draws a slider while it is on the webgl2 tier. */
 type Drawing = { renderer: Renderer; loop: FrameLoop; canvas: HTMLCanvasElement; stop(): void }
 
@@ -75,7 +77,7 @@ class SliderView implements GlassSlider, Lit {
   #visible = true
   #surface = ''
   #tokens = look.TOKENS.light
-  #painted = ''
+  readonly #painted = new Painted()
   /** The track's length in CSS px; the lens as last drawn (design units, stretched); the cursor light's aim (9999: none yet). */
   #length: number
   #lens = { x: 0, y: 0, hx: 0, hy: 0 }
@@ -269,10 +271,11 @@ class SliderView implements GlassSlider, Lit {
   /** Draws the slider with its block as it stands; `fresh`: its track may show something new. */
   #present({ renderer, canvas }: Drawing, fresh: boolean): void {
     const { width, height } = this.#job
-    const key = `${this.#state.value.x} ${this.#tokens.track} ${this.#color ?? this.#tokens.accent} ${this.#length} ${width} ${height}`
-    this.#job.repaint = fresh && key !== this.#painted
+    const { x } = this.#state.value
+    const track = `${this.#tokens.track} ${this.#color ?? this.#tokens.accent} ${this.#length} ${width} ${height}`
+    Object.assign(this.#job, this.#painted.next(x, track, fresh, this.#unit, this.#length))
     const drawn = renderer.controls.draw(canvas, this.#job) === 'drawn'
-    this.#painted = drawn ? key : ''
+    if (!drawn || this.#job.repaint) this.#painted.shows(x, drawn ? track : '')
     if (drawn === this.#drawn) return
     this.#drawn = drawn
     this.#apply()

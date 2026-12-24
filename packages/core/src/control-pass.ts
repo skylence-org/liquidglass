@@ -83,16 +83,18 @@ export class ControlPass {
   /**
    * Uploads a painted layer into `texture` with its mipmaps (the blur reads them), as their
    * renderer does: top row at v = 1, colour multiplied by alpha, no colour conversion. The pixel
-   * store is put back as the glass's own uploads expect it.
+   * store is put back as the glass's own uploads expect it. `at`: the layer is a part of what the
+   * texture holds, and its lower left corner goes there (texels, from the texture's lower left).
    */
-  upload(texture: WebGLTexture, layer: HTMLCanvasElement): void {
+  upload(texture: WebGLTexture, layer: HTMLCanvasElement, at: { x: number; y: number } | null): void {
     const gl = this.#gl
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, layer)
+    if (at === null) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, layer)
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, at.x, at.y, gl.RGBA, gl.UNSIGNED_BYTE, layer)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL)

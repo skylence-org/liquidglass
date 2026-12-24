@@ -12,7 +12,7 @@
 
 import { reachOfLens } from './lens-look.ts'
 import { AROUND_SCALE } from './look.ts'
-import type { GlassFrame, Making, Room } from './slide-lookof.ts'
+import type { GlassFrame, Making, Room, Strip } from './slide-lookof.ts'
 
 type Snapshot = typeof import('./page-picture/dom-snapshot.ts')
 type Paint = Snapshot['drawDom']
@@ -106,18 +106,20 @@ export class AroundPicture {
   }
 }
 
-/** Paints the track beneath a thumb (`leave`: the thumb and its canvas) into `picture`, the size of its canvas (CSS px) at `dpr`, `left` and `top` in from its corner. */
+/** Paints the track beneath a thumb (`leave`: the thumb and its canvas) into `picture`: `strip` of its canvas, which is `height` CSS px tall at `dpr` and has the track `left` and `top` in from its corner. */
 export function paintTrack(
   paint: Paint,
   picture: HTMLCanvasElement,
   root: HTMLElement,
-  size: { width: number; height: number; dpr: number; left: number; top: number },
+  strip: Strip,
+  size: { height: number; dpr: number; left: number; top: number },
   hooks: { leave: Element[]; stale: () => void },
 ): boolean {
   const device = {
     ...size,
-    width: Math.max(1, Math.round(size.width * size.dpr)),
+    width: Math.max(1, strip.width),
     height: Math.max(1, Math.round(size.height * size.dpr)),
+    left: size.left - strip.left / size.dpr,
   }
   const skip = (el: Element): boolean =>
     hooks.leave.includes(el) || (el instanceof HTMLElement && el.dataset['glassSlide'] === 'band')

@@ -3025,6 +3025,11 @@
     pointer-events: none;
   }
 
+  /* (Out of the layout: a thumb is laid out again at every new value, and nobody sees this one.) */
+  :where([data-glass-slider]) > :where(input)::-webkit-slider-thumb {
+    display: none;
+  }
+
   :where([data-glass-slider]) > :where(canvas) {
     position: absolute;
     pointer-events: none;
@@ -4586,6 +4591,11 @@
     opacity: 0;
     appearance: none;
     pointer-events: none;
+  }
+
+  /* (Out of the layout: a thumb is laid out again at every new value, and nobody sees this one.) */
+  :where([data-glass-slide-confirm]) > :where(input)::-webkit-slider-thumb {
+    display: none;
   }
 
   :where([data-glass-slide-confirm]) :where([data-glass-slide='track']) {
