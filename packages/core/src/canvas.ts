@@ -196,17 +196,15 @@ export function canvasBox(look: LookInput, left: number, top: number): Box {
   }
 }
 
-/** What the canvas at `at` shows of the backdrop (`natural`: its size), and of its surroundings; null where it shows none. */
+/** What the canvas at `at` shows of the backdrop (`fits`: where that is), and of its surroundings; null where it shows none. */
 export function regionsOf(
   at: Box,
   look: LookInput,
-  styles: StyleCache,
-  natural: Size,
+  fits: ReturnType<StyleCache['content']>,
 ): { back: Region; around: Region } | null {
   const reach = reachOf(look.height)
   const [aw, ah] = aroundSize(look)
   const near = { x: at.x - reach, y: at.y - reach, width: aw / AROUND_SCALE, height: ah / AROUND_SCALE }
-  const fits = styles.content(natural)
   const back = fits === null ? null : region(at, fits.box, fits.content)
   const around = fits === null ? null : region(near, fits.box, fits.content)
   return back === null || around === null ? null : { back, around }
@@ -220,7 +218,7 @@ function region(at: Box, box: Box, content: Box): Region | null {
 /**
  * Puts the canvas around the glass: room beside and above it, and below for its shadow. A pull
  * stretches the glass's element: the canvas undoes that about the glass's centre, and the glass
- * draws the stretch itself.
+ * draws the stretch itself. Returns where its corner lies in the glass.
  */
 export function place(
   canvas: HTMLCanvasElement,
@@ -228,13 +226,15 @@ export function place(
   room: Room,
   at: Box,
   stretch: readonly [number, number] | undefined,
-): void {
+): { x: number; y: number } {
   const [sx, sy] = stretch ?? [1, 1]
   const centre = `${room.x + (at.width - 2 * room.x) / 2}px ${room.top + (at.height - room.top - room.bottom) / 2}px`
   const undo =
     sx === 1 && sy === 1 ? '' : `;scale:${(1 / sx).toFixed(6)} ${(1 / sy).toFixed(6)};transform-origin:${centre}`
-  const style = `position:absolute;left:${-room.x - element.clientLeft}px;top:${-room.top - element.clientTop}px;width:${at.width}px;height:${at.height}px${undo}`
+  const corner = { x: -room.x - element.clientLeft, y: -room.top - element.clientTop }
+  const style = `position:absolute;left:${corner.x}px;top:${corner.y}px;width:${at.width}px;height:${at.height}px${undo}`
   if (canvas.getAttribute('style') !== style) canvas.setAttribute('style', style)
+  return corner
 }
 
 export function naturalSize(source: BackdropSource): Size {

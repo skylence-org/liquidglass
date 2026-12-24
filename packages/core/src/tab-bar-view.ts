@@ -107,10 +107,9 @@ export class BarLens {
     const box = canvasOf(size)
     const { pill, surface } = (this.#colours ??= this.#read())
     if (this.#labels.stale) this.#paint(box, dpr)
-    const { canvas } = view
     const lens = lensOf(f, {
       size,
-      glass: { x: canvas.offsetLeft, y: canvas.offsetTop, width: canvas.offsetWidth, height: canvas.offsetHeight },
+      glass: view.glass,
       pill,
       surface,
       dark: this.#root.dataset['glassTone'] === 'dark',

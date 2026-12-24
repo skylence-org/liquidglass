@@ -106,6 +106,18 @@ test.describe('the lens of a tab bar', () => {
     expect(await lensDraws(p)).toEqual([])
   })
 
+  test('a frame reads where things are before it writes, so that it works out the page once', async ({ page: p }) => {
+    await open(p)
+    const from = await centre(p, 'home')
+    await p.mouse.move(...from)
+    await p.mouse.down()
+    // (The first frames of a press read the colours of the labels they paint.)
+    await run(p, 160)
+    await p.evaluate(watchReads)
+    await drag(p, from, await centre(p, 'inbox'), 12)
+    expect(await p.evaluate(() => (window as unknown as { late: string[] }).late)).toEqual([])
+  })
+
   test('the bar and its lens use the one WebGL2 context of the page', async ({ page: p }) => {
     await open(p)
     await p.mouse.move(...(await centre(p, 'home')))
@@ -129,6 +141,38 @@ test.describe('the lens of a tab bar', () => {
     expect(await has(p, 'data-glass-moving')).toBe(false)
   })
 })
+
+/** Notes in `window.late` each read of the page's layout that comes after a write to the bar in the same script. */
+function watchReads(): void {
+  const late: string[] = []
+  Object.assign(window, { late })
+  const writes = new MutationObserver(() => {})
+  writes.observe(document.querySelector('#bar')!, { attributes: true, childList: true, subtree: true })
+  const watch = (name: string): void => {
+    if (writes.takeRecords().length > 0) late.push(name)
+  }
+  for (const [proto, names] of [
+    [HTMLElement.prototype, ['offsetWidth', 'offsetHeight', 'offsetLeft', 'offsetTop']],
+    [Element.prototype, ['clientLeft', 'clientTop', 'clientWidth', 'clientHeight']],
+  ] as const) {
+    for (const name of names) {
+      const read = Object.getOwnPropertyDescriptor(proto, name)!
+      Object.defineProperty(proto, name, {
+        configurable: true,
+        get(this: Element): unknown {
+          watch(name)
+          return read.get!.call(this)
+        },
+      })
+    }
+  }
+  // oxlint-disable-next-line typescript/unbound-method
+  const rect = Element.prototype.getBoundingClientRect
+  Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+    watch('getBoundingClientRect')
+    return Reflect.apply(rect, this, [])
+  }
+}
 
 /** Where the resting pill lies: the middle of the selected tab's own pill (`::before`), on the page. */
 const pill = (p: Parameters<typeof open>[0]): Promise<string | null> =>

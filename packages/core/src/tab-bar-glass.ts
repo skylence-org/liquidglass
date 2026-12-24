@@ -229,7 +229,6 @@ class BarGlass implements SelectionGlass, OwnMotion, Pressed, Lit {
     const { bar } = f
     this.shift = { x: bar.x, y: bar.y }
     this.stretch = [bar.sx, bar.sy]
-    this.#place(f)
     return {
       translate: `${bar.x.toFixed(3)}px ${bar.y.toFixed(3)}px`,
       scale: `${bar.sx.toFixed(5)} ${bar.sy.toFixed(5)}`,
@@ -255,7 +254,9 @@ class BarGlass implements SelectionGlass, OwnMotion, Pressed, Lit {
   }
 
   drawn(view: OwnView): void {
-    if (this.#now !== null) this.#lens.show(this.#now, this.#size, view)
+    if (this.#now === null) return
+    this.#place(this.#now)
+    this.#lens.show(this.#now, this.#size, view)
   }
 
   /** The selection is in its pill: glass.css shows it, and nothing of the lens is kept. */
