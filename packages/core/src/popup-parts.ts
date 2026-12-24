@@ -41,7 +41,7 @@ export type Frame = {
 /** What the look of a frame needs of it. */
 type Drawn = Pick<Frame, 'button' | 'shape' | 'at' | 'card' | 'end' | 'height' | 'whole'>
 /** The button's body as it is on screen: swollen, and stretched by a pull. */
-type Body = Omit<Rounded, 'r'> & { undo: readonly [number, number] }
+type Body = Rounded & { undo: readonly [number, number] }
 
 export const boxOf = ({ look, left, top }: Seen): Box => ({ left, top, width: look.width, height: look.height })
 
@@ -49,7 +49,8 @@ export function bodyOf({ look, left, top, swell }: Seen): Body {
   const [sx, sy] = look.pose?.stretch ?? [1, 1]
   const [hx, hy] = look.pose?.half ?? [look.width / 2, look.height / 2]
   const undo = [swell * sx, swell * sy] as const
-  return { cx: left + look.width / 2, cy: top + look.height / 2, hx: hx * undo[0], hy: hy * undo[1], undo }
+  const r = Math.min(look.radius * swell, hx * undo[0], hy * undo[1])
+  return { cx: left + look.width / 2, cy: top + look.height / 2, hx: hx * undo[0], hy: hy * undo[1], r, undo }
 }
 
 /** The button's canvas: its side of the shape, under its label; nothing once the popup's draws it whole. `drawn`: the popup's has drawn. */

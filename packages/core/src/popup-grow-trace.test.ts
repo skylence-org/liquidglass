@@ -15,6 +15,7 @@ function worst({ steps, button, popup, radius, frames }: (typeof fixture)['down'
     cy: from.top + from.height / 2,
     hx: from.width / 2,
     hy: from.height / 2,
+    r: from.height / 2,
   }
   const theirs = new Map(frames.map(([ms, ...shape]) => [ms, shape]))
   const grow = new Grow()
@@ -38,6 +39,21 @@ function worst({ steps, button, popup, radius, frames }: (typeof fixture)['down'
   }
   return { px, compared }
 }
+
+it('out of a button with corners of its own the glass starts with those', () => {
+  const button = { cx: 100, cy: 60, hx: 60, hy: 20, r: 8 }
+  const grow = new Grow()
+  const to = { left: 40, top: 88, width: 176, height: 172 }
+  expect(grow.shape(button, to, 24).r).toBeCloseTo(8)
+  let most = 0
+  for (let i = 0; i < 15; i++) {
+    grow.step(0.016, true, 'default')
+    const { r, hx, hy } = grow.shape(button, to, 24)
+    most = Math.max(most, r / Math.min(hx, hy))
+  }
+  // (On the way it is the same round shape as out of a pill.)
+  expect(most).toBeGreaterThan(0.99)
+})
 
 describe('the growing menu against a recording of theirs', () => {
   it.each(['down', 'right', 'up', 'reversed'] as const)('%s: every side and corner', (name) => {
