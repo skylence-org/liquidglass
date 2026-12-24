@@ -54,8 +54,22 @@ export function useGlass(
     watchEffect(
       (onCleanup) => {
         const node = toValue(target)
-        const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, restHeight } =
-          toValue(options)
+        const {
+          refraction,
+          bevel,
+          tint,
+          material,
+          backdrop,
+          live,
+          interactive,
+          pull,
+          tier,
+          kind,
+          blur,
+          restHeight,
+          shadow,
+          droplet,
+        } = toValue(options)
         const shown = optics.value
         const source = pictureOf(backdrop)
         if (node === null || node === undefined) return
@@ -72,6 +86,9 @@ export function useGlass(
           ...(kind === undefined ? {} : { kind }),
           ...(blur === undefined ? {} : { blur }),
           ...(restHeight === undefined ? {} : { restHeight }),
+          // (A copy: a reactive one's fields are read here, so a change to one makes the glass again.)
+          ...(shadow === undefined ? {} : { shadow: { ...shadow } }),
+          ...(droplet === undefined ? {} : { droplet }),
           // The optics given, read back from what the effect hangs on.
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion
           ...(shown === undefined ? {} : { optics: JSON.parse(shown) as GlassOptics }),

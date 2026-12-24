@@ -348,7 +348,10 @@ class BackdropGlass {
       this.#news = false
       for (const hear of redrawn) hear(this.#canvas)
     }
-    this.#last = result === 'drawn' ? key : ''
+    // (Half of a large backdrop is in: due again, and what it showed last still stands. Forgotten, an echo drawn after the
+    // wait passed for news, and two such glasses had each other's picture painted again for ever.)
+    if (result === 'pending') this.#stale = true
+    else this.#last = result === 'drawn' ? key : ''
     return { result, relit, recoloured }
   }
 

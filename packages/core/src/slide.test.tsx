@@ -89,3 +89,31 @@ describe('createSlideToConfirm and its tier', () => {
     expect(element.querySelector('input')?.disabled).toBe(true)
   })
 })
+
+/** The animations under an element that never end by themselves. */
+const endless = (element: HTMLElement): number =>
+  element.getAnimations({ subtree: true }).filter((one) => one.effect?.getComputedTiming().iterations === Infinity)
+    .length
+
+describe("a slide to confirm's spinner", () => {
+  it('turns while `onConfirm` runs and at no other time: unseen, it would animate without end', async () => {
+    const settle: (() => void)[] = []
+    const { element } = slideOf({
+      tier: 'css',
+      shimmer: false,
+      onConfirm: () =>
+        new Promise<void>((resolve) => {
+          settle.push(resolve)
+        }),
+    })
+    const spin = element.querySelector<SVGElement>('[data-glass-slide="spinner"] > svg')
+    // (The attribute is what glass.css turns: `[data-glass-spin]`.)
+    const turning = (): unknown[] => [spin?.dataset['glassSpin'], endless(element)]
+    await frames(3)
+    expect(turning()).toEqual([undefined, 0])
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    await expect.poll(turning).toEqual(['', 1])
+    settle[0]?.()
+    await expect.poll(turning).toEqual([undefined, 0])
+  })
+})

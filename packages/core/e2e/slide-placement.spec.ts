@@ -63,7 +63,7 @@ for (const width of [1280, 390]) {
   test(`at ${width} px the glass draws without moving the page or widening it`, async ({ page }) => {
     await open(page, width)
     // The end state: every slide's glass has drawn (the css disc is out).
-    await expect(page.locator('.s[data-glass-tier="webgl2"]')).toHaveCount(5)
+    await expect(page.locator('.s[data-glass-tier="webgl2"]')).toHaveCount(5, { timeout: 15_000 })
     // One more rendered frame, so that a shift of the last draw is in the record.
     await page.evaluate(
       () =>

@@ -182,6 +182,36 @@ test("a label's flow speeds up while the pointer is over its parent, as Liquid G
   expect(apart(traces.hover, ours).max).toBeLessThan(0.5)
 })
 
+test('a label at speed 0 stands still and is not painted again, and flows once it is given a speed', async ({
+  page: p,
+}) => {
+  await p.addInitScript(() => {
+    const w = window as unknown as { painted: number }
+    w.painted = 0
+    // Kept to be called with the context as `this` below.
+    // oxlint-disable-next-line typescript/unbound-method
+    const fill = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, ...args) {
+      w.painted++
+      fill.apply(this, args)
+    }
+  })
+  await open(p, { label: 'New', speed: 0 })
+  /** How many texts are painted while the clock runs `ms`. */
+  const painted = async (ms: number): Promise<number> => {
+    await p.evaluate(() => {
+      ;(window as unknown as { painted: number }).painted = 0
+    })
+    await p.clock.runFor(ms)
+    return p.evaluate(() => (window as unknown as { painted: number }).painted)
+  }
+  expect(await painted(1000)).toBe(0)
+  await update(p, { speed: 0.4 })
+  expect(await painted(100)).toBeGreaterThan(0)
+  await update(p, { speed: 0 })
+  expect(await painted(1000)).toBe(0)
+})
+
 test('a badge is one glass canvas on the shared renderer: a page of badges makes one WebGL2 context', async ({
   page: p,
 }) => {

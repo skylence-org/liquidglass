@@ -74,6 +74,8 @@ export function useGlass(
         blur,
         optics,
         restHeight,
+        shadow,
+        droplet,
       } = typeof options === 'function' ? options() : options
       return {
         refraction,
@@ -89,6 +91,8 @@ export function useGlass(
         blur,
         optics,
         restHeight,
+        shadow,
+        droplet,
       }
     },
     createGlass,

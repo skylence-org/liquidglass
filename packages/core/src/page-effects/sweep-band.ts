@@ -15,6 +15,7 @@
 import { clamp, GATHER } from './lean-math.ts'
 import type { PageLean } from './lean.ts'
 import {
+  bringBack,
   bringCss,
   FREEZE,
   PATIENCE,
@@ -211,6 +212,8 @@ export class BandTurn {
   #transition: ViewTransition | null = null
   #clips: Animation[] = []
   #stop: (() => void) | null = null
+  /** The sweep's transition was skipped: `change` started one of its own, or the browser gave none. */
+  #skipped = false
   #ended = false
   /** `change` has been called (inside the transition, or, for a turn that ended first, by `end` once its work settled), and must not be again. */
   #called = false
@@ -468,7 +471,9 @@ export class BandTurn {
   #after(changed: Promise<unknown>, frame: boolean): void {
     Promise.race([changed.catch(ignore), wait(PATIENCE)])
       .then(() => {
+        if (this.#ended) return
         this.#leave()
+        bringBack(document, this.#b.canvas)
         if (frame)
           requestAnimationFrame(() => {
             this.#run()
@@ -499,7 +504,13 @@ export class BandTurn {
         ),
         wait(FREEZE).then(() => false),
       ]))
-      if (!late) unname(document, this.#unnamed)
+      if (late || this.#ended) return
+      // (On the page that came, also when the document itself was swapped. The lean is a picture of the page that went, and goes with it.)
+      if (!this.#skipped) {
+        bringBack(document, this.#b.canvas)
+        this.#root.setAttribute(FLAG, '')
+      }
+      unname(document, this.#unnamed)
     })
     this.#transition = vt
     void vt.finished.catch(ignore).then(() => {
@@ -519,6 +530,7 @@ export class BandTurn {
       },
       // No transition after all (the browser skipped it): the band still runs, over the new page.
       () => {
+        this.#skipped = true
         this.#after(changed, false)
       },
     )

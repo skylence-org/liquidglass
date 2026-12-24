@@ -18,6 +18,7 @@ const apps = {
   sveltekit: { port: 3103, command: 'node build' },
   angular: { port: 3104, command: 'node dist/server/server.mjs' },
   solidstart: { port: 3105, command: 'node .output/server/index.mjs' },
+  astro: { port: 3106, command: 'node dist/server/entry.mjs' },
 }
 const only = process.env['EXAMPLE']
 const chosen = Object.entries(apps).filter(([name]) => only === undefined || only === '' || only === name)
@@ -32,6 +33,8 @@ export default defineConfig({
   use: { trace: 'on-first-retry' },
   projects: chosen.map(([name, app]) => ({
     name,
+    // smoke.spec.ts is every app's; a spec named after an app is that app's alone.
+    testMatch: ['smoke.spec.ts', `${name}.spec.ts`],
     use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${app.port}` },
   })),
   webServer: chosen.map(([name, app]) => ({

@@ -90,6 +90,8 @@ export class SlideWriter {
     root.disc.style.opacity = u > 0 && !lensOn ? tidy(1 - u) : ''
     root.mark.style.opacity = tidy((1 - s) * (1 - v))
     root.spinner.style.opacity = String(s)
+    // Unseen it stands still: glass.css turns `[data-glass-spin]` without end, whatever its opacity.
+    root.spin.toggleAttribute('data-glass-spin', s > 0)
     root.check.style.opacity = tidy((1 - s) * v)
     if (root.ink !== null) {
       const d = markPath(k)

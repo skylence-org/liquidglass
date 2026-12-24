@@ -21,8 +21,23 @@ export type GlassAttachmentOptions = {
 
 /** `createGlass`'s options from these, leaving out what is not given. */
 function optionsOf(options: GlassAttachmentOptions): GlassOptions {
-  const { refraction, bevel, tint, material, backdrop, live, interactive, pull, tier, kind, blur, optics, restHeight } =
-    options
+  const {
+    refraction,
+    bevel,
+    tint,
+    material,
+    backdrop,
+    live,
+    interactive,
+    pull,
+    tier,
+    kind,
+    blur,
+    optics,
+    restHeight,
+    shadow,
+    droplet,
+  } = options
   return {
     ...(refraction === undefined ? {} : { refraction }),
     ...(bevel === undefined ? {} : { bevel }),
@@ -37,6 +52,8 @@ function optionsOf(options: GlassAttachmentOptions): GlassOptions {
     ...(blur === undefined ? {} : { blur }),
     ...(optics === undefined ? {} : { optics }),
     ...(restHeight === undefined ? {} : { restHeight }),
+    ...(shadow === undefined ? {} : { shadow }),
+    ...(droplet === undefined ? {} : { droplet }),
   }
 }
 

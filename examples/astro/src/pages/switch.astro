@@ -1,0 +1,48 @@
+---
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="Switch · liquidglass">
+  <h1>Switch</h1>
+  <p class="lede">Glass switches in three sizes, over a flat colour.</p>
+  <div class="panel" id="switches">
+    <label>
+      <span data-glass-switch data-glass-size="md">
+        <input type="checkbox" role="switch" checked aria-label="Notifications" />
+      </span>
+      <span>Notifications are <output>on</output></span>
+    </label>
+    <label>
+      <span data-glass-switch data-glass-size="sm">
+        <input type="checkbox" role="switch" checked aria-label="Small" />
+      </span>
+      Small
+    </label>
+    <label>
+      <span data-glass-switch data-glass-size="lg" style="--glass-switch-color: #34c759">
+        <input type="checkbox" role="switch" aria-label="Large and green" />
+      </span>
+      Large and green
+    </label>
+  </div>
+</Layout>
+
+<script>
+  import { createSwitch } from '@skylence-ai/liquidglass'
+
+  import { onPage } from '../scripts/on-page'
+
+  onPage('#switches', (root) => {
+    const [notifications, small, large] = root.querySelectorAll<HTMLElement>('[data-glass-switch]')
+    const said = root.querySelector('output')
+    // The input is the switch: its events are the browser's.
+    notifications.addEventListener('change', (event) => {
+      if (said !== null && event.target instanceof HTMLInputElement) said.value = event.target.checked ? 'on' : 'off'
+    })
+    return [
+      createSwitch(notifications),
+      createSwitch(small, { size: 'sm' }),
+      createSwitch(large, { size: 'lg', color: '#34c759' }),
+    ]
+  })
+</script>

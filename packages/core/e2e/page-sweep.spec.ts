@@ -687,6 +687,109 @@ test.describe('a wave', () => {
   }
 })
 
+/** What a router that swaps the document does to it (Astro's does): every attribute of the root goes, what the head holds, and the body. */
+function swapDocument(): void {
+  const root = document.documentElement
+  for (const name of root.getAttributeNames()) root.removeAttribute(name)
+  for (const style of document.head.querySelectorAll('style')) style.remove()
+  const body = document.createElement('body')
+  body.style.cssText = 'margin:0;height:600px;background:#f00'
+  body.dataset['new'] = ''
+  document.body.replaceWith(body)
+}
+
+/** What the page that comes looks like with nothing over it. */
+const plain = async (page: Page): Promise<Buffer> => {
+  await page.evaluate(`window.swapDocument = ${swapDocument.toString()}; window.swapDocument()`)
+  await page.evaluate(() => {
+    delete document.body.dataset['new']
+  })
+  return page.screenshot()
+}
+/** Starts a sweep whose `change` swaps the document, in a view transition of its own when `own`. It takes a minute to cross: `endSwap` ends it. */
+const sweepSwap = (page: Page, look: 'wave' | 'band', own: boolean): Promise<boolean> =>
+  page.evaluate(
+    (o) => {
+      const w = window as unknown as SweepWindow & { swapDocument: () => void }
+      return w.fx.sweepPage({
+        at: { x: 400, y: 300 },
+        from: 'top',
+        tune: { look: o.look, gather: 100, run: 60_000, wave: { travel: 60 } },
+        work: Promise.resolve(),
+        change: async () => {
+          if (o.own) await document.startViewTransition(w.swapDocument).updateCallbackDone
+          else w.swapDocument()
+        },
+      })
+    },
+    { look, own },
+  )
+const endSwap = async (page: Page): Promise<void> => {
+  await page.evaluate(() => {
+    ;(window as unknown as EffectsWindow).fx.endSweep()
+  })
+  await over(page)
+  expect(await layers(page)).toBe(0)
+  expect(await red(page)).toBe(true)
+}
+
+// The sweep's own things go with the document, unless the sweep puts them back.
+test.describe('a change that swaps the document', () => {
+  test.setTimeout(90_000)
+
+  for (const look of ['wave', 'band'] as const) {
+    test(`the ${look} goes on over the new page, the old one cut where it is`, async ({ page, browserName }) => {
+      await mount(page)
+      await glass(page)
+      const still = await plain(page)
+      expect(await sweepSwap(page, look, false)).toBe(true)
+      await page.waitForFunction(
+        () =>
+          document.body.dataset['new'] !== undefined &&
+          document.documentElement.dataset['sweep'] !== undefined &&
+          document.querySelector('style[data-sweep-css]') !== null &&
+          document.querySelector('body > canvas[data-sweep-band]') !== null,
+        undefined,
+        { timeout: 15_000 },
+      )
+      // The wave cuts the old page by a rule of its own sheet, written every frame.
+      if (look === 'wave')
+        await page.waitForFunction(
+          () => {
+            const rule = document.querySelector<HTMLStyleElement>('style[data-sweep-cut]')?.sheet?.cssRules[0]
+            return rule instanceof CSSStyleRule && rule.style.clipPath.startsWith('polygon')
+          },
+          undefined,
+          { timeout: 15_000 },
+        )
+      // And it draws there: what differs from the page itself is the sweep. (WebKit's screenshots leave out what is
+      // shown in a view transition, its screencast has it; the test below, with none held, looks in WebKit too.)
+      if (browserName !== 'webkit')
+        await expect.poll(async () => (await page.screenshot()).equals(still), { timeout: 15_000 }).toBe(false)
+      await endSwap(page)
+    })
+
+    test(`the ${look} plays over the new page when the change has a view transition of its own`, async ({ page }) => {
+      await mount(page)
+      await glass(page)
+      const still = await plain(page)
+      expect(await sweepSwap(page, look, true)).toBe(true)
+      await page.waitForFunction(
+        () =>
+          document.body.dataset['new'] !== undefined &&
+          document.querySelector('body > canvas[data-sweep-band]') !== null,
+        undefined,
+        { timeout: 15_000 },
+      )
+      // The other transition is not held up: its pictures are not the sweep's to keep.
+      await expect(page.locator('html')).not.toHaveAttribute('data-sweep', /.*/u)
+      // And it draws there: what differs from the page itself is the sweep.
+      await expect.poll(async () => (await page.screenshot()).equals(still), { timeout: 15_000 }).toBe(false)
+      await endSwap(page)
+    })
+  }
+})
+
 test.describe('where the wave cannot play', () => {
   test.setTimeout(90_000)
 

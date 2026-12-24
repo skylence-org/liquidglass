@@ -100,7 +100,7 @@ class BadgeView implements GlassBadge {
     this.#render()
     this.#sync()
     this.#repaint()
-    // A still badge given a label (or an empty label given text) starts to flow.
+    // A still badge given a label (or an empty label given text, or a speed) starts to flow.
     this.#kick()
   }
 
@@ -200,7 +200,7 @@ class BadgeView implements GlassBadge {
     }
   }
 
-  /** Whether the picture moves: a label that flows, drawn, on screen, and no reduced motion. */
+  /** Whether the picture moves: a label that flows, at a speed, drawn, on screen, and no reduced motion. */
   #flowing(): boolean {
     return (
       !this.#destroyed &&
@@ -209,6 +209,7 @@ class BadgeView implements GlassBadge {
       this.#glass !== null &&
       variantOf(this.#options) === 'label' &&
       badgeText(this.#options) !== '' &&
+      this.#options.speed !== 0 &&
       !this.#loop.still
     )
   }
