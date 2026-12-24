@@ -122,6 +122,7 @@ export class BarLens {
     const front = { source: this.#labels.canvas, region: Labels.region(box) }
     const result = this.#renderer.draw(this.canvas, view.source, { ...regions, front, look })
     this.#shown = result === 'drawn' ? key : ''
+    if (result === 'drawn') this.#labels.taken()
     if (result === 'pending') this.#poke()
     return result === 'drawn'
   }
