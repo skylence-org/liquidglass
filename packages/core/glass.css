@@ -2180,7 +2180,7 @@
     opacity: var(--glass-grown-shadow, 0);
   }
 
-  [data-glass-growing] > :not([data-glass-canvas]) {
+  [data-glass-growing='grow'] > :not([data-glass-canvas]) {
     transform-origin: calc(var(--glass-content-x, 0px) - var(--glass-at-x, 0px))
       calc(var(--glass-content-y, 0px) - var(--glass-at-y, 0px));
     scale: var(--glass-content-zoom, 1);
