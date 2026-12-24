@@ -339,7 +339,7 @@ A chosen item says so with `itemSelect` and the menu closes; `$event.preventDefa
 
 ### GlassDropdownMenu
 
-The same menu, centred on its button and 12 px clear of it. `over="edge"` or `over="center"` on `lgGlassDropdownMenu` lays it over the button.
+The same menu, centred on its button and 12 px clear of it. `over="edge"` or `over="center"` on `lgGlassDropdownMenu` lays it over the button; it then comes down from above, or up from below with `from="bottom"`. A popover comes up from below, or down from above with `from="top"` on its content.
 
 ```html
 <ng-container lgGlassDropdownMenu>
