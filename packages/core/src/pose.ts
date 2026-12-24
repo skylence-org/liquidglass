@@ -75,6 +75,7 @@ export type Body = {
  * While a pull stretches it (`stretch`, along each axis), the canvas keeps room for the longest a
  * pull can make it, taken once: a canvas that changed size on every frame would be painted from
  * scratch each time. A droplet out (`dropped`, droplet.ts) pulls the body's end back, and the canvas keeps room for it.
+ * Glass that moves itself keeps room for its own longest stretch (`own`), at rest too.
  */
 export function bodyOf(
   motion: Motion,
@@ -82,6 +83,7 @@ export function bodyOf(
   height: number,
   stretch: readonly [number, number] = [1, 1],
   dropped?: Dropped,
+  own?: number,
 ): Body {
   const p = clamp(motion.press.x, -0.12, 1.15)
   const s = Math.max(0.5, motion.scale.x)
@@ -94,7 +96,7 @@ export function bodyOf(
       ? undefined
       : dropletShape(dropped, { width, height }, { k, grow, growX: motion.growX.x, growY: motion.growY.x }, stretch)
   const hx = wide - (shape?.pull ?? 0) * (k / 2)
-  const most = stretch[0] === 1 && stretch[1] === 1 ? 0 : mostStretch(width, height)
+  const most = own ?? (stretch[0] === 1 && stretch[1] === 1 ? 0 : mostStretch(width, height))
   // (The canvas reaches as far as the body does, or the droplet, whichever is further.)
   const reach = Math.max(wide, shape?.reach ?? 0)
   const beside = (by: number): number => Math.max(8, Math.ceil(Math.max(reach, 0) * (1 + by) - width / 2 + 2))
@@ -197,11 +199,13 @@ export function framePose(
     surface: Rgb
     stretch?: readonly [number, number] | undefined
     dropped?: Dropped | undefined
+    /** The room for a stretch of glass that moves itself (own-motion.ts). */
+    own?: number | undefined
   },
   cursor: { dx: number; dy: number; mix: number },
   press: { dx: number; dy: number } | null,
 ): { pose: Pose; relit: boolean } {
-  const body = bodyOf(motion, glass.width, glass.height, glass.stretch, glass.dropped)
+  const body = bodyOf(motion, glass.width, glass.height, glass.stretch, glass.dropped, glass.own)
   const [hx, hy] = drawnHalf(body.half, body.stretch)
   // (A press is on the body measured from the body's own centre: a droplet out pulls it back by bodyX.)
   const bodyX = body.bodyX ?? 0
@@ -215,8 +219,12 @@ export function framePose(
  * and its lights, then its pull (which reads the swell of this frame). What its element's CSS
  * `translate` and `scale` are on this frame, and whether it still moves.
  */
-export function stepGlass({ element, motion, pull }: Pressable, dt: number, still: boolean): Pulled & { bend: string } {
-  motion.anchored = heldStill(element)
+export function stepGlass(
+  { element, motion, pull, own }: Pressable,
+  dt: number,
+  still: boolean,
+): Pulled & { bend: string } {
+  motion.anchored = own !== undefined || heldStill(element)
   const moving = motion.step(dt, element.offsetWidth, still)
   const bend = motion.pulse.bendOf(
     element.offsetWidth,
@@ -225,6 +233,10 @@ export function stepGlass({ element, motion, pull }: Pressable, dt: number, stil
     motion.growY.x,
     HOVER_GROW,
   )
+  if (own !== undefined) {
+    const moved = own.step(dt, still)
+    return { ...moved, moving: moving || moved.moving, bend }
+  }
   if (pull === null) return { translate: '', scale: scaleOf(motion), moving, bend }
   const pulled = pull.step(element, dt, still, motion.scale.x)
   return { ...pulled, moving: moving || pulled.moving, bend }
@@ -249,8 +261,10 @@ export function pressedPose(
     const room = glass.badge === true ? badgeRoomOf(box.height) : CARD_ROOM
     return surfacePose(glass.motion, box, surface, pressOn(glass, centre), room, lean)
   }
-  const shape = { width: box.width, height: box.height, surface, stretch: glass.pull?.stretch, dropped }
-  return framePose(glass.motion, shape, toCursor, pressOn(glass, centre))
+  const { own } = glass
+  const stretch = own?.stretch ?? glass.pull?.stretch
+  const shape = { width: box.width, height: box.height, surface, stretch, dropped, own: own?.room }
+  return framePose(glass.motion, shape, toCursor, own === undefined ? pressOn(glass, centre) : null)
 }
 
 /**

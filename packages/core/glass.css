@@ -3966,6 +3966,182 @@
     }
   }
 
+  /* Tab bar (createTabBar): Liquid Glass UI's GlassTabBar, icons over labels in one bar of glass. The chosen tab's pill is
+     the tab's own while it rests; while it slides (data-glass-sliding) it is an element that a clip shapes, and once the
+     lens has taken over (data-glass-moving) the chosen label reads as the others do, for the lens to colour. */
+  :where([data-glass-tab-bar]) {
+    --glass-tab-bar-pill: rgb(0 0 0 / 0.075);
+    --glass-tab-bar-accent: #0055b3;
+    --glass-tab-bar-ink: #171717;
+    --glass-tab-bar-ring: #3291ff;
+    --glass-tint: rgb(255 255 255 / 0.7);
+    --glass-saturate: 100%;
+
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    height: 62px;
+    padding: 4px 8px;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+    color: var(--glass-tab-bar-ink);
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-glass-tab-bar]) > :where([role='tab']) {
+    position: relative;
+    display: flex;
+    flex: 1 1 86px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    box-sizing: border-box;
+    width: 86px;
+    min-width: 0;
+    margin: 0;
+    padding: 1px 2px 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 12px;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    outline: none;
+  }
+
+  :where([data-glass-tab-bar]) > :where([role='tab'][aria-selected='true']) {
+    color: var(--glass-tab-bar-accent);
+  }
+
+  :where([data-glass-tab-bar]) > :where([role='tab'][aria-selected='true'])::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 -4px;
+    border-radius: 9999px;
+    background: var(--glass-tab-bar-pill);
+    pointer-events: none;
+  }
+
+  :where([data-glass-tab-bar][data-glass-sliding]) > :where([role='tab'])::before {
+    display: none;
+  }
+
+  :where([data-glass-tab-bar][data-glass-moving]) > :where([role='tab'][aria-selected='true']) {
+    color: inherit;
+  }
+
+  /* An outline, not a box-shadow: forced colours take every box-shadow away. */
+  :where([data-glass-tab-bar]:not([data-glass-pointed])) > :where([role='tab']:focus-visible) {
+    outline: 2px solid var(--glass-tab-bar-ring);
+    outline-offset: -2px;
+  }
+
+  :where([data-glass-tab-bar]) > :where([role='tab']:disabled, [role='tab'][aria-disabled='true']) {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  :where([data-glass-tab-bar]) :where([data-glass-icon]) {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+  }
+
+  :where([data-glass-tab-bar]) :where([data-glass-icon]) > :where(*) {
+    width: 100%;
+    height: 100%;
+  }
+
+  :where([data-glass-tab-bar]) :where([data-glass-label]) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where([data-glass-tab-bar]) > :where([data-glass-pill]) {
+    display: none;
+    position: absolute;
+    z-index: -1;
+    inset: -24px;
+    background: var(--glass-tab-bar-pill);
+    color: var(--glass-tab-bar-accent);
+    pointer-events: none;
+  }
+
+  :where([data-glass-tab-bar][data-glass-sliding]) > :where([data-glass-pill]) {
+    display: block;
+  }
+
+  :where([data-glass-tab-bar]) > :where([data-glass-lens]) {
+    position: absolute;
+    z-index: 30;
+    max-width: none;
+    pointer-events: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :where([data-glass-tab-bar]) {
+      --glass-tab-bar-pill: rgb(255 255 255 / 0.12);
+      --glass-tab-bar-accent: #7ac0ff;
+      --glass-tab-bar-ink: #fff;
+      --glass-tint: rgb(23 23 23 / 0.7);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
+    }
+  }
+
+  :where(.dark, [data-theme='dark']) :where([data-glass-tab-bar]),
+  :where([data-glass-tab-bar]:is(.dark, [data-theme='dark'])) {
+    --glass-tab-bar-pill: rgb(255 255 255 / 0.12);
+    --glass-tab-bar-accent: #7ac0ff;
+    --glass-tab-bar-ink: #fff;
+    --glass-tint: rgb(23 23 23 / 0.7);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-tab-bar]),
+  :where([data-glass-tab-bar]:is(.light, [data-theme='light'])) {
+    --glass-tab-bar-pill: rgb(0 0 0 / 0.075);
+    --glass-tab-bar-accent: #0055b3;
+    --glass-tab-bar-ink: #171717;
+    --glass-tint: rgb(255 255 255 / 0.7);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  }
+
+  /* Drawn glass says which it is, whatever the page's theme: light on a light section of a dark page. */
+  :where([data-glass-tab-bar][data-glass-tone='light']) {
+    --glass-tab-bar-pill: rgb(0 0 0 / 0.075);
+    --glass-tab-bar-accent: #0055b3;
+    --glass-tab-bar-ink: #171717;
+  }
+
+  :where([data-glass-tab-bar][data-glass-tone='dark']) {
+    --glass-tab-bar-pill: rgb(255 255 255 / 0.12);
+    --glass-tab-bar-accent: #7ac0ff;
+    --glass-tab-bar-ink: #fff;
+  }
+
+  :where([data-glass-tab-bar][data-glass-tier='webgl2']) {
+    background-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
   /* Reduced transparency: an almost opaque panel, nothing seen through it. */
   @media (prefers-reduced-transparency: reduce) {
     :where([data-glass]) {

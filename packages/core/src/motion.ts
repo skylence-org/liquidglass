@@ -192,12 +192,14 @@ export class Motion {
    * `halfHeight` (the glass on screen): its flash starts there. `width` and `height` are the
    * glass's own (its layout size). `pointer` holds it until `release`; -1 is a key, held until
    * `releaseKeys`; less (pulse.ts's NOBODY): nobody holds it. Presses that land before the last has faded add up.
+   * `share`: how much of a button's flash it is.
    */
   flashAt(
     x: number,
     y: number,
     box: { halfWidth: number; halfHeight: number; width: number; height: number },
     pointer: number,
+    share = 1,
   ): void {
     const f = this.flash
     // A light that is still bright keeps spreading from where it is: only a fresh one starts small.
@@ -207,7 +209,7 @@ export class Motion {
     f.height = box.height
     f.small = 1 - smooth(2, 2.4, box.width / Math.max(f.height, 1))
     const tune = tuneOf(f.small)
-    f.level = Math.min(Math.max(f.glow.x, 0) + 1, tune.stack)
+    f.level = Math.min(Math.max(f.glow.x, 0) + share, tune.stack * share)
     f.hold = tune.hold
     if (pointer === -1) f.key = true
     else if (pointer >= 0) f.by = pointer
