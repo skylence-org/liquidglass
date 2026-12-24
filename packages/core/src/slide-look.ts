@@ -33,6 +33,12 @@ const DEPTH = 0.58
 /** The height of the look the thumb of diameter `d` is written over: the unit comes out as d / 80. */
 export const slideHeight = (d: number): number => d * 1.5
 
+/** How soft the thumb's shadow is, and how far below the thumb, in design units: more of both under a press. */
+export const slideShadow = (press: number): { soft: number; offset: number } => ({
+  soft: 34 * OPTICS * lerp(0.6, 1, press),
+  offset: 22 * OPTICS * lerp(0.5, 1, press),
+})
+
 /** Overwrites what a slide's thumb sets differently from a button's glass (writeLook has run). */
 export function putSlide(input: LookInput, slide: SlideLook, put: Put): void {
   const unit = input.height / 120
@@ -55,8 +61,9 @@ export function putSlide(input: LookInput, slide: SlideLook, put: Put): void {
   put('uBorder', r, g, b)
   put('uOutline', r, g, b, 0)
   put('uBlobLook', r, g, b, 1)
-  put('uShadowSoft', 34 * OPTICS * lerp(0.6, 1, press))
-  put('uShadowOffset', 22 * OPTICS * lerp(0.5, 1, press))
+  const { soft, offset } = slideShadow(press)
+  put('uShadowSoft', soft)
+  put('uShadowOffset', offset)
   const reach = slide.around?.reach ?? Infinity
   put('uMirror', clear, 0.7 * clear, (DEPTH * Math.max(1, Math.min(half[0], half[1], reach))) / unit, 0.65)
   put('uBounce', 0.6, clear)

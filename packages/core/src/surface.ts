@@ -4,6 +4,7 @@
  */
 
 import type { LookInput } from './look.ts'
+import type { Box } from './mapping.ts'
 import type { RenderResult } from './webgl.ts'
 
 /**
@@ -131,8 +132,14 @@ export class Queue {
   }
 }
 
-/** Copies the glass just drawn on the surface to its own canvas. */
-export function handOff(surface: Surface, target: HTMLCanvasElement, width: number, height: number): RenderResult {
+/** Copies the glass just drawn on the surface to its own canvas: `shown` of it (null: all), and the rest of the canvas is emptied. */
+export function handOff(
+  surface: Surface,
+  target: HTMLCanvasElement,
+  width: number,
+  height: number,
+  shown: Box | null = null,
+): RenderResult {
   if (target.width !== width) target.width = width
   if (target.height !== height) target.height = height
   const ctx = target.getContext('2d')
@@ -141,6 +148,7 @@ export function handOff(surface: Surface, target: HTMLCanvasElement, width: numb
   // new size forgets its composite operation.)
   if (ctx.globalCompositeOperation !== 'copy') ctx.globalCompositeOperation = 'copy'
   // The glass is in the lower left corner of the surface.
-  ctx.drawImage(surface, 0, surface.height - height, width, height, 0, 0, width, height)
+  const { x, y, width: w, height: h } = shown ?? { x: 0, y: 0, width, height }
+  ctx.drawImage(surface, x, surface.height - height + y, w, h, x, y, w, h)
   return 'drawn'
 }

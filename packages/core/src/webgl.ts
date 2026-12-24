@@ -15,6 +15,7 @@ import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } fr
 import { PicturePass } from './picture-pass.ts'
 import { Kept, makeTexture, Sources, type Pictures, type Uploaded } from './pictures.ts'
 import type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
+import { shownOf } from './shown-box.ts'
 import { Copies, putStep } from './slow-copy.ts'
 import { Queue, surfaceOf, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
@@ -231,8 +232,16 @@ export class Renderer {
       this.#bind(3, frost)
       this.#frosted.add(target)
     } else if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
-    this.#pass(null, width, height)
-    return this.copies.handOff(this.#surface, target, width, height, look === full)
+    const shown = shownOf(look, width, height)
+    if (shown === null) this.#pass(null, width, height)
+    else {
+      const gl = this.#gl
+      gl.enable(gl.SCISSOR_TEST)
+      gl.scissor(shown.x, height - shown.y - shown.height, shown.width, shown.height)
+      this.#pass(null, width, height)
+      gl.disable(gl.SCISSOR_TEST)
+    }
+    return this.copies.handOff(this.#surface, target, width, height, look === full, shown)
   }
 
   /** The glass drawn into `target` is gone: its pictures go too, and it is not drawn at the end of this frame. */
