@@ -69,6 +69,7 @@ export {
   type GlassActionState,
 } from './action-button.ts'
 export type { GlassActionSweep } from './action-sweep.ts'
+export { createSwap, type GlassSwap } from './swap.ts'
 export { createDialog, type GlassDialog, type GlassDialogOptions } from './dialog.ts'
 export { createOverlay, type Dismissal, type Overlay, type OverlayOptions, type OverlayReason } from './overlay.ts'
 export {

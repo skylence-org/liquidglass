@@ -55,7 +55,7 @@ The five framework packages have the same components under the same names. In An
 
 - **Glass:** `Glass` (a block of it), `GlassButton` and `GlassCard`. For an element of your own there is `useGlass` in React, Vue and Solid, the `glass` attachment in Svelte and the `lgGlass` directive in Angular.
 - **Controls:** `GlassSwitch`, `GlassSlider`, `GlassCheckbox`, `GlassInput` with `GlassInputError`, `GlassTabs`, `GlassCounter` and `GlassBadge`.
-- **Put together from those:** `GlassAccordion`, `GlassToaster` with `toast()`, `GlassActionButton`, `GlassButtonGroup`, `GlassDialog` and `GlassSearch`.
+- **Put together from those:** `GlassAccordion`, `GlassToaster` with `toast()`, `GlassActionButton`, `GlassButtonGroup`, `GlassDialog` and `GlassSearch`. `GlassSwap` is for a label of your own that changes inside glass, as a button's does by itself.
 - **What opens, turns and slides:** `GlassPopover`, `GlassMenu`, `GlassDropdownMenu`, `GlassSelect`, `GlassDateReel` and `GlassSlideToConfirm`.
 
 The core has a function for each (`createSwitch`, `createDialog` and so on), except for the search field: there it has the glass, and the packages have the control. Two more modules of the core work on the whole page. `@skylence-ai/liquidglass/page-effects` turns the page behind a band or a wave, for a dark and light theme switch or a change of route, and leans it in towards a point. `@skylence-ai/liquidglass/page-picture` takes a picture of the page, for effects of your own.
