@@ -59,7 +59,9 @@ export type Frame = {
   trackRight: number
   fillAt: number
   fillWidth: number
-  /** The fill's outline: a path in its own box, or null for its box at rest. */
+  /** The width of the fill's box: up to the end of the thumb's travel, so that a drag, which only moves the outline in it, lays nothing out. */
+  fillBox: number
+  /** The fill's outline: a path in its box, or null for a pill `fillWidth` wide. */
   fillPath: string | null
   /** How far the fill shows (0 hidden to 1). */
   veil: number
@@ -172,13 +174,15 @@ export function frameOf(s: Slide, g: Geometry, input: SlideInput, lensOn: boolea
   const veil = fillOn ? lerp(lensOn ? clamp(s.press.x) : 0, 1, clamp(out / FILL_SHOWN)) : 0
   const shift = 12 * p
   const width = g.width - off + lead + stretch
+  const fillWidth = Math.max(tailAt, headAt) + g.d
   return {
     shown: at,
     stretch: [sx, sy],
     trackLeft: off - lead,
     trackRight: -stretch,
     fillAt: off + back,
-    fillWidth: Math.max(tailAt, headAt) + g.d,
+    fillWidth,
+    fillBox: Math.max(fillWidth, g.travel + g.d - off - back),
     fillPath: fillOutline(g, tailAt, headAt, amp * FILL_BULGE, reach),
     veil,
     bedPath: bedOutline(g, width, g.pad + at + r - off + lead, amp, reach),

@@ -11,6 +11,7 @@
  * number is theirs.
  */
 
+import type { Box } from './mapping.ts'
 import { clamp, LIGHT, stepSpring, type Spring } from './motion.ts'
 import { MARGIN, TRACK, HEIGHTS, type Lens, type SwitchSize } from './switch-lens.ts'
 
@@ -67,6 +68,11 @@ export function paintTrack(
   ctx.fillStyle = accent
   ctx.fill()
   ctx.restore()
+}
+
+/** What of the painted layer its track covers, in CSS px: all that a change of its fill paints again. */
+export function trackOf(unit: number): Box {
+  return { x: MARGIN.x * unit - 1, y: MARGIN.top * unit - 1, width: TRACK.w * unit + 2, height: TRACK.h * unit + 2 }
 }
 
 export function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

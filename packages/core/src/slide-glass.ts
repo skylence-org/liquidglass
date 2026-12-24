@@ -18,15 +18,15 @@ import { Motion } from './motion.ts'
 import { SuccessLight } from './slide-flash.ts'
 import {
   coloursOf,
+  Ground,
   jobOf,
   layOut,
   lookOf,
   roomOf,
-  scrollerOf,
+  stripOf,
   type Colours,
   type GlassFrame,
   type Making,
-  type Scroller,
 } from './slide-lookof.ts'
 import type { Slide, SlideState } from './slide-motion.ts'
 import type { Parts } from './slide-options.ts'
@@ -64,7 +64,8 @@ export class SlideGlass {
   #shown = false
   #stale = true
   #last = ''
-  #scroller: Scroller | null = null
+  /** Where the track lies: read by the slide on each frame, before it writes the frame. */
+  readonly ground: Ground = new Ground()
   #colors: Colours = { color: [1, 1, 1], fill: [0.2, 0.57, 1], surface: [1, 1, 1] }
 
   /** Null where WebGL2 is not there. */
@@ -178,7 +179,7 @@ export class SlideGlass {
 
   /** What the thumb is drawn in: its colours, and the box it scrolls in. Read again when the theme changes. */
   read(): void {
-    this.#scroller = null
+    this.ground.forget()
     this.#colors = coloursOf(this.#root, this.#parts.disc, this.#parts.done)
     this.#stale = true
     this.#around.refresh()
@@ -213,9 +214,8 @@ export class SlideGlass {
     const { geo } = g
     const dpr = Math.min(this.#win.devicePixelRatio, 2)
     // (The canvas has room to spill from the frame after the state changes: theirs is sized by a render that follows it.)
-    const box = this.#root.getBoundingClientRect()
-    this.#scroller ??= scrollerOf(this.#root)
-    const room = roomOf(geo.d, this.#seen, this.#scroller, box)
+    const { box, space } = this.ground
+    const room = roomOf(geo.d, this.#seen, space)
     this.#seen = g.state
     const canvasW = geo.width + room.x + room.right
     const canvasH = geo.height + room.top + room.bottom
@@ -238,13 +238,14 @@ export class SlideGlass {
       around,
     })
     layOut(this.#canvas, room, canvasW, canvasH)
+    const strip = stripOf(room.x + geo.pad + g.frame.shown + geo.d / 2, geo.d, dpr, Math.round(canvasW * dpr))
     if (g.repaint || this.#stale) {
-      const size = { width: canvasW, height: canvasH, dpr, left: room.x, top: room.top }
+      const size = { height: canvasH, dpr, left: room.x, top: room.top }
       const hooks = { leave: [this.#canvas, this.#parts.thumb], stale: this.#changed }
-      if (!paintTrack(this.#paint.paint, this.#picture, this.#root, size, hooks)) return false
+      if (!paintTrack(this.#paint.paint, this.#picture, this.#root, strip, size, hooks)) return false
       this.#renderer.invalidate(this.#picture)
     }
-    const job = jobOf(look, canvasW, canvasH, around, this.#around.canvas)
+    const job = jobOf(look, canvasW, canvasH, strip, around, this.#around.canvas)
     const key = JSON.stringify(job)
     if (key !== this.#last || this.#stale) {
       this.#stale = false

@@ -276,6 +276,7 @@ class SlideView implements GlassSlideToConfirm {
     if (stepped.held) this.#commit()
     if (stepped.arrived) void this.#runner.start()
     const frame = frameOf(this.#slide, this.#geo, drive.input, drive.lensOn, drive.fill)
+    if (glass?.on === true) glass.ground.read(this.#element)
     this.#writer.write(frame, drive.lensOn)
     this.#shimmer.sync()
     if (glass === null) return stepped.moving

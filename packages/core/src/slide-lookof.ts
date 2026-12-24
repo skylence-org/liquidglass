@@ -48,22 +48,41 @@ export function scrollerOf(root: HTMLElement): Scroller {
   return { box, page: box === documentElement, rtl: getComputedStyle(at ?? body).direction === 'rtl' }
 }
 
-/** How far a canvas may reach past each side of the track, whose box on screen this is. */
-function spaceOf({ box, page, rtl }: Scroller, track: DOMRect): { left: number; right: number } {
+/** How far a canvas may reach past each side of the track. */
+export type Space = { left: number; right: number }
+
+function spaceOf({ box, page, rtl }: Scroller, track: DOMRect): Space {
   const from = page ? 0 : box.getBoundingClientRect().left + box.clientLeft
   const [left, right] = [track.left - from, from + box.clientWidth - track.right]
   return rtl ? { left, right: Infinity } : { left: Infinity, right }
 }
 
+/** Where the track lies on a frame: its box on screen and the space around it. Read before the frame is written: after it the page would be laid out for the reading. */
+export class Ground {
+  box: DOMRect = new DOMRect()
+  space: Space = { left: 0, right: 0 }
+  #scroller: Scroller | null = null
+
+  read(root: HTMLElement): void {
+    this.box = root.getBoundingClientRect()
+    this.#scroller ??= scrollerOf(root)
+    this.space = spaceOf(this.#scroller, this.box)
+  }
+
+  /** What the track scrolls in may be another box now. */
+  forget(): void {
+    this.#scroller = null
+  }
+}
+
 /**
  * The room the canvas keeps around the track: for the swollen thumb, its shadow, and (after a success) its light.
- * On the side `scroller` runs on to it keeps no more than there is up to that edge: nothing past it can be seen, and
- * a canvas that reached there would give the page, or the box, more to scroll.
+ * On the side it scrolls on to it keeps no more than there is up to that edge (`space`): nothing past it can be seen,
+ * and a canvas that reached there would give the page, or the box, more to scroll.
  */
-export function roomOf(d: number, state: SlideState, scroller: Scroller, track: DOMRect): Room {
+export function roomOf(d: number, state: SlideState, space: Space): Room {
   const spill = state === 'idle' ? 0 : SPILL
   const x = Math.round(d * 0.75 + 12) + OVERFLOW + spill
-  const space = spaceOf(scroller, track)
   const upTo = (edge: number): number => Math.max(0, Math.min(x, Math.floor(edge)))
   return {
     x: upTo(space.left),
@@ -161,17 +180,35 @@ export function lookOf(m: Making): { look: LookInput; relit: boolean } {
   }
 }
 
-/** What the renderer draws: the track's picture beneath the thumb, and (with `mirror`) the page around it, a picture of its own. */
+/** The strip of the canvas that the track's picture covers, all of its height, in device px. */
+export type Strip = { left: number; width: number }
+
+/**
+ * How far from the thumb's centre its glass reads the track, in thumb diameters: the thumb at its largest (swollen,
+ * popped and stretched, 0.77), and past its edge the blur (at most a mip level of 4 on the largest thumb, read a texel
+ * and a half away: 0.3).
+ */
+const READS = 1.3
+
+/** The strip a thumb at `cx` (CSS px from the canvas's left) can read, of a canvas `width` device px wide. Its width does not change as the thumb moves, so its picture keeps its buffer. */
+export function stripOf(cx: number, d: number, dpr: number, width: number): Strip {
+  const wide = Math.min(width, Math.ceil(2 * READS * d * dpr))
+  return { left: Math.min(width - wide, Math.max(0, Math.round(cx * dpr - wide / 2))), width: wide }
+}
+
+/** What the renderer draws: the track's picture beneath the thumb (`strip`), and (with `mirror`) the page around it, a picture of its own. */
 export function jobOf(
   look: LookInput,
   width: number,
   height: number,
+  strip: Strip,
   around: Making['around'],
   source: HTMLCanvasElement,
 ): RenderJob {
   const whole = { x: 0, y: 0, width: 1, height: 1 }
   const region = (w: number, h: number): Region => ({ window: whole, visible: whole, width: w, height: h })
-  const job: RenderJob = { back: region(width, height), look }
+  const beneath = { x: -strip.left / strip.width, y: 0, width: Math.round(width * look.dpr) / strip.width, height: 1 }
+  const job: RenderJob = { back: { ...region(width, height), window: beneath }, look }
   if (around !== undefined) Object.assign(job, { around: region(around.width, around.height), aroundSource: source })
   return job
 }
