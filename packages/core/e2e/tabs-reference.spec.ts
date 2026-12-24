@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
+import { difference } from './difference.ts'
 import { centre, open, run, type Setup, type TabsWindow, type Values } from './tabs-page.ts'
 
 // The lens of createTabs against Liquid Glass UI's GlassLens, in the same page (tools/reference/tabs.mjs
@@ -90,40 +91,6 @@ const sequences: Record<string, (p: Page) => Promise<void>> = {
   },
 }
 
-/** How far the picture is from a reference over the whole of it: the largest step of a channel, the mean, and the share of channels more than 1 apart. */
-async function difference(p: Page, reference: string): Promise<{ max: number; mean: number; over: number }> {
-  const shot = await p.screenshot({ clip: { x: 0, y: 0, width: 420, height: 220 } })
-  const expected = readFileSync(new URL(`reference/${reference}`, import.meta.url))
-  return p.evaluate(
-    async ([a, b]) => {
-      // It runs in the page, so it is written inside what page.evaluate sends there.
-      // oxlint-disable-next-line unicorn/consistent-function-scoping
-      const load = async (bytes: readonly number[]): Promise<ImageData> => {
-        const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
-        const canvas = new OffscreenCanvas(image.width, image.height)
-        const ctx = canvas.getContext('2d')
-        ctx?.drawImage(image, 0, 0)
-        return ctx?.getImageData(0, 0, image.width, image.height) ?? new ImageData(1, 1)
-      }
-      const [ours, theirs] = await Promise.all([load(a), load(b)])
-      if (ours.width !== theirs.width || ours.height !== theirs.height) return { max: 255, mean: 255, over: 1 }
-      let max = 0
-      let sum = 0
-      let over = 0
-      for (let i = 0; i < ours.data.length; i++) {
-        if (i % 4 === 3) continue
-        const d = Math.abs((ours.data[i] ?? 0) - (theirs.data[i] ?? 0))
-        max = Math.max(max, d)
-        sum += d
-        if (d > 1) over++
-      }
-      const count = (ours.data.length / 4) * 3
-      return { max, mean: sum / count, over: over / count }
-    },
-    [[...shot], [...expected]] as const,
-  )
-}
-
 test.describe('the lens of tabs against Liquid Glass UI’s', () => {
   test.beforeEach(({ browserName }) => {
     test.skip(browserName !== 'chromium', 'Their traces and pictures were recorded in Chromium.')
@@ -171,7 +138,7 @@ test.describe('the lens of tabs against Liquid Glass UI’s', () => {
       test('is theirs, but for the rim', async ({ page: p }) => {
         await open(p, setup)
         await sequences[sequence]?.(p)
-        const { max, mean, over } = await difference(p, reference)
+        const { max, mean, over } = await difference(p, reference, { x: 0, y: 0, width: 420, height: 220 })
         expect(max).toBeLessThanOrEqual(25)
         expect(mean).toBeLessThan(0.25)
         expect(over).toBeLessThan(0.04)

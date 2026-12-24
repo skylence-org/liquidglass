@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-vue
 
-Vue binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. `<GlassAccordion>`, `<GlassButtonGroup>`, `<GlassActionButton>`, `<GlassDialog>`, `<GlassSearch>` and `<GlassToaster>` are put together from them, and `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>` open, turn and slide. It needs Vue 3.5 or later.
+Vue binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassTabBar>`, `<GlassCounter>` and `<GlassBadge>`. `<GlassAccordion>`, `<GlassButtonGroup>`, `<GlassActionButton>`, `<GlassDialog>`, `<GlassSearch>` and `<GlassToaster>` are put together from them, and `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>` open, turn and slide. It needs Vue 3.5 or later.
 
 ```sh
 npm install @skylence-ai/liquidglass-vue
@@ -119,6 +119,30 @@ A tab list whose selected tab is a pill that slides to the chosen one as a lens.
 ```
 
 Props: `options` (`value`, `label`, `disabled`, `aria-label`), `value` (with `@value-change` or `v-model:value`; `null` selects none), `defaultValue`, `orientation` (`horizontal` or `vertical`; left out, as the tabs lie on the page), `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `size` (`sm`, `md`, `lg`), `tier`. The `icon` and `label` slots get the `option`. Attributes go to the tab list.
+
+### GlassTabBar
+
+A tab bar of glass: icons over labels, whose selected tab is a pill. A press lifts the pill into a lens that follows the pointer along the bar and settles on the tab it is let go over, and the bar stretches after a pointer that leaves it. It is a tab list like `GlassTabs`, with one tab stop, the arrow keys, Home and End. The panels go in the default slot, a `<GlassTabBarPanel>` for each tab that has one; they come before the bar in the page.
+
+```vue
+<GlassTabBar
+  v-model:value="place"
+  aria-label="Main"
+  :backdrop="photo"
+  :items="[
+    { value: 'home', label: 'Home' },
+    { value: 'search', label: 'Search' },
+  ]"
+>
+  <template #icon="{ item }"><PlaceIcon :name="item.value" /></template>
+  <GlassTabBarPanel value="home">…</GlassTabBarPanel>
+  <GlassTabBarPanel value="search">…</GlassTabBarPanel>
+</GlassTabBar>
+```
+
+Give it a `backdrop` to draw the glass and the lens. Without one, without WebGL2 and under reduced motion the pill moves to the chosen tab without a lens.
+
+Props: `items` (`value`, `label`, `disabled`), `value` (with `@value-change` or `v-model:value`; `null` selects none), `defaultValue`, `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `backdrop`, `tint`, `live`, `tier`. The `icon` and `label` slots get the `item`. Attributes go to the bar. Restyle it with `--glass-tab-bar-accent`, `--glass-tab-bar-ink`, `--glass-tab-bar-pill` and `--glass-tab-bar-ring`.
 
 ### GlassCounter
 

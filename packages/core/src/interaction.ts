@@ -17,6 +17,7 @@
 
 import type { FrameLoop } from './frames.ts'
 import type { Motion } from './motion.ts'
+import type { OwnMotion } from './own-motion.ts'
 import type { Pull } from './pull.ts'
 
 /**
@@ -34,6 +35,8 @@ export type Pressable = {
   /** Surfaces whose rim leans to the mouse (pose.ts): badge glass, with a room of its own, and a field (`leans`: theirs takes the cursor light). */
   badge?: boolean
   leans?: boolean
+  /** It moves itself (a tab bar): it neither swells nor takes the light under a press, and flashes less than a button. */
+  own?: OwnMotion | undefined
 }
 
 /** Glass that a hover or a press leaves alone. */
@@ -216,7 +219,7 @@ class PageInput {
     }
     const x = event.clientX - (rect.left + rect.width / 2)
     const y = event.clientY - (rect.top + rect.height / 2)
-    if (hit.surface !== true) hit.motion.flashAt(x, y, box, event.pointerId)
+    if (hit.surface !== true) hit.motion.flashAt(x, y, box, event.pointerId, hit.own?.flash)
     hit.wake()
   }
 

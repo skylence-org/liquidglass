@@ -54,7 +54,7 @@ The same button with the other packages. Each has its stylesheet at `<package>/g
 The five framework packages have the same components under the same names. In Angular most of them go on an element of your own, as `lgGlassButton` does above.
 
 - **Glass:** `Glass` (a block of it), `GlassButton` and `GlassCard`. For an element of your own there is `useGlass` in React, Vue and Solid, the `glass` attachment in Svelte and the `lgGlass` directive in Angular.
-- **Controls:** `GlassSwitch`, `GlassSlider`, `GlassCheckbox`, `GlassInput` with `GlassInputError`, `GlassTabs`, `GlassCounter` and `GlassBadge`.
+- **Controls:** `GlassSwitch`, `GlassSlider`, `GlassCheckbox`, `GlassInput` with `GlassInputError`, `GlassTabs`, `GlassTabBar`, `GlassCounter` and `GlassBadge`.
 - **Put together from those:** `GlassAccordion`, `GlassToaster` with `toast()`, `GlassActionButton`, `GlassButtonGroup`, `GlassDialog` and `GlassSearch`.
 - **What opens, turns and slides:** `GlassPopover`, `GlassMenu`, `GlassDropdownMenu`, `GlassSelect`, `GlassDateReel` and `GlassSlideToConfirm`.
 

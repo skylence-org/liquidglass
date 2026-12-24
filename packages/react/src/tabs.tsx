@@ -1,11 +1,6 @@
-import { createTabs, type GlassTabs as CoreTabs, type GlassTabsOptions } from '@skylence-ai/liquidglass'
+import { createTabs, type GlassTabsOptions } from '@skylence-ai/liquidglass'
 import {
-  createContext,
   useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
   type ComponentPropsWithoutRef,
   type ReactElement,
   type ReactNode,
@@ -13,6 +8,7 @@ import {
   type RefObject,
 } from 'react'
 
+import { createShared, isStop, panelId, tabId, useBase, useCoreList, useSelected } from './tab-list.ts'
 import { useRefs } from './use-glass.ts'
 
 /** One tab of a GlassTabs. */
@@ -53,79 +49,22 @@ export type GlassTabsProps = Omit<ComponentPropsWithoutRef<'div'>, 'defaultValue
   children?: ReactNode
 }
 
-type Shared = { id: string; value: string | null }
-const Context = createContext<Shared | null>(null)
+const Context = createShared()
 
-/** Whether this tab is the tab stop: the selected one, else (none is) the first that can be reached. */
-const isStop = (
-  options: readonly GlassTabOption[],
-  selected: string | null,
-  value: string,
-  first: string | null,
-): boolean => (options.some((o) => o.value === selected) ? value === selected : value === first)
-
-const slug = (value: string): string => encodeURIComponent(value).replaceAll('%', '_')
-const tabId = (id: string, value: string): string => `${id}-tab-${slug(value)}`
-const panelId = (id: string, value: string): string => `${id}-panel-${slug(value)}`
-
-/**
- * The core tabs on a tab list that React renders: React owns the value (it renders the marks too), so
- * the tabs report a choice and the new value comes back as `selected`.
- */
-function useCoreTabs(
+/** The core tabs on the element React renders. */
+const useTabs = (
   selected: string | null,
   own: ((value: string) => void) | undefined,
   onValueChange: ((value: string) => void) | undefined,
-  options: GlassTabsOptions,
-): RefObject<HTMLDivElement | null> {
-  const list = useRef<HTMLDivElement | null>(null)
-  const made = useRef<CoreTabs | null>(null)
-  const latest = useRef({ selected, own, onValueChange })
-  latest.current = { selected, own, onValueChange }
-  const { orientation, activation, name, size, tier } = options
-  useEffect(() => {
-    const node = list.current
-    const tabs =
-      node === null
-        ? null
-        : createTabs(node, {
-            ...options,
-            value: latest.current.selected,
-            controlled: true,
-            onValueChange: (next) => {
-              latest.current.own?.(next)
-              latest.current.onValueChange?.(next)
-            },
-          })
-    made.current = tabs
-    return () => {
-      made.current = null
-      tabs?.destroy()
-    }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `options` is made of exactly these.
-  }, [orientation, activation, name, size, tier])
-  useEffect(() => {
-    made.current?.select(selected)
-  }, [selected])
-  return list
-}
-
-/** The ids' base: the tab list's own `id`, else one React makes. */
-function useBase(id: string | undefined): string {
-  const own = useId()
-  return id ?? own
-}
-
-/** The selected value: the page's (`value`) or the tabs' own, starting at `defaultValue` or the first tab that can be reached. */
-function useSelected(
-  options: readonly GlassTabOption[],
-  value: string | null | undefined,
-  defaultValue: string | null | undefined,
-): [string | null, (value: string) => void, string | null] {
-  const first = options.find((o) => o.disabled !== true)?.value ?? null
-  const [inner, setInner] = useState<string | null>(defaultValue === undefined ? first : defaultValue)
-  return [value === undefined ? inner : value, setInner, first]
-}
+  given: Pick<GlassTabsOptions, 'orientation' | 'activation' | 'name' | 'size' | 'tier'>,
+): RefObject<HTMLDivElement | null> =>
+  useCoreList(selected, own, onValueChange, (node, owned) => createTabs(node, { ...given, ...owned }), [
+    given.orientation,
+    given.activation,
+    given.name,
+    given.size,
+    given.tier,
+  ])
 
 /**
  * Tabs made of glass, after Liquid Glass UI's GlassTabs: a tab list (the WAI-ARIA tabs pattern: one
@@ -153,7 +92,7 @@ export function GlassTabs({
   const base = useBase(id)
   const [selected, setInner, first] = useSelected(options, value, defaultValue)
   const own = value === undefined ? setInner : undefined
-  const list = useCoreTabs(selected, own, onValueChange, { orientation, activation, name, size, tier })
+  const list = useTabs(selected, own, onValueChange, { orientation, activation, name, size, tier })
   return (
     <Context.Provider value={{ id: base, value: selected }}>
       <div

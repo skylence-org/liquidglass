@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-solid
 
-Solid binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`; and `<GlassAccordion>`, `<GlassToaster>`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>`, `<GlassSearch>`, `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>`. It renders the same markup as the React package and takes the same props.
+Solid binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassTabBar>`, `<GlassCounter>` and `<GlassBadge>`; and `<GlassAccordion>`, `<GlassToaster>`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>`, `<GlassSearch>`, `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>`. It renders the same markup as the React package and takes the same props.
 
 ```sh
 npm install @skylence-ai/liquidglass-solid
@@ -147,6 +147,30 @@ A tab list whose selected tab is a pill that slides to the chosen one as a lens.
 ```
 
 Props: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`), `value` (`null` selects none), `defaultValue`, `onValueChange`, `orientation` (`horizontal` or `vertical`; left out, as the tabs lie on the page), `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `size` (`sm`, `md`, `lg`), `tier`. Everything else goes to the tab list.
+
+### GlassTabBar
+
+A tab bar of glass: icons over labels, whose selected tab is a pill. A press lifts the pill into a lens that follows the pointer along the bar and settles on the tab it is let go over, and the bar stretches after a pointer that leaves it. It is a tab list like `GlassTabs`, with one tab stop, the arrow keys, Home and End. The panels go inside, a `<GlassTabBarPanel>` for each tab that has one; they come before the bar in the page.
+
+```tsx
+<GlassTabBar
+  value={place()}
+  onValueChange={setPlace}
+  aria-label="Main"
+  backdrop={photo}
+  items={[
+    { value: 'home', label: 'Home', icon: <HomeIcon /> },
+    { value: 'search', label: 'Search', icon: <SearchIcon /> },
+  ]}
+>
+  <GlassTabBarPanel value="home">…</GlassTabBarPanel>
+  <GlassTabBarPanel value="search">…</GlassTabBarPanel>
+</GlassTabBar>
+```
+
+Give it a `backdrop` to draw the glass and the lens. Without one, without WebGL2 and under reduced motion the pill moves to the chosen tab without a lens.
+
+Props: `items` (`value`, `label`, `icon`, `disabled`), `value` (`null` selects none), `defaultValue`, `onValueChange`, `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `backdrop`, `tint`, `live`, `tier`. Everything else goes to the bar. Restyle it with `--glass-tab-bar-accent`, `--glass-tab-bar-ink`, `--glass-tab-bar-pill` and `--glass-tab-bar-ring`.
 
 ### GlassCounter
 

@@ -12,7 +12,9 @@ export function record(): void {
   const w = window as unknown as TabsWindow
   w.drawn = { frames: [], contexts: 0 }
   const names = new WeakMap<WebGLUniformLocation, string>()
-  const values: Values = {}
+  // Each program keeps its own uniforms: the lens of a tab bar has a shader of its own.
+  const given = new WeakMap<WebGLProgram, Values>()
+  const now: { values: Values } = { values: {} }
   const P = WebGL2RenderingContext.prototype
   // oxlint-disable-next-line typescript/unbound-method
   const locate = P.getUniformLocation
@@ -20,6 +22,13 @@ export function record(): void {
     const at = locate.call(this, program, name)
     if (at !== null) names.set(at, name)
     return at
+  }
+  // oxlint-disable-next-line typescript/unbound-method
+  const use = P.useProgram
+  P.useProgram = function (this: WebGL2RenderingContext, program) {
+    use.call(this, program)
+    now.values = (program === null ? undefined : given.get(program)) ?? {}
+    if (program !== null) given.set(program, now.values)
   }
   for (const name of Object.getOwnPropertyNames(P).filter((n) => /^uniform[1-4][fi]v?$/u.test(n))) {
     const original: unknown = Reflect.get(P, name)
@@ -32,7 +41,7 @@ export function record(): void {
         if (key !== undefined) {
           const first = v[0]
           const list = ArrayBuffer.isView(first) || Array.isArray(first) ? Array.from(first as ArrayLike<number>) : v
-          values[key] = list.length === 1 ? Number(list[0]) : list.map(Number)
+          now.values[key] = list.length === 1 ? Number(list[0]) : list.map(Number)
         }
         return Reflect.apply(original, this, [at, ...v])
       },
@@ -42,8 +51,8 @@ export function record(): void {
   const draw = P.drawArrays
   P.drawArrays = function (this: WebGL2RenderingContext, ...args) {
     // The glass shader has uHalf; the pictures and the frost pass do not, and the lens draws to the surface (no framebuffer).
-    if (values['uHalf'] !== undefined && this.getParameter(this.FRAMEBUFFER_BINDING) === null) {
-      w.drawn.frames.push(structuredClone(values))
+    if (now.values['uHalf'] !== undefined && this.getParameter(this.FRAMEBUFFER_BINDING) === null) {
+      w.drawn.frames.push(structuredClone(now.values))
     }
     draw.apply(this, args)
   }

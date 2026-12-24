@@ -131,6 +131,33 @@ A tab list whose selected tab is a pill that slides to the chosen one as a lens.
 
 Inputs: `options` (`value`, `label`, `icon`, `disabled`, `aria-label`; a label is a text or a template, an icon a template), `value` (`null` selects none), `defaultValue`, `orientation` (`horizontal` or `vertical`; left out, as the tabs lie on the page), `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `size` (`sm`, `md`, `lg`), `tier`. Output: `valueChange`.
 
+### GlassTabBar
+
+A tab bar of glass: icons over labels, whose selected tab is a pill. A press lifts the pill into a lens that follows the pointer along the bar and settles on the tab it is let go over, and the bar stretches after a pointer that leaves it. It is a tab list like `GlassTabs`, with one tab stop, the arrow keys, Home and End. The panels are elements before it, each told which bar it belongs to.
+
+```html
+<ng-template #home
+  ><svg><!-- your icon --></svg></ng-template
+>
+<ng-template #find
+  ><svg><!-- your icon --></svg></ng-template
+>
+<div lgGlassTabBarPanel [bar]="bar" value="home">…</div>
+<div lgGlassTabBarPanel [bar]="bar" value="search">…</div>
+<div
+  lgGlassTabBar
+  #bar
+  [(value)]="place"
+  aria-label="Main"
+  [backdrop]="photo"
+  [items]="[{ value: 'home', label: 'Home', icon: home }, { value: 'search', label: 'Search', icon: find }]"
+></div>
+```
+
+Give it a `backdrop` to draw the glass and the lens. Without one, without WebGL2 and under reduced motion the pill moves to the chosen tab without a lens.
+
+Inputs: `items` (`value`, `label`, `icon`, `disabled`; a label is a text or a template, an icon a template), `value` (`null` selects none), `defaultValue`, `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `backdrop`, `tint`, `live`, `tier`. Output: `valueChange`. Restyle it with `--glass-tab-bar-accent`, `--glass-tab-bar-ink`, `--glass-tab-bar-pill` and `--glass-tab-bar-ring`.
+
 ### GlassCounter
 
 A number whose digits roll to each new `value`. It is no glass, so it is the same with WebGL2 off. The number is on the page before any script has run and is read out as one text.

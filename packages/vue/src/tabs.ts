@@ -16,6 +16,7 @@ import {
 
 import { useMade } from './made.ts'
 import { carries, optional, withDefault, type PropsOf } from './props.ts'
+import { firstOf, panelId, tabId } from './tab-list.ts'
 
 /** One tab of a GlassTabs. */
 export type GlassTabOption = {
@@ -31,10 +32,6 @@ export type GlassTabOption = {
 
 type Shared = { id: Readonly<Ref<string>>; value: Readonly<Ref<string | null>> }
 const KEY: InjectionKey<Shared> = Symbol('GlassTabs')
-
-const slug = (value: string): string => encodeURIComponent(value).replaceAll('%', '_')
-const tabId = (id: string, value: string): string => `${id}-tab-${slug(value)}`
-const panelId = (id: string, value: string): string => `${id}-panel-${slug(value)}`
 
 /**
  * Tabs made of glass, after Liquid Glass UI's GlassTabs: a tab list (the WAI-ARIA tabs pattern: one
@@ -76,7 +73,7 @@ export const GlassTabs = defineComponent({
     const list = shallowRef<HTMLDivElement | null>(null)
     const own = useId()
     const id = computed(() => props.id ?? own)
-    const first = (): string | null => props.options.find((o) => o.disabled !== true)?.value ?? null
+    const first = (): string | null => firstOf(props.options)
     const inner = shallowRef(props.defaultValue === undefined ? first() : props.defaultValue)
     const selected = computed(() => (props.value === undefined ? inner.value : props.value))
     provide(KEY, { id, value: selected })

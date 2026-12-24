@@ -67,6 +67,8 @@ export { GlassSelect, type GlassSelectGroup, type GlassSelectOption } from './se
 export { GlassSlideToConfirm } from './slide-to-confirm.ts'
 export { GlassSlider } from './slider.ts'
 export { GlassSwitch } from './switch.ts'
+export { GlassTabBarPanel } from './tab-bar-panel.ts'
+export { GlassTabBar, type GlassTabBarItem } from './tab-bar.ts'
 export { GlassTabPanel } from './tab-panel.ts'
 export { GlassTabs, type GlassTabOption } from './tabs.ts'
 export { injectGlassTempo } from './tempo.ts'

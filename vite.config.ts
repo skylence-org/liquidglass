@@ -139,6 +139,11 @@ export default defineConfig({
         rules: { 'eslint/max-lines': 'off' },
       },
       {
+        // The two halves of a tab bar on the page: each only ties its motion, its pointer and its pictures to the renderer.
+        files: ['packages/core/src/tab-bar-glass.ts', 'packages/core/src/tab-bar-view.ts'],
+        rules: { 'import/max-dependencies': 'off' },
+      },
+      {
         // One class for one button (the label's letters, the swell, the press, the page's turn on a success): the sweep's
         // few lines take it past the limit it stood at (296).
         files: ['packages/core/src/action-button.ts'],

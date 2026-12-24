@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-svelte
 
-Svelte 5 binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. The composites are `<GlassAccordion>`, `<GlassToaster>` with `toast()`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>`. The ones that open and slide are `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>`.
+Svelte 5 binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the form controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassTabBar>`, `<GlassCounter>` and `<GlassBadge>`. The composites are `<GlassAccordion>`, `<GlassToaster>` with `toast()`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>`. The ones that open and slide are `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>`.
 
 ```sh
 npm install @skylence-ai/liquidglass-svelte
@@ -130,6 +130,30 @@ A tab list whose selected tab is a pill that slides to the chosen one as a lens.
 ```
 
 Props: `options` (`value`, `label`, `disabled`, `aria-label`), `value` (bindable; `null` selects none), `defaultValue`, `onValueChange`, `orientation` (`horizontal` or `vertical`; left out, as the tabs lie on the page), `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `size` (`sm`, `md`, `lg`), `tier`. The `icon` and `label` snippets get the option. Everything else goes to the tab list.
+
+### GlassTabBar
+
+A tab bar of glass: icons over labels, whose selected tab is a pill. A press lifts the pill into a lens that follows the pointer along the bar and settles on the tab it is let go over, and the bar stretches after a pointer that leaves it. It is a tab list like `GlassTabs`, with one tab stop, the arrow keys, Home and End. The panels go inside, a `<GlassTabBarPanel>` for each tab that has one; they come before the bar in the page.
+
+```svelte
+<GlassTabBar
+  bind:value={place}
+  aria-label="Main"
+  backdrop={photo}
+  items={[
+    { value: 'home', label: 'Home' },
+    { value: 'search', label: 'Search' },
+  ]}
+>
+  {#snippet icon(item)}<PlaceIcon name={item.value} />{/snippet}
+  <GlassTabBarPanel value="home">…</GlassTabBarPanel>
+  <GlassTabBarPanel value="search">…</GlassTabBarPanel>
+</GlassTabBar>
+```
+
+Give it a `backdrop` to draw the glass and the lens. Without one, without WebGL2 and under reduced motion the pill moves to the chosen tab without a lens.
+
+Props: `items` (`value`, `label`, `disabled`), `value` (bindable; `null` selects none), `defaultValue`, `onValueChange`, `activation` (`automatic`, or `manual`: Enter or Space selects), `name` (submits the value with a form), `backdrop`, `tint`, `live`, `tier`. The `icon` and `label` snippets get the item. Everything else goes to the bar. Restyle it with `--glass-tab-bar-accent`, `--glass-tab-bar-ink`, `--glass-tab-bar-pill` and `--glass-tab-bar-ring`.
 
 ### GlassCounter
 

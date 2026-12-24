@@ -158,6 +158,58 @@ describe('GlassTabs next to the React one', () => {
   )
 })
 
+const icon = ({ item }: { item: vue.GlassTabBarItem }) => h('svg', { 'data-icon': item.value })
+
+describe('GlassTabBar next to the React one', () => {
+  const items = [
+    { value: 'home', label: 'Home' },
+    { value: 'my mail', label: 'Mail', disabled: true },
+    { value: 'me', label: 'Me' },
+  ]
+  const withIcons: react.GlassTabBarItem[] = items.map((o) => ({
+    ...o,
+    icon: createElement('svg', { 'data-icon': o.value }),
+  }))
+  const withPanels: react.GlassTabBarProps = {
+    items: withIcons,
+    tier,
+    children: createElement(
+      Fragment,
+      null,
+      createElement(react.GlassTabBarPanel, { value: 'home', className: 'x' }, 'Homes'),
+      createElement(react.GlassTabBarPanel, { value: 'me', tabIndex: -1 }, 'Mine'),
+    ),
+  }
+  const cases = [
+    {},
+    { name: 'section', defaultValue: 'me', id: 't', 'aria-label': 'Sections' },
+    { value: 'me', activation: 'manual', tint: 0.4 },
+    { value: null },
+  ] as const
+  for (const props of cases)
+    alike(
+      JSON.stringify(props),
+      () => createElement(react.GlassTabBar, { ...props, items: withIcons, tier, className: 'x' }),
+      () => h(vue.GlassTabBar, { ...props, items, tier, class: 'x' }, { icon }),
+    )
+  alike(
+    'with panels',
+    () => createElement(react.GlassTabBar, withPanels),
+    () =>
+      h(
+        vue.GlassTabBar,
+        { items, tier },
+        {
+          icon,
+          default: () => [
+            h(vue.GlassTabBarPanel, { value: 'home', class: 'x' }, { default: () => 'Homes' }),
+            h(vue.GlassTabBarPanel, { value: 'me', tabindex: -1 }, { default: () => 'Mine' }),
+          ],
+        },
+      ),
+  )
+})
+
 describe('GlassCounter next to the React one', () => {
   const cases = [
     { value: 1234.5, locales: 'en-US', format: { minimumFractionDigits: 2 } },

@@ -18,6 +18,7 @@ import {
 
 import { give } from './field.ts'
 import { useMade } from './made.ts'
+import { firstOf, panelId, tabId } from './tab-list.ts'
 
 /** One tab of a GlassTabs. */
 export type GlassTabOption = {
@@ -58,13 +59,6 @@ export type GlassTabsProps = Omit<ComponentProps<'div'>, 'onChange' | 'children'
 
 type Shared = { id: Accessor<string>; value: Accessor<string | null> }
 const Context = createContext<Shared>()
-
-const slug = (value: string): string => encodeURIComponent(value).replaceAll('%', '_')
-const tabId = (id: string, value: string): string => `${id}-tab-${slug(value)}`
-const panelId = (id: string, value: string): string => `${id}-panel-${slug(value)}`
-
-const firstOf = (options: readonly GlassTabOption[]): string | null =>
-  options.find((option) => option.disabled !== true)?.value ?? null
 
 /**
  * Tabs made of glass, after Liquid Glass UI's GlassTabs: a tab list (the WAI-ARIA tabs pattern: one
