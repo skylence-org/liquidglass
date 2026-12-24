@@ -7,8 +7,8 @@ import type { GlassTempo } from './tempo.ts'
 export type Motion = {
   /** What glass.css knows it by on its way (`data-glass-growing`). */
   readonly name: string
-  /** Its first frame is next. */
-  start(): void
+  /** It is asked to open, or to shut: its first frame is next. */
+  start(open: boolean): void
   /** A frame of `dt` seconds towards open or shut. True while it moves. */
   step(dt: number, open: boolean, tempo: GlassTempo): boolean
   /** At its end, with no motion. */
@@ -23,7 +23,9 @@ export type Motion = {
   popupAtRest(own: Seen, cursor: Cursor): Part
   /** Nothing is left of what it wrote but what stays while the popup is `open`. */
   end(open: boolean): void
+  /** The popup has gone. */
+  destroy?(): void
 }
 
-/** The motion of `popup` out of `button`. */
-export type Opening = (button: HTMLElement, popup: HTMLElement) => Motion
+/** The motion of `popup` out of `button`. `stir` asks for its frames when something moves in it while it lies open and still. */
+export type Opening = (button: HTMLElement, popup: HTMLElement, stir: () => void) => Motion

@@ -66,6 +66,26 @@ export function writeGrown(input: LookInput, put: Put, unit: number): void {
   if (grown.mirrors) mirror(input, light, put, unit)
 }
 
+/** The same with a second body melted into it (`blob`), in the card's glass, and the light of a press past its edge. */
+export function writeBlob(input: LookInput, put: Put, unit: number): void {
+  writeGrown(input, put, unit)
+  const { blob, halo = 0, spares = false } = input.grown ?? {}
+  const around = blob === undefined ? 1 : 2
+  put('uGlowHalo', halo > 0 ? around : 0, halo)
+  put('uGlowBlob', spares ? 0 : 1)
+  if (blob === undefined) return
+  const { x, y, hx, hy, r, soft, neck, fade, glass } = blob
+  const { color, border } = glass
+  put('uBlob', x / unit, y / unit, hx / unit, hy / unit)
+  put('uBlobShape', r / unit, soft / unit)
+  put('uBlobNeck', 0, neck / unit)
+  put('uBlobFade', fade[0], fade[1])
+  put('uBlobMat', glass.tint, glass.blur / unit, glass.bendCurve, 0.35 * glass.bendDepth)
+  put('uBlobLine', (border?.width ?? 0) / unit, border?.alpha ?? 0, 1, border?.color[0] ?? 1)
+  put('uBlobLook', color[0], color[1], color[2], glass.saturation)
+  put('uFrostEdge', glass.frostEdge)
+}
+
 /** What the rim shows of the page around it, going out with the light (look.ts's `mirror`, for a shape that is a card already). */
 function mirror(input: LookInput, light: number, put: Put, unit: number): void {
   const [hx, hy] = input.pose!.half
