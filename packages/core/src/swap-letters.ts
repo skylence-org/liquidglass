@@ -7,7 +7,8 @@
  * translation have the one text that is there. The letters are drawn over it by an element of ours
  * (`<glass-letters>`, with a shadow tree: none of it is the page's text, and no style of the page reaches in),
  * while a custom highlight leaves the text itself unpainted (`::highlight(glass-swap)` in glass.css). Both go with
- * the motion. Where a browser has no custom highlights the new text is simply there.
+ * the motion. WebKit paints no highlight on a text right in a button or another flex box: there the element the
+ * text is alone in goes unpainted, by our element being in it.
  */
 
 import { glassTempo, type GlassTempo } from './tempo.ts'
@@ -30,7 +31,7 @@ const HIGHLIGHT = 'glass-swap'
 export const HOST = 'glass-letters'
 /** (Important: it wins over whatever a page says of everything in its buttons.) */
 const STYLE = `
-:host { position: absolute !important; top: 0 !important; left: 0 !important; width: 1px !important; height: 1px !important; margin: 0 !important; padding: 0 !important; border: 0 !important; pointer-events: none !important }
+:host { -webkit-text-fill-color: currentcolor !important; position: absolute !important; top: 0 !important; left: 0 !important; width: 1px !important; height: 1px !important; margin: 0 !important; padding: 0 !important; border: 0 !important; pointer-events: none !important }
 span { position: absolute; top: 0; left: 0; white-space: pre; text-indent: 0; animation: letter var(--glass-letter) both }
 @keyframes letter { from { opacity: 0; filter: blur(10px) brightness(0) } }`
 
@@ -118,18 +119,38 @@ function place(text: Text, pieces: readonly SwapPiece[], letters: readonly HTMLE
   return boxes.some((box) => box.width > 0)
 }
 
+/** Whether a custom highlight can leave any text unpainted: a browser that has them, and not WebKit (as tier.ts asks). */
+const highlights = ({ CSS: css }: Window & typeof globalThis): boolean =>
+  'highlights' in css && (!css.supports('-webkit-backdrop-filter', 'none') || css.supports('-moz-appearance', 'none'))
+
+/** Leaves a text unpainted while `host` has its letters. Returns what paints it again. */
+function hide(text: Text, host: HTMLElement, win: Window & typeof globalThis): () => void {
+  if (!highlights(win)) {
+    host.dataset['alone'] = ''
+    return () => {}
+  }
+  const range = text.ownerDocument.createRange()
+  range.selectNodeContents(text)
+  const unpainted = win.CSS.highlights.get(HIGHLIGHT) ?? new win.Highlight()
+  unpainted.add(range)
+  win.CSS.highlights.set(HIGHLIGHT, unpainted)
+  return () => {
+    unpainted.delete(range)
+  }
+}
+
 /**
  * Brings a text in letter by letter, from the frame it is next painted on: call it in the task that wrote the text.
  * Returns what ends the motion at once (it ends by itself too), or null where nothing plays: an empty or unseen
- * text, reduced motion, a browser without custom highlights.
+ * text, reduced motion, a text that shares its element with other text where no highlight can tell them apart.
  */
 export function playLetters(text: Text, tempo?: GlassTempo): (() => void) | null {
   const parent = text.parentElement
   const doc = text.ownerDocument
   const win = doc.defaultView
-  if (parent === null || win === null || !('Highlight' in win) || still(win)) return null
+  if (parent === null || win === null || still(win)) return null
   const pieces = piecesOf(text.data)
-  if (pieces.length === 0) return null
+  if (pieces.length === 0 || !(highlights(win) || parent.textContent === text.data)) return null
   const { host, letters } = lettersIn(parent, win, pieces)
   if (!place(text, pieces, letters, host.getBoundingClientRect())) {
     host.remove()
@@ -138,19 +159,21 @@ export function playLetters(text: Text, tempo?: GlassTempo): (() => void) | null
   const { duration, easing } = LETTER[tempo ?? tempoAt(parent)]
   host.style.setProperty('--glass-letter', `${duration}ms ${easing}`)
 
-  const range = doc.createRange()
-  range.selectNodeContents(text)
-  const { highlights } = win.CSS
-  const unpainted = highlights.get(HIGHLIGHT) ?? new win.Highlight()
-  unpainted.add(range)
-  highlights.set(HIGHLIGHT, unpainted)
+  const show = hide(text, host, win)
+  const last = letters.at(-1)
   const stop = (): void => {
+    win.clearTimeout(late)
     host.remove()
-    unpainted.delete(range)
+    show()
   }
-  // (Cancelled: the button is hidden, or its framework has emptied it.)
-  letters.at(-1)?.addEventListener('animationend', stop)
-  letters.at(-1)?.addEventListener('animationcancel', stop)
+  last?.addEventListener('animationend', stop)
+  // (A button that is hidden meanwhile has no animation that ends, and WebKit does not say that it was cancelled.)
+  const late = win.setTimeout(
+    () => {
+      if (last?.getAnimations().length === 0) stop()
+    },
+    duration + text.data.length * GAP + 100,
+  )
   return stop
 }
 

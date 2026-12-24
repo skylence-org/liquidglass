@@ -276,6 +276,12 @@
     text-shadow: none;
   }
 
+  /* (Where a highlight cannot do it, WebKit: all of the element the text is alone in.) */
+  :where(:has(> glass-letters[data-alone])) {
+    -webkit-text-fill-color: transparent !important;
+    text-shadow: none !important;
+  }
+
   /*
    * Action button: a button for one async action, as GlassActionButton renders it (the markup of
    * createActionButton): `<button data-glass data-glass-button data-glass-action-button

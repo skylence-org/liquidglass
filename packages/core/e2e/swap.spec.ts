@@ -61,11 +61,13 @@ const change = (page: Page, script: string, time: number | null = 0): Promise<Pl
       await Promise.resolve()
       const hosts = [...document.querySelectorAll('glass-letters')].map((host) => host.shadowRoot!)
       const each = hosts.map((root) => root.getAnimations())
-      const rises = document.getAnimations()
+      // (Not the transitions of the page's own styles.)
+      const rises = document.getAnimations().filter((animation) => !(animation instanceof CSSTransition))
       if (at !== null) {
         for (const animation of [...each.flat(), ...rises]) {
           animation.pause()
-          animation.currentTime = at
+          // (Short of its end, where it would be over and gone.)
+          animation.currentTime = Math.min(at, Number(animation.effect!.getComputedTiming().endTime) - 0.01)
         }
       }
       const timings = (each[0] ?? []).map((animation) => animation.effect!.getComputedTiming())
@@ -73,7 +75,10 @@ const change = (page: Page, script: string, time: number | null = 0): Promise<Pl
         letters: hosts.map((root) => [...root.children].map((letter) => letter.textContent)),
         delays: timings.map((timing) => timing.delay!),
         duration: timings[0]?.duration as number | undefined,
-        unpainted: [...(CSS.highlights.get('glass-swap') ?? [])].map((range) => (range as Range).toString()),
+        unpainted: [
+          ...[...(CSS.highlights.get('glass-swap') ?? [])].map((range) => (range as Range).toString()),
+          ...[...document.querySelectorAll('glass-letters[data-alone]')].map((host) => host.parentElement!.textContent),
+        ],
         risen: rises.map((animation) => (animation.effect as KeyframeEffect).target!.tagName.toLowerCase()),
       }
     },
@@ -111,7 +116,7 @@ test('a label that changes comes in letter by letter, and the text is the app’
   expect(
     await page.evaluate(() => ({
       same: (window as unknown as { node: Node }).node === document.querySelector('#b')!.firstChild,
-      unpainted: CSS.highlights.get('glass-swap')!.size,
+      unpainted: CSS.highlights.get('glass-swap')?.size ?? 0,
     })),
   ).toEqual({ same: true, unpainted: 0 })
 })
@@ -158,32 +163,49 @@ for (const [what, inner, script] of [
   })
 }
 
-test('at the start of its motion a new text is not seen, at the end it is', async ({ page }) => {
-  await mount(page, button('Share', 'data-glass-size="xl"'))
-  const dark = async (): Promise<number> => {
-    const picture = (await page.locator('#b').screenshot()).toString('base64')
-    return page.evaluate(async (data) => {
-      const image = new Image()
-      image.src = `data:image/png;base64,${data}`
-      await image.decode()
-      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
-      const context = canvas.getContext('2d')!
-      context.drawImage(image, 0, 0)
-      const { data: px } = context.getImageData(10, 10, image.width - 20, image.height - 20)
-      let count = 0
-      for (let i = 0; i < px.length; i += 4) if (px[i]! < 100) count++
-      return count
-    }, picture)
-  }
-  await change(page, "$('#b').firstChild.data = 'Copied'", 0)
-  expect(await dark()).toBe(0)
-  await change(page, '', 100_000)
-  const letters = await dark()
+for (const [what, inner, script] of [
+  ['right in the button', 'Share', "$('#b').firstChild.data = 'Copied'"],
+  ['in an element of its own', '<span id="s">Share</span>', "$('#s').textContent = 'Copied'"],
+] as const) {
+  test(`at the start of its motion a new text is not seen, at the end it is, ${what}`, async ({ page }) => {
+    await mount(page, button(inner, 'data-glass-size="xl"'))
+    const dark = async (): Promise<number> => {
+      const picture = (await page.locator('#b').screenshot()).toString('base64')
+      return page.evaluate(async (data) => {
+        const image = new Image()
+        image.src = `data:image/png;base64,${data}`
+        await image.decode()
+        const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        const { data: px } = context.getImageData(10, 10, image.width - 20, image.height - 20)
+        let count = 0
+        for (let i = 0; i < px.length; i += 4) if (px[i]! < 100) count++
+        return count
+      }, picture)
+    }
+    await change(page, script, 0)
+    expect(await dark()).toBe(0)
+    await change(page, '', 100_000)
+    const letters = await dark()
+    await finish(page)
+    await expect(page.locator('glass-letters')).toHaveCount(0)
+    const text = await dark()
+    expect(text).toBeGreaterThan(50)
+    expect(Math.abs(letters - text)).toBeLessThan(text * 0.1)
+  })
+}
+
+test('a text with other text beside it is never painted twice', async ({ page, browserName }) => {
+  await mount(page, button('<!---->Songs<!---->'))
+  await page.evaluate(() => {
+    document.querySelector('#b')!.append('1')
+  })
   await finish(page)
-  await expect.poll(() => html(page)).toBe('Copied')
-  const text = await dark()
-  expect(text).toBeGreaterThan(50)
-  expect(Math.abs(letters - text)).toBeLessThan(text * 0.1)
+  await expect(page.locator('glass-letters')).toHaveCount(0)
+  // WebKit cannot leave the one unpainted and not the other: there the new text is simply there.
+  const played = { chromium: [['1', '2']], firefox: [['1', '2']], webkit: [] }[browserName]
+  expect(await change(page, "$('#b').lastChild.data = '12'")).toMatchObject({ letters: played })
 })
 
 test('an icon that changes rises as one piece, by its element or by its path', async ({ page }) => {
@@ -274,7 +296,7 @@ for (const [what, script] of [
       .poll(() =>
         page.evaluate(() => [
           (window as unknown as { b: Element }).b.innerHTML,
-          CSS.highlights.get('glass-swap')!.size,
+          CSS.highlights.get('glass-swap')?.size ?? 0,
         ]),
       )
       .toEqual(['Copied', 0])
