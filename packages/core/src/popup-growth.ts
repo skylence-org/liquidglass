@@ -48,7 +48,8 @@ export class Growth {
     this.#button = button
     this.#popup = popup
     const motion = opening(button, popup, () => {
-      if (this.#open && !this.#moving && !this.#loop.still) this.#start()
+      // (What is in it stays where it is until the frame has laid it out: hidden before that, it would miss the click of this press.)
+      if (this.#open && !this.#moving && !this.#loop.still) this.#follow()
     })
     this.#motion = motion
     this.#tempo = tempo
@@ -114,13 +115,13 @@ export class Growth {
     // (Opened by no press, it is lit as by one: turned round on its way back it is not.)
     if (open && !this.#moving) hostOn(this.#button)?.light()
     this.#motion.start(open)
-    this.#start()
+    this.#popup.dataset['glassGrowing'] = this.#motion.name
+    this.#follow()
   }
 
-  #start(): void {
+  #follow(): void {
     this.#moving = true
     this.#waited = 0
-    this.#popup.dataset['glassGrowing'] = this.#motion.name
     this.#loop.follow(this.#step)
   }
 
@@ -179,6 +180,7 @@ export class Growth {
       this.#end()
       return false
     }
+    if (!Object.hasOwn(this.#popup.dataset, 'glassGrowing')) this.#popup.dataset['glassGrowing'] = this.#motion.name
     this.#motion.lay(button, popup, drawn)
     this.#laid = true
     this.#quiet()

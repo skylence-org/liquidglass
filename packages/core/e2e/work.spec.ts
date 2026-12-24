@@ -1149,8 +1149,8 @@ test('twelve glasses and a select: its button is one glass more; open, its list 
   await page.evaluate(() => {
     ;(window as unknown as { select: { show(): void } }).select.show()
   })
-  // (As the popover's: its glass on the page's clock, its spring on the browser's.)
-  await run(page, 200)
+  // (It swells out of its button on the page's clock, and the jolt of that dies out slowly; its options fade in on the browser's.)
+  await run(page, 5000)
   await page.waitForFunction(() => document.getAnimations().length === 0, null, { polling: 100, timeout: 20000 })
   await run(page, 500)
   expect(await page.locator(`${list}[data-glass-tier="webgl2"] canvas`).count()).toBe(1)
@@ -1161,6 +1161,7 @@ test('twelve glasses and a select: its button is one glass more; open, its list 
   await page.evaluate(() => {
     ;(window as unknown as { select: { close(): void } }).select.close()
   })
+  await run(page, 3000)
   await page.waitForFunction((s) => document.querySelector(`${s} canvas`) === null, list, {
     polling: 100,
     timeout: 20000,

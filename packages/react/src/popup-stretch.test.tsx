@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 
+import { setGlassTempo } from '@skylence-ai/liquidglass'
+
 import { GlassButtonGroup, GlassButtonGroupItem } from './button-group.tsx'
 import {
   GlassDropdownMenu,
@@ -22,6 +24,8 @@ beforeAll(async () => {
   })
   document.head.append(link)
   await loaded
+  // (The same motion in half the frames: every one is a draw, and CI draws in software.)
+  setGlassTempo('quick')
 })
 
 let root: Root
