@@ -22,7 +22,9 @@ const drawn = async (selector: string): Promise<ReturnType<typeof byHand>> => {
   // (A frame the page has been asked for already is its own: it runs first.)
   const own = frames()
   const hand = byHand()
-  onTestFinished(() => {})
+  onTestFinished(() => {
+    hand.stop()
+  })
   await own
   return hand
 }
