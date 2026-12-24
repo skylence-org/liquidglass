@@ -76,6 +76,16 @@ export function part<K extends keyof HTMLElementTagNameMap>(
   return element
 }
 
+/** The arrow `less` folds into: towards the pile, up at the top of the screen and down at the bottom. */
+const FOLD = { top: 'M6 15l6-6 6 6', bottom: 'M6 9l6 6 6-6' }
+
+/** Gives a button of the header its word: its name at all times, and what it opens into. */
+function nameButton(button: HTMLButtonElement, word: string): void {
+  if (button.getAttribute('aria-label') === word) return
+  button.setAttribute('aria-label', word)
+  button.querySelector('[data-glass-word] > *')?.replaceChildren(word)
+}
+
 /** The stack's region: a header for the open list, and the list of toasts. */
 export function buildRegion(doc: Document): Parts {
   const region = part(doc, 'section', 'glassToaster')
@@ -86,8 +96,16 @@ export function buildRegion(doc: Document): Parts {
   const title = part(doc, 'span', 'glassToasterTitle')
   const less = part(doc, 'button', 'glassToasterLess')
   const clear = part(doc, 'button', 'glassToasterClear')
-  less.type = 'button'
-  clear.type = 'button'
+  for (const [button, path] of [
+    [less, FOLD.top],
+    [clear, 'M6 6l12 12M18 6L6 18'],
+  ] as const) {
+    button.type = 'button'
+    button.dataset['glassReveal'] = ''
+    const word = part(doc, 'span', 'glassWord')
+    word.append(doc.createElement('span'))
+    button.append(word, icon(doc, [path], 'glass-toaster-mark', '2.5'))
+  }
   head.append(title, less, clear)
   region.append(head, list)
   return { region, list, head, title, less, clear }
@@ -152,18 +170,20 @@ export function paintRegion(
   settings: GlassToasterSettings,
   word: (name: 'close' | 'less' | 'clear' | 'region') => string,
 ): void {
-  region.dataset['side'] = settings.side ?? 'top'
+  const side = settings.side ?? 'top'
+  region.dataset['side'] = side
   region.dataset['align'] = settings.align ?? 'end'
   region.style.setProperty('--glass-toaster-offset', `${Math.max(0, settings.offset ?? 16)}px`)
   region.setAttribute('aria-label', word('region'))
   title.textContent = settings.title ?? ''
-  less.textContent = word('less')
-  clear.textContent = word('clear')
+  nameButton(less, word('less'))
+  nameButton(clear, word('clear'))
+  less.querySelector('path')?.setAttribute('d', FOLD[side])
 }
 
 /** Writes where each showing toast stands (newest first) and how tall the stack is. */
 export function placeToasts(
-  { region, head }: Parts,
+  { region, head, clear }: Parts,
   visible: readonly Entry[],
   places: readonly Place[],
   height: number,
@@ -174,6 +194,8 @@ export function placeToasts(
   region.style.setProperty('--glass-toaster-height', `${height}px`)
   head.hidden = !open
   head.inert = !open
+  // (A list that is cleared goes from under the pointer: the next one starts with the cross.)
+  if (!open) delete clear.dataset['glassOpen']
   visible.forEach((entry, index) => {
     const place = places[index]
     if (place === undefined) return

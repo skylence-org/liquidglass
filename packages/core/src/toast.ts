@@ -5,6 +5,7 @@
  * tier over arbitrary page content, webgl2 when you pass a `backdrop`.
  */
 
+import { watchReveal } from './button-group-reveal.ts'
 import { trackPromise } from './toast-promise.ts'
 import {
   buildRegion,
@@ -75,6 +76,7 @@ class Toaster implements GlassToaster {
     const swipe = watchSwipe(this.element, this.#controls())
     const stops = [
       swipe.stop,
+      watchReveal(this.#parts.head),
       watchHold(this.element, this.#controls(), swipe.dragged),
       watchKeys(this.element, this.#controls(), () =>
         this.#settings.shortcut === undefined ? 'F6' : this.#settings.shortcut,

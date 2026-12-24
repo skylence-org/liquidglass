@@ -714,7 +714,7 @@
   /* An icon that opens into its word: the word's width goes from 0 to its own as the item opens, and
      the item takes its padding with it, over 320 ms that begin as gently as they end. The padding of an
      item in the middle of a row lies between its neighbours', so the body grows with it. */
-  :where([data-glass-button-group]) :where([data-glass-reveal]) {
+  :where([data-glass-button-group], [data-glass-toaster-head]) :where([data-glass-reveal]) {
     --glass-opened: max(var(--glass-open, 0), var(--glass-shown, 0));
 
     gap: 0;
@@ -722,12 +722,13 @@
     transition: padding-inline 320ms cubic-bezier(0.4, 0, 0.6, 1);
   }
 
-  :where([data-glass-button-group]) :where([data-glass-reveal][data-glass-open], [data-glass-reveal]:focus-visible) {
+  :where([data-glass-button-group], [data-glass-toaster-head])
+    :where([data-glass-reveal][data-glass-open], [data-glass-reveal]:focus-visible) {
     --glass-shown: 1;
   }
 
   /* (Until the word is measured (--glass-word), its width is its own where open, and none where not.) */
-  :where([data-glass-button-group]) :where([data-glass-reveal]) :where([data-glass-word]) {
+  :where([data-glass-button-group], [data-glass-toaster-head]) :where([data-glass-reveal]) :where([data-glass-word]) {
     display: block;
     overflow: hidden;
     width: calc(var(--glass-word, 999px) * var(--glass-opened));
@@ -746,7 +747,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :where([data-glass-button-group]) :where([data-glass-reveal], [data-glass-reveal] [data-glass-word]) {
+    :where([data-glass-button-group], [data-glass-toaster-head])
+      :where([data-glass-reveal], [data-glass-reveal] [data-glass-word]) {
       transition: none;
     }
   }
@@ -1605,6 +1607,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    contain: layout;
     height: 44px;
     padding-inline: 16px 6px;
     transition: opacity 0.3s ease-out;
@@ -1626,9 +1629,16 @@
     white-space: nowrap;
   }
 
+  /* Each shows its word or its icon, one over the other at its leading edge: `--glass-opened` (the reveal of a
+     button group's item, above) fades one through the other and takes the width between theirs. */
   :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
+    display: grid;
+    flex: none;
+    align-items: center;
+    justify-items: start;
     height: 32px;
-    padding: 0 14px;
+    padding-block: 0;
+    padding-inline: calc(10px + 4px * var(--glass-opened));
     border: 0;
     border-radius: 999px;
     background: rgb(255 255 255 / 0.9);
@@ -1636,7 +1646,46 @@
     font: inherit;
     font-size: 13px;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
+  }
+
+  :where([data-glass-toaster-head]) :where([data-glass-reveal]) > :where(*) {
+    grid-area: 1 / 1;
+    pointer-events: none;
+  }
+
+  :where([data-glass-toaster-head]) :where([data-glass-word]) {
+    width: calc(12px + (var(--glass-word, 999px) - 12px) * var(--glass-opened));
+  }
+
+  :where([data-glass-toaster-head]) :where([data-glass-word]) > :where(*) {
+    display: block;
+    width: max-content;
+  }
+
+  :where(.glass-toaster-mark) {
+    width: 12px;
+    height: 12px;
+    opacity: calc(1 - var(--glass-opened));
+    transition: opacity 320ms cubic-bezier(0.4, 0, 0.6, 1);
+  }
+
+  /* `Show less` has its word until the other button opens into its own. */
+  :where([data-glass-toaster-less]) {
+    --glass-shown: 1;
+  }
+
+  :where([data-glass-toaster-head]:has([data-glass-toaster-clear]:is([data-glass-open], :focus-visible)))
+    :where([data-glass-toaster-less]) {
+    --glass-shown: 0;
+  }
+
+  /* A finger has nothing to open them with before it presses: both have their word. */
+  @media (hover: none) {
+    :where([data-glass-toaster-head]) {
+      --glass-open: 1;
+    }
   }
 
   @media (prefers-color-scheme: dark) {
@@ -1660,7 +1709,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :where([data-glass-toaster], [data-glass-toast], [data-glass-toast-body], [data-glass-toaster-head]) {
+    :where([data-glass-toaster], [data-glass-toast], [data-glass-toast-body], [data-glass-toaster-head]),
+    :where(.glass-toaster-mark) {
       transition: none;
     }
 
