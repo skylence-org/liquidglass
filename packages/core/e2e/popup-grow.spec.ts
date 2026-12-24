@@ -100,8 +100,8 @@ test("a menu's glass is its button's: it is drawn from the same picture, grows p
     content: 'none',
     canvases: ['hidden', 'visible'],
   })
-  // (The two pictures of a frosted glass are the most it may make: the page's picture is on the GPU already.)
-  expect((await counts(page)).textures - before.textures).toBeLessThanOrEqual(2)
+  // (What it shows, its surroundings and its frost, that one made larger once at most: never one a frame, and never the page's again.)
+  expect((await counts(page)).textures - before.textures).toBeLessThanOrEqual(4)
   await expectNoFrames(page, 2000)
 })
 
