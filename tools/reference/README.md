@@ -110,11 +110,12 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
 
 - `node slide.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for a slide to confirm: `theirs` is `/slide.html`
   (their GlassSlideToConfirm alone at 40, 40, 320 px wide, `shimmer` and `hint` off), `ours` is `createSlideToConfirm` from
-  `packages/core/dist`. Sequences: `rest`, `hover`, `focus` (Tab), `key` (Tab, Enter held 3.2 s), `press`, `drag`, `release`
-  and `success`; `SIZE=`, `FILL=0`, `SETTLE=` (real ms before the picture, default 500), `NOCANVAS=1`, `ONLYCANVAS=1` and
+  `packages/core/dist`. Sequences: `rest`, `hover`, `focus` (Tab), `key` (Tab, Enter held 3.2 s), `press`, `drag`, `release`,
+  `success` and `quick` (an action that is done at once); `SIZE=`, `FILL=0`, `SETTLE=` (real ms before the picture, default 500), `NOCANVAS=1`, `ONLYCANVAS=1` and
   `HIDESTATUS=1` set it up. It writes the shader's uniforms of every frame (`<out>.json`), the picture and the picture of the
   track the lens read. The slide pictures in `packages/core/e2e/reference` and `slide-traces.json` come from it;
-  `slide-glass.spec.ts` compares. The harness page needs their `glass-slide-to-confirm.tsx` and what it imports in `src/kit/`.
+  `slide-glass.spec.ts` compares. `quick` with `SHOTS=48,96` takes a picture that many ms after the thumb is let go
+  too, to compare a success as it lights. The harness page needs their `glass-slide-to-confirm.tsx` and what it imports in `src/kit/`.
 - `node dialog.mjs <theirs|ours> <out> [dpr] [light|dark]` records a dialog open over four quadrants of 400 × 300 (the 800 × 600
   window; `ours` builds the page itself, the quadrants as a canvas backdrop of 800·dpr × 600·dpr, and opens it with a click
   on a hidden button) and waits for every animation to end. It writes `<out>.png`, the page clipped to 100, 140, 600 × 380, and

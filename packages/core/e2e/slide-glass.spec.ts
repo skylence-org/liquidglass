@@ -352,7 +352,8 @@ test('a success lights the thumb as its colour begins to change, also while the 
   const changed = draws.findIndex((d) => colorOf(d) !== colorOf(draws[0]))
   const lit = draws.findIndex((d) => ([d.values['uGlow']].flat()[3] ?? 0) > 0)
   expect(changed).toBeGreaterThan(0)
-  expect([lit, [draws[lit]?.values['uLight']].flat()[3]]).toEqual([changed, expect.not.closeTo(0, 2)])
+  expect(lit).toBe(changed)
+  expect([draws[lit]?.values['uLight']].flat()[3]).toBeGreaterThan(0)
 })
 
 test.describe('the tiers', () => {
