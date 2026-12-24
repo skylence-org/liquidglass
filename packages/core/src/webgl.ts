@@ -21,6 +21,9 @@ import { program, type Program } from './uniforms.ts'
 
 export type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
 
+/** The texture unit of the glass a lens lies on. */
+const UNDER = 4
+
 export class Renderer {
   readonly #surface: Surface
   readonly #gl: WebGL2RenderingContext
@@ -30,12 +33,16 @@ export class Renderer {
   /** The canvas each lens's front picture is read from: forgotten with the lens. */
   readonly #fronts = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
   #glass: Program | null = null
+  /** The shaders single components bring (`learn`), by name. */
+  readonly #learnt = new Map<string, { source: string; program: Program | null }>()
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
   readonly #frost: FrostPass
   readonly #pictures: PicturePass
   readonly controls: Controls
   readonly copies: Copies
+  /** The glass each lens lies on (`lay`), and the copy of it the lens reads. */
+  readonly #beneath = new Map<HTMLCanvasElement, { glass: HTMLCanvasElement; texture: WebGLTexture | null }>()
   /** The glass whose frost was last drawn in a pass of its own (FrostPass): its picture stays while there is one. */
   readonly #frosted = new Set<HTMLCanvasElement>()
   readonly #draw = (framebuffer: WebGLFramebuffer | null, width: number, height: number): void => {
@@ -93,6 +100,29 @@ export class Renderer {
     }
   }
 
+  /**
+   * A fragment shader of one component's own, which a lens asks for by this name (lens-look.ts): compiled now, and again
+   * when the context comes back. An app without that component has none of it.
+   */
+  learn(name: string, source: string): void {
+    if (this.#learnt.has(name)) return
+    this.#learnt.set(name, { source, program: this.#lost ? null : program(this.#gl, source) })
+  }
+
+  /**
+   * The lens drawn into `lens` lies on the glass drawn into `glass`, and its own shader reads that glass (as `uBar`): copied
+   * on the GPU whenever that glass is drawn, until the lens is forgotten.
+   */
+  lay(lens: HTMLCanvasElement, glass: HTMLCanvasElement): void {
+    if (this.#beneath.get(lens)?.glass !== glass) this.#beneath.set(lens, { glass, texture: null })
+  }
+
+  /** The program a look is drawn with: null where it did not compile. */
+  #programOf(look: LookInput): Program | null {
+    const own = look.lens?.own
+    return own === undefined ? this.#glass : (this.#learnt.get(own.shader)?.program ?? null)
+  }
+
   /** The backdrop has changed: it is uploaded again before it is next drawn. */
   invalidate(source: BackdropSource): void {
     this.#sources.invalidate(source)
@@ -100,7 +130,7 @@ export class Renderer {
 
   /** Draws one glass into its canvas: from the backdrop, or (tinted glass) from its look alone. */
   draw(target: HTMLCanvasElement, source: BackdropSource | null, job: RenderJob): RenderResult {
-    if (this.#lost || this.#glass === null) return 'lost'
+    if (this.#lost || this.#programOf(job.look) === null) return 'lost'
     const width = deviceWidth(job.look)
     const height = deviceHeight(job.look)
     this.#gl.bindVertexArray(this.#quad)
@@ -217,7 +247,7 @@ export class Renderer {
     const height = deviceHeight(look)
     this.copies.fit(this.#surface, width, height)
     this.#gl.bindVertexArray(this.#quad)
-    const glass = this.#use(this.#glass!)
+    const glass = this.#use(this.#programOf(look)!)
     if (!this.#seen.has(target)) glass.resend()
     this.#seen.add(target)
     writeLook(look, glass.put)
@@ -226,19 +256,40 @@ export class Renderer {
     const covered = front ?? this.#blank
     if (covered !== null) this.#bind(1, covered)
     if (around !== null) this.#bind(2, around)
+    if (look.lens?.own !== undefined) {
+      const under = this.#beneath.get(target)?.texture ?? this.#blank
+      glass.put('uBar', UNDER)
+      if (under !== null) this.#bind(UNDER, under)
+    }
     const frost = this.#blank === null ? null : this.#frost.draw(look, glass, width, height, this.#blank, this.#draw)
     if (frost !== null) {
       this.#bind(3, frost)
       this.#frosted.add(target)
     } else if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
     this.#pass(null, width, height)
+    this.#copyBeneath(target, width, height)
     return this.copies.handOff(this.#surface, target, width, height, look === full)
+  }
+
+  /** The glass just drawn, copied for the lenses that lie on it. */
+  #copyBeneath(drawn: HTMLCanvasElement, width: number, height: number): void {
+    const gl = this.#gl
+    for (const under of this.#beneath.values()) {
+      if (under.glass !== drawn) continue
+      under.texture ??= makeTexture(gl, true)
+      if (under.texture === null) continue
+      this.#bind(UNDER, under.texture)
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, width, height, 0)
+      gl.generateMipmap(gl.TEXTURE_2D)
+    }
   }
 
   /** The glass drawn into `target` is gone: its pictures go too, and it is not drawn at the end of this frame. */
   forget(target: HTMLCanvasElement): void {
     this.copies.wake(target)
     this.#queue.drop(target)
+    this.#gl.deleteTexture(this.#beneath.get(target)?.texture ?? null)
+    this.#beneath.delete(target)
     this.#kept.free(target)
     this.#sources.forget(target)
     const front = this.#fronts.get(target)
@@ -258,8 +309,10 @@ export class Renderer {
     const gl = this.#gl
     this.#pictures.reset()
     this.#glass = program(gl, FRAGMENT)
+    for (const own of this.#learnt.values()) own.program = program(gl, own.source)
     // (The context's objects went with it: nothing to delete.)
     this.#kept.reset()
+    this.#beneath.clear()
     this.#current = null
     this.#sources.reset()
     this.#frost.reset()

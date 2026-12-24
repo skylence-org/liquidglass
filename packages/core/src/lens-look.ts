@@ -51,6 +51,8 @@ export type LensGlass = {
   /** The light under a press (uLight: its centre and radius in CSS px, and how white) and the flash (uGlow: centre, reach and amount); undefined while out. */
   light: readonly [number, number, number, number] | undefined
   glow: readonly [number, number, number, number] | undefined
+  /** A shader of the lens's own, by the name the renderer learnt it under, and the uniforms that shader adds (tab-bar-shader.ts). Left out: the shader every glass has. */
+  own?: { shader: string; values: Readonly<Record<string, readonly [number, number, number, number]>> } | undefined
 }
 
 const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v))
@@ -77,6 +79,7 @@ export function putLens(lens: LensGlass, frame: LensFrame, put: Put): void {
   put('uEdgeClear', 0)
   put('uBorderWidth', 0)
   put('uOutlineWidth', 0)
+  for (const [name, value] of Object.entries(lens.own?.values ?? {})) put(name, ...value)
 }
 
 /** Where the lens is and how big, and what the picture of its surroundings covers. */

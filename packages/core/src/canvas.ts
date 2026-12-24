@@ -10,6 +10,7 @@ import { AROUND_SCALE, aroundSize, reachOf, roomFor, type LookInput, type Room }
 import { onPage, textureWindow, type Box, type Size } from './mapping.ts'
 import type { StyleCache } from './styles.ts'
 import type { Pressable } from './interaction.ts'
+import type { OwnMotion } from './own-motion.ts'
 import type { Shadow } from './shadow-look.ts'
 import { Renderer, type BackdropSource, type Region } from './webgl.ts'
 
@@ -35,6 +36,8 @@ export type BackdropOptions = {
   badge: boolean
   /** Interactive button glass with a droplet beside it (droplet.ts): the host's `data-glass-drop` child, out or in by its `data-glass-droplet`. */
   droplet: boolean
+  /** With `interactive`: the glass moves itself (a tab bar), in place of the swell and the pull. */
+  own?: OwnMotion | undefined
   /** Told whether the glass shows the backdrop, whenever that changes. */
   onDrawn(drawn: boolean): void
   /** Given the glass that answers the pointer, or null where it does not (interactive glass only). */

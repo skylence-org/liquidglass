@@ -115,6 +115,7 @@ class BackdropGlass {
           wake: this.#wake,
           surface: options.card !== null || this.#field !== null || options.badge,
           badge: options.badge,
+          own: options.own,
           ...(this.#field === null ? {} : { leans: true }),
           // A hover may bring tinted glass a colour of its own.
           ...(source === null ? { hovered: this.#repainted } : {}),
@@ -289,8 +290,18 @@ class BackdropGlass {
     this.#options.onDrawn(drawn)
   }
 
+  /** Glass that moves itself hears what it is drawn from on this frame. */
+  #tellOwner(left: number, top: number, fresh: boolean): void {
+    const { own } = this.#options
+    const source = this.#source
+    if (own === undefined || source === null) return
+    const fit = this.#styles.content(naturalSize(source))
+    if (fit !== null) own.drawn({ canvas: this.#canvas, left, top, source, ...fit, fresh })
+  }
+
   /** The glass at rest where it is not drawn: nothing moves or scales it. */
   #rest(): void {
+    this.#options.own?.reset()
     this.#transform('', '')
     const pressable = this.#pressable
     if (pressable === null) return
@@ -315,8 +326,10 @@ class BackdropGlass {
   #swell(): Swell | null {
     if (this.#moved === '' && this.#scaled === '') return null
     const [x, y] = this.#scaled === '' ? [1] : this.#scaled.split(' ').map(Number)
+    const scale = { x: x ?? 1, y: y ?? x ?? 1 }
+    if (this.#options.own !== undefined) return { scale, translate: this.#options.own.shift }
     const pull = this.#moved === '' ? null : (this.#pressable?.pull ?? null)
-    return { scale: { x: x ?? 1, y: y ?? x ?? 1 }, translate: { x: pull?.x.x ?? 0, y: pull?.y.x ?? 0 } }
+    return { scale, translate: { x: pull?.x.x ?? 0, y: pull?.y.x ?? 0 } }
   }
 
   /** Measures the glass, works out its frame and draws it, unless it is the frame already shown. */
@@ -341,9 +354,13 @@ class BackdropGlass {
     }
     place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
     const key = JSON.stringify(job)
-    if (!this.#stale && key === this.#last) return { result: 'same', relit, recoloured }
+    if (!this.#stale && key === this.#last) {
+      this.#tellOwner(left, top, false)
+      return { result: 'same', relit, recoloured }
+    }
     this.#stale = false
     const result = this.#renderer.draw(this.#canvas, source, job)
+    if (result === 'drawn') this.#tellOwner(left, top, true)
     if (result === 'drawn' && (this.#news || key !== this.#last)) {
       this.#news = false
       for (const hear of redrawn) hear(this.#canvas)
