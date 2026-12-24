@@ -107,10 +107,9 @@ export class BarLens {
     const box = canvasOf(size)
     const { pill, surface } = (this.#colours ??= this.#read())
     if (this.#labels.stale) this.#paint(box, dpr)
-    const { canvas } = view
     const lens = lensOf(f, {
       size,
-      glass: { x: canvas.offsetLeft, y: canvas.offsetTop, width: canvas.offsetWidth, height: canvas.offsetHeight },
+      glass: view.glass,
       pill,
       surface,
       dark: this.#root.dataset['glassTone'] === 'dark',
@@ -123,6 +122,7 @@ export class BarLens {
     const front = { source: this.#labels.canvas, region: Labels.region(box) }
     const result = this.#renderer.draw(this.canvas, view.source, { ...regions, front, look })
     this.#shown = result === 'drawn' ? key : ''
+    if (result === 'drawn') this.#labels.taken()
     if (result === 'pending') this.#poke()
     return result === 'drawn'
   }

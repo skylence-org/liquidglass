@@ -20,6 +20,7 @@ import { loopOf, type FrameLoop, type Ticker } from './frames.ts'
 import { interact, type Pressable } from './interaction.ts'
 import { roomFor, toneOf, type LookInput } from './look.ts'
 import { Motion } from './motion.ts'
+import type { OwnView } from './own-motion.ts'
 import { pressedPose, stepGlass, type Pose } from './pose.ts'
 import { noteSwell, type Swell } from './position.ts'
 import { Pull } from './pull.ts'
@@ -27,6 +28,9 @@ import { observe, StyleCache, watchTheme } from './styles.ts'
 import { TintedColour } from './tinted.ts'
 import type { BackdropSource, Renderer, RenderJob, RenderResult } from './webgl.ts'
 
+type Fit = NonNullable<ReturnType<StyleCache['content']>>
+/** What a frame writes on the glass's element. */
+type Moved = ReturnType<typeof stepGlass>
 type Frame = { result: RenderResult | 'empty' | 'same'; relit: boolean; recoloured: boolean }
 
 /**
@@ -79,6 +83,8 @@ class BackdropGlass {
   #moved = ''
   #scaled = ''
   #bent = ''
+  /** Glass that moves itself: how far its element is moved by what was last written (px). */
+  #shifted = { x: 0, y: 0 }
   readonly #around = new Around()
   /** Field glass: its droplets and its look (field.ts). */
   readonly #field: FieldDriver | null
@@ -230,9 +236,12 @@ class BackdropGlass {
     }
     const still = this.#loop.still
     let moving = false
+    let own: Moved | null = null
     if (this.#pressable !== null) {
       const stepped = stepGlass(this.#pressable, dt, still)
-      this.#transform(stepped.translate, stepped.scale, stepped.bend)
+      // (Glass that moves itself is moved once the frame has read where things are.)
+      if (this.#options.own === undefined) this.#transform(stepped.translate, stepped.scale, stepped.bend)
+      else own = stepped
       moving = stepped.moving
     }
     const fading = this.#tinted?.step(dt, still) === true
@@ -243,7 +252,7 @@ class BackdropGlass {
       this.#renderer.invalidate(this.#source)
       this.#stale = true
     }
-    const { result, relit, recoloured } = this.#frame(moving && !live)
+    const { result, relit, recoloured } = this.#frame(moving && !live, own)
     if (result !== 'same' && result !== 'pending') this.#show(result === 'drawn')
     this.#refused = result === 'tainted' || result === 'failed'
     // Glass that is not drawn (no backdrop yet, or one it cannot show) neither swells nor follows.
@@ -291,12 +300,9 @@ class BackdropGlass {
   }
 
   /** Glass that moves itself hears what it is drawn from on this frame. */
-  #tellOwner(left: number, top: number, fresh: boolean): void {
-    const { own } = this.#options
+  #tellOwner(view: Pick<OwnView, 'glass' | 'left' | 'top'>, fit: Fit | null, fresh: boolean): void {
     const source = this.#source
-    if (own === undefined || source === null) return
-    const fit = this.#styles.content(naturalSize(source))
-    if (fit !== null) own.drawn({ canvas: this.#canvas, left, top, source, ...fit, fresh })
+    if (source !== null && fit !== null) this.#options.own?.drawn({ ...view, source, ...fit, fresh })
   }
 
   /** The glass at rest where it is not drawn: nothing moves or scales it. */
@@ -318,6 +324,7 @@ class BackdropGlass {
     this.#moved = translate
     this.#scaled = scale
     this.#bent = bend
+    if (this.#options.own !== undefined) this.#shifted = { ...this.#options.own.shift }
     noteSwell(this.#element, this.#swell())
     this.#watched.quiet()
   }
@@ -332,8 +339,8 @@ class BackdropGlass {
     return { scale, translate: { x: pull?.x.x ?? 0, y: pull?.y.x ?? 0 } }
   }
 
-  /** Measures the glass, works out its frame and draws it, unless it is the frame already shown. */
-  #frame(moving: boolean): Frame {
+  /** Measures the glass, works out its frame and draws it, unless it is the frame already shown. `own`: where glass that moves itself goes, written once all is read. */
+  #frame(moving: boolean, own: Moved | null): Frame {
     const source = this.#source
     const natural = source === null ? null : naturalSize(source)
     // An image that has not arrived (or never will) has nothing to show yet.
@@ -345,22 +352,25 @@ class BackdropGlass {
     if (look === null) return { result: 'empty', relit, recoloured }
     const at = canvasBox(look, left, top)
     let job: RenderJob = { look }
+    const fit = natural === null ? null : this.#styles.content(natural)
     if (natural !== null) {
-      const regions = regionsOf(at, look, this.#styles, natural)
+      const regions = regionsOf(at, look, fit)
       if (regions === null) return { result: 'empty', relit, recoloured }
       const around =
         look.card === undefined && look.badge !== true ? this.#around.of(regions.around, look, moving) : undefined
       job = { back: regions.back, around, look, whole: this.#options.live }
     }
-    place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
+    const corner = place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
+    if (own !== null) this.#transform(own.translate, own.scale, own.bend)
+    const view = { glass: { ...at, ...corner }, left, top }
     const key = JSON.stringify(job)
     if (!this.#stale && key === this.#last) {
-      this.#tellOwner(left, top, false)
+      this.#tellOwner(view, fit, false)
       return { result: 'same', relit, recoloured }
     }
     this.#stale = false
     const result = this.#renderer.draw(this.#canvas, source, job)
-    if (result === 'drawn') this.#tellOwner(left, top, true)
+    if (result === 'drawn') this.#tellOwner(view, fit, true)
     if (result === 'drawn' && (this.#news || key !== this.#last)) {
       this.#news = false
       for (const hear of redrawn) hear(this.#canvas)
@@ -370,6 +380,18 @@ class BackdropGlass {
     if (result === 'pending') this.#stale = true
     else this.#last = result === 'drawn' ? key : ''
     return { result, relit, recoloured }
+  }
+
+  /** Where the layout box of the glass is on screen. */
+  #corner(width: number, height: number): { left: number; top: number } {
+    const rect = this.#element.getBoundingClientRect()
+    if (this.#pressable === null) return { left: rect.x, top: rect.y }
+    const left = rect.x + (rect.width - width) / 2
+    const top = rect.y + (rect.height - height) / 2
+    const { own } = this.#options
+    if (own === undefined) return { left, top }
+    // (Glass that moves itself still lies where the last frame wrote it.)
+    return { left: left + own.shift.x - this.#shifted.x, top: top + own.shift.y - this.#shifted.y }
   }
 
   /**
@@ -393,10 +415,7 @@ class BackdropGlass {
       const tone = card?.tone ?? field?.tone ?? toneOf(surface)
       if (element.dataset['glassTone'] !== tone) element.dataset['glassTone'] = tone
     } else ({ tinted, recoloured } = this.#tinted.frame(this.#styles, surface, this.#watched.quiet))
-    const rect = element.getBoundingClientRect()
-    const scaled = this.#pressable !== null
-    const left = scaled ? rect.x + (rect.width - width) / 2 : rect.x
-    const top = scaled ? rect.y + (rect.height - height) / 2 : rect.y
+    const { left, top } = this.#corner(width, height)
     let pose: Pose | undefined
     let relit = false
     if (this.#pressable !== null) {

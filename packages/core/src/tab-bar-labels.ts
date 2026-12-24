@@ -52,6 +52,11 @@ export class Labels {
     root.style.scale = scale
   }
 
+  /** The renderer has its copy: the painted picture is not kept beside it. */
+  taken(): void {
+    if (this.canvas.width > 0) this.canvas.width = this.canvas.height = 0
+  }
+
   /** The lens is in: they hold nothing until the next press. */
   release(): void {
     this.canvas.width = this.canvas.height = this.#none.width = this.#none.height = 0
