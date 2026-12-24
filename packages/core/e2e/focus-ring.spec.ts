@@ -188,8 +188,8 @@ test.describe('focus is an outline on every control', () => {
       const inside = ['#popover-close', '#popover-button', '[data-glass-toast-action]', '[data-glass-toast-close]']
       const modal = ['#dialog-close', '#dialog-button']
       await p.evaluate(() => {
-        const { toaster } = window as unknown as { toaster: { toast(options: object): unknown } }
-        toaster.toast({ title: 'Sent', duration: 0, action: { label: 'Undo', onAction: () => {} } })
+        const { toaster } = window as unknown as { toaster: { show(toast: object): string } }
+        toaster.show({ title: 'Sent', duration: 0, action: { label: 'Undo', onAction: () => {} } })
       })
       // oxlint-disable-next-line no-await-in-loop
       for (const selector of inside) seen[selector] = await ring(p, selector)
