@@ -1,10 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it, onTestFinished } from 'vite-plus/test'
 
 import Grow from './fixtures/Grow.svelte'
-import { byHand, cleanup, frames, must, render, scene, styled } from './helpers.ts'
+import { byHand, cleanup, frames, must, render, scene, skipDraws, styled } from './helpers.ts'
 import { reactive } from './reactive.svelte.ts'
 
 beforeAll(async () => {
+  skipDraws()
   await styled()
 })
 afterEach(cleanup)

@@ -7,9 +7,10 @@ import { GlassButtonGroup, GlassButtonGroupItem } from './button-group.tsx'
 import { GlassMenuContent } from './menu-content.tsx'
 import { GlassMenuItem } from './menu-items.tsx'
 import { GlassMenu, GlassMenuTrigger } from './menu.tsx'
-import { byHand, frames } from './test-helpers.ts'
+import { byHand, frames, skipDraws } from './test-helpers.ts'
 
 beforeAll(async () => {
+  skipDraws()
   const link = document.createElement('link')
   link.rel = 'stylesheet'
   link.href = new URL('../../core/glass.css', import.meta.url).href
