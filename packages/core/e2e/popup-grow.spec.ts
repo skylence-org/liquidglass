@@ -54,12 +54,13 @@ const seen = (page: Page) =>
       button: getComputedStyle(b).opacity,
       covered: Object.hasOwn(b.dataset, 'glassCovered'),
       leaving: Object.hasOwn(b.dataset, 'glassLeaving'),
-      written: [b, m].map((e) => (e?.getAttribute('style') ?? '').includes('--glass')),
+      // (What the motion writes. Where a popup lies is written for as long as it is open: position.ts.)
+      written: [b, m].map((e) => /--glass-(at-|content|cut|grown|label)/u.test(e?.getAttribute('style') ?? '')),
       display: m === null ? 'none' : getComputedStyle(m).display,
       growing: m !== null && Object.hasOwn(m.dataset, 'glassGrowing'),
       tier: m?.dataset['glassTier'],
       content: item === null ? '' : getComputedStyle(item).filter,
-      canvases: [b, m].map((e) => e?.querySelector<HTMLElement>(':scope > canvas')?.style.visibility ?? 'none'),
+      canvases: [b, m].map((e) => e?.querySelector<HTMLElement>(':scope > canvas')?.style.visibility),
     }
   })
 const half = async (page: Page): Promise<number> => (await uniform(page, 'uHalf'))[1] ?? 0
@@ -98,7 +99,7 @@ test("a menu's glass is its button's: it is drawn from the same picture, grows p
     button: '0',
     written: [false, false],
     content: 'none',
-    canvases: ['hidden', 'visible'],
+    canvases: ['hidden', ''],
   })
   // (What it shows, its surroundings and its frost, that one made larger once at most: never one a frame, and never the page's again.)
   expect((await counts(page)).textures - before.textures).toBeLessThanOrEqual(4)
