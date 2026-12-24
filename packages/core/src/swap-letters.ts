@@ -42,9 +42,13 @@ const JOINED =
 /** A part of a text, and where in the text it begins. */
 export type SwapPiece = { text: string; at: number }
 
+let segmenter: Intl.Segmenter | undefined
+
 /** What a text comes in by: its letters as a reader sees them (an emoji or a letter with its marks is one), its words where letters join. */
 export function piecesOf(text: string): SwapPiece[] {
-  const letters = new Intl.Segmenter()
+  // (Kept: making one takes longer than the rest of a change.)
+  segmenter ??= new Intl.Segmenter()
+  const letters = segmenter
   return Array.from(text.matchAll(/\S+/gu), ({ 0: word, index }) =>
     JOINED.test(word)
       ? [{ text: word, at: index }]
