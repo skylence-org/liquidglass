@@ -1,6 +1,6 @@
 # @skylence-ai/liquidglass-react
 
-React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, a `<GlassSwitch>`, a `<GlassSlider>`, a `<GlassCheckbox>`, a `<GlassToaster>`, a `<GlassActionButton>`, a `<GlassDialog>`, a `<GlassSearch>`, `<GlassTabs>`, a `<GlassSlideToConfirm>`, a `<GlassPopover>`, a `<GlassMenu>`, a `<GlassDropdownMenu>` and a `<GlassSelect>`.
+React binding for [liquidglass](https://github.com/skylence-org/liquidglass): a `<Glass>` div, a `<GlassButton>` and a `<GlassCard>` that draw themselves over an optional backdrop, and the controls: `<GlassSwitch>`, `<GlassSlider>`, `<GlassCheckbox>`, `<GlassInput>`, `<GlassTabs>`, `<GlassCounter>` and `<GlassBadge>`. `<GlassAccordion>`, `<GlassToaster>` with `toast()`, `<GlassActionButton>`, `<GlassButtonGroup>`, `<GlassDialog>` and `<GlassSearch>` are put together from them, and `<GlassPopover>`, `<GlassMenu>`, `<GlassDropdownMenu>`, `<GlassSelect>`, `<GlassDateReel>` and `<GlassSlideToConfirm>` open, turn and slide.
 
 ```sh
 npm install @skylence-ai/liquidglass-react
@@ -9,6 +9,7 @@ npm install @skylence-ai/liquidglass-react
 ```tsx
 import '@skylence-ai/liquidglass-react/glass.css'
 import { Glass } from '@skylence-ai/liquidglass-react'
+import { useRef } from 'react'
 
 function Hero() {
   const image = useRef<HTMLImageElement>(null)
@@ -233,7 +234,7 @@ Props: `layers` (`items` known up front, or an async `search(query, signal)`; a 
 <GlassInputError match="valueMissing">Enter your email.</GlassInputError>
 ```
 
-Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `start`, `end`, `clearable` (default true), `clearLabel` (default `Clear`), `shake`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `className` and `style` (the field: give it the width, 18rem by default), `inputClassName`. The clear button carries `data-glass-drop`, where the droplet of Liquid Glass UI will plug in (not ported yet). `<GlassInputError>` goes right after the field, in the same parent: `match` (a validity flag, `true` for an error of your own with `aria-invalid`, or any), `hideAfter`, `onShownChange`; it takes no room. Both are made after hydration, as the others are.
+Props: `size` (`sm`, `md`, `lg`: 32 to 48 px high, default `md`), `start`, `end`, `clearable` (default true), `clearLabel` (default `Clear`), `shake`, `tint`, `blur`, `optics`, `backdrop`, `live`, `tier`, `className` and `style` (the field: give it the width, 18rem by default), `inputClassName`. The clear button carries `data-glass-drop`, as Liquid Glass UI makes a droplet of it; that droplet is not ported, so here it is a plain button. `<GlassInputError>` goes right after the field, in the same parent: `match` (a validity flag, `true` for an error of your own with `aria-invalid`, or any), `hideAfter`, `onShownChange`; it takes no room. Both are made after hydration, as the others are.
 
 `<GlassDateReel>` is Liquid Glass UI's GlassDateReel: reels of the date and the time that turn through one flat band (drag, flick, tap, wheel, keys), after their numbers. Not glass, so it draws no canvas and is the same with WebGL2 off. Every reel is a number input over it (a spinbutton), so the arrow keys, Page Up and Down, Home and End, typing, focus, forms and screen readers are the browser's; the group takes `aria-label` or `aria-labelledby`. The reels are made in the browser, after hydration, so the markup of the server is one empty group whatever the date and the language of the page (their review 34: a server in December and a browser in April, or a browser in another language, no longer disagree). The value is an ISO string.
 
