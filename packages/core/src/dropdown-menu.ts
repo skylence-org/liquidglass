@@ -6,6 +6,7 @@
 
 import { createMenuOf } from './menu.ts'
 import type { GlassMenu, GlassMenuOptions } from './menu-types.ts'
+import { morphs } from './popup-morphing.ts'
 import { stretches } from './popup-stretching.ts'
 
 export type GlassDropdownMenu = GlassMenu
@@ -21,6 +22,6 @@ export function createDropdownMenu(element: HTMLElement, options: GlassDropdownM
     'dropdown-menu',
     element,
     { align: 'center', sideOffset: beside ? 12 : 0, ...options },
-    beside ? { opening: stretches } : {},
+    { opening: beside ? stretches : morphs('top') },
   )
 }

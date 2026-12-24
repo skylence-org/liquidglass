@@ -11,26 +11,18 @@
 
 import type { Part, Seen } from './guest.ts'
 import { bridgeButton, bridgePopup, type Bridge } from './popup-bridge.ts'
+import { castShadow, dropShadow, set } from './popup-carry.ts'
 import { PopupLight } from './popup-light.ts'
 import type { Motion, Opening } from './popup-motion.ts'
 import { bodyOf, boxOf, restPart } from './popup-parts.ts'
-import { apart, optionsIn, Stretch } from './popup-stretch.ts'
+import { apart, optionsIn, Stretch, type Stretched } from './popup-stretch.ts'
 import type { Cursor } from './pose.ts'
 import type { GlassTempo } from './tempo.ts'
 
 const OPTIONS = '[data-glass-select-option], [data-glass-select-label], [data-glass-menu] > :not([data-glass-canvas])'
-/** What lights the list where it is pressed. */
-const CHOICES =
-  '[data-glass-select-option], [data-glass-menu-item], [data-glass-menu-checkbox-item], [data-glass-menu-radio-item]'
 const SWAY = ['--glass-sway', '--glass-sway-x', '--glass-sway-y']
-const SHADOW = ['--glass-grown-inset', '--glass-grown-radius', '--glass-grown-shadow']
 
 export const stretches: Opening = (button, popup, stir) => new Stretching(button, popup, stir)
-
-/** (Written only when it changes: each write has the page work out the element's style again.) */
-function set(element: HTMLElement, name: string, value: string): void {
-  if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value)
-}
 
 class Stretching implements Motion {
   readonly name = 'stretch'
@@ -99,7 +91,7 @@ class Stretching implements Motion {
       light: this.#light.seen(shape.list, at, this.#height),
       pressed: this.#light.isNew(button.look.pose?.glow),
     }
-    this.#carry(this.#frame, boxOf(popup), box)
+    this.#carry(shape, boxOf(popup), box)
   }
 
   button(own: Seen, cursor: Cursor, drawn: boolean): Part | null {
@@ -133,7 +125,7 @@ class Stretching implements Motion {
     this.#frame = null
     delete this.#button.dataset['glassSwaying']
     for (const name of SWAY) this.#button.style.removeProperty(name)
-    for (const name of SHADOW) this.#popup.style.removeProperty(name)
+    dropShadow(this.#popup)
   }
 
   #risen(): void {
@@ -149,7 +141,7 @@ class Stretching implements Motion {
 
   /** The button's label takes the sag and the squash of its glass, and the popup's shadow has the shape of the list. */
   #carry(
-    { shape: { body, squash, list, out } }: Bridge,
+    { body, squash, list, out }: Stretched,
     popup: { left: number; top: number; width: number; height: number },
     button: typeof popup,
   ): void {
@@ -157,18 +149,11 @@ class Stretching implements Motion {
     set(this.#button, '--glass-sway', `${(body.cy - button.top - button.height / 2).toFixed(2)}px`)
     set(this.#button, '--glass-sway-x', (1 + squash[0] / (button.width / 2)).toFixed(4))
     set(this.#button, '--glass-sway-y', (1 + squash[1] / (button.height / 2)).toFixed(4))
-    const [left, top] = [list.cx - list.hx - popup.left, list.cy - list.hy - popup.top]
-    const inset = [top, popup.width - left - 2 * list.hx, popup.height - top - 2 * list.hy, left]
-    set(this.#popup, '--glass-grown-inset', inset.map((v) => `${v.toFixed(1)}px`).join(' '))
-    set(this.#popup, '--glass-grown-radius', `${list.r.toFixed(1)}px`)
-    set(this.#popup, '--glass-grown-shadow', out.toFixed(3))
+    castShadow(this.#popup, popup, list, out)
   }
 
   /** A choice lights the list where it is pressed, and the light leaves with the list. */
   readonly #choose = (event: PointerEvent): void => {
-    const choice = event.target instanceof Element ? event.target.closest<HTMLElement>(CHOICES) : null
-    if (event.button > 0 || choice === null || choice.matches('[data-disabled], [aria-disabled="true"]')) return
-    this.#light.choose(event.clientX, event.clientY)
-    this.#stir()
+    if (this.#light.chosen(event)) this.#stir()
   }
 }

@@ -14,17 +14,19 @@
 import type { CardLook } from './card-look.ts'
 import type { Part, Seen } from './guest.ts'
 import type { BlobLook, LookInput } from './look.ts'
-import type { Rounded } from './popup-grow.ts'
+import type { Box, Rounded } from './popup-grow.ts'
 import { HALO, type Lit } from './popup-light.ts'
 import { writeBlob } from './popup-look.ts'
 import { boxOf, buttonCanvas, clipToButton, holeOf, part, popupCanvas, roomIn, type Body } from './popup-parts.ts'
 import type { Stretched } from './popup-stretch.ts'
 import { aimOf, type Cursor, type Pose } from './pose.ts'
 
+/** What it needs of the shape. */
+export type Joined = Pick<Stretched, 'body' | 'list' | 'soft' | 'neck' | 'fade' | 'card' | 'out'>
 export type Bridge = {
   button: Seen
   undo: Body['undo']
-  shape: Stretched
+  shape: Joined
   at: number
   /** The popup's own glass. */
   end: CardLook | undefined
@@ -34,6 +36,8 @@ export type Bridge = {
   /** The light of the press on its way (null: out), and whether the button has a newer one of its own. */
   light: Lit | null
   pressed: boolean
+  /** How far the button's own glass has given way to the popup's (default: not at all). */
+  faded?: number
 }
 
 /** The button's canvas: what lies in its box while the two hold on, then the button alone. `drawn`: the popup's has drawn. */
@@ -45,17 +49,23 @@ export function bridgeButton(own: Seen, frame: Bridge, cursor: Cursor, drawn: bo
 
 /** The popup's canvas: all but the button's box while the two hold on, then the list alone. */
 export function bridgePopup(own: Seen, frame: Bridge, cursor: Cursor): Part {
-  const { button, shape, at, end, height, light } = frame
+  const { button } = frame
   const canvas = popupCanvas(button, own)
   if (!frame.parted) return { ...melted(own, canvas, frame, cursor), style: holeOf(button, canvas) }
+  return alone(own, canvas, frame, cursor)
+}
+
+/** The surface by itself on the popup's canvas, in the popup's glass. */
+export function alone(own: Seen, canvas: Box, frame: Bridge, cursor: Cursor): Part {
+  const { button, shape, at, end, height, light } = frame
   // (A button in its own colour goes on to the popup's, a little thinner.)
   const card = button.look.tinted === undefined ? 1 : shape.card
   const list = { ...shape.list, alongY: true, dir: 1 }
-  const alone = part(own, canvas, { button, shape: list, at, card, end, height, whole: true }, cursor)
-  const { pose, grown } = alone.look
-  if (pose === undefined || grown === undefined) return alone
+  const drawn = part(own, canvas, { button, shape: list, at, card, end, height, whole: true }, cursor)
+  const { pose, grown } = drawn.look
+  if (pose === undefined || grown === undefined) return drawn
   const glow = light === null ? undefined : glowFrom(light, shape.list)
-  return { ...alone, look: { ...alone.look, pose: { ...pose, glow }, grown: { ...grown, halo: shape.out * HALO } } }
+  return { ...drawn, look: { ...drawn.look, pose: { ...pose, glow }, grown: { ...grown, halo: shape.out * HALO } } }
 }
 
 const glowFrom = ({ x, y, r, amount }: Lit, { cx, cy }: { cx: number; cy: number }): Pose['glow'] => [
@@ -66,8 +76,8 @@ const glowFrom = ({ x, y, r, amount }: Lit, { cx, cy }: { cx: number; cy: number
 ]
 
 /** The button's glass on `canvas`, drawn by the glass `own`, with the list melted into it until they part. */
-function melted(own: Seen, canvas: ReturnType<typeof buttonCanvas>, frame: Bridge, cursor: Cursor): Part {
-  const { button, shape, at, end, height, parted, light, pressed } = frame
+export function melted(own: Seen, canvas: Box, frame: Bridge, cursor: Cursor): Part {
+  const { button, shape, at, end, height, parted, light, pressed, faded = 0 } = frame
   const { body, list } = shape
   const { width, height: tall, dpr } = own.look
   const from = button.look
@@ -103,7 +113,7 @@ function melted(own: Seen, canvas: ReturnType<typeof buttonCanvas>, frame: Bridg
       y: body.cy - (own.top + tall / 2),
       radius: Math.min(body.hx, body.hy, from.radius * k),
       at,
-      light: 1,
+      light: 1 - faded,
       mirrors: from.tinted === undefined,
       write: writeBlob,
       ...(parted || end === undefined
@@ -115,6 +125,6 @@ function melted(own: Seen, canvas: ReturnType<typeof buttonCanvas>, frame: Bridg
   return { look, left: own.left, top: own.top }
 }
 
-function blobOf({ body, soft, neck, fade }: Stretched, list: Rounded, glass: CardLook): BlobLook {
+function blobOf({ body, soft, neck, fade }: Joined, list: Rounded, glass: CardLook): BlobLook {
   return { x: list.cx - body.cx, y: list.cy - body.cy, hx: list.hx, hy: list.hy, r: list.r, soft, neck, fade, glass }
 }

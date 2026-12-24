@@ -102,7 +102,7 @@ export class Growth {
     seat(this.#popup, null)
     for (const unmark of this.#marks) unmark()
     delete this.#popup.dataset['glassGrows']
-    if (this.#landed) hostOn(this.#button)?.nod()
+    if (this.#landed && this.#motion.quiet !== true) hostOn(this.#button)?.nod()
   }
 
   #go(open: boolean, atOnce: boolean): void {

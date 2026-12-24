@@ -2193,9 +2193,10 @@
     opacity: var(--glass-grown-shadow, 0);
   }
 
-  [data-glass-growing='grow'] > :not([data-glass-canvas]) {
+  :is([data-glass-growing='grow'], [data-glass-growing='morph']) > :not([data-glass-canvas]) {
     transform-origin: calc(var(--glass-content-x, 0px) - var(--glass-at-x, 0px))
       calc(var(--glass-content-y, 0px) - var(--glass-at-y, 0px));
+    translate: var(--glass-content-ride, 0);
     scale: var(--glass-content-zoom, 1);
     filter: var(--glass-content-filter, opacity(0));
     clip-path: inset(
@@ -2235,6 +2236,39 @@
   [data-glass-leaving] > :not([data-glass-canvas]) {
     -webkit-text-fill-color: currentcolor;
     filter: opacity(var(--glass-label, 1)) blur(var(--glass-label-blur, 0px));
+  }
+
+  /* The words of a button that was its popup come back out of a blur (popup-morphing.ts), once the glass is a button again. */
+  @keyframes glass-words-return {
+    from {
+      -webkit-text-fill-color: transparent;
+    }
+  }
+
+  @keyframes glass-label-return {
+    from {
+      opacity: 0;
+      filter: blur(10px) brightness(0);
+    }
+
+    to {
+      filter: blur(0) brightness(1);
+    }
+  }
+
+  [data-glass-returning] {
+    animation: glass-words-return 0.4s ease-out;
+  }
+
+  [data-glass-returning] > :not([data-glass-canvas]) {
+    -webkit-text-fill-color: currentcolor;
+    animation: glass-label-return 0.4s ease-out;
+  }
+
+  [data-glass-returning='quick'],
+  [data-glass-returning='quick'] > :not([data-glass-canvas]) {
+    animation-duration: 0.25s;
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   @media (prefers-reduced-motion: reduce) {
