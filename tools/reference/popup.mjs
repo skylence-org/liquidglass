@@ -30,10 +30,10 @@ function oursPage() {
   return `<!doctype html><html style="background:${bg}"><head><link rel="stylesheet" href="/glass.css"></head>
 <body style="margin:0;background:${bg};font-family:ui-sans-serif,system-ui,sans-serif;line-height:1.5">
 <canvas id="scene" style="position:absolute;left:0;top:0;width:800px;height:600px"></canvas>
-<button id="trigger" data-glass-button style="position:absolute;left:${at('x', 300)}px;top:${at('y', 120)}px;width:${at('w', 132)}px;height:${at('h', 48)}px;padding:0"><span>${words('Actions')}</span></button>
+<button id="trigger" data-glass data-glass-button style="position:absolute;left:${at('x', 300)}px;top:${at('y', 120)}px;width:${at('w', 132)}px;height:${at('h', 48)}px;padding:0"><span>${words('Actions')}</span></button>
 <div id="menu">${rows.map((row) => `<div data-glass-menu-item>${words(row)}</div>`).join('')}</div>
 <script type="module">
-  import { createGlassButton, createMenu } from '/core.mjs'
+  import { createGlass, createMenu } from '/core.mjs'
   const scene = document.getElementById('scene')
   const dpr = window.devicePixelRatio
   scene.width = 800 * dpr
@@ -45,9 +45,9 @@ function oursPage() {
     ctx.fillRect(x, y, 400, 300)
   }
   const trigger = document.getElementById('trigger')
-  createGlassButton(trigger, { backdrop: scene })
+  createGlass(trigger, { backdrop: scene, interactive: true })
   const menu = createMenu(document.getElementById('menu'), { trigger, ...${JSON.stringify(options)} })
-  window.__open = (open) => (open ? menu.show() : menu.hide())
+  window.__open = (open) => (open ? menu.show() : menu.close())
 </script></body></html>`
 }
 

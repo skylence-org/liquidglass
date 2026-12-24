@@ -97,12 +97,18 @@ function isBuffer(record: MutationRecord): boolean {
   )
 }
 
+/** Whether a change is in what no picture shows: a popup that grows out of its button writes on both, on every frame. */
+function isSkipped({ target }: MutationRecord): boolean {
+  return target instanceof Element && target.closest('[data-glass-skip]') !== null
+}
+
 /** Whether a change is the lens of tabs taking its canvas along (tabs-glass.ts) on a frame it is out. (That it comes out, and is in again, the tab list's own attributes say.) */
 const isLens = ({ target, attributeName }: MutationRecord): boolean =>
   attributeName === 'style' && target instanceof HTMLCanvasElement && 'glassLens' in target.dataset
 
 /** Whether a change changes nothing that a glass shows of the page. */
-const isNothing = (record: MutationRecord): boolean => isPicture(record) || isBuffer(record) || isLens(record)
+const isNothing = (record: MutationRecord): boolean =>
+  isPicture(record) || isBuffer(record) || isLens(record) || isSkipped(record)
 
 type Painter = Awaited<ReturnType<typeof loadPainter>>
 

@@ -1,0 +1,70 @@
+import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+
+import Grow from './fixtures/Grow.svelte'
+import { byHand, cleanup, frames, must, render, scene, styled } from './helpers.ts'
+import { reactive } from './reactive.svelte.ts'
+
+beforeAll(async () => {
+  await styled()
+})
+afterEach(cleanup)
+
+const get = (selector: string): HTMLElement => must(document.querySelector<HTMLElement>(selector))
+/** The glass `selector` names has drawn: from here on the frames are the test's. */
+const drawn = async (selector: string): Promise<ReturnType<typeof byHand>> => {
+  await expect.poll(() => get(selector).dataset['glassTier']).toBe('webgl2')
+  return byHand()
+}
+const growing = (): boolean => 'glassGrowing' in get('[data-glass-popup]').dataset
+const covered = (selector: string): boolean => 'glassCovered' in get(selector).dataset
+
+describe('GlassMenu out of a button with drawn glass', () => {
+  it("grows out of it, drawn from the button's picture, and goes back into it", async () => {
+    render(Grow, { backdrop: scene() })
+    await frames(2)
+    const hand = await drawn('#b')
+    get('#b').click()
+    await expect.poll(growing).toBe(true)
+    expect(covered('#b')).toBe(false)
+    hand.step()
+    expect(growing()).toBe(false)
+    expect(get('[data-glass-popup]').dataset['glassTier']).toBe('webgl2')
+    expect(covered('#b')).toBe(true)
+    get('#b').click()
+    await expect.poll(growing).toBe(true)
+    hand.step()
+    expect(covered('#b')).toBe(false)
+    await expect.poll(() => getComputedStyle(get('[data-glass-popup]')).display).toBe('none')
+    hand.stop()
+  })
+
+  it('grows out of the whole group from an item of it, opened by its owner', async () => {
+    const props = reactive({ backdrop: scene(), grouped: true, open: false })
+    render(Grow, props)
+    await frames(2)
+    const hand = await drawn('#g')
+    props.open = true
+    await expect.poll(growing).toBe(true)
+    hand.step()
+    expect(covered('#g')).toBe(true)
+    props.open = false
+    await expect.poll(growing).toBe(true)
+    hand.step()
+    expect(covered('#g')).toBe(false)
+    hand.stop()
+  })
+
+  it('grows out of a trigger that was mounted again', async () => {
+    const props = reactive({ backdrop: scene(), id: 'one' })
+    render(Grow, props)
+    await frames(2)
+    props.id = 'two'
+    await frames(2)
+    const hand = await drawn('#two')
+    get('#two').click()
+    await expect.poll(growing).toBe(true)
+    hand.step()
+    expect(covered('#two')).toBe(true)
+    hand.stop()
+  })
+})
