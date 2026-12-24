@@ -10,9 +10,10 @@ import {
   GlassPopoverTitle,
   GlassPopoverTrigger,
 } from '../src/index.ts'
-import { byHand, cleanup, frames, loadGlassCss, mount, must, scene } from './helpers.ts'
+import { byHand, cleanup, frames, loadGlassCss, mount, must, scene, skipDraws } from './helpers.ts'
 
 beforeAll(async () => {
+  skipDraws()
   await loadGlassCss()
 })
 afterEach(cleanup)
