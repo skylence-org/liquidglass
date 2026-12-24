@@ -29,10 +29,10 @@ const RISE_FROM: Keyframe[] = [{ opacity: 0, filter: 'blur(3px)', translate: '0 
 /** The custom highlight that leaves a text unpainted while its letters come in. */
 const HIGHLIGHT = 'glass-swap'
 export const HOST = 'glass-letters'
-/** (Important: it wins over whatever a page says of everything in its buttons.) */
+/** (Important: it wins over whatever a page says of everything in its buttons. A letter that has a transform is moved to its place without another layout.) */
 const STYLE = `
 :host { -webkit-text-fill-color: currentcolor !important; position: absolute !important; top: 0 !important; left: 0 !important; width: 1px !important; height: 1px !important; margin: 0 !important; padding: 0 !important; border: 0 !important; pointer-events: none !important }
-span { position: absolute; top: 0; left: 0; white-space: pre; text-indent: 0; animation: letter var(--glass-letter) both }
+span { position: absolute; top: 0; left: 0; transform: translate(0); white-space: pre; text-indent: 0; animation: letter var(--glass-letter) both }
 @keyframes letter { from { opacity: 0; filter: blur(10px) brightness(0) } }`
 
 /** Scripts whose letters join: cut apart, each would take another shape. */
