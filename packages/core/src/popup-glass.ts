@@ -44,5 +44,5 @@ export function popupGlass(
     const mark = element.dataset['glassTempo']
     return tempoOf(mark === 'quick' || mark === 'default' ? mark : undefined)
   }
-  return { glass, look, growth: new Growth(out.button, element, win, out.opening(out.button, element), tempo) }
+  return { glass, look, growth: new Growth(out.button, element, win, out.opening, tempo) }
 }

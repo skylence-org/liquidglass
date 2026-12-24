@@ -104,7 +104,25 @@ export type GrownLook = {
   light: number
   /** The rim shows the page around it, as a button's does. */
   mirrors: boolean
+  /** A second body melted into it, in glass of its own. */
+  blob?: BlobLook
+  /** How much of a press's light spills past the edge (the blob's, where there is one), and whether the blob is spared it. */
+  halo?: number
+  spares?: boolean
   write(input: LookInput, put: Put, unit: number): void
+}
+
+/** A rounded box melted into a shape: its middle from the shape's, half its sides, its corners; how softly it melts, how wide the neck is, how that fades. In px. */
+export type BlobLook = {
+  x: number
+  y: number
+  hx: number
+  hy: number
+  r: number
+  soft: number
+  neck: number
+  fade: readonly [amount: number, reach: number]
+  glass: CardLook
 }
 
 const DESIGN_HEIGHT = 120
