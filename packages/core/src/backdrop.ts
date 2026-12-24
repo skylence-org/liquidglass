@@ -17,6 +17,7 @@ import { followCss } from './css-motion.ts'
 import { Droplet } from './droplet.ts'
 import { FieldDriver } from './field.ts'
 import { loopOf, type FrameLoop, type Ticker } from './frames.ts'
+import { guestOn, openTo, type Host, type Part, type Seen } from './guest.ts'
 import { interact, type Pressable } from './interaction.ts'
 import { roomFor, toneOf, type LookInput } from './look.ts'
 import { Motion } from './motion.ts'
@@ -26,6 +27,9 @@ import { Pull } from './pull.ts'
 import { observe, StyleCache, watchTheme } from './styles.ts'
 import { TintedColour } from './tinted.ts'
 import type { BackdropSource, Renderer, RenderJob, RenderResult } from './webgl.ts'
+
+/** A glass measured on a frame: `relit` and `recoloured` ask for the next one. */
+type Measured = Omit<Seen, 'look'> & { look: LookInput | null; relit: boolean; recoloured: boolean }
 
 type Frame = { result: RenderResult | 'empty' | 'same'; relit: boolean; recoloured: boolean }
 
@@ -88,6 +92,33 @@ class BackdropGlass {
   /** Whether the host has a droplet's element among its children (null: not looked for since they changed), and is on screen. */
   #drop: boolean | null = null
   #visible = true
+  /** What a guest had this glass do ahead of its frame. */
+  #ahead: { seen: Measured; moving: boolean } | null = null
+  /** What this glass does for a guest (guest.ts). */
+  readonly #host: Host = {
+    seen: () => {
+      if (this.#renderer.lost || this.#refused || !this.#element.isConnected) return null
+      const seen = this.#look()
+      return seen.look === null ? null : { ...seen, look: seen.look }
+    },
+    ahead: (dt) => {
+      if (this.#renderer.lost || this.#refused || !this.#element.isConnected) return null
+      const moving = this.#step(dt)
+      const seen = this.#look()
+      this.#ahead = { seen, moving }
+      return seen.look === null ? null : { ...seen, look: seen.look }
+    },
+    wake: () => {
+      this.#wake()
+    },
+    quiet: () => {
+      this.#watched.quiet()
+    },
+    nod: () => {
+      this.#pressable?.motion.playNod()
+      this.#wake()
+    },
+  }
 
   constructor(
     element: HTMLElement,
@@ -131,6 +162,7 @@ class BackdropGlass {
   /** Hears what changes the glass's frame. Returns what stops each. */
   #listen(): (() => void)[] {
     const offs = [
+      openTo(this.#element, this.#host),
       listen(this.#win, 'resize', this.#resized, { passive: true }),
       this.#watched.stop,
       listen(this.#canvas, 'contextrestored', this.#schedule),
@@ -228,12 +260,9 @@ class BackdropGlass {
       return false
     }
     const still = this.#loop.still
-    let moving = false
-    if (this.#pressable !== null) {
-      const stepped = stepGlass(this.#pressable, dt, still)
-      this.#transform(stepped.translate, stepped.scale, stepped.bend)
-      moving = stepped.moving
-    }
+    const ahead = this.#ahead
+    this.#ahead = null
+    const moving = ahead?.moving ?? this.#step(dt)
     const fading = this.#tinted?.step(dt, still) === true
     const budding = this.#field?.step(this.#element, dt, still) === true
     const dropping = this.#stepDroplet(dt, still)
@@ -242,7 +271,7 @@ class BackdropGlass {
       this.#renderer.invalidate(this.#source)
       this.#stale = true
     }
-    const { result, relit, recoloured } = this.#frame(moving && !live)
+    const { result, relit, recoloured } = this.#frame(moving && !live, ahead?.seen)
     if (result !== 'same' && result !== 'pending') this.#show(result === 'drawn')
     this.#refused = result === 'tainted' || result === 'failed'
     // Glass that is not drawn (no backdrop yet, or one it cannot show) neither swells nor follows.
@@ -261,6 +290,14 @@ class BackdropGlass {
       this.#around.held ||
       (live && result === 'drawn')
     )
+  }
+
+  /** Interactive glass steps, and is moved and scaled. True while it moves. */
+  #step(dt: number): boolean {
+    if (this.#pressable === null) return false
+    const { translate, scale, bend, moving } = stepGlass(this.#pressable, dt, this.#loop.still)
+    this.#transform(translate, scale, bend)
+    return moving
   }
 
   /** The droplet on this frame: out or in as the host says (`data-glass-droplet`; in while it is off screen), nothing without its `data-glass-drop` child. True while it moves. */
@@ -319,27 +356,36 @@ class BackdropGlass {
     return { scale: { x: x ?? 1, y: y ?? x ?? 1 }, translate: { x: pull?.x.x ?? 0, y: pull?.y.x ?? 0 } }
   }
 
-  /** Measures the glass, works out its frame and draws it, unless it is the frame already shown. */
-  #frame(moving: boolean): Frame {
+  /** Measures the glass (unless a guest has: `seen`), works out its frame and draws it, unless it is the frame already shown. */
+  #frame(moving: boolean, seen?: Measured): Frame {
     const source = this.#source
     const natural = source === null ? null : naturalSize(source)
     // An image that has not arrived (or never will) has nothing to show yet.
     if (natural !== null && (natural.width <= 0 || natural.height <= 0)) {
       return { result: 'empty', relit: false, recoloured: false }
     }
-    const { look, left, top, relit, recoloured } = this.#look()
+    const own = seen ?? this.#look()
+    const { relit, recoloured } = own
     // Tinted glass it cannot paint (see tinted.ts) is not drawn.
-    if (look === null) return { result: 'empty', relit, recoloured }
+    if (own.look === null) return { result: 'empty', relit, recoloured }
+    const mine = { ...own, look: own.look }
+    const guest = guestOn(this.#element)
+    const part: Part | null = guest === undefined ? mine : guest(mine)
+    if (part === null) {
+      this.#canvas.style.visibility = 'hidden'
+      return { result: 'same', relit, recoloured }
+    }
+    const { look, left, top } = part
     const at = canvasBox(look, left, top)
     let job: RenderJob = { look }
     if (natural !== null) {
       const regions = regionsOf(at, look, this.#styles, natural)
       if (regions === null) return { result: 'empty', relit, recoloured }
-      const around =
-        look.card === undefined && look.badge !== true ? this.#around.of(regions.around, look, moving) : undefined
+      const mirrors = look.grown?.mirrors ?? (look.card === undefined && look.badge !== true)
+      const around = mirrors ? this.#around.of(regions.around, look, moving) : undefined
       job = { back: regions.back, around, look, whole: this.#options.live }
     }
-    place(this.#canvas, this.#element, roomFor(look), at, look.pose?.stretch)
+    place(this.#canvas, this.#element, roomFor(look), at, part.undo ?? look.pose?.stretch, part.style)
     const key = JSON.stringify(job)
     if (!this.#stale && key === this.#last) return { result: 'same', relit, recoloured }
     this.#stale = false
@@ -363,7 +409,7 @@ class BackdropGlass {
    * that stays still is placed from its box's top left corner, as it always was. `recoloured`:
    * tinted glass's colour has begun to change, and the next frame is due.
    */
-  #look(): { look: LookInput | null; left: number; top: number; relit: boolean; recoloured: boolean } {
+  #look(): Measured {
     const element = this.#element
     const width = element.offsetWidth
     const height = element.offsetHeight
@@ -387,7 +433,8 @@ class BackdropGlass {
       const dropped = this.#hasDroplet ? this.#droplet?.dropped : undefined
       ;({ pose, relit } = pressedPose(this.#pressable, this.#loop.cursor, box, surface, dropped))
     }
-    if (this.#tinted?.unpaintable === true) return { look: null, left, top, relit, recoloured }
+    const swell = Math.max(0.5, this.#pressable?.motion.scale.x ?? 1)
+    if (this.#tinted?.unpaintable === true) return { look: null, left, top, swell, relit, recoloured }
     let shaped: LookInput['field']
     if (field !== undefined && pose !== undefined) ({ look: shaped, pose } = this.#field!.frame(field, pose, height))
     const { refraction, tint, shadow } = this.#options
@@ -410,6 +457,6 @@ class BackdropGlass {
       field: shaped,
       badge,
     }
-    return { look, left, top, relit, recoloured }
+    return { look, left, top, swell, relit, recoloured }
   }
 }

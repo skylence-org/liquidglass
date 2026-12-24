@@ -188,7 +188,7 @@ export function canvasBox(look: LookInput, left: number, top: number): Box {
   return {
     x: left - room.x,
     y: top - room.top,
-    width: look.width + 2 * room.x,
+    width: look.width + room.x + (room.right ?? room.x),
     height: look.height + room.top + room.bottom,
   }
 }
@@ -217,7 +217,7 @@ function region(at: Box, box: Box, content: Box): Region | null {
 /**
  * Puts the canvas around the glass: room beside and above it, and below for its shadow. A pull
  * stretches the glass's element: the canvas undoes that about the glass's centre, and the glass
- * draws the stretch itself.
+ * draws the stretch itself. `more`: what else its style says.
  */
 export function place(
   canvas: HTMLCanvasElement,
@@ -225,12 +225,13 @@ export function place(
   room: Room,
   at: Box,
   stretch: readonly [number, number] | undefined,
+  more = '',
 ): void {
   const [sx, sy] = stretch ?? [1, 1]
-  const centre = `${room.x + (at.width - 2 * room.x) / 2}px ${room.top + (at.height - room.top - room.bottom) / 2}px`
+  const centre = `${room.x + (at.width - room.x - (room.right ?? room.x)) / 2}px ${room.top + (at.height - room.top - room.bottom) / 2}px`
   const undo =
     sx === 1 && sy === 1 ? '' : `;scale:${(1 / sx).toFixed(6)} ${(1 / sy).toFixed(6)};transform-origin:${centre}`
-  const style = `position:absolute;left:${-room.x - element.clientLeft}px;top:${-room.top - element.clientTop}px;width:${at.width}px;height:${at.height}px${undo}`
+  const style = `position:absolute;left:${-room.x - element.clientLeft}px;top:${-room.top - element.clientTop}px;width:${at.width}px;height:${at.height}px${undo}${more}`
   if (canvas.getAttribute('style') !== style) canvas.setAttribute('style', style)
 }
 

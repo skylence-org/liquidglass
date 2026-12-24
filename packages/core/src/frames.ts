@@ -35,7 +35,7 @@ export class FrameLoop {
   readonly #due = new Set<Ticker>()
   readonly #leaning = new Set<Ticker>()
   readonly #batches = new Set<Batch>()
-  readonly #checks = new Set<() => boolean>()
+  readonly #checks = new Set<(dt: number) => boolean>()
   #moved = false
   #pending = false
   #framing = false
@@ -63,13 +63,13 @@ export class FrameLoop {
     this.#leaning.add(ticker)
   }
 
-  /** Calls `check` at the start of every frame for as long as it returns true: the glass it asks a frame for is drawn on that same one. */
-  follow(check: () => boolean): void {
+  /** Calls `check` at the start of every frame, with the seconds it steps, for as long as it returns true: the glass it asks a frame for is drawn on that same one. */
+  follow(check: (dt: number) => boolean): void {
     this.#checks.add(check)
     this.#wake()
   }
 
-  unfollow(check: () => boolean): void {
+  unfollow(check: (dt: number) => boolean): void {
     this.#checks.delete(check)
   }
 
@@ -113,7 +113,7 @@ export class FrameLoop {
     this.#framing = true
     for (const batch of this.#batches) batch.open()
     try {
-      for (const check of this.#checks) if (!check()) this.#checks.delete(check)
+      for (const check of this.#checks) if (!check(dt)) this.#checks.delete(check)
       const due = [...this.#due]
       this.#due.clear()
       for (const ticker of due) if (ticker(dt, relight)) this.#due.add(ticker)
