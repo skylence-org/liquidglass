@@ -15,7 +15,7 @@ import { itemsOf, enabledItems, isDisabled, kindOf, labelOf, menuOf, select } fr
 import { markMenu, unmarkMenu } from './menu-marks.ts'
 import { matchLabel, stepTo, Typeahead } from './menu-nav.ts'
 import type { GlassMenu, GlassMenuOptions } from './menu-types.ts'
-import { ensureId, glassOptionsOf, Popup, setAttribute } from './popup.ts'
+import { ensureId, Popup, setAttribute } from './popup.ts'
 import type { GlassTier } from './tier.ts'
 
 export type { GlassMenu, GlassMenuOptions } from './menu-types.ts'
@@ -59,7 +59,7 @@ class MenuView implements GlassMenu {
       align: 'start',
       ...options,
       // A menu grows out of its button (the original's does); a submenu leaves the row it opens from in view.
-      ...(kind === 'menu' && parent === null ? { cover: true } : {}),
+      ...(kind === 'menu' && parent === null ? { cover: true, opening: 'grow' as const } : {}),
       ...(parent === null ? {} : { cover: false }),
       onHidden: this.#hidden,
       initialFocus: this.#initial,
@@ -205,7 +205,7 @@ class MenuView implements GlassMenu {
     if (content === null) return null
     const side = this.#rtl ? 'left' : 'right'
     // (It looks as its parent does, and answers to it: the callbacks are the root's.)
-    const options = { ...glassOptionsOf(this.#options), trigger: row, side, sideOffset: 14, alignOffset: -6 } as const
+    const options = { ...this.#popup.look, trigger: row, side, sideOffset: 14, alignOffset: -6 } as const
     const sub = new MenuView(content, options, this, 'menu')
     this.#subs.set(row, sub)
     return sub
