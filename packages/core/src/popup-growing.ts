@@ -23,6 +23,8 @@ class Growing implements Motion {
   /** The height the glass is shaded for: the button's, for as long as the popup is out. */
   #height: number
   #frame: Frame | null = null
+  /** The light of the press is still on the glass. */
+  #lit = false
 
   constructor(button: HTMLElement, popup: HTMLElement) {
     this.#button = button
@@ -35,7 +37,8 @@ class Growing implements Motion {
   }
 
   step(dt: number, open: boolean, tempo: GlassTempo): boolean {
-    return this.#grow.step(dt, open, tempo)
+    const moving = this.#grow.step(dt, open, tempo)
+    return moving || (open && this.#lit)
   }
 
   jump(open: boolean): void {
@@ -45,6 +48,7 @@ class Growing implements Motion {
   lay(button: Seen, popup: Seen, drawn: boolean): void {
     const body = bodyOf(button)
     this.#height = button.look.height * button.swell
+    this.#lit = button.look.pose?.glow !== undefined
     const { at } = this.#grow
     const box = boxOf(popup)
     const card = smooth(0, MENU.frost, at)

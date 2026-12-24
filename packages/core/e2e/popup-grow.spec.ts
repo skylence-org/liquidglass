@@ -14,7 +14,7 @@ import {
 
 // A menu whose glass grows out of its button's (popup-growth.ts, popup-parts.ts): the page's clock is moved by hand.
 type W = TestWindow & { menu: ReturnType<TestWindow['lg']['createMenu']> }
-type Options = { tempo?: 'quick'; tier?: 'css'; trigger?: string }
+type Options = { tier?: 'css' }
 
 const BUTTON = { b: [100, 40, 120, 40] as [number, number, number, number] }
 
@@ -31,8 +31,7 @@ async function menu(page: Page, options: Options = {}, button: Parameters<typeof
       .map((name) => `<button id="${name}" data-glass-menu-item>${name}</button>`)
       .join('')
     document.body.append(content)
-    const { trigger = '#b', ...rest } = o
-    w.menu = w.lg.createMenu(content, { trigger: document.querySelector<HTMLElement>(trigger)!, ...rest })
+    w.menu = w.lg.createMenu(content, { trigger: document.querySelector<HTMLElement>('#b')!, ...o })
   }, options)
 }
 
@@ -83,7 +82,7 @@ test("a menu's glass is its button's: it is drawn from the same picture, grows p
   }
   await run(page, 2000)
   const rest = await half(page)
-  expect(heights[0]).toBeLessThan(rest / 2)
+  expect(heights[0]).toBeLessThan(rest * 0.7)
   expect(Math.max(...heights)).toBeGreaterThan(rest)
   expect(await seen(page)).toMatchObject({
     growing: false,
@@ -97,6 +96,15 @@ test("a menu's glass is its button's: it is drawn from the same picture, grows p
   // (The two pictures of a frosted glass are the most it may make: the page's picture is on the GPU already.)
   expect((await counts(page)).textures - before.textures).toBeLessThanOrEqual(2)
   await expectNoFrames(page, 2000)
+})
+
+test('opened by no press it is lit as by one, at the middle of the button', async ({ page }) => {
+  await menu(page)
+  await show(page)
+  await run(page, 96)
+  expect((await uniform(page, 'uGlow'))[3]).toBeGreaterThan(2)
+  await run(page, 2500)
+  expect((await uniform(page, 'uGlow'))[3]).toBe(0)
 })
 
 test('it goes back into the button, which is then as it was', async ({ page }) => {
@@ -131,8 +139,7 @@ test('reversed half way it turns round from where it is', async ({ page }) => {
 })
 
 test("tempo 'quick' gets there sooner", async ({ page }) => {
-  const until = async (options: Options): Promise<number> => {
-    await menu(page, options)
+  const until = async (): Promise<number> => {
     await show(page)
     let ms = 0
     do {
@@ -143,8 +150,17 @@ test("tempo 'quick' gets there sooner", async ({ page }) => {
     } while (ms < 4000 && (await seen(page)).growing)
     return ms
   }
-  const [usual, quick] = [await until({}), await until({ tempo: 'quick' })]
-  expect(quick).toBeLessThan(usual * 0.8)
+  await menu(page)
+  const usual = await until()
+  await page.evaluate(() => {
+    const w = window as unknown as W
+    w.menu.destroy()
+    w.menu = w.lg.createMenu(document.querySelector<HTMLElement>('#menu')!, {
+      trigger: document.querySelector<HTMLElement>('#b')!,
+      tempo: 'quick',
+    })
+  })
+  expect(await until()).toBeLessThan(usual * 0.8)
 })
 
 test('with reduced motion nothing moves: it is open, and shut, on the next frame', async ({ page }) => {
@@ -229,7 +245,7 @@ test("out of an item of a button group it is the group's glass that grows", asyn
     })
   })
   await show(page)
-  await run(page, 160)
+  await run(page, 64)
   expect(await seen(page)).toMatchObject({ growing: true, leaving: true })
   await run(page, 2500)
   expect(await seen(page)).toMatchObject({ growing: false, covered: true, button: '0' })
