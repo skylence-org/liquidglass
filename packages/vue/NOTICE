@@ -155,6 +155,9 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   and popup-picture.ts, and the growing popup in the popup section of packages/core/glass.css: the menu that grows out of
   its button (`opening: 'grow'` of its GlassPopup, src/components/liquid-glass/glass-popup.tsx, as of its commit 1517fee): MENU, its springs and shape, the
   label and the content on their way, the two canvases of one body, and the values it gives the shader for them.
+- packages/core/src/popup-stretch.ts, popup-stretching.ts, popup-bridge.ts and popup-light.ts, and the options that come in one
+  after another in packages/core/glass.css: the list that swells out of its button (`opening: 'stretch'` of the same file, and
+  GOOEY and GLOW in its engine.ts): its springs, the neck, the jolt, the times of the options and the light of the press.
 - packages/core/src/tempo.ts: its two tempos (GlassTempo in src/components/liquid-glass/engine.ts) and
   the times of the quick one.
 - packages/vue/src, packages/svelte/src, packages/solid/src and packages/angular/src: the components that
