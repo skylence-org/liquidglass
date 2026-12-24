@@ -201,7 +201,10 @@ export class SlideGlass {
 
   /** The lights step. True while they change. */
   step(dt: number, still: boolean): boolean {
-    return this.#motion.step(dt, this.#root.offsetWidth, still) || this.#light.step(dt, still)
+    // Both on every frame: the light of the press still fades when a success lights the thumb.
+    const pressed = this.#motion.step(dt, this.#root.offsetWidth, still)
+    const lit = this.#light.step(dt, still)
+    return pressed || lit
   }
 
   /**

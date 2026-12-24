@@ -7,8 +7,8 @@
  * The light of a thumb that has ended in success: lit once by itself and briefly, as the engine lights
  * a glass with `light(view, { on: disc, press: true, brief: true })`: it peaks at once, holds barely,
  * fades fast, and spills past the thumb's edge (the halo). It is the engine's flash (GLOW_SMALL,
- * GLOW_BRIEF) of a glass the size of the thumb, kept here with the thumb: a shared flash with the
- * droplet layer's halo is the seam where this one goes when that layer is in core.
+ * GLOW_BRIEF) of a glass the size of the thumb, kept here with the thumb: no other glass in core is lit
+ * past its edge. A press lights a glass with droplets from its own flash (motion.ts), without a halo.
  */
 
 import { clamp, stepSpring, type Spring } from './motion.ts'
