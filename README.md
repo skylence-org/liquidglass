@@ -1,28 +1,77 @@
 # liquidglass
 
-Liquid glass UI for the web. Early work, nothing is published yet.
+Liquid glass for web pages: buttons, cards, form controls, menus, dialogs and toasts made of glass that bends what lies behind it. There is a package for React, Vue, Svelte, Solid and Angular, and a core without a framework that does the work for all five.
+
+The look is that of [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) by Bilal Abdullah Gürşen. Its shader and its numbers are ported here, and [NOTICE](NOTICE) says which file comes from where.
+
+A browser without WebGL2 gets the same components with the same behaviour, in a frosted material from plain CSS. That material is also what a visitor sees before any script has run.
+
+Version 0.5.0 has the block of glass, the button, the card and the page pictures, and a switch in the core and in React. The other components and the page effects are new in 0.6.0.
+
+## Start
+
+In React 19:
+
+```sh
+npm install @skylence-ai/liquidglass-react
+```
+
+```tsx
+'use client'
+
+import '@skylence-ai/liquidglass-react/glass.css'
+import { GlassButton } from '@skylence-ai/liquidglass-react'
+
+export function SaveButton() {
+  return (
+    <GlassButton
+      material="tinted"
+      style={{ backgroundColor: '#3291ff', color: 'white' }}
+      onClick={() => {
+        alert('Saved')
+      }}
+    >
+      Save
+    </GlassButton>
+  )
+}
+```
+
+Tinted glass is made of the button's own background colour, so it needs nothing behind it. Clear glass is the default, and it has to know what it bends: pass an image or a canvas, or a ref to one, as `backdrop`. The [React README](packages/react/README.md) has an example of that and of every other component. (`'use client'` is for Next.js, because of the `onClick`. Elsewhere it does nothing.)
+
+The same button with the other packages. Each has its stylesheet at `<package>/glass.css`, to import once.
+
+| For                                      | Install                                        | The button                                                                                          |
+| ---------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Vue](packages/vue/README.md) 3.5        | `npm install @skylence-ai/liquidglass-vue`     | `<GlassButton material="tinted" style="background: #3291ff; color: white">Save</GlassButton>`       |
+| [Svelte](packages/svelte/README.md) 5.29 | `npm install @skylence-ai/liquidglass-svelte`  | `<GlassButton material="tinted" style="background: #3291ff; color: white">Save</GlassButton>`       |
+| [Solid](packages/solid/README.md) 1.9    | `npm install @skylence-ai/liquidglass-solid`   | `<GlassButton material="tinted" style="background: #3291ff; color: white">Save</GlassButton>`       |
+| [Angular](packages/angular/README.md) 22 | `npm install @skylence-ai/liquidglass-angular` | `<button lgGlassButton material="tinted" style="background: #3291ff; color: white">Save</button>`   |
+| [No framework](packages/core/README.md)  | `npm install @skylence-ai/liquidglass`         | `createGlass(button, { material: 'tinted', interactive: true })`, on a `<button data-glass-button>` |
+
+## Components
+
+The five framework packages have the same components under the same names. In Angular most of them go on an element of your own, as `lgGlassButton` does above.
+
+- **Glass:** `Glass` (a block of it), `GlassButton` and `GlassCard`. For an element of your own there is `useGlass` in React, Vue and Solid, the `glass` attachment in Svelte and the `lgGlass` directive in Angular.
+- **Controls:** `GlassSwitch`, `GlassSlider`, `GlassCheckbox`, `GlassInput` with `GlassInputError`, `GlassTabs`, `GlassCounter` and `GlassBadge`.
+- **Put together from those:** `GlassAccordion`, `GlassToaster` with `toast()`, `GlassActionButton`, `GlassButtonGroup`, `GlassDialog` and `GlassSearch`.
+- **What opens, turns and slides:** `GlassPopover`, `GlassMenu`, `GlassDropdownMenu`, `GlassSelect`, `GlassDateReel` and `GlassSlideToConfirm`.
+
+The core has a function for each (`createSwitch`, `createDialog` and so on), except for the search field: there it has the glass, and the packages have the control. Two more modules of the core work on the whole page. `@skylence-ai/liquidglass/page-effects` turns the page behind a band or a wave, for a dark and light theme switch or a change of route, and leans it in towards a point. `@skylence-ai/liquidglass/page-picture` takes a picture of the page, for effects of your own.
+
+[`examples/`](examples) holds six apps that use the packages: Next.js, Nuxt, SvelteKit, SolidStart, Angular and Astro. The source of the docs site, with every component and its props, is in [liquidglass-docs](https://github.com/skylence-org/liquidglass-docs).
 
 ## Design
 
-- **CSS first.** `@skylence-ai/liquidglass/glass.css` gives any element with `data-glass` the frosted material from CSS alone, before any script runs. It sits in the `components` cascade layer with no specificity: an unlayered class of yours and a Tailwind utility override it in any load order, and so does a cascade layer of your own that comes after `components`. Dark mode, reduced transparency, more contrast and forced colours are states of the material, and the opaque states follow the page's theme.
-- **Refraction where it is drawn.** `createGlass(element)` adds a bent rim through an SVG displacement filter in `backdrop-filter`. Only Chromium-family browsers draw that; Safari and Firefox keep the frosted material.
-- **The look of Liquid Glass UI, in every engine.** `createGlass(element, { backdrop })` takes an image or canvas under the glass and, where WebGL2 is available, draws the glass as [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) draws its button glass: its own shader, given the same values, so the two match pixel for pixel (`packages/core/e2e/reference`). Every glass on a page shares one WebGL context, and a backdrop is uploaded once, not on every frame.
-- **Tinted glass, no backdrop needed.** `createGlass(element, { material: 'tinted' })` draws Liquid Glass UI's tinted material: glass in the element's own CSS background colour (a class or a style colours it, hover colours too, cross-fading), with the same light, shadow, rim and press as clear glass and a 1 px line where the element has a solid border. It refracts nothing, so it reaches the webgl2 tier wherever WebGL2 is there, with no image or canvas. Drawn, it hides the element's own fill, border colour and shadow (`data-glass-material="tinted"`); a background image, a dashed border or no colour at all stays on the tier below.
-- **Interactive glass, opt-in.** `createGlass(element, { backdrop, interactive: true })` makes webgl2 glass answer the pointer as Liquid Glass UI's buttons do, on the same springs and numbers: it swells under the mouse, its width and height wobbling out of phase; a press grows it more, lets light in where it lands and lightens it while it is held; and the rim light leans towards the mouse. Space and Enter light the glass in the focused element. The swell is the element's CSS `scale`, so its content grows with it (leave `scale` out of any `transition` on the element). Under reduced motion it neither swells nor flashes, and the light under a press comes and goes at once, as in their kit. Every glass of a page draws on one frame loop, which stops once nothing moves.
-- **Pull, opt-in.** `createGlass(element, { interactive: true, pull: true })` lets a held pointer drag the glass after itself, as Liquid Glass UI's buttons do: it follows a little way through a rubber band, stretches along the pull and thins across it, stays pressed while held, and swings back like gel when let go, on their numbers (`PULL`, after Glass HQ's liquid-glass). It moves the element with CSS `translate` (added to the element's own, from a class) and stretches it with `scale`, so leave both out of any `transition`. A press that does not move clicks as ever, the keys move nothing, and under reduced motion nothing is pulled.
-- **Light or dark glass.** Webgl2 glass sets `data-glass-tone` to `light` (white glass, on a light page) or `dark` (black glass, on a dark one), so its text can follow, for example with Tailwind: `data-[glass-tone=dark]:text-white`.
-- **Buttons.** `data-glass-button` on a `<button>` (or a link) gives it Liquid Glass UI's GlassButton layout, its four sizes (`data-glass-size`: `sm`, `md`, `lg`, `xl`) and its look until the glass draws, from glass.css alone. In React, `<GlassButton>` renders that button with the glass on it, interactive and pulled by default (`pull={false}` keeps it in place), clear over a `backdrop` or tinted (`material="tinted"` with a background colour of yours); focus, the keyboard, `disabled` and forms are the browser's own.
-- **Cards.** `createGlass(element, { backdrop, kind: 'card' })` draws Liquid Glass UI's GlassCard: the rim pulls the backdrop towards the centre, then a 3 px frost (`blur`), 1.5 times as saturated, under an 85% white tint (62% of a dark grey on a dark page, with a white line inside the rim), unlit, with a soft CSS shadow from glass.css (`data-glass-card`). It stays still under the pointer and takes the light of a press alone. In React, Vue, Solid and Svelte `<GlassCard>` is that div, and in Angular `<div lgGlassCard>` is, clear over a `backdrop` or tinted. The frost is drawn once into one picture that every card shares; it only grows (a large card at 2 device pixels per CSS pixel leaves a few MB) and is freed when the last glass on the page goes, as in theirs.
-- **Droplets.** A host's direct children marked `data-glass-drop` (four at most, the one nearest the body's end first) are let out of the body as one chain when the host has `data-glass-apart`: the body pulls back, the first droplet swells and pinches off where it belongs, the others spread out of it, and removing the attribute takes them back in one quick motion. It is Liquid Glass UI's budding (`BudRow`, `BUD`, `BUD_SPRINGS` in `droplets.ts`, kept to their recorded traces), driven by `createGlass(el, { kind: 'field' })` and drawn by the one renderer (the shader's `uDrops`; each element of that array is set where it lies). Each droplet's own element is told how far it is from its place and how full it is (`--glass-drop-x`, `--glass-drop-size`, `--glass-drop-out`), so what is in it can ride along. Other controls that want droplets mark children the same way.
-- **Search.** `createGlass(el, { backdrop, kind: 'field', restHeight: 48, optics: SEARCH_OPTICS, tint: 0.74, blur: 3.5 })` is the glass of Liquid Glass UI's GlassSearch: a 48 px pill (`rounded 24`, a 1 px border) that rests as one body, buds its layers as droplets, and grows over its results on a spring when the host's `--glass-search-height` (unitless px) changes, announcing the end with `glass-settle`. The height is written on the glass's own frame, so the glass and the box agree on every frame. Pressed, it takes the light of a press; its rim leans to the mouse. In React `<GlassSearch>` is the whole control, over a native `<input>` with the ARIA 1.2 combobox pattern (arrows, Enter, Tab or the right arrow completes, Backspace leaves a layer, Escape closes), controlled or not for `query` and `layer`, with `name` and `disabled` as on an input, remote layers (`search` may be async: a rejected or replaced search never shows its items, and an older action never clears a newer query) and a width from the CSS you give it. Without WebGL2 (the css tier) it is a frosted bar whose height follows a CSS transition. Each field draws into one canvas of its own (the field and its room, 440 x 148 CSS px for a field 320 px wide: 0.26 MB at 1 device pixel per CSS pixel, 1.04 MB at 2) on the one renderer, with no second WebGL context.
-- **Page pictures, opt-in.** `@skylence-ai/liquidglass/page-picture` takes a picture of the viewport (a canvas, or an ImageData) for effects that move the whole page under glass: `createGlass(pane, { backdrop: picture.source })`. HTML-in-canvas draws it in Chromium; elsewhere Liquid Glass UI's dom-snapshot paints it, patched, timed per picture so a slow page drops to scale 1 or two frames. `packages/core/e2e/page-lean.ts` is a demo.
-- **Page effects, opt-in.** `@skylence-ai/liquidglass/page-effects` leans the page in towards a point and ripples (`gatherPage`, `leanPage`), from Liquid Glass UI's glass-gather, drawn by the glass's own renderer from a page picture: no second WebGL context. A dark/light theme switch that sweeps the page into the other theme: `turnTheme(to, toggle, set)` (Liquid Glass UI's `turnTheme`, after glimm), built on `sweepPage`, which turns a page behind a wave inside a view transition (Distortion Waves, by Jakub Antalik, taken whole). The wave draws in a temporary WebGL2 context of its own, lost as the turn ends; a band plays where there is no WebGL2, and a cross-fade under reduced motion. The example apps have the toggle in their header. A second, optional use is a route change: `useSweepNavigate` (React, Next.js App Router) and `sweepNavigate` (Vue, Nuxt).
-- **Svelte.** `@skylence-ai/liquidglass-svelte` (Svelte 5) has `<Glass>`, `<GlassButton>`, `<GlassCard>`, the form controls (switch, slider, checkbox, input, tabs, counter, badge), the composites (accordion, toasts, action button, button group, dialog, search) and the popups and slides (popover, menu, dropdown menu, select, date reel, slide to confirm) with the same markup and props as React's (icons and labels are snippets, values are bindable), and the glass as an attachment for any element of your own: `<a {@attach glass({ backdrop })}>`.
-- **Angular.** `@skylence-ai/liquidglass-angular` does the same in Angular: `<button lgGlassButton>` makes a real button the glass, `<div lgGlassCard>` a real div the card glass, `<lg-glass>` is a block of glass, and the `lgGlass` directive puts glass on an element of your own. Its form controls (switch, checkbox, slider, input, tabs, counter, badge) go on a plain element too: `<span lgGlassSwitch>`, `<div lgGlassInput>`. Its accordion, action button, button group, dialog, search field and toaster are made of parts on plain elements, with `toast()` to show a toast from anywhere. So are its popover, menu and dropdown menu; the select, the date reel and the slide to confirm each go on one `<div>`. `injectGlassTempo()` reads the page tempo as a signal.
-- **Framework-free core.** The core package holds the material, the tier detection and `createGlass`. Framework bindings (React first) stay thin.
-- **Vue.** `@skylence-ai/liquidglass-vue` has the same `<Glass>`, `<GlassButton>` and `<GlassCard>` for Vue 3.5 and later, and `useGlass(target, options)` for an element of your own: the same markup as React's, with the glass added after mounting.
-- **Solid.** `@skylence-ai/liquidglass-solid` has the same `<Glass>`, `<GlassButton>` and `<GlassCard>`, the form controls (switch, slider, checkbox, input, tabs, counter, badge), the composites (accordion, toasts, action button, button group, dialog, search), the popups, reels and slides (popover, menu, dropdown menu, select, date reel, slide to confirm) and a `useGlass(element, options)` primitive, rendering the same DOM as the React package; see `packages/solid`.
-- **Behaviour from Zag.js.** Keyboard, focus and ARIA will come from Zag.js state machines where a component needs more than the native element, not from the glass.
+- **CSS first.** `glass.css` gives any element with `data-glass` the frosted material. It sits in the `components` cascade layer with no specificity, so your own classes and Tailwind's utilities override it. Dark mode, reduced transparency, more contrast and forced colours are states of the material.
+- **Refraction where it can be drawn.** With WebGL2 and a `backdrop`, or tinted, the glass is drawn by Liquid Glass UI's own shader, and the tests compare it with [pictures of the original](packages/core/e2e/reference). Without them, Chromium still bends the rim of a block or a button through an SVG filter. Safari and Firefox keep the frosted material.
+- **One renderer.** Every glass on a page shares one WebGL context and one frame loop, and the loop stops once nothing moves.
+- **Native elements first.** A switch is a checkbox, a dialog is a `<dialog>` and a select keeps its `<select>`, so focus, the keyboard, labels and forms are the browser's. Where HTML has no such element (tabs, menus, the search field), the keys and roles follow the WAI-ARIA patterns.
+- **Motion you can turn off.** A block of glass keeps still unless you ask (`interactive`, `pull`), and a button moves unless you say no. Under reduced motion the glass does not swell and the page does not lean.
+- **Thin packages.** The core has the material, the drawing and the behaviour. A framework's package renders the markup, on the server too, and adds the glass in the browser.
+
+The [core README](packages/core/README.md) has the details: how tinted, interactive and card glass work, and what each control costs in memory.
 
 ## What it costs
 
@@ -44,14 +93,14 @@ npm install
 npm run check   # format, lint and type check (Vite+: Oxfmt, Oxlint, tsrs)
 npm run fix     # apply formatting and safe lint fixes
 npm test        # unit tests (Vitest)
-npm run test:browser  # browser tests; first run: npx playwright install chromium firefox webkit
-npm run build   # build every package (vp pack)
+npm run build   # build every package
+npm run test:browser  # builds, then the browser tests; first run: npx playwright install chromium firefox webkit
 ```
 
-[`examples/`](examples) holds a Next.js app and a Nuxt app that use the React and Vue packages, with a smoke test each (`npm run test:examples`); see [examples/README.md](examples/README.md) for running them.
+The example apps have a smoke test each (`npm run test:examples`, once they are built); [examples/README.md](examples/README.md) says how to run and build them. CI runs all of this, and types the Svelte components with `npm run check --workspace packages/svelte`.
 
-`npm install` installs the git hooks (lefthook) through the `prepare` script. Before a commit, staged files are formatted and linted. Before a push, the full check and the tests run. Once installed, the hooks fail instead of being skipped when lefthook is missing.
+`npm install` installs the git hooks (lefthook) through the `prepare` script. Before a commit, staged files are formatted and linted. Before a push, the full check and the unit tests run. Once installed, the hooks fail instead of being skipped when lefthook is missing.
 
 ## License
 
-MIT. The webgl2 tier's fragment shader (`packages/core/src/glass-shader.ts`) is copied from Liquid Glass UI, and the values it is given (`look.ts`), the page-colour resolver, the corner rule, the tinted material (`tinted.ts`), the hover and press of interactive glass (`motion.ts`, `pose.ts`) and the pull of a held button (`pull.ts`) are ported from its engine and GlassLayer; the button's props, sizes and fallback look come from its GlassButton, and the card's from its GlassCard: MIT, Copyright (c) 2026 Bilal Abdullah Gürşen. Its bezel bend is from Glisse, MIT, Copyright (c) 2026 Kelvin Zhang; its light under a press and its pull follow Glass HQ's liquid-glass, MIT. See NOTICE.
+MIT. The shader is copied from Liquid Glass UI, and its values, its motion and the look of the components are ported from it: MIT, Copyright (c) 2026 Bilal Abdullah Gürşen. By its account, its bezel bend is from Glisse (MIT, Copyright (c) 2026 Kelvin Zhang), and its light under a press and its pull are from Glass HQ's liquid-glass (MIT). The wave of the page effects is Distortion Waves (MIT, Copyright (c) 2026 Jakub Antalik). See [NOTICE](NOTICE).
