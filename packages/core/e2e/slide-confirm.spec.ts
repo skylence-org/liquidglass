@@ -291,6 +291,18 @@ test.describe('the keys', () => {
     expect(await page.evaluate(() => (window as unknown as Probe).confirmed)).toBe(1)
   })
 
+  // Their 3.4.32: it was quarters.
+  test('Page Up and Page Down move the thumb in fifths', async ({ page }) => {
+    await open(page)
+    await page.locator('#s input').focus()
+    await page.keyboard.press('PageUp')
+    await expect.poll(() => value(page)).toBe(20)
+    await page.keyboard.press('PageUp')
+    await expect.poll(() => value(page)).toBe(40)
+    await page.keyboard.press('PageDown')
+    await expect.poll(() => value(page)).toBe(20)
+  })
+
   test('once confirmed the keys move nothing: the slider still reads 100', async ({ page }) => {
     await open(page)
     await page.locator('#s input').focus()
@@ -366,6 +378,29 @@ test.describe('the keys', () => {
       i.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await expect.poll(() => state(page)).toBe('success')
+  })
+})
+
+const ring = (p: Page): Promise<string> => p.locator('#s').evaluate((e) => getComputedStyle(e).boxShadow)
+
+// Their 3.4.34: the focus ring is the keyboard's.
+test.describe('the focus ring under a finger', () => {
+  test.use({ hasTouch: true })
+
+  test('a touch focuses the slide with no ring', async ({ page }) => {
+    await open(page)
+    await page.touchscreen.tap(THUMB.x, THUMB.y)
+    await expect(page.locator('#s input')).toBeFocused()
+    await expect.poll(() => ring(page)).toBe('none')
+  })
+
+  test('a touch takes away the ring that a key had brought', async ({ page }) => {
+    await open(page)
+    await page.locator('#s input').press('Home')
+    await expect.poll(() => ring(page)).not.toBe('none')
+    await page.touchscreen.tap(THUMB.x, THUMB.y)
+    await expect(page.locator('#s input')).toBeFocused()
+    await expect.poll(() => ring(page)).toBe('none')
   })
 })
 

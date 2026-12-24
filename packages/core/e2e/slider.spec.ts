@@ -436,6 +436,36 @@ test('without WebGL2 the slider still shows, drags and steps (their #112)', asyn
   await expect(slider).toHaveCSS('--glass-slider-fill', '0.69')
 })
 
+// Their 3.4.35: without its context it showed nothing until the context came back, which it may never do.
+test('a slider whose context is lost is the css tier, and drawn again once it is back', async ({ page: p }) => {
+  await p.addInitScript(() => {
+    const w = window as unknown as { lose: WEBGL_lose_context | null }
+    w.lose = null
+    for (const proto of [globalThis.OffscreenCanvas?.prototype, HTMLCanvasElement.prototype]) {
+      if (proto === undefined) continue
+      // Kept to be called with the canvas as `this` below.
+      // oxlint-disable-next-line typescript/unbound-method
+      const get = proto.getContext as (this: unknown, ...args: unknown[]) => unknown
+      Object.defineProperty(proto, 'getContext', {
+        configurable: true,
+        value(this: unknown, ...args: unknown[]): unknown {
+          const context = Reflect.apply(get, this, args)
+          if (args[0] === 'webgl2' && context instanceof WebGL2RenderingContext)
+            w.lose ??= context.getExtension('WEBGL_lose_context')
+          return context
+        },
+      })
+    }
+  })
+  await serve(p, page())
+  const slider = p.locator('#slider')
+  await expect(slider).toHaveAttribute('data-glass-tier', 'webgl2')
+  await p.evaluate(() => (window as unknown as { lose: WEBGL_lose_context | null }).lose?.loseContext())
+  await expect(slider).toHaveAttribute('data-glass-tier', 'css')
+  await p.evaluate(() => (window as unknown as { lose: WEBGL_lose_context | null }).lose?.restoreContext())
+  await expect(slider).toHaveAttribute('data-glass-tier', 'webgl2')
+})
+
 test('on the css tier a press on the thumb picks it up where it is now, not where it was made (their #112)', async ({
   page: p,
 }) => {
