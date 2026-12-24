@@ -16,6 +16,7 @@
 
 import { tabbables } from './focus.ts'
 import { ensureId, Popup, setAttribute, type PopupGlassOptions, type PopupOptions } from './popup.ts'
+import { morphs } from './popup-morphing.ts'
 import type { Dismissal } from './overlay.ts'
 import type { Align, Side } from './position.ts'
 import type { GlassTier } from './tier.ts'
@@ -86,6 +87,7 @@ class PopoverView implements GlassPopover {
     this.#element = element
     this.#options = options
     const popupOptions: PopupOptions = {
+      opening: morphs('bottom'),
       ...options,
       onHidden: () => {
         options.trigger.setAttribute('aria-expanded', 'false')

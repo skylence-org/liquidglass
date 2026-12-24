@@ -8,10 +8,17 @@ import {
   GlassDropdownMenuTrigger,
 } from './kit/glass-dropdown-menu'
 import { GlassMenu, GlassMenuContent, GlassMenuItem, GlassMenuTrigger } from './kit/glass-menu'
+import {
+  GlassPopover,
+  GlassPopoverClose,
+  GlassPopoverContent,
+  GlassPopoverTitle,
+  GlassPopoverTrigger,
+} from './kit/glass-popover'
 import { GlassSelect } from './kit/glass-select'
 
-// Their popups that grow out of their button, over four quadrants of 400 × 300 (the 800 × 600 window). ?kind=menu, dropdown or
-// select (256 × 48 as theirs is, opened by a press alone).
+// Their popups that grow out of their button, over four quadrants of 400 × 300 (the 800 × 600 window). ?kind=menu, dropdown (?over=edge or
+// center: over its button), popover (?over=, default center) or select (256 × 48 as theirs is, opened by a press alone).
 // ?bg= the page's colour (hex, the quadrants stay): dark glass on a dark one. ?side= and ?align= as the content takes
 // them, ?x= ?y= where the trigger stands (300, 120), ?w= ?h= its size (132 × 48), ?blank=1 rows and a trigger without
 // words, for pictures of the glass alone. `window.__open(true | false)` opens and shuts it with no press.
@@ -31,11 +38,33 @@ declare global {
   }
 }
 
+const over = params.get('over') as 'center' | 'edge' | null
+function Popover() {
+  const [open, setOpen] = useState(false)
+  window.__open = setOpen
+  return (
+    <GlassPopover open={open} onOpenChange={setOpen}>
+      <GlassPopoverTrigger style={size}>{words('Actions')}</GlassPopoverTrigger>
+      <GlassPopoverContent over={over ?? 'center'}>
+        {blank ? (
+          <div style={{ height: 120 }} />
+        ) : (
+          <>
+            <GlassPopoverTitle>Remind me</GlassPopoverTitle>
+            <GlassPopoverClose>In an hour</GlassPopoverClose>
+            <GlassPopoverClose variant="solid">Tomorrow morning</GlassPopoverClose>
+          </>
+        )}
+      </GlassPopoverContent>
+    </GlassPopover>
+  )
+}
+
 function Dropdown() {
   const [open, setOpen] = useState(false)
   window.__open = setOpen
   return (
-    <GlassDropdownMenu open={open} onOpenChange={setOpen}>
+    <GlassDropdownMenu open={open} onOpenChange={setOpen} {...(over === null ? {} : { over })}>
       <GlassDropdownMenuTrigger style={size}>{words('Actions')}</GlassDropdownMenuTrigger>
       <GlassDropdownMenuContent side={side} align={align}>
         {rows.map((row) => (
@@ -72,7 +101,7 @@ function Popup() {
   )
 }
 
-const Kind = { dropdown: Dropdown, select: Select }[params.get('kind') ?? ''] ?? Popup
+const Kind = { dropdown: Dropdown, popover: Popover, select: Select }[params.get('kind') ?? ''] ?? Popup
 const quadrant = (background: string) => <div style={{ width: 400, height: 300, background }} />
 createRoot(document.getElementById('root')!).render(
   <div style={{ position: 'relative', width: 800, height: 600 }}>

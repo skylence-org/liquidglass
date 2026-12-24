@@ -13,6 +13,10 @@
 import type { Pose } from './pose.ts'
 import { lerp, smooth, stepSpring, tuneOf, type Spring } from './motion.ts'
 
+/** What lights the surface where it is pressed. */
+const CHOICES =
+  '[data-glass-select-option], [data-glass-menu-item], [data-glass-menu-checkbox-item], [data-glass-menu-radio-item], [data-glass-popover-close]'
+
 const COVER = { reach: 0.9, until: 0.1, fade: 10 }
 /** A choice's: this much of a press, its own reach and spread (× the button's height), gone once the list is `leave` of the way in. */
 const CHOICE = { level: 0.45, reach: 1.6, spread: 1.2, leave: 0.5 }
@@ -34,6 +38,12 @@ export class PopupLight {
   #small = 0
   /** The button's own flash, as strong as it was last seen: a new press on the button is a light of its own. */
   #own = Infinity
+  /** How long a press holds and how far presses add up, where that is not as a button has it. */
+  readonly #longer: { hold?: number; stack?: number }
+
+  constructor(longer: { hold?: number; stack?: number } = {}) {
+    this.#longer = longer
+  }
 
   /** Takes the flash over from a button `height` px high (and `wide` times that wide) whose middle is at `x`, `y`. */
   take(glow: Pose['glow'], x: number, y: number, height: number, wide: number): void {
@@ -52,9 +62,17 @@ export class PopupLight {
     this.#choice = false
   }
 
-  /** A choice is pressed at `x`, `y`. */
-  choose(x: number, y: number): void {
-    const tune = tuneOf(this.#small)
+  /** A press in the popup: true where it lands on a choice, which is lit from there. */
+  chosen(event: PointerEvent): boolean {
+    const choice = event.target instanceof Element ? event.target.closest(CHOICES) : null
+    if (event.button > 0 || choice === null || choice.matches(':disabled, [data-disabled], [aria-disabled="true"]'))
+      return false
+    this.#choose(event.clientX, event.clientY)
+    return true
+  }
+
+  #choose(x: number, y: number): void {
+    const tune = { ...tuneOf(this.#small), ...this.#longer }
     if (this.#glow.x < 0.08) Object.assign(this.#spread, { x: 0, v: 0 })
     this.#x = x
     this.#y = y
@@ -76,19 +94,32 @@ export class PopupLight {
     return on || moving || (spreading && seen)
   }
 
+  /** How bright it is, of one press; 0: out. */
+  get left(): number {
+    return this.#glow.x > 0.004 ? this.#glow.x : 0
+  }
+
   out(): void {
     for (const s of [this.#glow, this.#spread]) Object.assign(s, { x: 0, v: 0 })
     this.#level = 0
   }
 
-  /** The light now, with `surface` on its way out of a button `height` px high; null: out. */
-  seen(surface: Surface, at: number, height: number): Lit | null {
+  /**
+   * The light now, with `surface` on its way out of a button `height` px high; null: out. `home`: the middle of the button
+   * that a choice's light goes into with the surface, else it goes out as that leaves.
+   */
+  seen(surface: Surface, at: number, height: number, home?: { cx: number; cy: number }): Lit | null {
     if (this.#glow.x <= 0.004) return null
     const tune = tuneOf(this.#small)
     const spread = Math.min(1, Math.max(0, this.#spread.x))
     const amount = this.#glow.x * tune.amount
     if (this.#choice) {
       const r = height * (CHOICE.reach + CHOICE.spread * spread)
+      if (home !== undefined) {
+        const back = 1 - smooth(0, 1, at)
+        const [x, y] = [lerp(this.#x, home.cx, back), lerp(this.#y, home.cy, back)]
+        return { x, y, r: lerp(r, Math.min(r, height), back), amount }
+      }
       return { x: this.#x, y: this.#y, r, amount: amount * smooth(CHOICE.leave, 1, at) }
     }
     const reach = height * (tune.reach + tune.spread * spread)

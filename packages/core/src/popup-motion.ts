@@ -7,6 +7,8 @@ import type { GlassTempo } from './tempo.ts'
 export type Motion = {
   /** What glass.css knows it by on its way (`data-glass-growing`). */
   readonly name: string
+  /** The button does not greet it when it is back. */
+  readonly quiet?: boolean
   /** It is asked to open, or to shut: its first frame is next. */
   start(open: boolean): void
   /** A frame of `dt` seconds towards open or shut. True while it moves. */
