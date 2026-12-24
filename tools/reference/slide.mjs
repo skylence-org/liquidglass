@@ -9,10 +9,12 @@
 //         packages/core/dist (npm run build first).
 // sequence: rest | hover | focus (Tab) | key (Tab, Enter held, 3.2 s) | press (held on the thumb) | drag (held,
 //           moved 120 px right over 12 frames, then held still) | success (dragged to the end over 12 frames,
-//           then 3.2 s) | release (held, moved 120 px, let go, 1 s).
+//           then 3.2 s) | release (held, moved 120 px, let go, 1 s) | quick (dragged to the end over 12 frames and
+//           let go there, with an action that is done at once, then 1.6 s).
 // Environment: SIZE (sm | md | lg | xl), FILL=0 (a bare track), SETTLE (real ms before the picture, default
 //         500: the thumb's colour is a CSS transition, which runs on the real clock), NOCANVAS=1 (the
-//         glass's canvas hidden), ONLYCANVAS=1 (only the canvas, on a transparent page), HIDESTATUS=1.
+//         glass's canvas hidden), ONLYCANVAS=1 (only the canvas, on a transparent page), HIDESTATUS=1,
+//         SHOTS (for `quick`: ms after the release, `48,96`, at which a picture <out>-<ms>.png is taken too).
 // Writes <out>.json (the frames), <out>.png (the page's top left 420 x 160) and <out>-back.png (the
 // picture of the track the lens last read, where the page gives one).
 import { writeFileSync } from 'node:fs'
@@ -25,6 +27,9 @@ const HARNESS = process.env.HARNESS ?? 'http://localhost:5199'
 const size = process.env.SIZE ?? 'md'
 const fill = process.env.FILL !== '0'
 const bg = scheme === 'dark' ? '000000' : 'ffffff'
+// How long the action takes (ms): `quick` is done while the light of the press still fades.
+const wait = sequence === 'quick' ? 0 : 600
+const shots = (process.env.SHOTS ?? '').split(',').filter(Boolean).map(Number)
 
 const browser = await chromium.launch()
 const page = await browser.newPage({
@@ -86,7 +91,7 @@ await page.addInitScript(() => {
 
 await page.clock.install()
 if (who === 'theirs') {
-  await page.goto(`${HARNESS}/slide.html?size=${size}&bg=${bg}${fill ? '' : '&fill=0'}`)
+  await page.goto(`${HARNESS}/slide.html?size=${size}&bg=${bg}&wait=${wait}${fill ? '' : '&fill=0'}`)
 } else {
   await page.route(`${ORIGIN}/glass.css`, (r) =>
     r.fulfill({ path: `${ROOT}/packages/core/glass.css`, contentType: 'text/css' }),
@@ -108,7 +113,7 @@ if (who === 'theirs') {
 <div id="slide" style="position:absolute;left:40px;top:40px;width:320px">Slide to send $240</div>
 <script type="module">
   import { createSlideToConfirm } from '/core.mjs'
-  window.__slide = createSlideToConfirm(document.getElementById('slide'), { size: '${size}', fill: ${fill}, shimmer: false, hint: false, pendingLabel: 'Sending', successLabel: 'Sent', onConfirm: () => new Promise((done) => setTimeout(done, 600)) })
+  window.__slide = createSlideToConfirm(document.getElementById('slide'), { size: '${size}', fill: ${fill}, shimmer: false, hint: false, pendingLabel: 'Sending', successLabel: 'Sent', onConfirm: () => new Promise((done) => setTimeout(done, ${wait})) })
 </script></body></html>`,
     }),
   )
@@ -142,6 +147,15 @@ const step = async (label) => {
 const run = async (ms, label) => {
   for (let at = 0; at < ms; at += 16) await step(label)
 }
+// CSS transitions (the thumb's colour) run on the real clock, not Playwright's.
+const shoot = async (path) => {
+  await page.waitForTimeout(Number(process.env.SETTLE ?? 500))
+  await page.screenshot({
+    path,
+    clip: { x: 0, y: 0, width: 420, height: 160 },
+    omitBackground: Boolean(process.env.ONLYCANVAS),
+  })
+}
 const drag = async (to, label) => {
   for (let i = 1; i <= 12; i++) {
     await page.mouse.move(thumb.x + (to * i) / 12, thumb.y)
@@ -163,7 +177,7 @@ if (sequence === 'key') {
   await page.keyboard.down('Enter')
   await run(3200, 'key')
 }
-if (sequence === 'press' || sequence === 'drag' || sequence === 'success' || sequence === 'release') {
+if (['press', 'drag', 'success', 'release', 'quick'].includes(sequence)) {
   await page.mouse.move(thumb.x, thumb.y)
   await step('hover')
   await page.mouse.down()
@@ -177,24 +191,26 @@ if (sequence === 'success') {
   await drag(400, 'drag')
   await run(3200, 'success')
 }
+if (sequence === 'quick') {
+  await drag(400, 'drag')
+  await page.mouse.up()
+  for (let at = 16; at <= 1600; at += 16) {
+    await step('quick')
+    if (shots.includes(at)) await shoot(`${out}-${at}.png`)
+  }
+}
 if (sequence === 'release') {
   await drag(120, 'drag')
   await page.mouse.up()
   await run(1000, 'release')
 }
-// CSS transitions (the thumb's colour) run on the real clock, not Playwright's.
-await page.waitForTimeout(Number(process.env.SETTLE ?? 500))
 if (process.env.ONLYCANVAS)
   await page.addStyleTag({
     content:
       '* { visibility: hidden } canvas { visibility: visible !important } html, body { background: transparent !important }',
   })
 if (process.env.NOCANVAS) await page.addStyleTag({ content: 'canvas { visibility: hidden !important }' })
-await page.screenshot({
-  path: `${out}.png`,
-  clip: { x: 0, y: 0, width: 420, height: 160 },
-  omitBackground: Boolean(process.env.ONLYCANVAS),
-})
+await shoot(`${out}.png`)
 const back = await page.evaluate(() => window.__glass.back?.toDataURL() ?? null)
 if (back) writeFileSync(`${out}-back.png`, Buffer.from(back.split(',')[1], 'base64'))
 const drawn = frames.filter((f) => f.draws.length > 0)
