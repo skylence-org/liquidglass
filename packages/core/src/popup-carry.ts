@@ -16,6 +16,9 @@ import type { Frame } from './popup-parts.ts'
 /** How far out of the button the shape is when its shadow is whole, in px. */
 const LIFTED = 48
 
+/** A blur of the content thinner than this many device px is left out: WebKit draws a clipped, hardly blurred box with a line down its side. */
+const THINNEST = 2
+
 const LABEL = ['--glass-label', '--glass-label-blur']
 const PLACE = ['--glass-at-x', '--glass-at-y']
 const CONTENT = [
@@ -82,8 +85,8 @@ export function carry(button: HTMLElement, element: HTMLElement, frame: Frame, c
   // The content lies under the glass, a little larger than it is until the glass has landed, from the edge by the button.
   // It is cut to the glass, which may be smaller than it on some side, and soft while it comes and goes.
   const soft = MENU.content.blur * (1 - content)
-  const seen = content === 1 ? 'none' : `opacity(${content.toFixed(3)}) blur(${round(soft)}px)`
-  set(element, '--glass-content-filter', content === 0 ? 'opacity(0)' : seen)
+  const blur = soft * frame.button.look.dpr >= THINNEST ? ` blur(${round(soft)}px)` : ''
+  set(element, '--glass-content-filter', content === 1 ? 'none' : `opacity(${content.toFixed(3)})${blur}`)
   if (content > 0) cutContent(element, frame)
 }
 
