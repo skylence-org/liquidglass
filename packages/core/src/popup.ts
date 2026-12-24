@@ -21,6 +21,7 @@ import { focused, hearPresses, pressedKey } from './focus.ts'
 import { holdStill } from './interaction.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
 import { popupGlass, type PopupGlass } from './popup-glass.ts'
+import type { Opening } from './popup-motion.ts'
 import { follow, restBox, type Follow, type PlaceOptions } from './position.ts'
 import type { GlassTempo } from './tempo.ts'
 import type { GlassTier } from './tier.ts'
@@ -60,10 +61,10 @@ export type PopupOptions = PlaceOptions &
     /** The trigger goes while the popup is open, as the popup grows out of it (default: when it lies `over` it). */
     cover?: boolean
     /**
-     * `grow`: where the trigger's glass is drawn (the webgl2 tier) that glass is the popup's: it grows into the popup and
-     * shrinks back (popup-growth.ts). Elsewhere, and by default, the popup opens with the spring in glass.css.
+     * Where the trigger's glass is drawn (the webgl2 tier) that glass is the popup's: how it becomes it, and goes back
+     * (popup-growth.ts). Elsewhere, and by default, the popup opens with the spring in glass.css.
      */
-    opening?: 'grow'
+    opening?: Opening
     /** Elements a press on does not count as outside, besides the trigger (a submenu's parent). */
     ignore?: () => readonly Element[]
     /** Where focus goes on the way in, after the popup has opened: null or undefined leaves it on the popup. */
@@ -204,8 +205,10 @@ export class Popup {
   }
 
   #make(): PopupGlass {
-    const source = this.#options.opening === 'grow' ? this.#source : null
-    const made = popupGlass(this.#element, glassOptionsOf(this.#options), source)
+    const { opening } = this.#options
+    const source = this.#source
+    const out = opening === undefined || source === null ? null : { button: source, opening }
+    const made = popupGlass(this.#element, glassOptionsOf(this.#options), out)
     // (The trigger's label goes with the glass, not at once.)
     if (made.growth !== null) delete source?.dataset['glassCovered']
     return made

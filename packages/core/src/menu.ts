@@ -16,6 +16,7 @@ import { markMenu, unmarkMenu } from './menu-marks.ts'
 import { matchLabel, stepTo, Typeahead } from './menu-nav.ts'
 import type { GlassMenu, GlassMenuOptions } from './menu-types.ts'
 import { ensureId, Popup, setAttribute } from './popup.ts'
+import { grows } from './popup-growing.ts'
 import type { GlassTier } from './tier.ts'
 
 export type { GlassMenu, GlassMenuOptions } from './menu-types.ts'
@@ -59,7 +60,7 @@ class MenuView implements GlassMenu {
       align: 'start',
       ...options,
       // A menu grows out of its button (the original's does); a submenu leaves the row it opens from in view.
-      ...(kind === 'menu' && parent === null ? { cover: true, opening: 'grow' as const } : {}),
+      ...(kind === 'menu' && parent === null ? { cover: true, opening: grows } : {}),
       ...(parent === null ? {} : { cover: false }),
       onHidden: this.#hidden,
       initialFocus: this.#initial,

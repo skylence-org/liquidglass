@@ -39,8 +39,8 @@ export const MENU = {
   shut: { left: 0.012, speed: 0.15 },
 }
 
-const clamp = (v: number, low = 0, high = 1): number => Math.min(high, Math.max(low, v))
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
+export const clamp = (v: number, low = 0, high = 1): number => Math.min(high, Math.max(low, v))
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 export const smooth = (from: number, to: number, v: number): number => {
   const t = clamp((v - from) / (to - from))
   return t * t * (3 - 2 * t)
