@@ -104,8 +104,9 @@ ${['pills', 'tiles']
   )
   .join('')}
 <div id="reel" aria-label="When"></div>
-<dialog id="dialog"><h2 data-glass-dialog-title>Rename</h2><button id="dialog-close" data-glass-dialog-close>Cancel</button></dialog>
-<div id="popover"><button id="popover-close" data-glass-popover-close>Later</button></div>
+<div data-glass-search><button id="pick" type="button" data-glass-pick>Layer</button><button id="chosen" type="button" data-glass-chosen>Layer</button><button id="drop" type="button" data-glass-drop>Layer</button></div>
+<dialog id="dialog"><h2 data-glass-dialog-title>Rename</h2><button id="dialog-close" data-glass-dialog-close>Cancel</button><button id="dialog-button" type="button" data-glass data-glass-button>Save</button></dialog>
+<div id="popover"><button id="popover-close" data-glass-popover-close>Later</button><button id="popover-button" type="button" data-glass data-glass-button>Save</button></div>
 <script type="module">
   import * as lg from '/core.mjs'
   const at = (id) => document.getElementById(id)
@@ -172,6 +173,9 @@ test.describe('focus is an outline on every control', () => {
         '#pills-trigger',
         '#tiles-trigger',
         '#reel input',
+        '#pick',
+        '#chosen',
+        '#drop',
       ]
       const want = { style: 'solid', width: 2, visible: true }
       const seen: Record<string, unknown> = {}
@@ -181,20 +185,25 @@ test.describe('focus is an outline on every control', () => {
       await p.evaluate(() => {
         ;(window as unknown as { popover: { show(): void } }).popover.show()
       })
-      seen['#popover-close'] = await ring(p, '#popover-close')
+      const inside = ['#popover-close', '#popover-button', '[data-glass-toast-action]', '[data-glass-toast-close]']
+      const modal = ['#dialog-close', '#dialog-button']
+      await p.evaluate(() => {
+        const { toaster } = window as unknown as { toaster: { show(toast: object): string } }
+        toaster.show({ title: 'Sent', duration: 0, action: { label: 'Undo', onAction: () => {} } })
+      })
+      // oxlint-disable-next-line no-await-in-loop
+      for (const selector of inside) seen[selector] = await ring(p, selector)
       await p.evaluate(() => {
         const w = window as unknown as {
           dialog: { show(): void }
           popover: { close(): void }
-          toaster: { toast(options: object): unknown }
         }
         w.popover.close()
         w.dialog.show()
       })
-      seen['#dialog-close'] = await ring(p, '#dialog-close')
-      expect(seen).toEqual(
-        Object.fromEntries([...page, '#popover-close', '#dialog-close'].map((selector) => [selector, want])),
-      )
+      // oxlint-disable-next-line no-await-in-loop
+      for (const selector of modal) seen[selector] = await ring(p, selector)
+      expect(seen).toEqual(Object.fromEntries([...page, ...inside, ...modal].map((selector) => [selector, want])))
     })
   }
 })

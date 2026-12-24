@@ -183,6 +183,8 @@ for (const [key, name] of [
     await page.keyboard.press(key)
     await run(page, 400)
     expect(await look(page)).toMatchObject({ state: 'success', busy: null, status: 'Saved' })
+    // Nor once it is done (their 3.4.33).
+    await page.keyboard.press(key)
     expect([await count(page, 'actions'), await count(page, 'submits')]).toEqual([1, 1])
   })
 }

@@ -37,8 +37,8 @@ const STEPS: Record<string, number> = {
   ArrowUp: 0.1,
   ArrowLeft: -0.1,
   ArrowDown: -0.1,
-  PageUp: 0.25,
-  PageDown: -0.25,
+  PageUp: 0.2,
+  PageDown: -0.2,
 }
 /** A press this many px beside the thumb still picks it up. */
 const GRAB = 10
@@ -108,6 +108,8 @@ export class SlideGesture {
     } catch {
       // A pointer the browser does not know is not captured.
     }
+    // As the slider and the switch do: the mousedown that follows would take the focus away again.
+    e.preventDefault()
     // Focused by a pointer: no focus ring, as a native press gives none.
     this.#input.focus({ preventScroll: true, focusVisible: false })
     this.#element.style.cursor = 'grabbing'
