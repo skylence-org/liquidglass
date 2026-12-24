@@ -158,3 +158,11 @@ export function leaked(host: HTMLElement, options: readonly object[]): string[] 
         .map((name) => `<${element.localName} ${name}>`),
     )
 }
+
+/**
+ * The page's WebGL draws do nothing from here on, for a file of tests that reads no pixels: frames, springs and what is
+ * written on the page still run, and the software rasterizer (the cost of a frame on CI) is skipped. As e2e/skip-draws.ts.
+ */
+export function skipDraws(): void {
+  Object.assign(WebGL2RenderingContext.prototype, { drawArrays() {}, generateMipmap() {} })
+}

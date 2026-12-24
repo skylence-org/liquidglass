@@ -89,14 +89,15 @@ export class Pulse {
  */
 export function pulseGlass(glass: Pressable | null, hold: number): boolean {
   if (glass === null || glass.surface === true || glass.element.matches(':disabled')) return false
-  const { motion, element } = glass
+  const { motion } = glass
   motion.pulse.start(hold, motion.hovered, motion.growX, motion.growY)
-  motion.flashAt(
-    0,
-    0,
-    { halfWidth: 0, halfHeight: 0, width: element.offsetWidth, height: element.offsetHeight },
-    NOBODY,
-  )
+  lightMiddle(glass)
   glass.wake()
   return true
+}
+
+/** The flash of a press at the glass's centre, with nobody pressing. */
+export function lightMiddle({ motion, element }: Pressable): void {
+  const box = { halfWidth: 0, halfHeight: 0, width: element.offsetWidth, height: element.offsetHeight }
+  motion.flashAt(0, 0, box, NOBODY)
 }

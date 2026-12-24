@@ -11,16 +11,17 @@
  * glass when it is shut. Over arbitrary page content the glass cannot picture, it stays the CSS material (css tier,
  * svg tier in Chromium); with a `backdrop` it draws on the webgl2 tier, as the dialog does.
  *
- * Their popup swells out of its control on a neck that thins and snaps. This one opens and closes with a CSS spring
- * out of the control (glass.css): the glass is one surface, not two bodies joined.
+ * Their popup and its control are one body of glass. A menu's is here too, where its button's glass is drawn: it grows
+ * out of it (popup-growth.ts). The others swell out of the control on a neck that thins and snaps; ours open and close with
+ * a CSS spring out of the control (glass.css), as a menu does where no glass is drawn.
  */
 
 import { type GlassOptics } from './card.ts'
-import { PANE_BLUR, PANE_TINT, paneOptics } from './dialog-look.ts'
 import { focused, hearPresses, pressedKey } from './focus.ts'
-import { createGlass, type Glass } from './glass.ts'
 import { holdStill } from './interaction.ts'
 import { createOverlay, type Dismissal, type Overlay, type OverlayReason } from './overlay.ts'
+import { popupGlass, type PopupGlass } from './popup-glass.ts'
+import type { Opening } from './popup-motion.ts'
 import { follow, restBox, type Follow, type PlaceOptions } from './position.ts'
 import type { GlassTempo } from './tempo.ts'
 import type { GlassTier } from './tier.ts'
@@ -34,8 +35,11 @@ export type PopupGlassOptions = {
   blur?: number
   /** Fine-tuning of the glass, over the popup's own (dialog-look.ts). */
   optics?: GlassOptics
-  /** The picture of the page behind the popup (see createGlass): with one, it draws on the webgl2 tier. */
-  backdrop?: BackdropSource
+  /**
+   * The picture of the page behind the popup, or a selector for the part of the page it shows (see createGlass): with one,
+   * it draws on the webgl2 tier. A menu without one takes the picture its button's glass is drawn from.
+   */
+  backdrop?: BackdropSource | string
   /** Redraw the backdrop on every frame, for a canvas that changes. */
   live?: boolean
   /** The highest tier to use. */
@@ -56,6 +60,11 @@ export type PopupOptions = PlaceOptions &
     closeOnOutsidePress?: boolean
     /** The trigger goes while the popup is open, as the popup grows out of it (default: when it lies `over` it). */
     cover?: boolean
+    /**
+     * Where the trigger's glass is drawn (the webgl2 tier) that glass is the popup's: how it becomes it, and goes back
+     * (popup-growth.ts). Elsewhere, and by default, the popup opens with the spring in glass.css.
+     */
+    opening?: Opening
     /** Elements a press on does not count as outside, besides the trigger (a submenu's parent). */
     ignore?: () => readonly Element[]
     /** Where focus goes on the way in, after the popup has opened: null or undefined leaves it on the popup. */
@@ -124,7 +133,7 @@ export class Popup {
   readonly #options: PopupOptions
   readonly #overlay: Overlay
   readonly #restore: (() => void)[] = []
-  #glass: Glass | null = null
+  #glass: PopupGlass | null = null
   #follow: Follow | null = null
   #destroyed = false
   /** What the page had set of what the popup writes (name, value, priority), from its opening until it has gone. */
@@ -166,7 +175,12 @@ export class Popup {
 
   /** The tier drawing the popup's glass right now: `webgl2` once it has drawn, else the tier below. */
   get tier(): GlassTier {
-    return this.#glass?.tier ?? 'css'
+    return this.#glass?.glass.tier ?? 'css'
+  }
+
+  /** The glass it has, for a popup that looks as this one does. */
+  get look(): PopupGlassOptions {
+    return this.#glass?.look ?? glassOptionsOf(this.#options)
   }
 
   show(): void {
@@ -186,15 +200,18 @@ export class Popup {
     this.#grow(true)
     this.#follow = follow(trigger, element, this.#options)
     // The glass is made once the popup is laid out, and taken off when it has gone: a shut popup costs nothing.
-    this.#glass ??= createGlass(element, {
-      kind: 'card',
-      tint: this.#options.tint ?? PANE_TINT,
-      blur: this.#options.blur ?? PANE_BLUR,
-      optics: paneOptics(this.#options.optics),
-      ...(this.#options.backdrop === undefined ? {} : { backdrop: this.#options.backdrop }),
-      ...(this.#options.live === undefined ? {} : { live: this.#options.live }),
-      ...(this.#options.tier === undefined ? {} : { tier: this.#options.tier }),
-    })
+    this.#glass ??= this.#make()
+    this.#glass.growth?.open(Object.hasOwn(element.dataset, 'glassAtOnce'))
+  }
+
+  #make(): PopupGlass {
+    const { opening } = this.#options
+    const source = this.#source
+    const out = opening === undefined || source === null ? null : { button: source, opening }
+    const made = popupGlass(this.#element, glassOptionsOf(this.#options), out)
+    // (The trigger's label goes with the glass, not at once.)
+    if (made.growth !== null) delete source?.dataset['glassCovered']
+    return made
   }
 
   /** Closes it, calling nothing. */
@@ -249,7 +266,9 @@ export class Popup {
     if (this.#element.isConnected && this.#reason !== 'outside' && (active === null || this.#element.contains(active)))
       this.#options.trigger.focus({ preventScroll: true })
     this.#reason = null
-    this.#release()
+    const growth = this.#glass?.growth
+    if (growth) growth.close(Object.hasOwn(this.#element.dataset, 'glassAtOnce'), this.#left)
+    else this.#release()
     this.#options.onHidden?.()
   }
 
@@ -267,7 +286,8 @@ export class Popup {
   #gone(): void {
     this.#stop()
     this.#grow(false)
-    this.#glass?.destroy()
+    this.#glass?.growth?.destroy()
+    this.#glass?.glass.destroy()
     this.#glass = null
     if (this.#placed === null) return
     const { style } = this.#element
@@ -327,11 +347,11 @@ export class Popup {
 
   /** Takes the glass off, and stops following, once the popup has finished going (its way out is a transition). */
   #release(): void {
-    const element = this.#element
-    const gone = (): void => {
-      if (!this.#overlay.open && !this.#destroyed) this.#gone()
-    }
-    const running = element.getAnimations?.() ?? []
-    void Promise.allSettled(running.map((animation) => animation.finished)).then(gone)
+    const running = this.#element.getAnimations?.() ?? []
+    void Promise.allSettled(running.map((animation) => animation.finished)).then(this.#left)
+  }
+
+  readonly #left = (): void => {
+    if (!this.#overlay.open && !this.#destroyed) this.#gone()
   }
 }

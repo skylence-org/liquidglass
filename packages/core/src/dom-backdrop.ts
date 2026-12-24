@@ -97,6 +97,14 @@ function isBuffer(record: MutationRecord): boolean {
   )
 }
 
+/** Whether a change is in what no picture shows: a popup that grows out of its button writes on both, on every frame. */
+function isSkipped({ target }: MutationRecord): boolean {
+  return target instanceof Element && target.closest('[data-glass-skip]') !== null
+}
+
+/** Whether a change is in nothing the picture shows. */
+const isUnseen = (record: MutationRecord): boolean => isPicture(record) || isBuffer(record) || isSkipped(record)
+
 type Painter = Awaited<ReturnType<typeof loadPainter>>
 
 type Region = { left: number; top: number; right: number; bottom: number }
@@ -181,7 +189,7 @@ function paintBehind(
 function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () => void, echo: () => void): () => void {
   const mutations = new MutationObserver((records) => {
     // (What the glass writes on itself is not in the picture.)
-    if (records.some((record) => !element.contains(record.target) && !isPicture(record) && !isBuffer(record))) dirty()
+    if (records.some((record) => !element.contains(record.target) && !isUnseen(record))) dirty()
   })
   mutations.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
   const resize = new ResizeObserver(dirty)
