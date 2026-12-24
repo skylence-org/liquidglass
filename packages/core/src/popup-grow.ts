@@ -27,6 +27,8 @@ export const MENU = {
   quick: { open: 0.4, close: 0.27 },
   /** Corners are no tighter than a pill's until `from` of the way, and the menu's own by `until`. */
   round: { from: 0.55, until: 0.85 },
+  /** A button with corners tighter than a pill's: they are a pill's by here. */
+  pill: 0.3,
   /** The button's label goes between these points of the way, softening by `blur`. */
   label: { from: 0.01, until: 0.12, blur: 3 },
   /** The menu's content comes in between these, out of a blur and from a size `zoom` larger, which settles from `zoomFrom` on. */
@@ -103,8 +105,8 @@ export class Grow {
     this.content = open ? 1 : 0
   }
 
-  /** The shape between the button's glass (`from`, a pill) and the menu's box, whose own corners are `radius`. */
-  shape(from: Omit<Rounded, 'r'>, to: Box, radius: number): Grown {
+  /** The shape between the button's glass (`from`) and the menu's box, whose own corners are `radius`. */
+  shape(from: Rounded, to: Box, radius: number): Grown {
     const cx = to.left + to.width / 2
     const cy = to.top + to.height / 2
     const alongY = below(from, to)
@@ -113,8 +115,9 @@ export class Grow {
     const x = axis(from.cx, from.hx, cx, to.width / 2, edgeX.x, sizeX.x)
     const y = axis(from.cy, from.hy, cy, to.height / 2, edgeY.x, sizeY.x)
     const half = Math.min(x.half, y.half)
-    const own = lerp(Math.min(from.hx, from.hy), Math.min(radius, half), this.at)
-    const round = 1 - smooth(MENU.round.from, MENU.round.until, this.at)
+    const own = lerp(from.r, Math.min(radius, half), this.at)
+    const pill = from.r < Math.min(from.hx, from.hy) - 0.5 ? smooth(0, MENU.pill, this.at) : 1
+    const round = pill * (1 - smooth(MENU.round.from, MENU.round.until, this.at))
     return {
       cx: x.middle,
       cy: y.middle,
