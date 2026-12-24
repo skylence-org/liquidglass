@@ -4,8 +4,8 @@ import { canvasStyle, glass, mount, run } from './interactive-page.ts'
 
 // Where a glass's copy to its own canvas is slow (Firefox reads a WebGL canvas back for drawImage), glass is drawn at one
 // device pixel per CSS pixel while it moves and at the screen's own number once it rests, and copied from a surface no
-// larger than it needs (slow-copy.ts). The copy's cost is given here, on a clock that only it moves: no test waits, and none
-// depends on the engine it runs in.
+// larger than it needs (slow-copy.ts). The copy's cost is given here, and what it really takes does not count (price): no
+// test waits, and none depends on the engine or the machine it runs in.
 
 type CopyWindow = Window & {
   /** What the next copies cost, in ms, one after another; the last one holds for every copy after it. */
@@ -16,7 +16,11 @@ type CopyWindow = Window & {
   room: Record<string, number[]>
 }
 
-/** Makes each copy from the renderer's surface to a glass's canvas cost what `costs` says, on the page's clock. */
+/**
+ * Makes each copy from the renderer's surface to a glass's canvas cost what `costs` says on the page's clock, and nothing
+ * else: that clock stands still while a script runs. (Until `glass` stops it, it goes with the real one, and a real copy of
+ * 2 ms on a busy machine would count as a slow one.)
+ */
 function price(): void {
   const w = window as unknown as CopyWindow
   w.costs = [0]
@@ -26,7 +30,17 @@ function price(): void {
   // (Once the page has loaded: Playwright's clock puts its own in place before that.)
   window.addEventListener('DOMContentLoaded', () => {
     const now = performance.now.bind(performance)
-    performance.now = () => now() + spent
+    let held: number | undefined
+    performance.now = () => {
+      if (held === undefined) {
+        held = now()
+        // A microtask runs once the script has ended.
+        queueMicrotask(() => {
+          held = undefined
+        })
+      }
+      return held + spent
+    }
   })
   const P = CanvasRenderingContext2D.prototype
   // It is applied with the context as `this` below.
