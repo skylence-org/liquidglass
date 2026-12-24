@@ -81,13 +81,20 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   glass cap, box and check, their springs, sizes, shapes and colours, and the uniforms it gives
   the shader.
 - packages/core/src/tabs.ts, tabs-lens.ts, tabs-light.ts, tabs-hit.ts, tabs-session.ts,
-  tabs-pointer.ts, tabs-measure.ts, tabs-paint.ts, tabs-picture.ts, tabs-glass.ts and lens-look.ts,
+  tabs-pointer.ts, tabs-measure.ts, tabs-paint.ts, tabs-picture.ts, tabs-glass.ts, tabs-view.ts,
+  tabs-dom.ts and lens-look.ts,
   the tabs section of packages/core/glass.css and packages/react/src/tabs.tsx: its GlassTabs and
   GlassLens (src/components/liquid-glass/glass-tabs.tsx, glass-lens.tsx) and the lens's uniforms
   from the engine's draw (engine.ts): the lens's springs, swell, optics and light, its press, hold
   and drag, and the painting of the tabs the lens refracts; with the engine's GLOW_BRIEF light for
   a lens that lands. The tabs' roles, keys and panels follow the WAI-ARIA tabs pattern instead of
   their radio group.
+- packages/core/src/tab-bar.ts, tab-bar-*.ts and own-motion.ts, the tab bar section of
+  packages/core/glass.css and packages/react/src/tab-bar.tsx: its GlassTabBar as of its commit
+  38ed8b9 (4.0.3; src/components/liquid-glass/glass-tab-bar.tsx, glass-tab-bar-motion.ts, tabLens
+  in engine.ts and stretchGlass in glass-layer.tsx): the numbers and laws of its motion, the optics
+  of its lens, and its layout, colours and sizes as plain CSS. How the lens is drawn, and the bar's
+  roles, keys and values, are ours.
 - packages/core/src/accordion.ts, accordion-motion.ts, accordion-options.ts, accordion-parts.ts,
   accordion-pills.ts and accordion-tiles.ts, the accordion section of packages/core/glass.css and
   packages/react/src/accordion*.tsx: its GlassAccordion (src/components/liquid-glass/glass-accordion.tsx):
@@ -181,6 +188,12 @@ button (PULL) and its numbers, are, by Liquid Glass UI's account, those of Glass
 License, under the same terms.
 glass-gather.ts is, by Liquid Glass UI's account, itself ported from GlimmScope, the page effect of
 glimm (https://glimm.dev), MIT License, Copyright (c) Noman Ijaz, under the same terms.
+
+The motion of the tab bar and the optics of its lens are, by Liquid Glass UI's account, those of
+Liquid Glass (https://github.com/unzoid/liquid-glass, its motion/lens.ts, lift.ts, deform.ts and
+press.ts). MIT License, Copyright (c) 2026 Glass HQ, Copyright (c) 2026 unzoid, Copyright (c) 2026
+ktiays (UiUi), Copyright (c) 2025-2026 ktiays (IPR), Copyright (c) 2024-Present ktiays (Respring),
+under the same terms (the full text is at the head of packages/core/src/tab-bar-motion.ts).
 
 Distortion Waves 0.1.0 (https://github.com/Jakubantalik/Libraries.dev, packages/distortion-waves, libraries.dev/waves), MIT License, Copyright (c) 2026 Jakub Antalik, whose model and renderer are in packages/core/src/page-effects/wave-model.ts and wave-renderer.ts (with the same notice at the head of both files), under these terms:
 
