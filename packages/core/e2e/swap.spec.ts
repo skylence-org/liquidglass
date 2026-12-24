@@ -217,6 +217,16 @@ test('an icon that changes rises as one piece, by its element or by its path', a
   })
   expect(await change(page, "$('path').setAttribute('d', 'M4 12h14')")).toEqual({ ...nothing, risen: ['svg'] })
   expect(await html(page)).toBe(`${ICON('M4 12h14').replace('/>', '></path>')}Share`)
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.finish()
+  })
+  // (As a framework does that keys the lines of an icon.)
+  expect(
+    await change(page, "$('path').replaceWith($('path').cloneNode()); $('path').setAttribute('d', 'M1 1h9')"),
+  ).toEqual({
+    ...nothing,
+    risen: ['svg'],
+  })
 })
 
 for (const [what, inner, script] of [

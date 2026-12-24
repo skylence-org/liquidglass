@@ -58,7 +58,8 @@ function changeOf(records: readonly MutationRecord[]): Change {
   for (const node of added) {
     if (!fresh(node)) continue
     if (isText(node)) texts.push(node)
-    else if (isElement(node)) drawn.add(node)
+    // (A line of a drawing that is another now: the drawing is what rises.)
+    else if (isElement(node)) drawn.add(node.closest('svg') ?? node)
   }
   return { texts, pieces: new Set([...drawn].filter((node) => !inside(node))) }
 }
