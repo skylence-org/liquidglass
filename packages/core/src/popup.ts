@@ -266,8 +266,9 @@ export class Popup {
     if (this.#element.isConnected && this.#reason !== 'outside' && (active === null || this.#element.contains(active)))
       this.#options.trigger.focus({ preventScroll: true })
     this.#reason = null
-    this.#glass?.growth?.close(Object.hasOwn(this.#element.dataset, 'glassAtOnce'))
-    this.#release()
+    const growth = this.#glass?.growth
+    if (growth) growth.close(Object.hasOwn(this.#element.dataset, 'glassAtOnce'), this.#left)
+    else this.#release()
     this.#options.onHidden?.()
   }
 
@@ -346,11 +347,11 @@ export class Popup {
 
   /** Takes the glass off, and stops following, once the popup has finished going (its way out is a transition). */
   #release(): void {
-    const element = this.#element
-    const gone = (): void => {
-      if (!this.#overlay.open && !this.#destroyed) this.#gone()
-    }
-    const running = element.getAnimations?.() ?? []
-    void Promise.allSettled(running.map((animation) => animation.finished)).then(gone)
+    const running = this.#element.getAnimations?.() ?? []
+    void Promise.allSettled(running.map((animation) => animation.finished)).then(this.#left)
+  }
+
+  readonly #left = (): void => {
+    if (!this.#overlay.open && !this.#destroyed) this.#gone()
   }
 }

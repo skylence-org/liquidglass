@@ -55,7 +55,11 @@ const render = async (node: ReactNode): Promise<void> => {
 /** The glass `selector` names has drawn: from here on the frames are the test's. */
 const drawn = async (selector: string): Promise<ReturnType<typeof byHand>> => {
   await expect.poll(() => get(selector).dataset['glassTier']).toBe('webgl2')
-  return byHand()
+  // (A frame the page has been asked for already is its own: it runs first.)
+  const own = frames()
+  const hand = byHand()
+  await own
+  return hand
 }
 const growing = (): boolean => 'glassGrowing' in get('[data-glass-popup]').dataset
 const covered = (selector: string): boolean => 'glassCovered' in get(selector).dataset

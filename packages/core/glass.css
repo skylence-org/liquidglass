@@ -2145,13 +2145,18 @@
     transition: opacity 0.1s linear;
   }
 
+  /* (Its label has gone with the glass by then: faded out as well, it would come back first.) */
+  [data-glass-covered='grown'] {
+    transition: none;
+  }
+
   /*
    * A popup that grows out of its button's glass (popup-growth.ts, `data-glass-grows` while it is out): the glass is drawn on
    * its way, so the box itself neither fades nor springs. While it moves (`data-glass-growing`) its shadow has the shape of
    * the glass, and each part of its content takes its share of what the content does as one: from which point of the popup
    * it is larger, and where the glass cuts it (`--glass-at-x` and `-y`: where the part lies). Shut, it stays displayed
-   * until the glass is back in the button, which ends this transition early; without the `overlay` one it leaves the top
-   * layer at once, and lies over the page by its z-index.
+   * for as long as it moves, and where there is an `overlay` to transition in the top layer too: that one is ended early,
+   * once the glass is back in the button. Elsewhere it lies over the page by its z-index.
    */
   [data-glass-popup][data-glass-grows] {
     opacity: 1;
@@ -2162,6 +2167,14 @@
   [data-glass-popup][data-glass-grows]:not(:popover-open) {
     z-index: 2147483647;
     pointer-events: none;
+  }
+
+  [data-glass-popup][data-glass-grows][data-glass-growing]:not(:popover-open) {
+    display: block;
+  }
+
+  [data-glass-menu][data-glass-grows][data-glass-growing]:not(:popover-open) {
+    display: flex;
   }
 
   [data-glass-popup][data-glass-grows]:not(:popover-open, [data-glass-at-once]) {

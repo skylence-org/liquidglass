@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
 
   import { glass, inlineStyle } from './glass.js'
+  import { stable } from './made.svelte.js'
   import type { GlassButtonProps } from './types.js'
 
   /**
@@ -37,6 +38,9 @@
   }: GlassButtonProps = $props()
   // The first style is the attribute, so the server renders it; later ones go through `inlineStyle`.
   const firstStyle = untrack(() => style)
+  // (Made again only when one of these changes: a trigger's `aria-expanded` leaves its glass, which its popup grows out of.)
+  const options = stable(() => ({ refraction, bevel, tint, material, backdrop, live, interactive, pull, tier }))
+  const attach = $derived(glass(options()))
 </script>
 
 <button
@@ -50,7 +54,7 @@
   {...rest}
   bind:this={ref}
   {@attach inlineStyle(style)}
-  {@attach glass({ refraction, bevel, tint, material, backdrop, live, interactive, pull, tier })}
+  {@attach attach}
 >
   {#if iconPosition === 'start'}{@render icon?.()}{/if}{@render children?.()}{#if iconPosition === 'end'}{@render icon?.()}{/if}
 </button>

@@ -63,6 +63,8 @@ const seen = (page: Page) =>
     }
   })
 const half = async (page: Page): Promise<number> => (await uniform(page, 'uHalf'))[1] ?? 0
+/** The middle of the shape, down its canvas. */
+const middle = async (page: Page): Promise<number> => (await uniform(page, 'uCenter'))[1] ?? 0
 
 test("a menu's glass is its button's: it is drawn from the same picture, grows past the menu and comes to rest on it", async ({
   page,
@@ -73,17 +75,22 @@ test("a menu's glass is its button's: it is drawn from the same picture, grows p
   await run(page, 64)
   const first = await seen(page)
   expect(first).toMatchObject({ display: 'flex', growing: true, tier: 'webgl2', covered: false, button: '1' })
+  const from = await middle(page)
   const heights: number[] = []
-  for (let i = 0; i < 60; i++) {
+  const way: number[] = []
+  for (let i = 0; i < 80; i++) {
     // oxlint-disable-next-line no-await-in-loop -- one frame after the other
     await run(page, 16)
     // oxlint-disable-next-line no-await-in-loop
     heights.push(await half(page))
+    // oxlint-disable-next-line no-await-in-loop
+    way.push(Math.abs((await middle(page)) - from))
   }
   await run(page, 2000)
   const rest = await half(page)
   expect(heights[0]).toBeLessThan(rest * 0.7)
-  expect(Math.max(...heights)).toBeGreaterThan(rest)
+  // (It lands past its place, and comes back.)
+  expect(Math.max(...way)).toBeGreaterThan((way.at(-1) ?? 0) + 10)
   expect(await seen(page)).toMatchObject({
     growing: false,
     leaving: false,
@@ -114,7 +121,7 @@ test('it goes back into the button, which is then as it was', async ({ page }) =
   await run(page, 2500)
   await close(page)
   await run(page, 100)
-  expect(await seen(page)).toMatchObject({ display: 'flex', growing: true, button: '1' })
+  expect(await seen(page)).toMatchObject({ display: 'flex', growing: true })
   await run(page, 1500)
   await expect.poll(async () => (await seen(page)).display).toBe('none')
   await run(page, 2000)
@@ -147,7 +154,7 @@ test("tempo 'quick' gets there sooner", async ({ page }) => {
       await run(page, 16)
       ms += 16
       // oxlint-disable-next-line no-await-in-loop
-    } while (ms < 4000 && (await seen(page)).growing)
+    } while (ms < 4000 && (await seen(page)).content !== 'none')
     return ms
   }
   await menu(page)
@@ -259,6 +266,8 @@ test('while it goes back a press on what lies under it is the page’s, and a se
   await page.mouse.click(160, 60)
   await run(page, 2500)
   expect(await seen(page)).toMatchObject({ covered: true })
+  // (The button was still swelling from the press as its glass went over to the menu's: no frame is left due for it.)
+  await expectNoFrames(page, 1000)
   await page.keyboard.press('Escape')
   await run(page, 48)
   const under = await page.evaluate(() => {

@@ -66,13 +66,19 @@ export function putDown(button: HTMLElement, popup: HTMLElement): void {
     if (child instanceof HTMLElement) for (const name of PLACE) child.style.removeProperty(name)
 }
 
+/** The button has gone into the popup's glass, all at once (glass.css), or is back. */
+export function cover(button: HTMLElement, on: boolean): void {
+  if (!on) delete button.dataset['glassCovered']
+  else if (button.dataset['glassCovered'] !== 'grown') button.dataset['glassCovered'] = 'grown'
+}
+
 /** What follows the glass: the button's label, the popup's content and its shadow. */
 export function carry(button: HTMLElement, element: HTMLElement, frame: Frame, content: number): void {
   const { body, popup, shape, at, whole } = frame
   const { cx, cy, hx, hy, r } = shape
   const away = smooth(MENU.label.from, MENU.label.until, at)
   button.toggleAttribute('data-glass-leaving', away > 0 && !whole)
-  button.toggleAttribute('data-glass-covered', whole)
+  cover(button, whole)
   set(button, '--glass-label', (1 - away).toFixed(3))
   set(button, '--glass-label-blur', `${(MENU.label.blur * away).toFixed(2)}px`)
   const [left, top] = [cx - hx - popup.left, cy - hy - popup.top]
