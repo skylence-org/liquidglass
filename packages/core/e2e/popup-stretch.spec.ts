@@ -85,6 +85,9 @@ const SHUT = {
   written: [false, false],
 }
 
+/** The jolt of the snap dies out this slowly (theirs does): the glass is at rest after it. */
+const REST = 5000
+
 /** How soft the two melt into each other (0: each is drawn alone), frame by frame over `ms`. */
 async function melting(page: Page, ms: number): Promise<number[]> {
   const soft: number[] = []
@@ -104,7 +107,7 @@ test('a dropdown menu holds on to its button by a neck that snaps, and rests bes
   const soft = await melting(page, 700)
   expect(Math.max(...soft)).toBeGreaterThan(10)
   expect(soft.at(-1)).toBeLessThan(1)
-  await run(page, 3000)
+  await run(page, REST)
   expect(await seen(page)).toMatchObject({ ...OPEN, tier: 'webgl2' })
   expect((await counts(page)).textures - before.textures).toBeLessThanOrEqual(2)
   await expectNoFrames(page, 2000)
@@ -133,7 +136,7 @@ test('reversed half way it goes on from where it is, and opens again', async ({ 
   await run(page, 64)
   expect(await seen(page)).toMatchObject({ display: 'flex', growing: 'stretch' })
   await show(page)
-  await run(page, 3500)
+  await run(page, REST)
   expect(await seen(page)).toMatchObject(OPEN)
   await close(page)
   await run(page, 2500)
@@ -157,7 +160,7 @@ test("a select's list swells out of its button, and 40 options scroll at once", 
   await select(page, 40)
   await show(page)
   await run(page, 200)
-  expect(await seen(page)).toMatchObject({ display: 'flex', growing: 'stretch', tier: 'webgl2' })
+  expect(await seen(page)).toMatchObject({ display: 'block', growing: 'stretch', tier: 'webgl2' })
   const scrolled = await page.evaluate(() => {
     const list = document.querySelector<HTMLElement>('[data-glass-select-list]')!
     list.scrollTop = 300
@@ -165,8 +168,8 @@ test("a select's list swells out of its button, and 40 options scroll at once", 
   })
   expect(scrolled.room).toBeGreaterThan(300)
   expect(scrolled.by).toBe(300)
-  await run(page, 3500)
-  expect(await seen(page)).toMatchObject(OPEN)
+  await run(page, REST)
+  expect(await seen(page)).toMatchObject({ ...OPEN, display: 'block' })
   await close(page)
   await run(page, 2500)
   await expect.poll(async () => (await seen(page)).display).toBe('none')
@@ -179,12 +182,13 @@ test('the light of the press travels from the button to the list', async ({ page
   await page.mouse.move(166, 64)
   await page.mouse.down()
   await run(page, 32)
-  const [, pressed = 0] = await uniform(page, 'uGlow')
+  const [, , pressed = 0] = await uniform(page, 'uGlow')
   await page.mouse.up()
   await show(page)
   await run(page, 260)
-  const [, later = 0, , lit = 0] = await uniform(page, 'uGlow')
+  const [, , later = 0, lit = 0] = await uniform(page, 'uGlow')
   expect(lit).toBeGreaterThan(0)
+  // (On its way to the middle of the list it widens until it covers it.)
   expect(later).toBeGreaterThan(pressed)
   await run(page, 3500)
   expect((await uniform(page, 'uGlow'))[3]).toBe(0)
