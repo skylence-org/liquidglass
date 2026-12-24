@@ -48,7 +48,7 @@ const PLACED = {
 } as const
 const CARD: Own<svelte.GlassCardProps, 'div'> = { ...PANE, material: 'clear' }
 const MENU: Own<svelte.GlassMenuContentProps, 'div'> = { ...PLACED, loop: true }
-const POPOVER: Own<svelte.GlassPopoverContentProps, 'div'> = { ...PLACED, over: 'center' }
+const POPOVER: Own<svelte.GlassPopoverContentProps, 'div'> = { ...PLACED, over: 'center', from: 'top' }
 const DIALOG: Own<svelte.GlassDialogContentProps, 'dialog'> = {
   ...PANE,
   dim: 0.4,

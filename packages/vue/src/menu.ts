@@ -30,6 +30,8 @@ export const GlassMenu = defineComponent({
     ...popupProps,
     /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
     over: optional<'edge' | 'center'>(String),
+    /** Which way a dropdown menu with `over` comes into place: down from above (`top`, the default) or up from below (`bottom`). */
+    from: optional<'top' | 'bottom'>(String),
   },
   emits: popupEmits,
   setup(props, { emit, slots }) {
@@ -37,7 +39,7 @@ export const GlassMenu = defineComponent({
       emit('update:open', open)
       emit('openChange', open, details)
     })
-    const menu: Menu = { ...popup, focus: 'content', over: computed(() => props.over) }
+    const menu: Menu = { ...popup, focus: 'content', over: computed(() => props.over), from: () => props.from }
     provide(MENU, menu)
     return () => slots['default']?.()
   },
@@ -96,6 +98,7 @@ const surface = (name: string, dropdown: boolean) =>
             align: look.align ?? align,
             sideOffset: look.sideOffset ?? sideOffset,
             over: menu.over.value,
+            from: menu.from(),
             loop: props.loop,
           }
         },

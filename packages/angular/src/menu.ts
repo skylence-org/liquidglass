@@ -26,6 +26,8 @@ export type MenuFocus = 'first' | 'last' | 'content'
 export class GlassMenu extends Popup {
   /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
   readonly over = input<'edge' | 'center'>()
+  /** Which way a dropdown menu with `over` comes into place: down from above (`top`, the default) or up from below (`bottom`). */
+  readonly from = input<'top' | 'bottom'>()
 
   /** Where focus goes when it opens: a key on the trigger opens it on an item. */
   focus: MenuFocus = 'content'

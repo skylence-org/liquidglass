@@ -8,11 +8,16 @@ type W = TestWindow & { popup: { show: () => void; close: () => void; destroy: (
 
 const BUTTON = { b: [140, 160, 120, 48] as [number, number, number, number] }
 
-async function open(page: Page, kind: 'popover' | 'menu', over: 'center' | 'edge' | null = 'center'): Promise<void> {
+async function open(
+  page: Page,
+  kind: 'popover' | 'menu',
+  over: 'center' | 'edge' | null = 'center',
+  from?: 'top' | 'bottom',
+): Promise<void> {
   await mount(page, BUTTON, '#fff', { skipDraws: true })
   await glass(page, ['b'])
   await page.evaluate(
-    ([k, o]) => {
+    ([k, o, way]) => {
       const w = window as unknown as W
       const trigger = document.querySelector<HTMLElement>('#b')!
       trigger.insertAdjacentHTML('beforeend', '<span id="label">Edit</span>')
@@ -27,9 +32,13 @@ async function open(page: Page, kind: 'popover' | 'menu', over: 'center' | 'edge
       w.popup =
         k === 'menu'
           ? createDropdownMenu(content, { trigger, over: 'edge' })
-          : createPopover(content, { trigger, ...(o === null ? {} : { over: o }) })
+          : createPopover(content, {
+              trigger,
+              ...(o === null ? {} : { over: o }),
+              ...(way === undefined ? {} : { from: way }),
+            })
     },
-    [kind, over] as const,
+    [kind, over, from] as const,
   )
 }
 
@@ -109,6 +118,17 @@ test('with reduced motion nothing moves: it is open, and shut, on the next frame
   await expect.poll(async () => (await seen(page)).display).toBe('none')
   expect(await seen(page)).toMatchObject({ ...SHUT, returning: undefined })
 })
+
+for (const from of ['top', 'bottom'] as const)
+  test(`from the ${from} it is thrown the other way first`, async ({ page }) => {
+    await open(page, 'popover', 'center', from)
+    await show(page)
+    await run(page, 16)
+    const at = (await uniform(page, 'uCenter'))[1] ?? 0
+    await run(page, 80)
+    const thrown = ((await uniform(page, 'uCenter'))[1] ?? 0) - at
+    expect(from === 'top' ? thrown : -thrown).toBeGreaterThan(2)
+  })
 
 test('beside its button it takes the glass of the button along, and brings it back', async ({ page }) => {
   await open(page, 'popover', null)

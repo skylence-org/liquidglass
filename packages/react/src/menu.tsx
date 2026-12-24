@@ -30,6 +30,8 @@ export type GlassMenuProps = {
   onOpenChange?: ((open: boolean, details: GlassMenuChange) => void) | undefined
   /** The menu lies over its button instead of beside it: `edge` from its edge, `center` round its middle. */
   over?: 'edge' | 'center' | undefined
+  /** Which way a dropdown menu with `over` comes into place: down from above (`top`, the default) or up from below (`bottom`). */
+  from?: 'top' | 'bottom' | undefined
   /** `quick`: it opens in 250 ms, not 400 (Emil Kowalski's timings), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`. */
   tempo?: GlassTempo | undefined
 }
@@ -54,6 +56,7 @@ export function GlassMenu({
   defaultOpen = false,
   onOpenChange,
   over,
+  from,
   tempo,
 }: GlassMenuProps): ReactElement {
   const state = useOpenState<GlassMenuChange>({ open, defaultOpen, onOpenChange })
@@ -79,11 +82,12 @@ export function GlassMenu({
       triggerRef,
       focus,
       over,
+      from,
       tempo,
       change: state.change,
       dismiss: state.dismiss,
     }),
-    [state.open, id, trigger, triggerRef, over, tempo, state.change, state.dismiss],
+    [state.open, id, trigger, triggerRef, over, from, tempo, state.change, state.dismiss],
   )
   return <MenuContext value={value}>{children}</MenuContext>
 }

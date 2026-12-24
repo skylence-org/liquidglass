@@ -22,6 +22,6 @@ export function createDropdownMenu(element: HTMLElement, options: GlassDropdownM
     'dropdown-menu',
     element,
     { align: 'center', sideOffset: beside ? 12 : 0, ...options },
-    { opening: beside ? stretches : morphs('top') },
+    { opening: beside ? stretches : morphs(options.from ?? 'top') },
   )
 }

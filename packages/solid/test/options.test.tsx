@@ -45,7 +45,7 @@ const PLACED = {
 } as const
 const CARD: Own<lg.GlassCardProps, 'div'> = { ...PANE, material: 'clear' }
 const MENU: Own<lg.GlassMenuContentProps, 'div'> = { ...PLACED, loop: true }
-const POPOVER: Own<lg.GlassPopoverContentProps, 'div'> = { ...PLACED, over: 'center' }
+const POPOVER: Own<lg.GlassPopoverContentProps, 'div'> = { ...PLACED, over: 'center', from: 'top' }
 const DIALOG: Own<lg.GlassDialogContentProps, 'dialog'> = {
   ...PANE,
   dim: 0.4,

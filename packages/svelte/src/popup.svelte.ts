@@ -15,6 +15,7 @@ type Root = {
   ask(open: boolean, details: PopupChange): void
   tempo(): GlassTempo | undefined
   over?(): 'edge' | 'center' | undefined
+  from?(): 'top' | 'bottom' | undefined
 }
 
 /** What the parts of a popup share. */
@@ -43,6 +44,11 @@ export class Popup {
   /** The menu's `over`: it lies over its button. */
   get over(): 'edge' | 'center' | undefined {
     return this.#given.over?.()
+  }
+
+  /** The menu's `from`: which way it comes into place over its button. */
+  get from(): 'top' | 'bottom' | undefined {
+    return this.#given.from?.()
   }
 
   /** The trigger's press is the owner's to answer: the core only asks. */
@@ -92,6 +98,7 @@ type Setup = Pick<
 > & {
   backdrop: Exclude<PopupContentProps['backdrop'], null>
   over: 'edge' | 'center' | undefined
+  from: 'top' | 'bottom' | undefined
   loop?: boolean | undefined
 }
 type Pane = { show(focus: Focus): void; close(): void; destroy(): void }
