@@ -244,6 +244,7 @@ export class Renderer {
     putStep(full, look, glass.put)
     if (part !== undefined || this.#parted) glass.put('uPart', (part?.x ?? 0) * step, (part?.y ?? 0) * step, 0, 0)
     this.#parted = part !== undefined
+    if (this.#parted) this.cold = false
     if (back !== null) this.#bind(0, back)
     const covered = front ?? this.#blank
     if (covered !== null) this.#bind(1, covered)

@@ -352,3 +352,29 @@ test('the thumb of a slide beside it is pictured as it is once its light has gon
   await page.clock.runFor(8000)
   expect(await pictured(page, x, y)).toEqual(before)
 })
+
+test('the lens of tabs on the stage, which moves its canvas on every frame, does not have it painted again', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await stage(page)
+  await page.evaluate(() => {
+    document
+      .querySelector('#block')
+      ?.insertAdjacentHTML('afterend', '<canvas id="lens" data-glass-lens></canvas><i id="other"></i>')
+  })
+  await glassOverStage(page)
+  await expect.poll(() => middle(page)).toBe('green')
+  await rest(page)
+  await countPaints(page)
+  const move = async (id: string): Promise<number> => {
+    const before = await paints(page)
+    await page.evaluate((of) => {
+      document.querySelector<HTMLElement>(`#${of}`)!.style.left = '10px'
+    }, id)
+    await page.clock.runFor(1000)
+    return (await paints(page)) - before
+  }
+  expect(await move('lens')).toBe(0)
+  expect(await move('other')).toBeGreaterThan(0)
+})

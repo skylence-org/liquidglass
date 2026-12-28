@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { centre, flag, open, run, selected, type Setup } from './tabs-page.ts'
+import { centre, draws, flag, open, run, selected, type Setup } from './tabs-page.ts'
 
 // What a switch of tabs costs on a phone (#207): how many pixels are copied from the renderer's surface to the tabs'
 // canvas, and from how large a surface, counted on a stopped clock.
@@ -50,6 +50,44 @@ async function choose(p: Page, value: string): Promise<void> {
   await run(p, 1600)
 }
 
+type SentWindow = Window & { sent: number }
+
+/** Counts the canvases sent to a WebGL context as textures. */
+function countSent(): void {
+  const w = window as unknown as SentWindow
+  w.sent = 0
+  const P = WebGL2RenderingContext.prototype
+  // It is applied with the context as `this` below.
+  // oxlint-disable-next-line typescript/unbound-method
+  const send = P.texImage2D
+  P.texImage2D = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+    if (args.at(-1) instanceof HTMLCanvasElement) w.sent++
+    Reflect.apply(send, this, args)
+  }
+}
+
+const sent = (p: Page): Promise<number> => p.evaluate(() => (window as unknown as SentWindow).sent)
+
+test.describe('the first lens of a page', () => {
+  test('is made ready while the page is idle, and draws nothing then', async ({ page: p }) => {
+    await p.addInitScript(countSent)
+    await open(p, FAQ)
+    // What it is painted with, and the canvas it is copied to.
+    await expect.poll(() => sent(p)).toBe(3)
+    expect(await draws(p)).toBe(0)
+    const held = await p.evaluate(() => [...document.querySelectorAll('canvas')].map((c) => c.width * c.height))
+    expect(held).toEqual([0])
+  })
+
+  test('is not made ready where there will be none: under reduced motion', async ({ page: p }) => {
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.addInitScript(countSent)
+    await open(p, FAQ)
+    await run(p, 480)
+    expect(await sent(p)).toBe(0)
+  })
+})
+
 test.describe('tabs in a column on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 })
 
@@ -62,7 +100,6 @@ test.describe('tabs in a column on a phone', () => {
     expect(await flag(p, 'data-glass-moving')).toBe(false)
     const list = await copies(p)
     const said = `${list.length} copies, ${mega(list, 'copied').toFixed(1)} MP copied, surfaces of ${mega(list, 'surface').toFixed(1)} MP, canvases of ${mega(list, 'canvas').toFixed(1)} MP`
-    console.log(said, JSON.stringify(list.map((c) => c.copied)))
     await info.attach('copies', { body: said })
     expect(list.length).toBeGreaterThan(30)
     // 0.6.1 copied the whole list on each of 65 frames: 62.6 MP.

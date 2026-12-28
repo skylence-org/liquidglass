@@ -74,6 +74,14 @@ const sequences: Record<string, (p: Page) => Promise<void>> = {
     await p.mouse.down()
     await frames(p, 120)
   },
+  glide: async (p) => {
+    await p.mouse.move(...(await centre(p, 'month')))
+    await frames(p, 3)
+    await p.mouse.down()
+    await frames(p, 2)
+    await p.mouse.up()
+    await frames(p, 6)
+  },
   travel: async (p) => {
     await p.mouse.move(...(await centre(p, 'month')))
     await frames(p, 3)
@@ -155,7 +163,7 @@ test.describe('the lens of tabs against Liquid Glass UI’s', () => {
   }
 
   // Their pictures, 420 × 220 from the page's corner, the lens held on the selected tab (or, for the hold, the
-  // glass under a press on another tab). The rim mirrors a picture of the page around the tabs, which they take
+  // glass under a press on another tab, or the lens on its way). The rim mirrors a picture of the page around the tabs, which they take
   // of the DOM and we do not (the colour the tabs sit on stands in): up to 18 of 255 apart at the rim, and
   // exact in the other 96% or more of the picture.
   const pictures: [string, string, string, number, Setup][] = [
@@ -164,6 +172,8 @@ test.describe('the lens of tabs against Liquid Glass UI’s', () => {
     ['hold', 'tabs-held-light.png', 'settle', 1, {}],
     ['press at dpr 2', 'tabs-pressed-light@2x.png', 'press', 2, {}],
     ['press, dark, at dpr 2', 'tabs-pressed-dark@2x.png', 'press', 2, { scheme: 'dark' }],
+    // On its way between two tabs of a column, where its canvas goes along with it.
+    ['travel, on its way', 'tabs-travelling-light@3x.png', 'glide', 3, { size: 'lg', orientation: 'vertical' }],
   ]
   for (const [name, reference, sequence, dpr, setup] of pictures) {
     test.describe(`the picture of the ${name}`, () => {
