@@ -89,10 +89,15 @@ function splitTop(text: string, separator: string) {
 const lengthOf = (token: string, span: number) =>
   token.endsWith('%') ? (span * parseFloat(token)) / 100 : parseFloat(token) || 0
 
+/** A percentage and a length in one `calc()`, as a computed value holds them. */
+const CALC = /^calc\(([-\d.]+)% ([+-]) ([\d.]+)px\)$/
+/** Whether `along` can work the token out as a length. */
+const isLength = (token = '') => /^-?[\d.]+(e-?\d+)?(%|px)$/.test(token) || CALC.test(token)
+
 /** One axis of a CSS position ("25%", "12px", "right", "calc(100% - 8px)") inside `free` px of room. */
 function along(token: string | undefined, free: number) {
   if (!token) return free / 2
-  const calc = /^calc\(([-\d.]+)% ([+-]) ([\d.]+)px\)$/.exec(token)
+  const calc = CALC.exec(token)
   if (calc) return (free * Number(calc[1])) / 100 + (calc[2] === '-' ? -1 : 1) * Number(calc[3])
   if (/^-?[\d.]/.test(token)) return lengthOf(token, free)
   return token === 'left' || token === 'top' ? 0 : token === 'right' || token === 'bottom' ? free : free / 2
@@ -804,7 +809,43 @@ export type DomSnapshotOptions = {
  * scaled so that one unit is one CSS px. Boxes that clip their overflow clip their
  * children; fixed and sticky elements are painted last, on top.
  */
-/** A computed `clip-path` of the `inset()` or `path()` kind as a canvas path; anything else is not clipped. */
+/** `polygon()`, `circle()` or `ellipse()` as a canvas path; null where it holds a length that is not worked out here. */
+function basicShape(kind: string, args: string, box: Box): Path2D | null {
+  const shape = new Path2D()
+  if (kind === 'polygon') {
+    for (const point of splitTop(args.replace(/^(nonzero|evenodd)\s*,/, ''), ',')) {
+      const [x, y] = splitTop(point, ' ')
+      if (!isLength(x) || !isLength(y)) return null
+      shape.lineTo(box.x + along(x, box.w), box.y + along(y, box.h))
+    }
+    return shape
+  }
+  const [radii, at = ''] = args.split(/\bat\s+/)
+  if (!splitTop(at, ' ').every((token) => isLength(token) || /^(left|right|top|bottom|center)$/.test(token)))
+    return null
+  const [cx, cy] = placeOf(at, box.w, box.h)
+  const dx = [Math.abs(cx), Math.abs(box.w - cx)]
+  const dy = [Math.abs(cy), Math.abs(box.h - cy)]
+  // A keyword measures to the nearest or the farthest of `sides`; a percentage is of `span`.
+  const radius = (token: string | undefined, span: number, sides: number[]) => {
+    if (!token || token === 'closest-side') return Math.min(...sides)
+    if (token === 'farthest-side') return Math.max(...sides)
+    return isLength(token) ? Math.max(0, along(token, span)) : NaN
+  }
+  const [first, second] = splitTop(radii, ' ')
+  const circle = kind === 'circle'
+  const rx = circle ? radius(first, Math.hypot(box.w, box.h) / Math.SQRT2, [...dx, ...dy]) : radius(first, box.w, dx)
+  const ry = circle ? rx : radius(second, box.h, dy)
+  if (Number.isNaN(rx + ry)) return null
+  shape.ellipse(box.x + cx, box.y + cy, rx, ry, 0, 0, 2 * Math.PI)
+  return shape
+}
+
+/**
+ * A computed `clip-path` as a canvas path, in the border box (the reference box CSS takes when none is
+ * named): `inset()`, `path()`, `polygon()`, `circle()` or `ellipse()`. Anything else is not clipped:
+ * `url()`, another reference box, `min()` of a percentage. The caller applies a polygon's fill rule.
+ */
 function clipShape(value: string, box: Box): Path2D | null {
   if (!value || value === 'none') return null
   const path = /^path\((?:[a-z-]+\s*,\s*)?["'](.*)["']\)$/s.exec(value)
@@ -813,6 +854,8 @@ function clipShape(value: string, box: Box): Path2D | null {
     shape.addPath(new Path2D(path[1]), new DOMMatrix().translate(box.x, box.y))
     return shape
   }
+  const basic = /^(polygon|circle|ellipse)\((.*)\)$/s.exec(value)
+  if (basic) return basicShape(basic[1], basic[2], box)
   const inset = /^inset\((.*)\)$/s.exec(value)
   if (!inset) return null
   const [sides, round = ''] = inset[1].split(/\s+round\s+/)
@@ -955,11 +998,11 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       }
     }
     const box: Box = { x: rect.left - originX, y: rect.top - originY, w: rect.width, h: rect.height }
-    // A `clip-path` (inset or path) cuts the box and everything inside it, as on screen.
+    // A `clip-path` cuts the box and everything inside it, as on screen.
     const shape = clipShape(style.clipPath, box)
     if (shape) {
       ctx.save()
-      ctx.clip(shape)
+      ctx.clip(shape, style.clipPath.startsWith('polygon(evenodd') ? 'evenodd' : 'nonzero')
     }
     try {
       // A mask that is one gradient weighs the element against what is under it.
