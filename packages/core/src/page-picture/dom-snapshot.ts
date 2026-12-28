@@ -1,8 +1,8 @@
 // dom-snapshot : paints a DOM subtree into a Canvas2D context at its on-screen position.
-// Copied from Liquid Glass UI (see NOTICE) and formatted, with three liquidglass patches marked
+// Copied from Liquid Glass UI (see NOTICE) and formatted, with four liquidglass patches marked
 // below: outer box-shadows drawn from blurred sprites (paintShadows), the root of the walk always
-// visited (walk), and the polygon(), circle() and ellipse() of a clip-path (basicShape).
-// And one line below: not type-checked, because it is not written for our
+// visited (walk), the polygon(), circle() and ellipse() of a clip-path (basicShape), and a background
+// of many small tiles (repeatTile). And one line below: not type-checked, because it is not written for our
 // strict options (noUncheckedIndexedAccess) and every package that reaches it through the page
 // effects (the Svelte check does, by way of the React helpers) would report 40 errors in it.
 // @ts-nocheck
@@ -488,6 +488,28 @@ function fillGradient(ctx: CanvasRenderingContext2D, gradient: Gradient, w: numb
 }
 
 /**
+ * Fills `to` with one tile, painted once and repeated from its corner. The tile is a whole number of the
+ * context's pixels, so a size that is not one is stretched by less than a pixel.
+ * (liquidglass patch: upstream leaves out a background of more than 400 tiles, which glass blurs to
+ * nothing; the page effects show the picture itself.)
+ */
+function repeatTile(ctx: CanvasRenderingContext2D, paint: (ctx: CanvasRenderingContext2D) => void, tile: Box, to: Box) {
+  const matrix = ctx.getTransform()
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(tile.w * matrix.a))
+  canvas.height = Math.max(1, Math.round(tile.h * matrix.d))
+  const one = canvas.getContext('2d')
+  if (!one) return
+  one.scale(canvas.width / tile.w, canvas.height / tile.h)
+  paint(one)
+  const pattern = ctx.createPattern(canvas, 'repeat')
+  if (!pattern) return
+  pattern.setTransform(new DOMMatrix([tile.w / canvas.width, 0, 0, tile.h / canvas.height, tile.x, tile.y]))
+  ctx.fillStyle = pattern
+  ctx.fillRect(to.x, to.y, to.w, to.h)
+}
+
+/**
  * Paints an element's `background-image` layers. `area` is the box they are sized and
  * positioned in, `bounds` the part of it worth painting. The caller has clipped to the box.
  */
@@ -542,15 +564,27 @@ function paintBackgrounds(
     const i1 = tilesX ? Math.floor((bounds.x + bounds.w - x0 - 0.01) / tw) : 0
     const j0 = tilesY ? Math.floor((bounds.y - y0) / th) : 0
     const j1 = tilesY ? Math.floor((bounds.y + bounds.h - y0 - 0.01) / th) : 0
-    // A very fine pattern blurs to nothing under glass: not worth hundreds of tiles.
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) continue
+    const paint = (to: CanvasRenderingContext2D) => {
+      if (source) to.drawImage(source, 0, 0, tw, th)
+      else fillGradient(to, image as Gradient, tw, th)
+    }
+    const across = i1 - i0 + 1
+    const down = j1 - j0 + 1
+    if (across * down > 400) {
+      try {
+        const first: Box = { x: x0 + i0 * tw, y: y0 + j0 * th, w: tw, h: th }
+        repeatTile(ctx, paint, first, { ...first, w: across * tw, h: down * th })
+      } catch {
+        // A colour this browser's canvas cannot parse: the layer is left out.
+      }
+      continue
+    }
     try {
       for (let j = j0; j <= j1; j++) {
         for (let i = i0; i <= i1; i++) {
           ctx.save()
           ctx.translate(x0 + i * tw, y0 + j * th)
-          if (source) ctx.drawImage(source, 0, 0, tw, th)
-          else fillGradient(ctx, image as Gradient, tw, th)
+          paint(ctx)
           ctx.restore()
         }
       }

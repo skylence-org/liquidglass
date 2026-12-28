@@ -686,3 +686,76 @@ test.describe('dom-snapshot, clip-path (#201)', () => {
     expect(near(await at(page, 240, 140), RED)).toBe(true)
   })
 })
+
+// A background of small tiles over a large box: 1600 of them and more, 400 being the most drawn one by one.
+const tiledBody = (style: string): string => `<body style="margin:0;background:#fff">
+  <div id="tiled" style="position:absolute;left:50px;top:50px;width:600px;height:500px;${style}"></div>
+  <script type="module">
+    import * as pp from '/page-picture.mjs'
+    Object.assign(window, { pp })
+    document.body.dataset.ready = ''
+  </script>
+</body>`
+
+for (const scale of [1, 2]) {
+  test.describe(`dom-snapshot, a background of many tiles at device scale ${scale} (#202)`, () => {
+    test.use({ deviceScaleFactor: scale })
+
+    test('a gradient grid, from where its position puts it', async ({ page }) => {
+      const lines = 'linear-gradient(#f00 2px,transparent 2px),linear-gradient(90deg,#00f 2px,transparent 2px)'
+      await load(
+        page,
+        true,
+        tiledBody(`background-image:${lines};background-position:3px 4px;background-size:10px 10px`),
+      )
+      await slowBands(page, 1)
+      expect(await take(page)).toMatchObject({ engine: 'dom-snapshot', scale })
+      // The first tile from the top left corner, one in the middle and the last whole one.
+      const tiles = [
+        [53, 54],
+        [353, 294],
+        [633, 534],
+      ] as const
+      const seen = await Promise.all(
+        tiles.map(([x, y]) => Promise.all([at(page, x + 6, y + 1), at(page, x + 1, y + 6), at(page, x + 6, y + 6)])),
+      )
+      expect(seen).toEqual(tiles.map(() => [RED, BLUE, WHITE]))
+      expect(await at(page, 45, 55), 'outside the box').toEqual(WHITE)
+    })
+
+    test('one row of them, at half opacity', async ({ page }) => {
+      await load(page, true, tiledBody('opacity:0.5;background:linear-gradient(#f00,#f00) 0 20px/1px 40px repeat-x'))
+      await slowBands(page, 1)
+      await take(page)
+      const seen = await Promise.all([at(page, 300, 60), at(page, 300, 90), at(page, 640, 90), at(page, 300, 120)])
+      expect(near(seen[0] ?? [], WHITE), 'above the row').toBe(true)
+      expect(near(seen[1] ?? [], [255, 127, 127]), `in the row: ${String(seen[1])}`).toBe(true)
+      expect(near(seen[2] ?? [], [255, 127, 127]), `at its end: ${String(seen[2])}`).toBe(true)
+      expect(near(seen[3] ?? [], WHITE), 'below the row').toBe(true)
+    })
+
+    test('an image', async ({ page }) => {
+      await load(page, true, tiledBody(''))
+      await slowBands(page, 1)
+      await page.evaluate(() => {
+        const tile = document.createElement('canvas')
+        tile.width = tile.height = 10
+        const ctx = tile.getContext('2d')
+        const box = document.querySelector<HTMLElement>('#tiled')
+        if (ctx === null || box === null) throw new Error('missing')
+        ctx.fillStyle = '#f00'
+        ctx.fillRect(0, 0, 5, 10)
+        ctx.fillStyle = '#00f'
+        ctx.fillRect(5, 0, 5, 10)
+        box.style.background = `url(${tile.toDataURL()})`
+      })
+      // The painter loads its own copy of the image: it is in the picture once that has come.
+      await expect
+        .poll(async () => {
+          await take(page)
+          return Promise.all([at(page, 352, 305), at(page, 357, 305)])
+        })
+        .toEqual([RED, BLUE])
+    })
+  })
+}
