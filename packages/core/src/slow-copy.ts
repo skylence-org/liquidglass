@@ -17,7 +17,7 @@
 import { backSkipOf } from './card-look.ts'
 import { unitOf, type LookInput, type Put } from './look.ts'
 import type { RenderResult } from './render-job.ts'
-import { fit, handOff, isRoomy, type Surface } from './surface.ts'
+import { fit, handOff, isRoomy, type Place, type Surface } from './surface.ts'
 
 /** The device px per CSS px of glass that moves, where its copy is slow. (Infinity takes the lower resolution out.) */
 const MOVING_DPR = 1
@@ -75,9 +75,16 @@ export class Copies {
   }
 
   /** Copies what was just drawn to `target` (handOff), and times it. `inFull`: a glass, drawn at the screen's resolution. */
-  handOff(surface: Surface, target: HTMLCanvasElement, width: number, height: number, inFull = false): RenderResult {
+  handOff(
+    surface: Surface,
+    target: HTMLCanvasElement,
+    width: number,
+    height: number,
+    inFull = false,
+    place?: Place,
+  ): RenderResult {
     const before = this.#clock.now()
-    const result = this.#copy(surface, target, width, height)
+    const result = this.#copy(surface, target, width, height, place)
     const ms = this.#clock.now() - before
     const known = inFull ? this.#glass.get(target) : undefined
     if (isRoomy(surface, width, height)) hear(this.#roomy, ms)

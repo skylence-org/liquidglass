@@ -1,5 +1,14 @@
 /** The shaders of the webgl2 tier that are ours. The glass itself is glass-shader.ts. */
 
+/**
+ * The glass shader, which can draw a part of its canvas alone (lens-part.ts): `uPart` is where the part's lower left corner
+ * is on the whole canvas, in device px, and every pixel is worked out for its place there. 0 (never set): the whole.
+ */
+export const inParts = (glass: string): string =>
+  glass
+    .replaceAll('gl_FragCoord', '(gl_FragCoord + uPart)')
+    .replace('out vec4 outColor;', 'uniform vec4 uPart;\nout vec4 outColor;')
+
 export const VERTEX = `#version 300 es
 in vec2 a;
 void main() { gl_Position = vec4(a, 0.0, 1.0); }

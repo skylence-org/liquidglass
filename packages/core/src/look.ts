@@ -15,7 +15,7 @@ import type { Box } from './mapping.ts'
 import { BADGE_DESIGN_HEIGHT, putBadge, putBadgeLight, putBadgeMirror } from './badge-look.ts'
 import { putCard, putCardMirror, putFrostPass, UNLIT, type CardLook } from './card-look.ts'
 import { putField, type FieldLook } from './field-look.ts'
-import { putLens, type LensGlass } from './lens-look.ts'
+import { putLens, type LensGlass, type LensPart } from './lens-look.ts'
 import {
   aroundHeight,
   aroundWidth,
@@ -84,6 +84,8 @@ export type LookInput = {
   badge?: boolean | undefined
   /** A lens (lens-look.ts): its numbers override these. */
   lens?: LensGlass | undefined
+  /** The part of a lens's canvas that is drawn, and the canvas that holds it (lens-part.ts): no uniform here changes for it. Left out: the whole. */
+  part?: LensPart | undefined
   /** A slide to confirm's thumb (slide-look.ts): written over this look. Left out: button glass. */
   slide?: SlideLook | undefined
 }

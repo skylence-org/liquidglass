@@ -15,11 +15,24 @@ import { AROUND_SCALE, deviceHeight, deviceWidth, writeLook, type LookInput } fr
 import { PicturePass } from './picture-pass.ts'
 import { Kept, makeTexture, Sources, type Pictures, type Uploaded } from './pictures.ts'
 import type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
+import { inParts } from './shaders.ts'
 import { Copies, putStep } from './slow-copy.ts'
-import { Queue, surfaceOf, type Surface } from './surface.ts'
+import { handOff, Queue, surfaceOf, type Place, type Surface } from './surface.ts'
 import { program, type Program } from './uniforms.ts'
 
 export type { BackdropSource, Region, RenderJob, RenderResult } from './render-job.ts'
+
+/** Where what is drawn of a lens goes on its canvas; undefined for glass drawn whole. */
+function placeOf({ part }: LookInput): Place | undefined {
+  if (part === undefined) return undefined
+  const { canvas, drawn } = part
+  return {
+    width: canvas.width,
+    height: canvas.height,
+    x: drawn.x - canvas.x,
+    y: canvas.y + canvas.height - drawn.y - drawn.height,
+  }
+}
 
 export class Renderer {
   readonly #surface: Surface
@@ -43,6 +56,10 @@ export class Renderer {
   }
   readonly #kept: Kept
   #current: WebGLProgram | null = null
+  /** The glass drawn last was a part of its canvas (uPart). */
+  #parted = false
+  /** No lens has been drawn, nor what one is painted with made ready (warm). */
+  cold = true
   readonly #sources: Sources
   #lost = false
   readonly #listeners = new Set<(lost: boolean) => void>()
@@ -213,8 +230,11 @@ export class Renderer {
     front: WebGLTexture | null,
   ): RenderResult {
     const look = this.copies.of(target, full)
-    const width = deviceWidth(look)
-    const height = deviceHeight(look)
+    // (At a lower resolution the canvas is drawn whole: what is drawn of it does not start on a whole pixel there.)
+    const part = look === full ? full.part?.drawn : full.part?.canvas
+    const step = look.dpr / full.dpr
+    const width = part === undefined ? deviceWidth(look) : Math.round(part.width * step)
+    const height = part === undefined ? deviceHeight(look) : Math.round(part.height * step)
     this.copies.fit(this.#surface, width, height)
     this.#gl.bindVertexArray(this.#quad)
     const glass = this.#use(this.#glass!)
@@ -222,6 +242,8 @@ export class Renderer {
     this.#seen.add(target)
     writeLook(look, glass.put)
     putStep(full, look, glass.put)
+    if (part !== undefined || this.#parted) glass.put('uPart', (part?.x ?? 0) * step, (part?.y ?? 0) * step, 0, 0)
+    this.#parted = part !== undefined
     if (back !== null) this.#bind(0, back)
     const covered = front ?? this.#blank
     if (covered !== null) this.#bind(1, covered)
@@ -232,7 +254,29 @@ export class Renderer {
       this.#frosted.add(target)
     } else if (this.#frosted.delete(target) && this.#frosted.size === 0) this.#frost.release()
     this.#pass(null, width, height)
-    return this.copies.handOff(this.#surface, target, width, height, look === full)
+    const place = look === full ? placeOf(full) : undefined
+    return this.copies.handOff(this.#surface, target, width, height, look === full, place)
+  }
+
+  /**
+   * The first use of a 2D canvas has the browser make what it paints with (in Chromium, the GPU's pipelines: some 100 ms in
+   * all, once, the first time on a machine), and the frame that asks for it waits. So the first lens of a page has its
+   * `pictures` painted while the page is idle, and sent and copied here as a lens is: nothing of it is shown or kept, and
+   * nothing waits for it. (The renderer's own programs are made with it, #setup.)
+   */
+  warm(pictures: readonly [HTMLCanvasElement, HTMLCanvasElement]): void {
+    const gl = this.#gl
+    if (this.#lost) return
+    this.cold = false
+    const [{ ownerDocument, width, height }] = pictures
+    const copy = ownerDocument.createElement('canvas')
+    this.copies.fit(this.#surface, 1, 1)
+    handOff(this.#surface, copy, 1, 1, { width, height, x: 0, y: 0 })
+    const texture = makeTexture(gl, false)
+    // What a canvas was told to draw is drawn once something reads it.
+    for (const picture of [...pictures, copy])
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture)
+    gl.deleteTexture(texture)
   }
 
   /** The glass drawn into `target` is gone: its pictures go too, and it is not drawn at the end of this frame. */
@@ -257,7 +301,8 @@ export class Renderer {
   #setup(): void {
     const gl = this.#gl
     this.#pictures.reset()
-    this.#glass = program(gl, FRAGMENT)
+    this.#glass = program(gl, inParts(FRAGMENT))
+    this.#parted = false
     // (The context's objects went with it: nothing to delete.)
     this.#kept.reset()
     this.#current = null

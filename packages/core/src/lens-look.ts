@@ -53,6 +53,12 @@ export type LensGlass = {
   glow: readonly [number, number, number, number] | undefined
 }
 
+/** A box in device px, from the lower left corner of the lens's whole canvas (as the GPU counts). */
+export type PartBox = { x: number; y: number; width: number; height: number }
+
+/** What is drawn, and the canvas it is drawn in (`drawn` lies in it). */
+export type LensPart = { drawn: PartBox; canvas: PartBox }
+
 const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v))
 /** The engine's MIRROR numbers that a lens's rim reads. */
 const MIRROR = { reachScale: 0.55, reachMin: 24, reachMax: 96, depth: 0.58, line: 1, band: 0.7, dim: 0.65 }
