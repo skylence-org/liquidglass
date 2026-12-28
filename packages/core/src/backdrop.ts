@@ -23,7 +23,7 @@ import { Motion } from './motion.ts'
 import { pressedPose, stepGlass, type Pose } from './pose.ts'
 import { noteSwell, type Swell } from './position.ts'
 import { Pull } from './pull.ts'
-import { observe, StyleCache, watchTheme } from './styles.ts'
+import { observe, StyleCache, watchFades, watchTheme } from './styles.ts'
 import { TintedColour } from './tinted.ts'
 import type { BackdropSource, Renderer, RenderJob, RenderResult } from './webgl.ts'
 
@@ -134,10 +134,8 @@ class BackdropGlass {
       listen(this.#win, 'resize', this.#resized, { passive: true }),
       this.#watched.stop,
       listen(this.#canvas, 'contextrestored', this.#schedule),
-      watchTheme(this.#element.ownerDocument, this.#win, () => {
-        this.#styles.pageChanged()
-        this.#wake()
-      }),
+      watchTheme(this.#element.ownerDocument, this.#win, this.#themed),
+      watchFades(this.#element, this.#themed),
       // Glass that moved at a lower resolution shows something new once it rests, as on a frame (#frame): glass drawn
       // from an echo tells nobody.
       this.#renderer.copies.onSharpened((canvas) => {
@@ -197,6 +195,12 @@ class BackdropGlass {
   readonly #repainted = (): void => {
     this.#styles.repainted()
     this.#schedule()
+  }
+
+  /** The page's theme changed, or a colour it fades in has arrived: the glass's colours are read again. */
+  readonly #themed = (): void => {
+    this.#styles.pageChanged()
+    this.#wake()
   }
 
   /** The window changed size: styles that depend on it (a breakpoint) are read again. */

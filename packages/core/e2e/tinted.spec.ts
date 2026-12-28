@@ -132,3 +132,132 @@ test('tinted glass it cannot paint (a background image) stays on the tier below'
   )
   expect(fill).toContain('linear-gradient')
 })
+
+/** Turns the page to a theme as a site does: a class on <html>. */
+const theme = (page: Page, scheme: 'light' | 'dark'): Promise<void> =>
+  page.evaluate((s) => {
+    document.documentElement.className = `scheme-${s}`
+  }, scheme)
+
+/** The page's own rules, over the glass's. */
+const css = (page: Page, rules: string): Promise<unknown> => page.addStyleTag({ content: rules })
+
+const WHITE = [255, 255, 255]
+const DARK = [38, 38, 38]
+
+/** The colour the middle of each glass is drawn in, 0 to 255. */
+async function fills(page: Page, ids: string[]): Promise<Record<string, number[]>> {
+  const found: Record<string, number[]> = {}
+  // One screenshot at a time.
+  /* oxlint-disable no-await-in-loop */
+  for (const id of ids) {
+    const box = await page.locator(`#${id}`).boundingBox()
+    if (box === null) throw new Error('missing ' + id)
+    found[id] = await pixel(page, Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2))
+  }
+  /* oxlint-enable no-await-in-loop */
+  return found
+}
+
+/** Expects each glass to be drawn in this colour, but for its shading (white is drawn in 231,231,238 at its middle). */
+async function expectFills(page: Page, expected: Record<string, number[]>): Promise<void> {
+  const drawn = await fills(page, Object.keys(expected))
+  for (const [id, colour] of Object.entries(expected)) {
+    const off = Math.max(...colour.map((v, i) => Math.abs(v - (drawn[id]?.[i] ?? -999))))
+    expect(off, `#${id} is drawn in ${String(drawn[id])}, not ${String(colour)}`).toBeLessThan(30)
+  }
+}
+
+test('tinted glass, a button group and an action button follow the theme of the page', async ({ page }) => {
+  await mount(page, { t: [80, 40, 240, 80] })
+  await css(
+    page,
+    `.scheme-light :is(#t, #g, #b) { background: #fff; border: 1px solid #ff0000 }
+    .scheme-dark :is(#t, #g, #b) { background: #262626; border: 1px solid #00ff00 }
+    #g, #b { position: absolute; left: 80px; width: 240px; height: 60px }
+    #g { top: 160px }
+    #b { top: 260px }`,
+  )
+  await theme(page, 'light')
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div id="g" role="toolbar" aria-label="Tools"><button type="button" data-glass-item aria-label="One"></button></div>
+      <button id="b" type="button" aria-label="Save"></button>`,
+    )
+    const { lg } = window as unknown as { lg: typeof import('../src/index.ts') }
+    const group = document.querySelector<HTMLElement>('#g')
+    const button = document.querySelector<HTMLButtonElement>('#b')
+    if (group === null || button === null) throw new Error('setup')
+    lg.createButtonGroup(group, { material: 'tinted' })
+    lg.createActionButton(button, { material: 'tinted', onAction: () => Promise.resolve() })
+  })
+  await page.waitForFunction(() => document.querySelectorAll('[data-glass-tier="webgl2"]').length === 2)
+  await glass(page, ['t'], { material: 'tinted' })
+  await run(page, 1000)
+  await expectFills(page, { t: WHITE, g: WHITE, b: WHITE })
+  await theme(page, 'dark')
+  await run(page, 1000)
+  await expectFills(page, { t: DARK, g: DARK, b: DARK })
+  // (The border is read with the fill.)
+  expect(await uniform(page, 'uBorder')).toEqual([0, 1, 0])
+  await theme(page, 'light')
+  await run(page, 1000)
+  await expectFills(page, { t: WHITE, g: WHITE, b: WHITE })
+})
+
+test('tinted glass ends in the colours of the new theme where they fade in', async ({ page }) => {
+  // A fill that fades itself, one that is given a colour that fades, and one that lets a panel show that fades.
+  await mount(page, { own: [80, 40, 240, 80], given: [80, 160, 240, 80] })
+  await css(
+    page,
+    `@property --fill { syntax: '<color>'; inherits: true; initial-value: #fff }
+    .scheme-light { --fill: #fff }
+    .scheme-dark { --fill: #262626 }
+    .scheme-light :is(#own, #panel) { background: #fff }
+    .scheme-dark :is(#own, #panel) { background: #262626 }
+    #given { background: var(--fill) }
+    #panel { position: absolute; left: 60px; top: 260px; width: 280px; height: 120px }
+    #on { position: absolute; inset: 20px; background: rgb(38 38 38 / 0.5) }`,
+  )
+  await theme(page, 'light')
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="panel"><div id="on" data-glass></div></div>')
+  })
+  await glass(page, ['own', 'given', 'on'], { material: 'tinted' })
+  await run(page, 1000)
+  await expectFills(page, { own: WHITE, given: WHITE, on: [147, 147, 147] })
+  // (Important, as the rule a site puts on everything while its theme turns often is.)
+  await css(
+    page,
+    `html { transition: --fill 300ms linear }
+    #own, #panel { transition: background-color 300ms linear !important }`,
+  )
+  // The fades stand still half way (CSS transitions do not run on the page's clock), however long the glass has.
+  await page.evaluate(() => {
+    document.documentElement.className = 'scheme-dark'
+    for (const fade of document.getAnimations()) {
+      fade.pause()
+      fade.currentTime = 150
+    }
+  })
+  await run(page, 1000)
+  const between = await fills(page, ['given', 'on'])
+  expect(between['given']?.[0]).toBeGreaterThan(100)
+  expect(between['on']?.[0]).toBeGreaterThan(70)
+  expect(await tierOf(page, 'own')).toBe('webgl2')
+  await expectFills(page, { own: DARK })
+  await page.evaluate(async () => {
+    const fades = document.getAnimations()
+    const ended = new Promise<void>((resolve) => {
+      let left = fades.length
+      document.addEventListener('transitionend', () => {
+        if (--left === 0) resolve()
+      })
+    })
+    for (const fade of fades) fade.finish()
+    await ended
+  })
+  await run(page, 1000)
+  await expectFills(page, { own: DARK, given: DARK, on: DARK })
+})

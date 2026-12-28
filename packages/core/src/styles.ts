@@ -51,9 +51,10 @@ export class StyleCache {
     this.#paint = null
   }
 
-  /** The page's theme (or anything around the glass) changed: the colour it sits on is read again. */
+  /** The page's theme (or anything around the glass) changed: its fill and border and the colour it sits on are read again. */
   pageChanged(): void {
     this.#surface = null
+    this.#paint = null
   }
 
   /** The backdrop's class or style changed: how it fits its box is read again. */
@@ -78,9 +79,11 @@ export class StyleCache {
     const doc = this.#view.document
     const tier = element.dataset['glassTier']
     const lifted = tier === 'webgl2'
-    const transition = element.style.transition
+    const transition = element.style.getPropertyValue('transition')
+    const priority = element.style.getPropertyPriority('transition')
     if (lifted) {
-      element.style.transition = 'none'
+      // (Important: a page may put its own on everything while its theme turns.)
+      element.style.setProperty('transition', 'none', 'important')
       delete element.dataset['glassTier']
     }
     const s = this.#view.getComputedStyle(element)
@@ -95,7 +98,7 @@ export class StyleCache {
       element.dataset['glassTier'] = tier
       // Styles settle with the tier back on before transitions may run again.
       void this.#view.getComputedStyle(element).getPropertyValue('background-color')
-      element.style.transition = transition
+      element.style.setProperty('transition', transition, priority)
     }
     this.#paint = paint
     return paint
@@ -222,6 +225,24 @@ export function watchTheme(doc: Document, win: Window, changed: () => void): () 
   return () => {
     observer.disconnect()
     scheme.removeEventListener('change', changed)
+  }
+}
+
+/** A colour, or a custom property that may give one. */
+const COLOUR = /color$|^--/u
+
+/**
+ * Hears a colour end its transition on the glass or on something around it: what was read of it on the way (a theme
+ * that fades in) is not the colour it ends in.
+ */
+export function watchFades(element: HTMLElement, changed: () => void): () => void {
+  const doc = element.ownerDocument
+  const ended = ({ target, propertyName }: TransitionEvent): void => {
+    if (COLOUR.test(propertyName) && target instanceof Element && target.contains(element)) changed()
+  }
+  doc.addEventListener('transitionend', ended, { passive: true })
+  return () => {
+    doc.removeEventListener('transitionend', ended)
   }
 }
 
