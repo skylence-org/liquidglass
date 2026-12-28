@@ -22,7 +22,7 @@ export default defineConfig({
   },
   lint: {
     // The reference tools are one-off comparison scripts and a harness around another project's
-    // code (tools/reference/README.md), and dom-snapshot.ts is Liquid Glass UI's painter copied with two
+    // code (tools/reference/README.md), and dom-snapshot.ts is Liquid Glass UI's painter copied with three
     // marked patches (NOTICE): they are formatted, not held to the library's lint. The example apps are
     // formatted too, but typed by their own tools: they have dependencies of their
     // own, installed in their folders and not in the root install this check runs on.
