@@ -520,3 +520,169 @@ test.describe('dom-snapshot, an inline box that wraps', () => {
       expect(await span((line.left + line.right) / 2, midY(line)), `line ${i}`).toBeLessThan(60)
   })
 })
+
+// A box with a `clip-path`, 200 x 100 at (50, 50), red over green: where the shape cuts it, the picture shows the green.
+const clipBody = (clip: string): string => `<body style="margin:0;background:#fff">
+  <div style="position:absolute;left:30px;top:30px;width:240px;height:140px;background:#0f0"></div>
+  <div style="position:absolute;left:50px;top:50px;width:200px;height:100px;background:#f00;clip-path:${clip}"></div>
+  <script type="module">
+    import * as pp from '/page-picture.mjs'
+    Object.assign(window, { pp })
+    document.body.dataset.ready = ''
+  </script>
+</body>`
+
+// Two frames one inside the other, wound the same way: only `evenodd` leaves the inner one open.
+const FRAMES =
+  '10px 10px, 190px 10px, 190px 90px, 10px 90px, 10px 10px, 40px 30px, 160px 30px, 160px 70px, 40px 70px, 40px 30px'
+
+test.describe('dom-snapshot, clip-path (#201)', () => {
+  // Points of the box (px from its top left corner) that the shape keeps, and points that it cuts.
+  const shapes: { clip: string; kept: [number, number][]; cut: [number, number][] }[] = [
+    {
+      clip: 'inset(20px 30px round 10px)',
+      kept: [[100, 50]],
+      cut: [
+        [100, 10],
+        [20, 50],
+        [32, 22],
+      ],
+    },
+    {
+      clip: "path('M 0 0 H 60 V 100 H 0 Z')",
+      kept: [[50, 50]],
+      cut: [[70, 50]],
+    },
+    {
+      clip: 'polygon(50% 0, 100% 100%, 0 100%)',
+      kept: [
+        [100, 20],
+        [20, 90],
+        [180, 90],
+      ],
+      cut: [
+        [10, 10],
+        [190, 10],
+      ],
+    },
+    {
+      // The right side runs from (140, 20) to (110, 80).
+      clip: 'polygon(0 20px, calc(100% - 60px) 20px, calc(50% + 10px) calc(100% - 20px), 0 calc(100% - 20px))',
+      kept: [
+        [128, 30],
+        [105, 70],
+      ],
+      cut: [
+        [146, 30],
+        [124, 70],
+        [60, 10],
+        [60, 90],
+      ],
+    },
+    {
+      clip: `polygon(evenodd, ${FRAMES})`,
+      kept: [[25, 50]],
+      cut: [
+        [4, 50],
+        [100, 50],
+      ],
+    },
+    {
+      clip: `polygon(nonzero, ${FRAMES})`,
+      kept: [
+        [25, 50],
+        [100, 50],
+      ],
+      cut: [[4, 50]],
+    },
+    {
+      clip: 'circle(30px at 40px 50%)',
+      kept: [
+        [40, 50],
+        [64, 50],
+      ],
+      cut: [
+        [76, 50],
+        [40, 14],
+      ],
+    },
+    {
+      // Closest side from the middle: 50 px.
+      clip: 'circle()',
+      kept: [
+        [56, 50],
+        [100, 6],
+      ],
+      cut: [
+        [44, 50],
+        [156, 50],
+      ],
+    },
+    {
+      // 200 px, from the corner.
+      clip: 'circle(farthest-side at left top)',
+      kept: [[170, 50]],
+      cut: [[196, 60]],
+    },
+    {
+      // Of the diagonal over the square root of 2 (158 px): 79 px.
+      clip: 'circle(50%)',
+      kept: [
+        [30, 50],
+        [170, 50],
+      ],
+      cut: [
+        [12, 50],
+        [188, 50],
+      ],
+    },
+    {
+      clip: 'ellipse()',
+      kept: [
+        [10, 50],
+        [100, 6],
+      ],
+      cut: [
+        [10, 10],
+        [190, 90],
+      ],
+    },
+    {
+      // 40 x 50 px round (150, 50).
+      clip: 'ellipse(40px 50% at right 50px top 50%)',
+      kept: [
+        [150, 8],
+        [184, 50],
+      ],
+      cut: [
+        [196, 50],
+        [104, 50],
+      ],
+    },
+    {
+      // 150 x 50 px round (50, 50).
+      clip: 'ellipse(farthest-side closest-side at 25% center)',
+      kept: [[190, 50]],
+      cut: [[180, 14]],
+    },
+  ]
+  for (const { clip, kept, cut } of shapes) {
+    test(clip, async ({ page }) => {
+      await load(page, true, clipBody(clip))
+      expect(await take(page)).toMatchObject({ engine: 'dom-snapshot' })
+      const probes = [
+        ...kept.map((point) => ({ what: 'kept', point, color: RED })),
+        ...cut.map((point) => ({ what: 'cut', point, color: GREEN })),
+      ]
+      const seen = await Promise.all(probes.map(({ point: [x, y] }) => at(page, 50 + x, 50 + y)))
+      for (const [i, { what, point, color }] of probes.entries())
+        expect(near(seen[i] ?? [], color), `${what} at (${String(point)}): ${String(seen[i])}`).toBe(true)
+    })
+  }
+
+  test('a shape it cannot work out leaves the box whole', async ({ page }) => {
+    await load(page, true, clipBody('polygon(0 0, min(50%, 80px) 0, 0 100%)'))
+    await take(page)
+    expect(near(await at(page, 240, 140), RED)).toBe(true)
+  })
+})
