@@ -126,6 +126,12 @@ export class FrameLoop {
   }
 }
 
+/** Calls `work` once the page has nothing to do, or (no requestIdleCallback) a little later. */
+export function whenIdle(win: Window, work: () => void): void {
+  if ('requestIdleCallback' in win) win.requestIdleCallback(work)
+  else setTimeout(work, 200)
+}
+
 const loops = new WeakMap<Window, FrameLoop>()
 
 /** The frame loop of a window, made when its first glass asks. */

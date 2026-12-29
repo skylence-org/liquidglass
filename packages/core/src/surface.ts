@@ -131,16 +131,27 @@ export class Queue {
   }
 }
 
-/** Copies the glass just drawn on the surface to its own canvas. */
-export function handOff(surface: Surface, target: HTMLCanvasElement, width: number, height: number): RenderResult {
-  if (target.width !== width) target.width = width
-  if (target.height !== height) target.height = height
+/** The canvas of glass drawn in part (lens-part.ts), in device px: its size, and where on it, from its top left, the part goes. */
+export type Place = { width: number; height: number; x: number; y: number }
+
+/** Copies the glass just drawn on the surface to its own canvas: all of it, or (`place`) a part, the rest of it empty. */
+export function handOff(
+  surface: Surface,
+  target: HTMLCanvasElement,
+  width: number,
+  height: number,
+  place?: Place,
+): RenderResult {
+  const w = place?.width ?? width
+  const h = place?.height ?? height
+  if (target.width !== w) target.width = w
+  if (target.height !== h) target.height = h
   const ctx = target.getContext('2d')
   if (ctx === null) return 'lost'
-  // The glass takes the place of what the canvas showed: nothing to clear first. (A canvas given a
-  // new size forgets its composite operation.)
+  // The glass takes the place of what the canvas showed, also where a part is not: nothing to clear first. (A canvas
+  // given a new size forgets its composite operation.)
   if (ctx.globalCompositeOperation !== 'copy') ctx.globalCompositeOperation = 'copy'
   // The glass is in the lower left corner of the surface.
-  ctx.drawImage(surface, 0, surface.height - height, width, height, 0, 0, width, height)
+  ctx.drawImage(surface, 0, surface.height - height, width, height, place?.x ?? 0, place?.y ?? 0, width, height)
   return 'drawn'
 }

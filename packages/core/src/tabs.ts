@@ -10,13 +10,14 @@
  * one tab stop (roving tabindex), arrows, Home and End that move focus (and the selection, with
  * automatic activation), panels the tabs control, and a value that is the page's to own (controlled)
  * or the tabs' (not). Until the glass has drawn, and wherever it cannot, glass.css draws the track
- * and the selected pill from the same elements (the css tier).
+ * and the selected pill from the same elements (the css tier), and the pill slides flat (tabs-slide.ts).
  */
 
 import { acquire } from './canvas.ts'
 import { TabsGlass } from './tabs-glass.ts'
 import { isColumn } from './tabs-hit.ts'
 import { moveTo, type TabsOrientation } from './tabs-keys.ts'
+import { Pill } from './tabs-slide.ts'
 import { PLAIN_QUERY } from './tier.ts'
 
 export type { TabsOrientation } from './tabs-keys.ts'
@@ -99,6 +100,7 @@ class TabsView implements GlassTabs {
   /** The element had no data-glass-tabs (glass.css's mark): it gets one, which destroy takes off. */
   readonly #marked: boolean
   #glass: TabsGlass | null = null
+  readonly #pill: Pill
   #drawn = false
   #value: string | null
   #destroyed = false
@@ -106,6 +108,7 @@ class TabsView implements GlassTabs {
   constructor(element: HTMLElement, options: GlassTabsOptions) {
     this.#element = element
     this.#options = options
+    this.#pill = new Pill(element)
     const said =
       options.orientation ?? element.getAttribute('aria-orientation') ?? element.dataset['orientation'] ?? null
     this.#orientation = said === 'vertical' ? 'vertical' : 'horizontal'
@@ -144,9 +147,13 @@ class TabsView implements GlassTabs {
 
   select(value: string | null): void {
     if (this.#destroyed) return
+    // The lens goes to the tab, or, without glass, the flat pill does.
+    const list = tabsOf(this.#element)
+    const [from, to] = [this.#value, value].map((v) => list.find((tab) => valueOf(tab) === v))
     this.#value = value
     this.#apply()
-    this.#glass?.sync(true)
+    if (this.#glass === null) this.#pill.select(from, to)
+    else this.#glass.sync(true)
   }
 
   destroy(): void {
@@ -163,22 +170,20 @@ class TabsView implements GlassTabs {
     if (this.#lies !== null) this.#element.removeAttribute('aria-orientation')
     this.#element.removeEventListener('click', this.#click)
     this.#element.removeEventListener('keydown', this.#key)
+    this.#pill.destroy()
     this.#hidden?.remove()
   }
 
   /** The user chose `value`: it is selected, unless the page owns the value, and `onValueChange` hears it. */
   #choose(value: string): void {
     if (value === this.#value) return
-    if (this.#options.controlled !== true) {
-      this.#value = value
-      this.#apply()
-      this.#glass?.sync(true)
-    }
+    if (this.#options.controlled !== true) this.select(value)
     this.#options.onValueChange?.(value)
   }
 
   /** The tabs changed under the observer: the lens follows without travelling. */
   readonly #observed = (): void => {
+    this.#pill.stop()
     this.#apply()
     this.#glass?.sync(false)
   }
@@ -214,6 +219,7 @@ class TabsView implements GlassTabs {
     const win = doc.defaultView
     const renderer = win === null ? null : acquire(doc, win)
     if (renderer === null) return
+    this.#pill.stop()
     this.#glass = new TabsGlass(this.#element, renderer, this.#orientation === 'vertical', (drawn) => {
       this.#drawn = drawn
       this.#element.dataset['glassTier'] = this.tier
@@ -221,6 +227,7 @@ class TabsView implements GlassTabs {
   }
 
   #stop(): void {
+    this.#pill.stop()
     this.#glass?.destroy()
     this.#glass = null
     this.#drawn = false

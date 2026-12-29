@@ -7,8 +7,8 @@
 // theirs: GlassTabs from the harness (HARNESS=, default http://localhost:5199, its tabs.html).
 // ours: createTabs from packages/core/dist (npm run build first).
 // sequence: rest | press (held on the selected tab until the lens rests) | travel (a click on the last
-//           tab, then 1.5 s) | key (ArrowRight on the focused selected tab, then 1.5 s) | hold (a press on
-//           the last tab, held 400 ms) | settle (the same, held 1.9 s, until it is still).
+//           tab, then 1.5 s) | key (ArrowRight on the focused selected tab, then 1.5 s) | glide (that click, pictured
+//           six frames on) | hold (a press on the last tab, held 400 ms) | settle (the same, held 1.9 s, until it is still).
 // Environment: VALUE (the selected tab's value, default week), LABELS (comma list), SIZE (sm | md | lg),
 //              ORIENTATION (vertical), BG (page colour, hex), BLANK=1 (labels are empty boxes 8 px wide for each
 //              letter: no text, so the pictures do not depend on a font).
@@ -87,7 +87,9 @@ await page.addInitScript(() => {
   }
 })
 
-await page.clock.install()
+await page.clock.install({ time: 1_700_000_000_000 })
+// (The clock runs on in real time between the steps. A picture of a lens on its way needs it stopped, as tabs-page.ts does.)
+if (sequence === 'glide') await page.clock.pauseAt(1_700_000_000_096)
 if (who === 'theirs') {
   const q = new URLSearchParams({
     value,
@@ -156,6 +158,14 @@ if (sequence === 'press') {
   await frame(2)
   await page.mouse.up()
   await frame(95)
+} else if (sequence === 'glide') {
+  // The travel, pictured on its way: the lens is between two tabs.
+  await page.mouse.move(...centre(last))
+  await frame(3)
+  await page.mouse.down()
+  await frame(2)
+  await page.mouse.up()
+  await frame(6)
 } else if (sequence === 'hold') {
   await page.mouse.move(...centre(last))
   await frame(3)

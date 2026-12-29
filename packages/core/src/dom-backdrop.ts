@@ -97,6 +97,13 @@ function isBuffer(record: MutationRecord): boolean {
   )
 }
 
+/** Whether a change is the lens of tabs taking its canvas along (tabs-glass.ts) on a frame it is out. (That it comes out, and is in again, the tab list's own attributes say.) */
+const isLens = ({ target, attributeName }: MutationRecord): boolean =>
+  attributeName === 'style' && target instanceof HTMLCanvasElement && 'glassLens' in target.dataset
+
+/** Whether a change changes nothing that a glass shows of the page. */
+const isNothing = (record: MutationRecord): boolean => isPicture(record) || isBuffer(record) || isLens(record)
+
 type Painter = Awaited<ReturnType<typeof loadPainter>>
 
 type Region = { left: number; top: number; right: number; bottom: number }
@@ -181,7 +188,7 @@ function paintBehind(
 function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () => void, echo: () => void): () => void {
   const mutations = new MutationObserver((records) => {
     // (What the glass writes on itself is not in the picture.)
-    if (records.some((record) => !element.contains(record.target) && !isPicture(record) && !isBuffer(record))) dirty()
+    if (records.some((record) => !element.contains(record.target) && !isNothing(record))) dirty()
   })
   mutations.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
   const resize = new ResizeObserver(dirty)

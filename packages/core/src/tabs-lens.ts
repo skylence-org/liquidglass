@@ -11,7 +11,8 @@
  * all over and the flat highlight shows instead.
  */
 
-import type { LensGlass } from './lens-look.ts'
+import type { LensGlass, LensPart } from './lens-look.ts'
+import { partOf } from './lens-part.ts'
 import type { Rgb } from './look.ts'
 import { clamp, lerp, stepSpring, type Spring } from './motion.ts'
 
@@ -25,6 +26,8 @@ const TRAVEL_H = 0.35
 export const HOLD = 100
 /** The click that chooses comes right after the press is let go: this long (ms) without one, and the glass that appeared goes out. */
 export const GRACE = 80
+/** As far as a press goes, past 1 and back on its spring. */
+const PRESS_MOST = 1.1
 /** Room beside the lens's canvas, in CSS px. */
 export const PAD_X = 16
 
@@ -159,4 +162,33 @@ export function lensOf(state: LensState, scene: LensScene, canvas: LensCanvas): 
     reflectionHeight: Math.max(scene.target.h, state.h.x),
     ...scene.light,
   }
+}
+
+/** The lens pressed as far as it goes, and as large as the larger of what it is and of the tab it goes to: its canvas has room for it. */
+function swollenOf(state: LensState, scene: LensScene, canvas: LensCanvas): LensGlass | null {
+  const swollen = new LensState()
+  const { target } = scene
+  const [w, h] = [Math.max(target.w, state.w.x), Math.max(target.h, state.h.x)]
+  swollen.place({ x: state.x.x, y: state.y.x, w, h, r: target.r })
+  swollen.press.x = PRESS_MOST
+  return lensOf(swollen, scene, canvas)
+}
+
+/**
+ * The canvas that goes along with the lens: which part of the whole one (`box`, `size` in device px) it is on this frame,
+ * and its style. `room`: its size so far (partOf); `edge`: the tab list, whose borders its corner is inside of.
+ */
+export function placeOf(
+  lens: LensGlass,
+  { state, scene, box }: { state: LensState; scene: LensScene; box: LensCanvas },
+  size: { width: number; height: number },
+  room: { width: number; height: number },
+  edge: { clientLeft: number; clientTop: number },
+): { part: LensPart; style: string } {
+  const part = partOf(lens, swollenOf(state, scene, box) ?? lens, size, room)
+  const { x, y, width, height } = part.canvas
+  const { dpr } = scene
+  const left = box.left + x / dpr - edge.clientLeft
+  const top = box.top + (size.height - y - height) / dpr - edge.clientTop
+  return { part, style: `left:${left}px;top:${top}px;width:${width / dpr}px;height:${height / dpr}px` }
 }

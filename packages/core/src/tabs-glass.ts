@@ -4,18 +4,18 @@
  */
 
 /**
- * The lens of tabs on the page: the canvas around the tab list that the renderer every glass of the
- * page shares draws it into, and what feeds it. The tabs paint their own track and labels into a
- * 2D canvas (tabs-picture.ts), which is the lens's backdrop: nothing of the page is read. The lens
- * is out while it travels or is pressed (tabs-session.ts); the rest of the time the flat highlight
- * shows and the canvas is empty.
+ * The lens of tabs on the page: the canvas that the renderer every glass of the page shares draws it
+ * into, which goes along with the lens (lens-part.ts), and what feeds it. The tabs paint their own
+ * track and labels into a 2D canvas (tabs-picture.ts), which is the lens's backdrop: nothing of the
+ * page is read. The lens is out while it travels or is pressed (tabs-session.ts); the rest of the time
+ * the flat highlight shows and the canvas is empty.
  */
 
 import { release } from './canvas.ts'
-import { loopOf, type FrameLoop, type Ticker } from './frames.ts'
-import type { LookInput } from './look.ts'
+import { loopOf, whenIdle, type FrameLoop, type Ticker } from './frames.ts'
+import { deviceHeight, deviceWidth, type LookInput } from './look.ts'
 import { beamOf, pageOf, watchScreen, type Lit } from './switch-page.ts'
-import { canvasOf, lensOf, type LensScene } from './tabs-lens.ts'
+import { canvasOf, lensOf, placeOf, type LensCanvas, type LensScene } from './tabs-lens.ts'
 import { Measure } from './tabs-measure.ts'
 import { Pictures } from './tabs-picture.ts'
 import { listenPointer } from './tabs-pointer.ts'
@@ -30,6 +30,8 @@ export class TabsGlass implements Lit {
   readonly #loop: FrameLoop
   readonly #canvas: HTMLCanvasElement
   readonly #pictures: Pictures
+  /** The canvas's size while the lens is out, in device px (0: it is in). */
+  readonly #room = { width: 0, height: 0 }
   readonly #measure: Measure
   readonly #session: Session
   readonly #offs: (() => void)[]
@@ -50,6 +52,7 @@ export class TabsGlass implements Lit {
     this.#loop = loopOf(win)
     this.#canvas = doc.createElement('canvas')
     this.#canvas.setAttribute('aria-hidden', 'true')
+    this.#canvas.dataset['glassLens'] = ''
     // A canvas starts 300 by 150: this one holds nothing until the lens is out.
     this.#canvas.width = this.#canvas.height = 0
     this.#pictures = new Pictures(doc)
@@ -61,6 +64,17 @@ export class TabsGlass implements Lit {
     this.#loop.lean(this.#tick)
     this.#offs = this.#listen()
     this.sync(false)
+    if (renderer.cold) whenIdle(win, this.#warm)
+  }
+
+  /** The page is idle, and no lens has been out on it: its first one is made ready (Renderer.warm). */
+  readonly #warm = (): void => {
+    const { target, active } = this.#session
+    if (this.#destroyed || active || target === null || this.#loop.still || !this.#renderer.cold) return
+    const { scene, box } = this.#scene(target)
+    this.#pictures.fit(box, scene.dpr)
+    if (this.#paint(box, scene.dpr)) this.#renderer.warm([this.#pictures.back, this.#pictures.front])
+    this.#pictures.release()
   }
 
   /** The tabs lie the other way now. */
@@ -173,6 +187,7 @@ export class TabsGlass implements Lit {
         this.#renderer.forget(this.#pictures.front)
         // A canvas of no size holds nothing: the tabs hold no picture while the lens is in.
         this.#canvas.width = 0
+        this.#room.width = this.#room.height = 0
         this.#pictures.release()
         this.#frame = ''
         this.#dirty = true
@@ -183,27 +198,36 @@ export class TabsGlass implements Lit {
     return this.#draw() || moving
   }
 
+  /** What the lens is drawn from, unlit, on the tab `target`, and its whole canvas. */
+  #scene(target: LensScene['target']): { scene: LensScene; box: LensCanvas } {
+    const { color, surface } = this.#measure
+    const light = { lightDir: [0, -1] as const, lightMix: 0, light: undefined, glow: undefined }
+    const list = { width: this.#root.offsetWidth, height: this.#root.offsetHeight }
+    const scene: LensScene = { target, list, color, surface, dpr: this.#win.devicePixelRatio, light }
+    return { scene, box: canvasOf(this.#session.state, scene) }
+  }
+
   /** Draws the lens on this frame. True while its light asks for more. */
   #draw(): boolean {
     const s = this.#session
     const m = this.#measure
     const target = s.target
     if (target === null) return false
-    const dpr = this.#win.devicePixelRatio
-    const none = { lightDir: [0, -1] as const, lightMix: 0, light: undefined, glow: undefined }
-    const list = { width: this.#root.offsetWidth, height: this.#root.offsetHeight }
-    const scene: LensScene = { target, list, color: m.color, surface: m.surface, dpr, light: none }
-    const box = canvasOf(s.state, scene)
+    const { scene, box } = this.#scene(target)
+    const { dpr } = scene
     const lens = lensOf(s.state, scene, box)
     if (lens === null) return false
     const rect = this.#root.getBoundingClientRect()
     const at = { hx: lens.hx, hy: lens.hy, cx: rect.left + s.state.x.x, cy: rect.top + s.state.y.x }
     const pose = s.pose(at, beamOf(this.#root.ownerDocument), this.#loop.cursor, m.surface)
     Object.assign(lens, { lightDir: pose.lightDir, lightMix: pose.lightMix, light: pose.light, glow: s.landing.glow() })
-    this.#place(box)
     if (this.#pictures.fit(box, dpr)) this.#dirty = true
     if (this.#dirty && this.#paint(box, dpr)) this.#dirty = false
     const look: LookInput = { width: box.width, height: box.height, dpr, radius: 0, surface: m.surface, lens }
+    const size = { width: deviceWidth(look), height: deviceHeight(look) }
+    const { part, style } = placeOf(lens, { state: s.state, scene, box }, size, this.#room, this.#root)
+    look.part = part
+    if (this.#canvas.getAttribute('style') !== style) this.#canvas.setAttribute('style', style)
     const key = JSON.stringify(look)
     if (key !== this.#frame) {
       const result = this.#renderer.draw(
@@ -215,13 +239,6 @@ export class TabsGlass implements Lit {
       this.#resolved(result)
     }
     return s.motion.light.glow.x > 0 || s.landing.lit
-  }
-
-  #place(box: { left: number; top: number; width: number; height: number }): void {
-    const left = box.left - this.#root.clientLeft
-    const top = box.top - this.#root.clientTop
-    const style = `left:${left}px;top:${top}px;width:${box.width}px;height:${box.height}px`
-    if (this.#canvas.getAttribute('style') !== style) this.#canvas.setAttribute('style', style)
   }
 
   /** Paints the tabs into the lens's pictures. */

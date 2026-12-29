@@ -3815,8 +3815,8 @@
   }
 
   /* Tabs (createTabs): Liquid Glass UI's GlassTabs, a track of options whose selected one is a pill that
-     the glass slides as a lens once it can. Until then, and where it cannot, the pill jumps to the
-     chosen tab. The track and the pill take their colours from the properties below. */
+     the glass slides as a lens once it can. Until then, and where it cannot, the flat pill slides to the
+     chosen tab (tabs-slide.ts). The track and the pill take their colours from the properties below. */
   :where([data-glass-tabs]) {
     --glass-tabs-track: rgb(0 0 0 / 0.05);
     --glass-tabs-highlight: #fff;
@@ -3913,6 +3913,23 @@
 
   :where([data-glass-tabs][data-glass-traveling]) > :where([role='tab'][aria-selected='true']) {
     color: var(--glass-tabs-dim);
+  }
+
+  /* The flat pill on its way (data-glass-sliding): it is the chosen tab's ::before, under every label. */
+  :where([data-glass-tabs][data-glass-sliding]) > :where([role='tab'][aria-selected='true']) {
+    background: transparent;
+  }
+
+  :where([data-glass-tabs][data-glass-sliding]) > :where([role='tab'][aria-selected='true'])::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--glass-tabs-highlight);
   }
 
   /* An outline, not a box-shadow: forced colours take every box-shadow away. */
