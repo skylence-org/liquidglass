@@ -31,22 +31,27 @@ async function dropdown(page: Page, options: { tempo?: 'quick' } = {}, rows = 4)
 }
 
 /** A select of `count` options in place of #b, its button a glass of its own over the scene. */
-async function select(page: Page, count: number): Promise<void> {
+async function select(page: Page, count: number, backdrop: 'scene' | 'body' | 'none' = 'scene'): Promise<void> {
   await mount(page, BUTTON, '#fff', { skipDraws: true })
   await glass(page, ['b'])
-  await page.evaluate((n) => {
-    const w = window as unknown as W
-    const host = document.createElement('div')
-    host.style.cssText = 'position:absolute;left:100px;top:40px;width:200px'
-    host.innerHTML = `<select id="s" aria-label="Pick">${Array.from({ length: n }, (_, i) => `<option value="${i}">Option ${i}</option>`).join('')}</select>`
-    document.querySelector('#b')!.remove()
-    document.body.append(host)
-    const made = w.lg.createSelect(document.querySelector<HTMLSelectElement>('#s')!, {
-      backdrop: document.querySelector('canvas')!,
-    })
-    made.trigger.id = 'b'
-    w.list = made
-  }, count)
+  await page.evaluate(
+    ([n, over]) => {
+      const w = window as unknown as W
+      const host = document.createElement('div')
+      host.style.cssText = 'position:absolute;left:100px;top:40px;width:200px'
+      host.innerHTML = `<select id="s" aria-label="Pick">${Array.from({ length: n }, (_, i) => `<option value="${i}">Option ${i}</option>`).join('')}</select>`
+      document.querySelector('#b')!.remove()
+      document.body.append(host)
+      const element = document.querySelector<HTMLSelectElement>('#s')!
+      const made =
+        over === 'none'
+          ? w.lg.createSelect(element)
+          : w.lg.createSelect(element, { backdrop: over === 'body' ? 'body' : document.querySelector('canvas')! })
+      made.trigger.id = 'b'
+      w.list = made
+    },
+    [count, backdrop] as const,
+  )
   await run(page, 100)
 }
 
@@ -227,4 +232,39 @@ test.describe('any end on the way leaves the button as it was', () => {
       })
       expect(await canvasStyle(page, 'b')).toBe(canvas)
     })
+})
+
+// (At 2 device px a CSS px the list's picture of the page is large enough to be sent to the GPU over two frames.)
+test.describe('on a dense screen', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  test('a select with a selector for its backdrop swells out of its button, its list drawn on the way', async ({
+    page,
+  }) => {
+    await select(page, 4, 'body')
+    // (The painter is a chunk that loads in real time, and paints on the page's clock.)
+    await expect
+      .poll(async () => {
+        await run(page, 32)
+        return page.evaluate(() => document.querySelector<HTMLElement>('#b')!.dataset['glassTier'])
+      })
+      .toBe('webgl2')
+    await show(page)
+    let tier: string | undefined
+    for (let frame = 0; frame < 40 && tier !== 'webgl2'; frame++) {
+      // oxlint-disable-next-line no-await-in-loop -- one frame after the other
+      await run(page, 16)
+      // oxlint-disable-next-line no-await-in-loop
+      tier = (await seen(page)).tier
+    }
+    expect(await seen(page)).toMatchObject({ growing: 'stretch', tier: 'webgl2' })
+  })
+})
+
+test('a select with no options opens on the CSS spring: its button has no glass to come out of', async ({ page }) => {
+  await select(page, 4, 'none')
+  await show(page)
+  await run(page, 64)
+  expect(await seen(page)).toMatchObject({ growing: undefined, swaying: false })
+  expect(await page.locator('[data-glass-popup][data-glass-grows]').count()).toBe(0)
 })
