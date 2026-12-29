@@ -97,12 +97,18 @@ function isBuffer(record: MutationRecord): boolean {
   )
 }
 
+/** Whether a change is in what no picture shows: a popup that grows out of its button writes on both, on every frame. */
+function isSkipped({ target }: MutationRecord): boolean {
+  return target instanceof Element && target.closest('[data-glass-skip]') !== null
+}
+
 /** Whether a change is the lens of tabs taking its canvas along (tabs-glass.ts) on a frame it is out. (That it comes out, and is in again, the tab list's own attributes say.) */
 const isLens = ({ target, attributeName }: MutationRecord): boolean =>
   attributeName === 'style' && target instanceof HTMLCanvasElement && 'glassLens' in target.dataset
 
 /** Whether a change changes nothing that a glass shows of the page. */
-const isNothing = (record: MutationRecord): boolean => isPicture(record) || isBuffer(record) || isLens(record)
+const isNothing = (record: MutationRecord): boolean =>
+  isPicture(record) || isBuffer(record) || isLens(record) || isSkipped(record)
 
 type Painter = Awaited<ReturnType<typeof loadPainter>>
 
@@ -195,7 +201,9 @@ function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () =
   resize.observe(root)
   resize.observe(element)
   const hear = (glass: HTMLCanvasElement): void => {
-    if (root.contains(glass) && !element.contains(glass)) echo()
+    // (Glass the picture leaves out: a button that grows its popup draws on every frame, and painting the popup's
+    // picture again each time kept a large one from ever being sent whole.)
+    if (root.contains(glass) && !element.contains(glass) && glass.closest('[data-glass-skip]') === null) echo()
   }
   redrawn.add(hear)
   const passive = { capture: true, passive: true }

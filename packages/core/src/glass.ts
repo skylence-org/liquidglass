@@ -159,11 +159,17 @@ export function createGlass(element: HTMLElement, options: GlassOptions = {}): G
     ownRefraction: options.refraction,
   })
   glasses.set(element, glass)
+  made.set(element, options)
   return glass
 }
 
 /** refraction is the svg tier's; ownRefraction what the caller asked for (the webgl2 tier has its own default). */
 type Settings = GlassOptions & { refraction: number; bevel: number; ownRefraction: number | undefined }
+
+/** What the glass on `element` was made with: a popup's takes the picture its button's has (popup-picture.ts). */
+export const optionsOn = (element: HTMLElement): GlassOptions | undefined => made.get(element)
+
+const made = new WeakMap<HTMLElement, GlassOptions>()
 
 class GlassView implements Glass {
   readonly #element: HTMLElement
@@ -203,6 +209,7 @@ class GlassView implements Glass {
     if (this.#destroyed) return
     this.#destroyed = true
     glasses.delete(this.#element)
+    made.delete(this.#element)
     this.#plain?.removeEventListener('change', this.#update)
     this.#unwatch()
     this.#backdrop?.()

@@ -2145,6 +2145,78 @@
     transition: opacity 0.1s linear;
   }
 
+  /* (Its label has gone with the glass by then: faded out as well, it would come back first.) */
+  [data-glass-covered='grown'] {
+    transition: none;
+  }
+
+  /*
+   * A popup that grows out of its button's glass (popup-growth.ts, `data-glass-grows` while it is out): the glass is drawn on
+   * its way, so the box itself neither fades nor springs. While it moves (`data-glass-growing`) its shadow has the shape of
+   * the glass, and each part of its content takes its share of what the content does as one: from which point of the popup
+   * it is larger, and where the glass cuts it (`--glass-at-x` and `-y`: where the part lies). Shut, it stays displayed
+   * for as long as it moves, and where there is an `overlay` to transition in the top layer too: that one is ended early,
+   * once the glass is back in the button. Elsewhere it lies over the page by its z-index.
+   */
+  [data-glass-popup][data-glass-grows] {
+    opacity: 1;
+    scale: 1;
+    transition: none;
+  }
+
+  [data-glass-popup][data-glass-grows]:not(:popover-open) {
+    z-index: 2147483647;
+    pointer-events: none;
+  }
+
+  [data-glass-popup][data-glass-grows][data-glass-growing]:not(:popover-open) {
+    display: block;
+  }
+
+  [data-glass-menu][data-glass-grows][data-glass-growing]:not(:popover-open) {
+    display: flex;
+  }
+
+  [data-glass-popup][data-glass-grows]:not(:popover-open, [data-glass-at-once]) {
+    transition:
+      display 60s allow-discrete,
+      overlay 60s allow-discrete;
+  }
+
+  [data-glass-growing]:not([data-glass-tier='webgl2']) {
+    opacity: 0;
+  }
+
+  [data-glass-growing]::before {
+    inset: var(--glass-grown-inset, 0);
+    border-radius: var(--glass-grown-radius, inherit);
+    opacity: var(--glass-grown-shadow, 0);
+  }
+
+  [data-glass-growing='grow'] > :not([data-glass-canvas]) {
+    transform-origin: calc(var(--glass-content-x, 0px) - var(--glass-at-x, 0px))
+      calc(var(--glass-content-y, 0px) - var(--glass-at-y, 0px));
+    scale: var(--glass-content-zoom, 1);
+    filter: var(--glass-content-filter, opacity(0));
+    clip-path: inset(
+      calc(var(--glass-cut-top, 0px) - var(--glass-at-y, 0px))
+        calc(100% + var(--glass-at-x, 0px) - var(--glass-cut-right, 0px))
+        calc(100% + var(--glass-at-y, 0px) - var(--glass-cut-bottom, 0px))
+        calc(var(--glass-cut-left, 0px) - var(--glass-at-x, 0px)) round var(--glass-cut-radius, 0px)
+    );
+  }
+
+  /* Its button's label goes as the glass leaves it. (Words with no element of their own only fade.) */
+  [data-glass-leaving] {
+    outline-color: transparent;
+    -webkit-text-fill-color: color-mix(in srgb, currentcolor calc(var(--glass-label, 1) * 100%), transparent);
+  }
+
+  [data-glass-leaving] > :not([data-glass-canvas]) {
+    -webkit-text-fill-color: currentcolor;
+    filter: opacity(var(--glass-label, 1)) blur(var(--glass-label-blur, 0px));
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :where([data-glass-popup]) {
       scale: 1;
@@ -2189,6 +2261,25 @@
   /* A submenu is a card beside its menu, and casts a card's shadow, as theirs does. */
   :where([data-glass-popup][data-glass-menu-sub-content]) {
     --glass-card-shadow: 0 16.5px 36px rgb(0 0 0 / 0.08), 0 26.4px 55.9px rgb(0 0 0 / 0.08);
+
+    scale: 0.97;
+  }
+
+  /* It fades in where it lies, and out again: no spring. */
+  :where([data-glass-popup][data-glass-menu-sub-content]:popover-open) {
+    scale: 1;
+    transition:
+      opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+      scale 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+      display 0.1s allow-discrete,
+      overlay 0.1s allow-discrete;
+  }
+
+  @starting-style {
+    :where([data-glass-popup][data-glass-menu-sub-content]:popover-open) {
+      opacity: 0;
+      scale: 0.97;
+    }
   }
 
   /* Drawn, the glass is the line and the fill. */
