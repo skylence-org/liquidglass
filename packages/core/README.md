@@ -36,6 +36,19 @@ Glass with a `backdrop` follows a CSS transition or animation that moves it or s
 
 The material is `glass.css` alone: any element with `data-glass` gets it before a script runs. It sits in the `components` cascade layer with no specificity, so an unlayered class of yours and a Tailwind utility override it in any load order, and so does a cascade layer of your own that comes after `components`. Dark mode, reduced transparency, more contrast and forced colours are states of the material, and the opaque states follow the page's theme.
 
+Dark is the system's (`prefers-color-scheme`) until the page says otherwise: with `class="dark"` or `data-theme="dark"` (`light` for the other way) on an element around the glass, or with `--glass-scheme: dark` or `light` there. That property is for a site that marks its theme in a way of its own:
+
+```css
+:root {
+  --glass-scheme: light;
+}
+:root.scheme-dark {
+  --glass-scheme: dark;
+}
+```
+
+It wins over the system, and the class and `data-theme` win over it. The nearest element around the glass that sets it counts; set on the glass itself it does nothing, as glass.css reads it with a style query (`@container style(--glass-scheme: dark)`, which your own CSS can use too). In a browser without style queries glass.css ignores it. The switch, the slider and the checkbox take their theme from `data-theme`, `class="dark"` on `<html>` or `--glass-scheme`, and not from the system. Glass that has been drawn hears a change of class or style on `<html>` and `<body>`, so put the switch of theme there.
+
 `createGlass` draws on top of it, on the highest tier the browser has. `svg` bends the rim through a displacement filter in `backdrop-filter`: only Chromium-family browsers draw that, and only button glass has it (`kind`'s default). `webgl2` draws the whole glass, in every engine, from a `backdrop` or tinted. Every glass on a page shares one WebGL context and one frame loop, which stops once nothing moves, and a backdrop is uploaded once and not on every frame. Until a tier is reached, and where the visitor asks for less transparency, more contrast or forced colours, the material stays (`css`).
 
 Tinted glass (`material: 'tinted'`) is Liquid Glass UI's tinted material: the element's own CSS background colour (a class or a style colours it, hover colours too, cross-fading), with the same light, shadow, rim and press as clear glass, and a 1 px line where the element has a solid border. It refracts nothing, so it needs no image or canvas. Drawn, it hides the element's own fill, border colour and shadow (`data-glass-material="tinted"`). A background image, a dashed border or no colour at all stays on the tier below.
@@ -384,6 +397,19 @@ The tempo is Liquid Glass UI's: `setGlassTempo('quick')` plays the page's popups
 On every tier the surface is the css material from `glass.css`; the webgl2 pass draws only from a `backdrop` you hand it, as a card's does (the same declared difference as the dialog's). Without WebGL2 everything works on the css or svg tier. A menu, a dropdown menu and a select are the exception: where the button's glass is drawn, the popup is that glass, as theirs is. For a menu the button's outline is thrown towards it, swells into it, lands a little past it and comes back, the label goes with it and the rows come into focus under the glass; closing shrinks it back into the button. A popup with no `backdrop` of its own is then drawn from the picture its button is drawn from (or in a tinted button's colour), and past the edge of that picture it shows the colour of the page: give it `backdrop: 'body'` where a popup reaches far past it. Without a drawn button (no `backdrop` on it, another tier, no WebGL2) it opens on the CSS spring. Opened by a key, or under reduced motion, it is there at once. A dropdown menu and a select whose list is glass swell out of their button in the same way of drawing: the list holds on by a neck that thins and snaps, both halves take the jolt, the options come in one after another, and closing is the same backwards. The light of the press goes with the list. Their popover, and a dropdown menu that lies `over` its button, are the button itself becoming the surface. That one is not ported yet: its surface is the dialog's pane. Measured against their popover (a 288 × 152 pane, over four quadrants, 440 × 300 crop in `e2e/reference/popover-light.png`) the pictures differ by 5.8 of 255 on average on the css and svg tiers (203 at most, on the pane's edge) and by 1.8 on webgl2 over the same four quadrants (29 at most); `popover.spec.ts` keeps them as ceilings. Glass work: a shut popup has no glass, no canvas and no listeners beyond the button's; an open one on the css or svg tier costs no GPU memory; with a `backdrop` it owns one canvas for as long as it is open (the pane plus the card's shadow room, 288 × 152 at 2x is 0.7 MB before the room, computed and not measured), taken off when its way out ends. A submenu is a popup of its own. The glass counted on a page with other glass is unchanged (`work.spec.ts`).
 
 A button group, as Liquid Glass UI's GlassButtonGroup: buttons joined in one body of glass (the same glass a `GlassButton` has: it swells under a hover, grows under a press and follows a held pointer), with a separator, text or a nested group between them. The items are plain buttons with no glass of their own. Needs a `backdrop` for the webgl2 tier; `glass.css` draws the body without one.
+
+The body is tinted white by default, in the dark too, as theirs is. Give it a background per theme and it follows the page:
+
+```css
+.toolbar {
+  background: #fff;
+  color: #171717;
+}
+.scheme-dark .toolbar {
+  background: #262626;
+  color: #fff;
+}
+```
 
 ```html
 <div data-glass data-glass-button-group aria-label="Alignment">

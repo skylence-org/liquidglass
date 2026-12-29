@@ -11,6 +11,7 @@
  */
 
 import type { FrameLoop } from './frames.ts'
+import { watchTheme } from './styles.ts'
 
 /** A switch, as the page tells it what happened. */
 export type Lit = {
@@ -131,7 +132,8 @@ const onWindow =
  * theme switches (null). Returns what stops it.
  */
 export function watchScreen(canvas: Element, changed: (visible: boolean | null) => void): () => void {
-  const root = canvas.ownerDocument.documentElement
+  const doc = canvas.ownerDocument
+  const win = doc.defaultView
   const seen = new IntersectionObserver((entries) => {
     for (const entry of entries) changed(entry.isIntersecting)
   })
@@ -140,14 +142,13 @@ export function watchScreen(canvas: Element, changed: (visible: boolean | null) 
     changed(null)
   }
   const themes = new MutationObserver(restyle)
-  themes.observe(root, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
-  // (class="dark" is only watched on <html>: a watch on the subtree would hear every re-render.)
-  const dark = new MutationObserver(restyle)
-  dark.observe(root, { attributes: true, attributeFilter: ['class'] })
+  themes.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
+  // (A class or a style is only watched on <html> and <body>: a watch on the subtree would hear every re-render.)
+  const unwatch = win === null ? undefined : watchTheme(doc, win, restyle)
   return () => {
     seen.disconnect()
     themes.disconnect()
-    dark.disconnect()
+    unwatch?.()
   }
 }
 

@@ -17,6 +17,13 @@ function rule(selector: string): Map<string, string> {
   return new Map(body.split(';').map((d) => [d.slice(0, d.indexOf(':')), d.slice(d.indexOf(':') + 1)] as const))
 }
 
+/** The declarations of the first rule after each place that says this. */
+const bodies = (at: string): string[] =>
+  css
+    .split(at)
+    .slice(1)
+    .map((rest) => rest.slice(rest.indexOf('{') + 1, rest.indexOf('}')))
+
 /** A length in px; NaN for anything else. */
 function px(value: string | undefined): number {
   const m = /^(-?[\d.]+)(px|rem)$/u.exec(value ?? '')
@@ -56,6 +63,14 @@ describe('glass.css under the production minifier', () => {
       const group = rule(`:where([data-glass-button-group]${size})`)
       expect(line(group.get('--glass-item-fs'), group.get('--glass-item-lh'))).toBe(height)
     }
+  })
+})
+
+describe('the page says its theme with --glass-scheme (#218)', () => {
+  it('gives every part that turns dark by a class or data-theme the same look by a style query', () => {
+    const byClass = bodies(':where(.dark,[data-theme=dark]) ')
+    expect(byClass.length).toBeGreaterThan(0)
+    expect(bodies('@container style(--glass-scheme:dark){')).toEqual(expect.arrayContaining(byClass))
   })
 })
 

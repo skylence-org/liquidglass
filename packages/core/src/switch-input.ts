@@ -128,11 +128,17 @@ export function ownOf<T extends string>(
   return known.find((value) => value === own) ?? given
 }
 
-/** The theme the switch is drawn in: the nearest data-theme, else class="dark" on <html>. */
+/**
+ * The theme the switch is drawn in: the nearest data-theme, else class="dark" on <html>, else the --glass-scheme its
+ * page set around it (its own does not count: glass.css asks with a style query, which sees what is around an element).
+ * A read of computed style: for when something changed, not for every frame.
+ */
 export function themeOf(el: Element): 'light' | 'dark' {
   const scoped = el.closest<HTMLElement>('[data-theme]')?.dataset['theme']
   if (scoped !== undefined && scoped !== '') return scoped === 'dark' ? 'dark' : 'light'
-  return el.ownerDocument.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  if (el.ownerDocument.documentElement.classList.contains('dark')) return 'dark'
+  const scheme = getComputedStyle(el.parentElement ?? el).getPropertyValue('--glass-scheme')
+  return scheme.trim() === 'dark' ? 'dark' : 'light'
 }
 
 /**

@@ -75,6 +75,7 @@ class SliderView implements GlassSlider, Lit {
   #visible = true
   #surface = ''
   #tokens = look.TOKENS.light
+  #scheme: 'light' | 'dark' = 'light'
   #painted = ''
   /** The track's length in CSS px; the lens as last drawn (design units, stretched); the cursor light's aim (9999: none yet). */
   #length: number
@@ -231,7 +232,8 @@ class SliderView implements GlassSlider, Lit {
     const moving = thumb.stepSlider(this.#state, fractionNow(this.#input), units, dt, loop.still, this.#options)
     if (!this.#visible) return moving
     const { hx, hy } = this.#lens
-    const dark = themeOf(canvas) === 'dark'
+    if (this.#dirty) this.#scheme = themeOf(this.#element)
+    const dark = this.#scheme === 'dark'
     const lit = look.stepLight(
       this.#light,
       this.#block,
@@ -250,7 +252,7 @@ class SliderView implements GlassSlider, Lit {
   /** Works out the lens and its block, and draws it. `refresh`: what the glass sits on is read again. */
   #render(drawing: Drawing, refresh: boolean): void {
     const { canvas } = drawing
-    const tokens = look.TOKENS[themeOf(canvas)]
+    const tokens = look.TOKENS[this.#scheme]
     this.#tokens = tokens
     const dpr = look.dprOf(canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1)
     const unit = this.#unit

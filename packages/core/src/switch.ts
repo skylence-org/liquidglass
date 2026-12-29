@@ -84,6 +84,7 @@ class SwitchView implements GlassSwitch, Lit {
   #visible = true
   #surface = ''
   #tokens = look.TOKENS.light
+  #scheme: 'light' | 'dark' = 'light'
   #painted = ''
   /** The lens's centre and half size as last drawn (design units), and where the cursor light points (9999: nowhere yet). */
   #lens = { x: 0, y: 0, hx: 0, hy: 0 }
@@ -229,7 +230,8 @@ class SwitchView implements GlassSwitch, Lit {
     )
     if (!this.#visible) return moving
     const { hx, hy } = this.#lens
-    const dark = themeOf(canvas) === 'dark'
+    if (this.#dirty) this.#scheme = themeOf(this.#element)
+    const dark = this.#scheme === 'dark'
     const lit = look.stepLight(
       this.#light,
       this.#block,
@@ -250,7 +252,7 @@ class SwitchView implements GlassSwitch, Lit {
   /** Works out the lens and its block, and draws it. `refresh`: what the glass sits on is read again. */
   #render(drawing: Drawing, refresh: boolean): void {
     const { canvas } = drawing
-    const tokens = look.TOKENS[themeOf(canvas)]
+    const tokens = look.TOKENS[this.#scheme]
     this.#tokens = tokens
     const dpr = look.dprOf(canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1)
     const [width, height] = look.deviceSize(this.#frame, dpr)
