@@ -12,11 +12,15 @@
 
 import { reachOfLens } from './lens-look.ts'
 import { AROUND_SCALE } from './look.ts'
+import { faceOf } from './slide-look.ts'
 import type { GlassFrame, Making, Room } from './slide-lookof.ts'
 
 type Snapshot = typeof import('./page-picture/dom-snapshot.ts')
 type Paint = Snapshot['drawDom']
 type Around = Snapshot['drawAround']
+
+/** How far around the thumb the light of its resting face reads, in CSS px. */
+const FACE_REACH = 84
 
 let loading: Promise<{ paint: Paint; around: Around }> | undefined
 
@@ -37,10 +41,10 @@ export function loadPainter(): Promise<{ paint: Paint; around: Around }> {
 export type AroundHooks = { leave: Element[]; wake: () => void; painted: () => void }
 
 /**
- * The page around a slide's track, painted into a canvas of its own for the rim of the held thumb to
- * mirror (`mirror`): the track's canvas and `reach` px past it, at AROUND_SCALE. It is taken as a hold
- * begins and again when the canvas changes size or the colours are read again. Only clear glass
- * mirrors, so nothing is painted until the thumb is held.
+ * The page around a slide's track, painted into a canvas of its own for the thumb's rim to mirror
+ * (`mirror`): the track's canvas and `reach` px past it, at AROUND_SCALE. It is taken for the thumb at rest,
+ * again as a hold begins, and when the canvas changes size or the colours are read again. Only clear glass
+ * mirrors, so nothing is painted for a white thumb.
  */
 export class AroundPicture {
   readonly canvas: HTMLCanvasElement
@@ -70,14 +74,27 @@ export class AroundPicture {
     return true
   }
 
-  /** What the rim mirrors on this frame: the picture of the page around the canvas (`box`, with its `room`), painted if it is due. */
-  take(paint: Around, g: GlassFrame, box: DOMRect, room: Room, width: number, height: number): Making['around'] {
+  /**
+   * What the rim mirrors on this frame: the picture of the page around the canvas (`box`, with its `room`), painted if it
+   * is due. `dark`: the page is. (On a light one the face the thumb rests in has a light of its own, which looks further out.)
+   */
+  take(
+    paint: Around,
+    g: GlassFrame,
+    dark: boolean,
+    box: DOMRect,
+    room: Room,
+    width: number,
+    height: number,
+  ): Making['around'] {
+    const clear = Math.max(g.slide.press.x, 1 - g.slide.white.x) > 0.05
+    const lit = !dark && faceOf(g.slide.press.x, g.slide.white.x, dark) !== undefined
+    const reach = Math.max(reachOfLens(g.geo.d), lit ? FACE_REACH : 0)
     const held = g.slide.press.x > 0.05
     const begun = held && !this.#held
     this.#held = held
-    const key = `${width}x${height}`
-    if (!held || !(begun || key !== this.#key || this.#stale)) return this.#taken
-    const reach = reachOfLens(g.geo.d)
+    const key = `${width}x${height}+${reach}`
+    if (!clear || !(begun || key !== this.#key || this.#stale)) return this.#taken
     const at = { left: box.left - room.x, top: box.top - room.top, width, height }
     const ctx = this.canvas.getContext('2d')
     this.#key = key

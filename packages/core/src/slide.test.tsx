@@ -90,6 +90,25 @@ describe('createSlideToConfirm and its tier', () => {
   })
 })
 
+describe('how far along a slide is', () => {
+  it('is on its element in per cent, for what follows it (pullPage), and goes with the slide', async () => {
+    const { element, slide } = slideOf({ tier: 'css', onConfirm: () => 0 })
+    expect(element.dataset['glassValue']).toBe('0')
+    const seen = new Set<string | undefined>()
+    const watch = new MutationObserver(() => {
+      seen.add(element.dataset['glassValue'])
+    })
+    watch.observe(element, { attributeFilter: ['data-glass-value'] })
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    await expect.poll(() => element.dataset['glassValue'], { timeout: 10_000 }).toBe('100')
+    watch.disconnect()
+    // (The frames on the way, not only the end of it.)
+    expect(seen.size).toBeGreaterThan(2)
+    slide.destroy()
+    expect(element.dataset['glassValue']).toBeUndefined()
+  })
+})
+
 /** The animations under an element that never end by themselves. */
 const endless = (element: HTMLElement): number =>
   element.getAnimations({ subtree: true }).filter((one) => one.effect?.getComputedTiming().iterations === Infinity)

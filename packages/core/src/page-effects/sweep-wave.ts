@@ -27,6 +27,7 @@
 import { createPagePicture, type PagePicture, type PagePictures } from '../page-picture/index.ts'
 import { pageColour } from '../page-picture/shared.ts'
 import { clamp } from './lean-math.ts'
+import type { PageLean } from './lean.ts'
 import {
   bringBack,
   bringCss,
@@ -45,8 +46,8 @@ import {
   FLAG,
   KEPT,
 } from './sweep-dom.ts'
-import { ease, onLight, paletteOf, wait } from './sweep-numbers.ts'
-import { drive, type TurnArgs } from './sweep-turn.ts'
+import { ease, land, onLight, paletteOf, wait, type SweepWave } from './sweep-numbers.ts'
+import { drive, sinking, type Pulled, type Sunk, type TurnArgs } from './sweep-turn.ts'
 import {
   COVER_ZONE,
   defaultStyle,
@@ -74,12 +75,20 @@ export type Wave = {
   /** Where the old page is cut, written every frame (a stylesheet of its own, taken out with the wave). */
   sheet: HTMLStyleElement
   cut: CSSStyleRule | null
+  /** The same for the lean of a page that a slide pulled in, a picture of the old page too. */
+  leanCut: CSSStyleRule | null
 }
 
 /** The screen the wave was tuned on: a point is as many CSS px as this screen is larger. */
 const PHONE = 393 * 852
 /** The most pixels a picture of the page is taken at. */
 const MOST = 9_000_000
+/**
+ * The wave gathers first (`anticipation`): the page is drawn towards where it will leave from, and then it
+ * leaves. Only a ring that a slide has pulled the page in for (pullPage) leaves at once: that page has leaned
+ * in and been struck already.
+ */
+const AT_ONCE: SweepWave = { anticipation: 0, pull: 0, inhale: 0, gatherGlow: 0, gatherDots: 0 }
 const OVERLAY = 'position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;margin:0'
 
 /** The wave's context, canvas and pictures; null where there is no WebGL2. One at a time: a sweep gives it back as it ends. */
@@ -98,19 +107,23 @@ export function openWave(doc: Document): Wave | null {
 }
 
 /** The stylesheet the old page's cut is written in, on the page. */
-function openCut(doc: Document): Pick<Wave, 'sheet' | 'cut'> {
+function openCut(doc: Document): Pick<Wave, 'sheet' | 'cut' | 'leanCut'> {
   const sheet = doc.createElement('style')
   sheet.dataset['sweepCut'] = ''
   doc.head.append(sheet)
-  let cut: CSSStyleRule | null = null
+  return { sheet, cut: emptyRule(sheet, 'old(root)'), leanCut: emptyRule(sheet, 'new(sweep-lean)') }
+}
+
+/** A rule with nothing in it yet for a picture of the view transition; null in a browser that does not know it. */
+function emptyRule({ sheet }: HTMLStyleElement, picture: string): CSSStyleRule | null {
   try {
-    sheet.sheet?.insertRule('html[data-sweep]::view-transition-old(root) {}', 0)
-    const rule = sheet.sheet?.cssRules[0]
-    if (rule instanceof CSSStyleRule) cut = rule
+    if (sheet === null) return null
+    const at = sheet.insertRule(`html[data-sweep]::view-transition-${picture} {}`, sheet.cssRules.length)
+    const rule = sheet.cssRules[at]
+    return rule instanceof CSSStyleRule ? rule : null
   } catch {
-    cut = null
+    return null
   }
-  return { sheet, cut }
 }
 
 /** The wave's context is given back (lost on purpose, so that none is left behind), its canvases taken out. */
@@ -123,7 +136,7 @@ function closeWave(wave: Wave): void {
   for (const picture of wave.pictures) picture.remove()
 }
 
-type Phase = 'waiting' | 'turn' | 'run'
+type Phase = 'waiting' | 'snap' | 'turn' | 'run'
 
 export class WaveTurn {
   readonly #a: TurnArgs
@@ -152,6 +165,15 @@ export class WaveTurn {
   readonly #release: number
   readonly #unnamed = new Set<Element>()
   readonly #offs: (() => void)[] = []
+  /** The lean a slide has the page in already: the page goes on in from there while the work runs, and is struck, before the wave leaves. Without one the wave draws the page in by itself. */
+  readonly #held: Pulled | null
+  #lean: PageLean | null
+  readonly #sunk: Sunk | null
+  readonly #began = performance.now()
+  #now: { gather: number; haze: number }
+  #readyAt = 0
+  #snapFrom = 0
+  #breakFrom = 0
   #phase: Phase = 'waiting'
   #runAt = 0
   #transition: ViewTransition | null = null
@@ -172,7 +194,11 @@ export class WaveTurn {
   constructor(args: TurnArgs, wave: Wave) {
     this.#a = args
     this.#w = wave
-    const { point, keep, under, work, S, from, colors } = args
+    const { point, keep, under, work, S, from, colors, held } = args
+    this.#held = held
+    this.#lean = held?.lean ?? null
+    this.#now = { gather: held?.gather ?? 0, haze: held?.haze ?? 0 }
+    this.#sunk = held === null ? null : sinking(keep, point, S.sink, held.gather)
     this.#pressed = new Pressed(keep)
     this.#pictures = createPagePicture({ skip: (el) => el.hasAttribute(SKIPPED) || el === keep })
     const W = innerWidth
@@ -187,7 +213,7 @@ export class WaveTurn {
     this.#vw = W / k
     this.#vh = H / k
     const base = defaultStyle(type)
-    for (const [key, v] of Object.entries(S.wave))
+    for (const [key, v] of Object.entries({ ...(ring && held !== null ? AT_ONCE : {}), ...S.wave }))
       if (typeof v === 'number' && Number.isFinite(v)) Reflect.set(base, key, v)
     base.palette = paletteOf(colors, S.palette)
     base.cornerRadius = 0
@@ -245,17 +271,28 @@ export class WaveTurn {
     canvas.style.transform = this.#flipX || this.#flipY ? `scale(${this.#flipX ? -1 : 1}, ${this.#flipY ? -1 : 1})` : ''
     renderer.clear()
     this.#offs.push(this.#listen(document, 'visibilitychange', this.#hidden))
-    // (The page is given the beat the caller asks for once the work is done.)
-    Promise.resolve(work)
+    if (held !== null) this.#stop = drive(args.core, this.#tick)
+    // (The page is given the time it takes to lean in, however soon the work is done, and the beat the caller asks for.)
+    Promise.resolve(held === null ? work : Promise.all([work, wait(S.gather)]))
       .then(() => (S.beat > 0 ? wait(S.beat) : undefined))
       .then(
-        () => this.#turn(),
+        async () => {
+          if (held === null) await this.#turn()
+          else this.#strike()
+        },
         // The work failed: nothing turns.
         () => {
           this.#failed = true
           this.end()
         },
       )
+  }
+
+  /** The work is done: the page is struck the rest of the way in, and turns after. */
+  #strike(): void {
+    this.#readyAt = performance.now()
+    this.#snapFrom = this.#now.gather
+    this.#phase = 'snap'
   }
 
   /** The sweep ends at once, with the page as it is. */
@@ -266,6 +303,9 @@ export class WaveTurn {
     if (!this.#called && !this.#failed) this.#afterWork()
     this.#stop?.()
     for (const off of this.#offs) off()
+    this.#lean?.end()
+    this.#lean = null
+    this.#sunk?.end()
     this.#transition?.skipTransition()
     this.#uncut()
     closeWave(this.#w)
@@ -302,6 +342,7 @@ export class WaveTurn {
 
   #uncut(): void {
     this.#w.cut?.style.removeProperty('clip-path')
+    this.#w.leanCut?.style.removeProperty('clip-path')
   }
 
   async #take(): Promise<PagePicture | null> {
@@ -350,15 +391,15 @@ export class WaveTurn {
     this.#w.renderer.setScreen(this.#w.pictures[which], this.#vw, this.#vh, this.#style.blur, slot)
   }
 
-  /** What is still ahead of the wave, as a polygon of the screen: the screen, with a hole a little behind the front. */
-  #ahead(): string {
+  /** What is still ahead of the wave, as a polygon of the screen: the screen, with a hole a little behind the front (moved by dx, dy for a layer that is not at its corner). */
+  #ahead(dx = 0, dy = 0): string {
     const front = this.#front
     const l = front.radius - COVER_ZONE
     if (l <= 0) return 'none'
     const [W, H, k] = [innerWidth, innerHeight, this.#k]
     const points: string[] = []
     const add = (x: number, y: number): void => {
-      points.push(`${x.toFixed(1)}px ${y.toFixed(1)}px`)
+      points.push(`${(x - dx).toFixed(1)}px ${(y - dy).toFixed(1)}px`)
     }
     for (const [x = 0, y = 0] of [
       [-0.02, -0.02],
@@ -382,10 +423,12 @@ export class WaveTurn {
     return `polygon(evenodd, ${points.join(', ')})`
   }
 
-  /** The old page goes: only the transition's cut keeps the new page clear of it. From here on the wave bends the new page alone. */
+  /** The old page goes, and the lean with it: only the transition's cut keeps the new page clear of it. From here on the wave bends the new page alone. */
   #leave(): void {
     const early = this.#transition !== null && !this.#front.hasCleared
     this.#transition?.skipTransition()
+    this.#lean?.end()
+    this.#lean = null
     this.#pressed.giveBack()
     if (early && this.#two) {
       this.#two = false
@@ -416,8 +459,9 @@ export class WaveTurn {
   #run(): void {
     if (this.#ended) return
     this.#runAt = performance.now()
+    this.#breakFrom = this.#now.gather
     this.#phase = 'run'
-    this.#stop = drive(this.#a.core, this.#tick)
+    this.#stop ??= drive(this.#a.core, this.#tick)
   }
 
   /** The new page is in, and the transition is about to picture it: what is the sweep's is on it, also when the document itself was swapped. */
@@ -450,6 +494,8 @@ export class WaveTurn {
   async #turn(): Promise<void> {
     if (this.#ended) return
     this.#phase = 'turn'
+    // The page under the lean is about to be another page: its picture stays as it is.
+    this.#lean?.still()
     const { keep } = this.#a
     const old = await this.#take()
     if (this.#ended) return
@@ -528,9 +574,46 @@ export class WaveTurn {
     this.#run()
   }
 
+  /** How far in the page is on this frame, before the wave leaves: on in from where the slide left it, up to `hold`, then the blow, the rest of the way in to `strike`. */
+  #leanIn(from: Pulled): void {
+    const { S } = this.#a
+    const time = performance.now()
+    if (this.#phase === 'waiting') {
+      // (Over the beat as well: the page must not stand still while the blow waits.)
+      const pull = clamp((time - this.#began) / (S.gather + S.beat))
+      this.#now = { gather: from.gather + Math.max(0, S.hold - from.gather) * ease(pull) * pull, haze: from.haze }
+    } else if (this.#phase === 'snap') {
+      const top = Math.max(S.strike, this.#snapFrom)
+      const length = top > 0 ? S.snap * (1 - this.#snapFrom / top) : 0
+      const blow = length > 0 ? clamp((time - this.#readyAt) / length) : 1
+      this.#now = {
+        gather: this.#snapFrom + (top - this.#snapFrom) * land(blow),
+        haze: from.haze + (1 - from.haze) * ease(blow),
+      }
+      if (blow >= 1) this.#turn().catch(this.end)
+    }
+  }
+
+  /** The wave leaves and the page is let go: what the blow drew in springs back as the front opens. */
+  #letGo(since: number): void {
+    const late = Math.max(0, since - this.#style.anticipation * 1000)
+    const go = Math.max(0, 1 - late / Math.max(1, this.#a.S.letGo)) ** 2
+    this.#now = { gather: this.#breakFrom * go, haze: Math.min(1, this.#breakFrom) * go }
+  }
+
+  #drawLean(): void {
+    this.#lean?.lean(this.#now.gather, this.#now.haze)
+    this.#sunk?.to(this.#now.gather)
+  }
+
   readonly #tick = (): boolean => {
     if (this.#ended || !state.playing) return false
-    const { renderer, cut } = this.#w
+    if (this.#held !== null && this.#phase !== 'run') {
+      this.#leanIn(this.#held)
+      this.#drawLean()
+      return true
+    }
+    const { renderer, cut, leanCut } = this.#w
     if (renderer.lost) {
       this.end()
       return false
@@ -543,12 +626,20 @@ export class WaveTurn {
       this.end()
       return false
     }
+    if (this.#held !== null) {
+      this.#letGo(since)
+      this.#drawLean()
+    }
     const [vw, vh] = [this.#vw, this.#vh]
     waveFront(p, this.#src, vw, vh, style, null, front)
     if (this.#transition !== null) {
       // Nothing of the old page is left on the screen: the transition ends. Else it is cut where the front is.
       if (front.hasCleared) this.#leave()
-      else if (cut !== null) cut.style.setProperty('clip-path', this.#ahead())
+      else {
+        cut?.style.setProperty('clip-path', this.#ahead())
+        const box = this.#lean?.canvas.getBoundingClientRect()
+        if (box !== undefined) leanCut?.style.setProperty('clip-path', this.#ahead(box.left, box.top))
+      }
       if (this.#keptFade !== null)
         this.#keptFade.currentTime =
           ease(clamp((front.radius * this.#k - this.#farthest - 24) / (0.3 * innerHeight))) * 1000

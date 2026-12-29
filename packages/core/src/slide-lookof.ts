@@ -12,7 +12,7 @@ import type { LookInput, Rgb } from './look.ts'
 import { clamp, lerp, type Motion } from './motion.ts'
 import { poseOf } from './pose.ts'
 import { HALO } from './slide-flash.ts'
-import { slideHeight, type SlideLook } from './slide-look.ts'
+import { faceOf, slideHeight, type SlideLook } from './slide-look.ts'
 import { SWELL, type Geometry, type Slide, type SlideState } from './slide-motion.ts'
 import { OVERFLOW, type Frame } from './slide-shape.ts'
 import { resolveRgba } from './styles.ts'
@@ -31,8 +31,8 @@ export type GlassFrame = {
   repaint: boolean
 }
 
-/** The colours the thumb is drawn in: its own, the fill's (a success takes it) and the surface's. */
-export type Colours = { color: Rgb; fill: Rgb; surface: Rgb }
+/** The colours the thumb is drawn in: its own, the fill's (a success takes it) and the surface's, and whether that is a dark one. */
+export type Colours = { color: Rgb; fill: Rgb; surface: Rgb; dark: boolean }
 
 /** The room the canvas keeps beyond that, once the slide has ended: for the success light, which fades over some 70 px. */
 const SPILL = 72
@@ -98,10 +98,12 @@ function surfaceOf(element: Element | null, doc: Document): Rgb {
 /** The thumb's colours as the page has them now. */
 export function coloursOf(root: HTMLElement, disc: HTMLElement, done: HTMLElement): Colours {
   const doc = root.ownerDocument
+  const surface = surfaceOf(root.parentElement, doc)
   return {
     color: rgbOf(getComputedStyle(disc).backgroundColor, doc),
     fill: rgbOf(getComputedStyle(done).backgroundColor, doc),
-    surface: surfaceOf(root.parentElement, doc),
+    surface,
+    dark: 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2] <= 0.5,
   }
 }
 
@@ -154,7 +156,15 @@ export function lookOf(m: Making): { look: LookInput; relit: boolean } {
     lerp(colours.color[1], colours.fill[1], mix),
     lerp(colours.color[2], colours.fill[2], mix),
   ]
-  const thumb = { cx, cy, color: colour, halo: glow === undefined ? 0 : HALO, around: m.around }
+  const thumb = {
+    cx,
+    cy,
+    color: colour,
+    white: clamp(slide.white.x),
+    face: faceOf(slide.press.x, slide.white.x, colours.dark),
+    halo: glow === undefined ? 0 : HALO,
+    around: m.around,
+  }
   return {
     look: { width: geo.width, height: tall, dpr: m.dpr, radius: 999, surface: colours.surface, pose, slide: thumb },
     relit,

@@ -34,7 +34,7 @@ import {
 } from './sweep-dom.ts'
 import { ease, FROM, land, rgb, wait } from './sweep-numbers.ts'
 import { FRAGMENT, VERTEX } from './sweep-shader.ts'
-import { drive, leanAround, type TurnArgs } from './sweep-turn.ts'
+import { drive, leanAround, sinking, type Sunk, type TurnArgs } from './sweep-turn.ts'
 
 type Uniforms = Record<string, WebGLUniformLocation | null>
 
@@ -202,13 +202,17 @@ export class BandTurn {
   readonly #unnamed = new Set<Element>()
   readonly #offs: (() => void)[] = []
   #lean: PageLean | null
+  readonly #sunk: Sunk | null
+  /** How far in a slide has the page already (pullPage), and how soft: 0 without one. */
+  readonly #leanFrom: number
+  readonly #hazeFrom: number
   #phase: Phase = 'waiting'
   #readyAt = 0
   #snapFrom = 0
   #runAt = 0
   #rampFrom = 1
   #breakFrom = 1
-  #now: Now = { gather: 0, haze: 0, progress: 0, strength: 0 }
+  #now: Now
   #transition: ViewTransition | null = null
   #clips: Animation[] = []
   #stop: (() => void) | null = null
@@ -225,12 +229,15 @@ export class BandTurn {
   constructor(args: TurnArgs, band: Band) {
     this.#a = args
     this.#b = band
-    const { point, keep, under, span, above, S, from, colors } = args
+    const { point, keep, under, span, above, S, from, colors, held } = args
     const { gl, canvas, at } = band
     const [W, H] = [this.#W, this.#H]
     this.#pressed = new Pressed(keep)
     const dpr = Math.min(2, devicePixelRatio || 1)
-    this.#lean = leanAround(point, span, keep, above)
+    this.#lean = held?.lean ?? leanAround(point, span, keep, above)
+    this.#leanFrom = held?.gather ?? 0
+    this.#hazeFrom = held?.haze ?? 0
+    this.#sunk = sinking(keep, point, S.sink, this.#leanFrom)
     this.#ring = from === 'center'
     this.#sideways = from === 'left' || from === 'right'
     this.#far = from === 'bottom' || from === 'right'
@@ -305,7 +312,7 @@ export class BandTurn {
     document.body.append(canvas)
     this.#whole = S.hold >= S.strike
     this.#offs.push(this.#listen(document, 'visibilitychange', this.#hidden))
-    this.#now = { gather: 0, haze: 0, progress: 0, strength: 0 }
+    this.#now = { gather: this.#leanFrom, haze: this.#hazeFrom, progress: 0, strength: 0 }
     // (The page is given the time it takes to lean in, however soon the work is done.)
     Promise.all([args.work, wait(S.gather)])
       .then(() => (S.beat > 0 ? wait(S.beat) : undefined))
@@ -333,6 +340,7 @@ export class BandTurn {
     for (const off of this.#offs) off()
     this.#lean?.end()
     this.#lean = null
+    this.#sunk?.end()
     this.#transition?.skipTransition()
     closeBand(this.#b)
     this.#pressed.giveBack()
@@ -599,9 +607,9 @@ export class BandTurn {
     if (this.#phase === 'waiting' || this.#phase === 'snap') {
       // (Over the beat as well: the page must not stand still while the blow waits.)
       const pull = clamp((time - this.#began) / (S.gather + S.beat))
-      // The page goes on leaning in from 0 to hold, faster as it goes.
-      gather = Math.max(0, S.hold) * ease(pull) * pull
-      haze = this.#whole ? Math.min(1, gather) : 0
+      // The page goes on leaning in, from flat or from where a slide left it, up to hold, faster as it goes.
+      gather = this.#leanFrom + Math.max(0, S.hold - this.#leanFrom) * ease(pull) * pull
+      haze = this.#whole ? Math.max(this.#hazeFrom, Math.min(1, gather)) : this.#hazeFrom
       strength = (this.#whole ? 1 : 0.55) * ease(pull)
       progress = S.peek * ease(pull)
       if (this.#phase === 'snap') {
@@ -610,7 +618,7 @@ export class BandTurn {
         const length = top > 0 ? S.snap * (1 - this.#snapFrom / top) : 0
         const k = length > 0 ? clamp((time - this.#readyAt) / length) : 1
         gather = this.#snapFrom + (top - this.#snapFrom) * land(k)
-        haze = ease(k)
+        haze = this.#hazeFrom + (1 - this.#hazeFrom) * ease(k)
         strength = Math.max(strength, ease(k))
         if (k >= 1) this.#turn()
       }
@@ -643,6 +651,7 @@ export class BandTurn {
     this.#now = { gather, haze, progress, strength }
     this.#lean?.lean(gather, haze)
     this.#lean?.ripple(crest.along, crest.ring)
+    this.#sunk?.to(gather)
     gl.uniform1f(at['uTime'] ?? null, (time - born) / 1000)
     gl.uniform1f(at['uProgress'] ?? null, progress)
     gl.uniform1f(at['uAlpha'] ?? null, clamp(strength * S.alpha, 0, 1.5))

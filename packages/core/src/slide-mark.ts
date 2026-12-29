@@ -41,6 +41,20 @@ function colour(element: HTMLElement, name: string, value: string): void {
   else element.style.setProperty(name, value)
 }
 
+/** What a slide writes on its element, and takes off again. */
+const MADE = [
+  'glassTier',
+  'glassMoving',
+  'glassTraveling',
+  'glassTone',
+  'glassValue',
+  'state',
+  'disabled',
+  'bare',
+  'failed',
+  'mirror',
+]
+
 /** Marks the element a slide to confirm (its size, colours and state for glass.css), and returns what puts it back as it was. */
 export function mark(element: HTMLElement, options: GlassSlideToConfirmOptions): () => void {
   const { dataset } = element
@@ -55,8 +69,7 @@ export function mark(element: HTMLElement, options: GlassSlideToConfirmOptions):
   dataset['state'] = 'idle'
   update(element, options)
   return () => {
-    for (const key of ['glassTier', 'glassMoving', 'glassTraveling', 'state', 'disabled', 'bare', 'failed', 'mirror'])
-      delete dataset[key]
+    for (const key of MADE) delete dataset[key]
     if (!hadMark) delete dataset['glassSlideConfirm']
     if (!hadSize) delete dataset['glassSize']
     if (style === null) element.removeAttribute('style')

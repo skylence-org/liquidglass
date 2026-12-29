@@ -19,6 +19,7 @@ const SWAP_BLUR = 4
 const tidy = (v: number, n = 3): string => String(+v.toFixed(n))
 
 export class SlideWriter {
+  readonly #root: HTMLElement
   readonly #parts: Parts
   #veil = ''
   #shaped = false
@@ -28,7 +29,8 @@ export class SlideWriter {
   /** Whether the label is faded out (its shimmer stops with it). */
   faded = false
 
-  constructor(parts: Parts) {
+  constructor(root: HTMLElement, parts: Parts) {
+    this.#root = root
     this.#parts = parts
   }
 
@@ -107,7 +109,7 @@ export class SlideWriter {
     root.check.style.filter = leave ? `blur(${tidy(SWAP_BLUR * (1 - v), 2)}px)` : ''
   }
 
-  /** Writes `f`: the thumb, the track, the fill, both labels, the marks and the slider's value. */
+  /** Writes `f`: the thumb, the track, the fill, both labels, the marks, and the slider's value (on the element too). */
   write(f: Frame, lensOn: boolean): void {
     const root = this.#parts
     const [sx, sy] = f.stretch
@@ -118,6 +120,9 @@ export class SlideWriter {
     this.#writeTrack(f, root)
     this.#writeMarks(f, root, lensOn)
     const now = String(Math.round(f.progress * 100))
-    if (now !== this.#value) root.input.value = this.#value = now
+    if (now === this.#value) return
+    root.input.value = this.#value = now
+    // How far along it is, in per cent, for what follows it (page-effects' pullPage).
+    this.#root.dataset['glassValue'] = now
   }
 }

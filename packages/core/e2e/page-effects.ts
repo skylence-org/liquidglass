@@ -79,3 +79,47 @@ export async function mountEffects(page: Page, snapshot = false): Promise<void> 
   await page.goto(`${ORIGIN}/`)
   await page.waitForSelector('body[data-ready]', { state: 'attached' })
 }
+
+export type GatherWindow = EffectsWindow & { gathers: number[]; begins: number[] }
+
+/**
+ * The uGather of every frame the lean pass draws, in order: what the page's lean is, as the shader is given it.
+ * `begins`: where in them each new field on the page begins.
+ */
+export const recordGathers = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const w = window as unknown as GatherWindow
+    w.gathers = []
+    w.begins = []
+    let field: Element | null = null
+    const names = new WeakMap<object, string>()
+    const proto = WebGL2RenderingContext.prototype
+    // It is applied with the context as `this` below.
+    // oxlint-disable-next-line typescript/unbound-method
+    const find = proto.getUniformLocation
+    proto.getUniformLocation = function (this: WebGL2RenderingContext, program, name) {
+      const at = find.call(this, program, name)
+      if (at !== null) names.set(at, name)
+      return at
+    }
+    let last = 0
+    // oxlint-disable-next-line typescript/unbound-method
+    const set = proto.uniform1f
+    proto.uniform1f = function (this: WebGL2RenderingContext, at, x) {
+      if (at !== null && names.get(at) === 'uGather') last = x
+      set.call(this, at, x)
+    }
+    // oxlint-disable-next-line typescript/unbound-method
+    const draw = proto.drawArrays
+    proto.drawArrays = function (this: WebGL2RenderingContext, ...args: Parameters<typeof draw>) {
+      const now = document.querySelector('canvas[data-page-lean]')
+      if (now !== field) w.begins.push(w.gathers.length)
+      field = now
+      w.gathers.push(last)
+      draw.apply(this, args)
+    }
+  })
+}
+
+export const gathers = (page: Page): Promise<number[]> =>
+  page.evaluate(() => [...(window as unknown as GatherWindow).gathers])

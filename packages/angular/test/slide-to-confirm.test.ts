@@ -52,8 +52,11 @@ describe('GlassSlideToConfirm', () => {
     )
     await sliding('[confirm]="confirm" pendingLabel="Sending" successLabel="Sent"', { confirm })
     expect(input().getAttribute('aria-label')).toBe('Slide to pay')
+    // How far along it is, which pullPage follows, is on the element.
+    expect(slide().dataset['glassValue']).toBe('0')
     drag()
     await expect.poll(state, PATIENT).toBe('pending')
+    expect(slide().dataset['glassValue']).toBe('100')
     expect(part('live').textContent).toBe('Sending')
     settle.done()
     await expect.poll(state, PATIENT).toBe('success')

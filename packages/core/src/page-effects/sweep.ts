@@ -28,7 +28,7 @@ import { core as coreOf } from './hook.ts'
 import { BandTurn, openBand } from './sweep-band.ts'
 import { newSweep, state } from './sweep-dom.ts'
 import { SWEEP, type SweepFrom, type SweepNumbers } from './sweep-numbers.ts'
-import type { TurnArgs } from './sweep-turn.ts'
+import { pulling, type TurnArgs } from './sweep-turn.ts'
 import { openWave, WaveTurn } from './sweep-wave.ts'
 import { GATHER } from './lean-math.ts'
 
@@ -73,7 +73,7 @@ export type SweepOptions = {
 /** The sweep on the screen, for `endSweep`. */
 let current: { end: () => void } | null = null
 
-const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Whether a sweep can play here and now: on a page that shows, with view transitions, and no sweep already on the screen. */
 export function canSweep(): boolean {
@@ -116,9 +116,16 @@ export function sweepPage({
   change,
   ...own
 }: SweepOptions): boolean {
+  // The lean a slide has the page in (pullPage) is this sweep's from here on.
+  const taken = pulling.now
+  pulling.now = null
   const core = coreOf()
-  if (core === null || !canSweep()) return false
+  if (core === null || !canSweep()) {
+    taken?.lean.end()
+    return false
+  }
   if (reduced()) {
+    taken?.lean.end()
     fade(work, change)
     return true
   }
@@ -137,10 +144,18 @@ export function sweepPage({
     S,
     from: own.from ?? S.from,
     colors: given !== null && given.length > 0 ? given : null,
+    // (One that a scroll ended on the way is gone: the sweep starts flat.)
+    held: taken === null || taken.ended() ? null : taken,
   }
+  if (start(args)) return true
+  taken?.lean.end()
+  return false
+}
+
+/** The wave, where it can be drawn (WebGL2); the band where it cannot. False where neither can. */
+function start(args: TurnArgs): boolean {
   state.playing = true
-  // The wave, where it can be drawn (WebGL2); the band where it cannot.
-  const wave = S.look === 'wave' ? openWave(document) : null
+  const wave = args.S.look === 'wave' ? openWave(document) : null
   if (wave !== null) {
     current = new WaveTurn(args, wave)
     return true
@@ -160,21 +175,30 @@ export function endSweep(): void {
   current = null
 }
 
+/** The slide a press was on, by its root or anything in it (its input): it says how far along it is (`data-glass-value`, slide.ts). Any other control is itself. */
+export const slideOf = (element: Element): Element => element.closest('[data-glass-value]') ?? element
+
 /**
  * What a sweep from a control is given: the point the page leans in towards, what is left as it is, and
  * how far the lean reaches. The page leans in towards where the wave comes from: for a band from a
  * side, the place on that side of the screen in line with the control; for a ring, the control's middle.
- * A ring comes out from under the control itself. What is left as it is, is the control, or the box around
+ * A ring comes out from under the control itself. For a slide to confirm (its element, or anything in it) that is
+ * the end of its track, where its thumb ended, and from under the thumb. What is left as it is, is the control, or the box around
  * it marked `data-sweep-keep`. The lean stays under anything above the control that is marked
  * `data-sweep-above` (a wave from the top is leaned towards from under it): what runs by itself up there (a
  * marquee) would stand still in a picture. `from` is where the wave will come from.
  */
 export function sweepFrom(
-  control: Element,
+  pressed: Element,
   from: SweepFrom = SWEEP.from,
 ): Required<Pick<SweepOptions, 'at' | 'keep' | 'under' | 'span' | 'above' | 'from'>> {
+  const control = slideOf(pressed)
+  const ended = from === 'center' && control.matches('[data-glass-value], [role="slider"]')
   const box = control.getBoundingClientRect()
-  const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+  const middle = {
+    x: ended ? box.right - box.height / 2 : box.left + box.width / 2,
+    y: box.top + box.height / 2,
+  }
   let above = 0
   for (const marked of document.querySelectorAll('[data-sweep-above]'))
     above = Math.max(above, marked.getBoundingClientRect().bottom)
@@ -192,7 +216,7 @@ export function sweepFrom(
   return {
     at: places[from],
     keep: control.closest('[data-sweep-keep]') ?? control,
-    under: control,
+    under: (ended ? control.querySelector('[data-glass-slide="disc"]') : null) ?? control,
     span: Math.min(innerWidth, innerHeight, reach),
     above: over,
     from,

@@ -5029,10 +5029,8 @@
   }
 
   :where([data-glass-slide-confirm]:has(> input:focus-visible)) {
-    /* A ring and its gap, as box shadows: an outline is not part of the picture the glass thumb reads. */
-    box-shadow:
-      0 0 0 2px var(--glass-slide-gap, #fff),
-      0 0 0 4px var(--glass-slide-ring, #3291ff);
+    outline: 2px solid var(--glass-slide-ring, #3291ff);
+    outline-offset: 2px;
   }
 
   :where([data-glass-slide-confirm]) > :where(input) {
@@ -5160,7 +5158,7 @@
     height: var(--glass-slide-height);
   }
 
-  /* The thumb: a white disc with a dark icon (the glass draws it, once it can). */
+  /* The thumb: a white disc with a dark icon, until the glass draws it: clear then, and white once confirmed. */
   :where([data-glass-slide-confirm]) :where([data-glass-slide='thumb']) {
     position: absolute;
     top: 4px;
@@ -5196,7 +5194,17 @@
     opacity: 0;
   }
 
-  /* While the glass is clear the icon is written in the fill's text colour (on a bare track: dark on a light page, white on a dark one). */
+  /* On a dark page the glass it rests in is dark, and its icon white. */
+  :where(
+      [data-glass-slide-confirm][data-glass-moving][data-state='idle'][data-glass-tone='dark']:not(
+          [data-glass-traveling]
+        )
+    )
+    :where([data-glass-slide='thumb']) {
+    color: #fff;
+  }
+
+  /* While the thumb is held or travels the icon is written in the fill's text colour (on a bare track: dark on a light page, white on a dark one). */
   :where([data-glass-slide-confirm]:not([data-bare])[data-glass-traveling]) :where([data-glass-slide='thumb']) {
     color: var(--glass-slide-ink);
   }

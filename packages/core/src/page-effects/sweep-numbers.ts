@@ -39,12 +39,19 @@ export type CosinePalette = { a: Triplet; b: Triplet; c: Triplet; d: Triplet }
  * half-widths of the band either side of its crest (0: it is cut along the crest), `dusk` how much the
  * rest of the page darkens while it leans in (0 to 1). `look` is what crosses the screen: `wave`, or `band`.
  * `wave` is the wave's own numbers, and `letGo` how long the page takes to let go of its lean as the wave
- * leaves (ms).
+ * leaves (ms). `drag` is how far in a page is leaned by the time a slide that pulls it (`pullPage`) is at the end of
+ * its track, `dragCurve` how late in the pull that comes (1: evenly) and `dragHaze` how soft the ring is by then.
+ * `sink` is how much of the lean what was pressed takes part in: at 1 it shrinks towards the point as the page
+ * there does, at 0 it stays as it is.
  */
 export type SweepNumbers = {
   look: SweepLook
   wave: SweepWave
   letGo: number
+  drag: number
+  dragCurve: number
+  dragHaze: number
+  sink: number
   from: SweepFrom
   colors: readonly string[] | null
   edge: number
@@ -79,6 +86,10 @@ export const SWEEP: SweepNumbers = {
   look: 'wave',
   wave: {},
   letGo: 240,
+  drag: 0.2,
+  dragCurve: 3,
+  dragHaze: 1,
+  sink: 0,
   from: 'top',
   colors: null,
   edge: 0,

@@ -109,7 +109,7 @@ The scripts run in Playwright's Chromium at an 800 × 600 window:
   `src/slider.json` (`slider-lens.test.ts`: `rest` and the last frame of `press`) come from it; `slider.spec.ts` compares.
 
 - `node slide.mjs <theirs|ours> <sequence> <out> [dpr] [light|dark]` does the same for a slide to confirm: `theirs` is `/slide.html`
-  (their GlassSlideToConfirm alone at 40, 40, 320 px wide, `shimmer` and `hint` off), `ours` is `createSlideToConfirm` from
+  (their GlassSlideToConfirm at 64e8148 alone at 40, 40, 320 px wide, `shimmer` and `hint` off), `ours` is `createSlideToConfirm` from
   `packages/core/dist`. Sequences: `rest`, `hover`, `focus` (Tab), `key` (Tab, Enter held 3.2 s), `press`, `drag`, `release`
   and `success`; `SIZE=`, `FILL=0`, `SETTLE=` (real ms before the picture, default 500), `NOCANVAS=1`, `ONLYCANVAS=1` and
   `HIDESTATUS=1` set it up. It writes the shader's uniforms of every frame (`<out>.json`), the picture and the picture of the

@@ -20,6 +20,7 @@ export {
   type SweepOptions,
   type SweepWave,
 } from './sweep.ts'
+export { pullPage } from './sweep-pull.ts'
 export { THEME_PALETTE, THEME_TURN, turnTheme, type ThemeName } from './sweep-theme.ts'
 
 // Core through its own entry, so that the bundler keeps core's modules (the one renderer the lean
