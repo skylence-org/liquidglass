@@ -34,8 +34,32 @@ export type Dropped = { t: number; closing: number }
 /** What the swell of the glass is on this frame: the press's scale, the hover's grow, and the hover springs. */
 export type Swell = { k: number; grow: number; growX: number; growY: number }
 
-/** The droplet as the shader takes it (uDrop): its centre from the lens centre, its radius and the bridge's softness, in CSS px. */
-export type Drop = { x: number; r: number; k: number }
+/**
+ * The droplet as the shader takes it (uDrop): its centre from the lens centre, its radius and the bridge's softness, in
+ * CSS px; and, where the two are one shape, the discs that fill the neck between them (uDrops).
+ */
+export type Drop = { x: number; r: number; k: number; fill?: readonly Disc[] | undefined }
+/** A disc on the line through the two: its centre from the lens centre, its radius and its softness. */
+export type Disc = { x: number; r: number; k: number }
+
+/** As many discs as the shader has room for. */
+const DISCS = 4
+
+/**
+ * Discs inside the neck between the body's round end (centre `from`) and the droplet (centre `at`), both of radius
+ * `r`, joined with softness `soft`. Inside a union of the two the shader's distance is that to the nearer outline, so
+ * the droplet's rim shading showed inside the body as they merged (#212); Liquid Glass UI's does too. The discs make
+ * the glass deeper along the middle of the neck. Radius and softness add up to the neck's half height at its
+ * narrowest, so no disc's softness reaches the outline: it and the shadow stay as they were. (Deeper discs hid a
+ * little more of the shading, and swelled the body's end.) None while the two are apart.
+ */
+function neck(from: number, at: number, r: number, soft: number): Disc[] | undefined {
+  const half = Math.min(r, Math.sqrt(Math.max(0, (r + soft / 4) ** 2 - ((at - from) / 2) ** 2)))
+  if (half === 0) return undefined
+  const end = r - half
+  const step = (at - from - 2 * end) / (DISCS + 1)
+  return Array.from({ length: DISCS }, (_, i) => ({ x: from + end + step * (i + 1), r: half * 0.75, k: half * 0.25 }))
+}
 
 /** What the droplet does to the glass on one frame. */
 export type DropletShape = {
@@ -68,12 +92,17 @@ export function dropletShape(
   const bridge = height * DROPLET.bridge * py * smooth(0, 0.15, t) * (1 - smooth(0.8, 1, t))
   const dip = Math.hypot(hy * py, (pull * k * px) / 2) - hy * py
   const apart = t > 0.001
+  const at = dropX * px
+  const r = hy * py
+  const soft = lerp(bridge, Math.min(bridge, 4 * dip), closing)
+  // The body's round end on the droplet's side is centred a radius inside where the body ends.
+  const from = ((width / 2) * k + grow * growX - pull * k) * px - r
   return {
     pull,
     // (Zero, not minus zero, while it is merged.)
     bodyX: 0 - (pull * k * px) / 2,
     reach: apart ? dropX + hy : 0,
-    drop: apart ? { x: dropX * px, r: hy * py, k: lerp(bridge, Math.min(bridge, 4 * dip), closing) } : undefined,
+    drop: apart ? { x: at, r, k: soft, fill: neck(from, at, r, soft) } : undefined,
   }
 }
 
