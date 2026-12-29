@@ -173,7 +173,14 @@ ${elements}
 export async function glass(
   page: Page,
   ids: string[],
-  options: { interactive?: boolean; tint?: number; material?: 'clear' | 'tinted'; pull?: boolean; kind?: 'card' } = {},
+  options: {
+    interactive?: boolean
+    tint?: number
+    material?: 'clear' | 'tinted'
+    pull?: boolean
+    kind?: 'card'
+    backdrop?: string
+  } = {},
 ): Promise<void> {
   await page.evaluate(
     ([list, o]) => {

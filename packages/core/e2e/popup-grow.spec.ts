@@ -278,3 +278,30 @@ test('while it goes back a press on what lies under it is the page’s, and a se
   expect(under).toBeNull()
   await hold(page)
 })
+
+// (At 2 device px a CSS px the popup's picture of the page is large enough to be sent to the GPU over two frames.)
+test.describe('on a dense screen', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  test("over a selector's picture the menu is drawn on its way: the button it grows out of is not in that picture", async ({
+    page,
+  }) => {
+    await menu(page, {}, { backdrop: 'body' })
+    // (The painter is a chunk that loads in real time, and paints on the page's clock.)
+    await expect
+      .poll(async () => {
+        await run(page, 32)
+        return page.evaluate(() => document.querySelector<HTMLElement>('#b')!.dataset['glassTier'])
+      })
+      .toBe('webgl2')
+    await show(page)
+    // (A dozen frames or so send the picture. Unsent for as long as the button drew, the popup was drawn only at rest.)
+    await expect
+      .poll(async () => {
+        await run(page, 16)
+        return (await seen(page)).tier
+      })
+      .toBe('webgl2')
+    expect((await seen(page)).growing).toBe(true)
+  })
+})

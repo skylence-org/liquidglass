@@ -201,7 +201,9 @@ function watch(element: HTMLElement, root: HTMLElement, win: Window, dirty: () =
   resize.observe(root)
   resize.observe(element)
   const hear = (glass: HTMLCanvasElement): void => {
-    if (root.contains(glass) && !element.contains(glass)) echo()
+    // (Glass the picture leaves out: a button that grows its popup draws on every frame, and painting the popup's
+    // picture again each time kept a large one from ever being sent whole.)
+    if (root.contains(glass) && !element.contains(glass) && glass.closest('[data-glass-skip]') === null) echo()
   }
   redrawn.add(hear)
   const passive = { capture: true, passive: true }
