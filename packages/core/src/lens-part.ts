@@ -33,19 +33,25 @@ function sideOf(from: number, to: number, room: number, most: number, whole: num
   return { at: Math.min(at, most - size), size }
 }
 
-/**
- * What the shader paints of a lens on a canvas of `width` × `height` device px: its rim, softened over a pixel or so, and
- * its shadow, which ends where the shader's two (near and far) do. The corner is at even pixels, as the shader's
- * derivatives are taken over two by two of them: moved by one, the rim would be softened a little differently.
- */
-export function drawnOf(lens: LensGlass, width: number, height: number): PartBox {
+/** How far from its centre a lens is painted, in CSS px: its rim, softened over a pixel or so, and its shadow, which ends where the shader's two (near and far) do. */
+function reachOf(lens: LensGlass): { side: number; above: number; below: number } {
   const lit = lens.shadow * lens.strength >= FAINT
   const soft = lit ? lens.shadowSoftness * lens.unit : 0
   const offset = lit ? lens.shadowOffset * lens.unit : 0
   const rim = 2 / lens.dpr
-  const side = lens.hx + Math.max(rim, soft * 1.5)
-  const above = lens.hy + Math.max(rim, soft - offset, soft * 1.5 - offset * 1.6)
-  const below = lens.hy + Math.max(rim, soft * 1.5 + offset * 1.6)
+  return {
+    side: lens.hx + Math.max(rim, soft * 1.5),
+    above: lens.hy + Math.max(rim, soft - offset, soft * 1.5 - offset * 1.6),
+    below: lens.hy + Math.max(rim, soft * 1.5 + offset * 1.6),
+  }
+}
+
+/**
+ * What the shader paints of a lens on a canvas of `width` × `height` device px. The corner is at even pixels, as the
+ * shader's derivatives are taken over two by two of them: moved by one, the rim would be softened a little differently.
+ */
+export function drawnOf(lens: LensGlass, width: number, height: number): PartBox {
+  const { side, above, below } = reachOf(lens)
   const x = lowest((lens.cx - side) * lens.dpr, width)
   const y = lowest(height - (lens.cy + below) * lens.dpr, height)
   return {
@@ -58,7 +64,8 @@ export function drawnOf(lens: LensGlass, width: number, height: number): PartBox
 
 /**
  * The part of a frame, on a whole canvas of `width` × `height` device px. `room` is the canvas's size so far, which only
- * grows (0: the lens has just come out): from the start it has room for `swollen`, the lens as large as it gets.
+ * grows (0: the lens has just come out). It has room for `swollen`, the lens as large as it gets on its way, and for that
+ * lens to start on a whole CSS px.
  */
 export function partOf(
   lens: LensGlass,
@@ -68,10 +75,21 @@ export function partOf(
 ): LensPart {
   const whole = wholeOf(lens.dpr)
   const drawn = drawnOf(lens, width, height)
-  if (room.width === 0) ({ width: room.width, height: room.height } = drawnOf(swollen, width, height))
-  const x = sideOf(drawn.x, drawn.x + drawn.width, room.width, width, whole)
+  const most = reachOf(swollen)
+  // (Two more for the even pixel and the whole one that what is drawn is rounded to.)
+  const least = {
+    width: 2 * most.side * lens.dpr + 2 + whole,
+    height: (most.above + most.below) * lens.dpr + 2 + whole,
+  }
+  const x = sideOf(drawn.x, drawn.x + drawn.width, Math.max(room.width, least.width), width, whole)
   // (From the top, where the page counts from.)
-  const y = sideOf(height - drawn.y - drawn.height, height - drawn.y, room.height, height, whole)
+  const y = sideOf(
+    height - drawn.y - drawn.height,
+    height - drawn.y,
+    Math.max(room.height, least.height),
+    height,
+    whole,
+  )
   room.width = x.size
   room.height = y.size
   return { drawn, canvas: { x: x.at, y: height - y.at - y.size, width: x.size, height: y.size } }

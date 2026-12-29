@@ -61,6 +61,20 @@ describe('partOf', () => {
     }
   })
 
+  it('has room from the first frame for the lens as large as it gets', () => {
+    const room = { width: 0, height: 0 }
+    const frames = travel()
+    const largest = {
+      hx: Math.max(...frames.map(({ lens }) => lens.hx)),
+      hy: Math.max(...frames.map(({ lens }) => lens.hy)),
+    }
+    const sizes = frames.map(({ lens, size }) => {
+      const { canvas } = partOf(lens, { ...lens, ...largest }, size, room)
+      return `${canvas.width} ${canvas.height}`
+    })
+    expect(new Set(sizes).size).toBe(1)
+  })
+
   it('only grows, and starts on a whole CSS px from the top left', () => {
     let last = { width: 0, height: 0 }
     for (const { part, size } of parts()) {

@@ -163,27 +163,35 @@ test.describe('the lens of tabs against Liquid Glass UI’s', () => {
   }
 
   // Their pictures, 420 × 220 from the page's corner, the lens held on the selected tab (or, for the hold, the
-  // glass under a press on another tab, or the lens on its way). The rim mirrors a picture of the page around the tabs, which they take
-  // of the DOM and we do not (the colour the tabs sit on stands in): up to 18 of 255 apart at the rim, and
-  // exact in the other 96% or more of the picture.
-  const pictures: [string, string, string, number, Setup][] = [
+  // glass under a press on another tab, or the lens on its way). The rim mirrors a picture of the page around the
+  // tabs, which they take of the DOM and we do not (the colour the tabs sit on stands in): up to 18 of 255 apart at
+  // the rim, and exact in the other 96% or more of the picture.
+  const pictures: [string, string, string, number, Setup, { max: number; mean: number }?][] = [
     ['press', 'tabs-pressed-light.png', 'press', 1, {}],
     ['press, dark', 'tabs-pressed-dark.png', 'press', 1, { scheme: 'dark' }],
     ['hold', 'tabs-held-light.png', 'settle', 1, {}],
     ['press at dpr 2', 'tabs-pressed-light@2x.png', 'press', 2, {}],
     ['press, dark, at dpr 2', 'tabs-pressed-dark@2x.png', 'press', 2, { scheme: 'dark' }],
-    // On its way between two tabs of a column, where its canvas goes along with it.
-    ['travel, on its way', 'tabs-travelling-light@3x.png', 'glide', 3, { size: 'lg', orientation: 'vertical' }],
+    // On its way between two tabs of a column, where its canvas goes along with it. (Glass or its canvas a device px or
+    // two beside its place is 23 or more off, and a shadow cut short has a mean over 0.1.)
+    [
+      'travel, on its way',
+      'tabs-travelling-light@3x.png',
+      'glide',
+      3,
+      { size: 'lg', orientation: 'vertical' },
+      { max: 14, mean: 0.07 },
+    ],
   ]
-  for (const [name, reference, sequence, dpr, setup] of pictures) {
+  for (const [name, reference, sequence, dpr, setup, limit = { max: 25, mean: 0.25 }] of pictures) {
     test.describe(`the picture of the ${name}`, () => {
       test.use({ deviceScaleFactor: dpr })
       test('is theirs, but for the rim', async ({ page: p }) => {
         await open(p, setup)
         await sequences[sequence]?.(p)
         const { max, mean, over } = await difference(p, reference)
-        expect(max).toBeLessThanOrEqual(25)
-        expect(mean).toBeLessThan(0.25)
+        expect(max).toBeLessThanOrEqual(limit.max)
+        expect(mean).toBeLessThan(limit.mean)
         expect(over).toBeLessThan(0.04)
       })
     })

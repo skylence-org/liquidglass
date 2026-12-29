@@ -164,7 +164,7 @@ export function lensOf(state: LensState, scene: LensScene, canvas: LensCanvas): 
   }
 }
 
-/** The lens pressed as far as it goes, where it is now: its canvas has room for it from the start. */
+/** The lens pressed as far as it goes, and as large as the larger of what it is and of the tab it goes to: its canvas has room for it. */
 function swollenOf(state: LensState, scene: LensScene, canvas: LensCanvas): LensGlass | null {
   const swollen = new LensState()
   const { target } = scene
