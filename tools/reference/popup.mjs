@@ -6,7 +6,7 @@
 //
 // steps: what happens and for how many ms, e.g. `open:1600,close:800` (the default) or `open:160,close:112,open:1200`
 // (reversed half way); `press` opens with the mouse where PRESS=x,y says (default the middle of the trigger).
-// QUERY: the harness page's (?side=, ?align=, ?x=, ?y=, ?w=, ?h=, ?blank=1, ?bg=). HARNESS (default http://localhost:5199).
+// QUERY: the harness page's (?kind=menu, dropdown or select, ?side=, ?align=, ?x=, ?y=, ?w=, ?h=, ?blank=1, ?bg=). HARNESS (default http://localhost:5199).
 // SHOTS: ms from the first step, by commas: <out>-<ms>.png. CLIP=x,y,w,h: what they show of the 800 x 600 window.
 // ours: createMenu from packages/core/dist (npm run build first), its trigger a glass button over the same quadrants.
 import { writeFileSync } from 'node:fs'
@@ -27,13 +27,18 @@ function oursPage() {
   const words = (word) => (query.get('blank') === '1' ? '' : word)
   const rows = ['Rename', 'Duplicate', 'Archive', 'Delete']
   const options = { side: query.get('side') ?? 'bottom', align: query.get('align') ?? 'start' }
+  const kind = query.get('kind') ?? 'menu'
+  const box = `position:absolute;left:${at('x', 300)}px;top:${at('y', 120)}px;width:${kind === 'select' ? 256 : at('w', 132)}px`
+  const item = kind === 'dropdown' ? 'data-glass-dropdown-menu-item' : 'data-glass-menu-item'
+  const button = `<button id="trigger" data-glass data-glass-button style="${box};height:${at('h', 48)}px;padding:0"><span>${words('Actions')}</span></button>
+<div id="menu">${rows.map((row) => `<div ${item}>${words(row)}</div>`).join('')}</div>`
+  const select = `<div style="${box}"><select id="select" aria-label="Action"><option value="" hidden>${words('Actions')}</option>${rows.map((row) => `<option value="${row}">${words(row)}</option>`).join('')}</select></div>`
   return `<!doctype html><html style="background:${bg}"><head><link rel="stylesheet" href="/glass.css"></head>
 <body style="margin:0;background:${bg};font-family:ui-sans-serif,system-ui,sans-serif;line-height:1.5">
 <canvas id="scene" style="position:absolute;left:0;top:0;width:800px;height:600px"></canvas>
-<button id="trigger" data-glass data-glass-button style="position:absolute;left:${at('x', 300)}px;top:${at('y', 120)}px;width:${at('w', 132)}px;height:${at('h', 48)}px;padding:0"><span>${words('Actions')}</span></button>
-<div id="menu">${rows.map((row) => `<div data-glass-menu-item>${words(row)}</div>`).join('')}</div>
+${kind === 'select' ? select : button}
 <script type="module">
-  import { createGlass, createMenu } from '/core.mjs'
+  import { createDropdownMenu, createGlass, createMenu, createSelect } from '/core.mjs'
   const scene = document.getElementById('scene')
   const dpr = window.devicePixelRatio
   scene.width = 800 * dpr
@@ -44,10 +49,16 @@ function oursPage() {
     ctx.fillStyle = colour
     ctx.fillRect(x, y, 400, 300)
   }
-  const trigger = document.getElementById('trigger')
-  createGlass(trigger, { backdrop: scene, interactive: true })
-  const menu = createMenu(document.getElementById('menu'), { trigger, ...${JSON.stringify(options)} })
-  window.__open = (open) => (open ? menu.show() : menu.close())
+  const kind = ${JSON.stringify(kind)}
+  if (kind === 'select') {
+    createSelect(document.getElementById('select'), { backdrop: scene }).trigger.id = 'trigger'
+  } else {
+    const trigger = document.getElementById('trigger')
+    createGlass(trigger, { backdrop: scene, interactive: true })
+    const create = kind === 'dropdown' ? createDropdownMenu : createMenu
+    const menu = create(document.getElementById('menu'), { trigger, ...${JSON.stringify(options)} })
+    window.__open = (open) => (open ? menu.show() : menu.close())
+  }
 </script></body></html>`
 }
 

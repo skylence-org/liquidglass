@@ -6,6 +6,7 @@
 
 import { createMenuOf } from './menu.ts'
 import type { GlassMenu, GlassMenuOptions } from './menu-types.ts'
+import { stretches } from './popup-stretching.ts'
 
 export type GlassDropdownMenu = GlassMenu
 export type GlassDropdownMenuOptions = GlassMenuOptions
@@ -15,9 +16,11 @@ export type GlassDropdownMenuOptions = GlassMenuOptions
  * items and separators. With `over` it lies over the button instead, `edge` from its edge or `center` round its middle.
  */
 export function createDropdownMenu(element: HTMLElement, options: GlassDropdownMenuOptions): GlassDropdownMenu {
-  return createMenuOf('dropdown-menu', element, {
-    align: 'center',
-    sideOffset: options.over === undefined ? 12 : 0,
-    ...options,
-  })
+  const beside = options.over === undefined
+  return createMenuOf(
+    'dropdown-menu',
+    element,
+    { align: 'center', sideOffset: beside ? 12 : 0, ...options },
+    beside ? { opening: stretches } : {},
+  )
 }

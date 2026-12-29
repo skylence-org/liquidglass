@@ -2206,6 +2206,26 @@
     );
   }
 
+  /*
+   * A list on its way (popup-stretching.ts): what is in it comes in by `data-glass-rise`, and goes at once as it shuts, ahead
+   * of the glass. The button's label sags and is squashed with its glass while the two hold on.
+   */
+  [data-glass-grows='stretch']:not(:popover-open) > :not([data-glass-canvas]) {
+    opacity: 0;
+    transition: opacity 0.07s linear;
+  }
+
+  /* (A focus ring would lie across the neck.) */
+  [data-glass-swaying] {
+    outline-color: transparent;
+  }
+
+  [data-glass-swaying] > :not([data-glass-canvas]),
+  [data-glass-select-trigger][data-glass-swaying]::after {
+    translate: 0 var(--glass-sway, 0);
+    scale: var(--glass-sway-x, 1) var(--glass-sway-y, 1);
+  }
+
   /* Its button's label goes as the glass leaves it. (Words with no element of their own only fade.) */
   [data-glass-leaving] {
     outline-color: transparent;
@@ -2855,14 +2875,27 @@
 
     animation: glass-select-rise calc(0.22 * var(--glass-rise-pace)) linear backwards;
     animation-delay: calc(
-      0.24 * var(--glass-popup-open, 0.4s) + min(var(--glass-i, 0), 7) * 0.06 * var(--glass-rise-pace) -
-        var(--glass-arrived, 0ms)
+      var(--glass-rise-at, 0.24 * var(--glass-popup-open, 0.4s)) + min(var(--glass-i, 0), 7) * 0.06 *
+        var(--glass-rise-pace) - var(--glass-arrived, 0ms)
     );
   }
 
   /* (What an option has yet to rise is no reason for a scrollbar, for as long as the eighth one takes.) */
   :where([data-glass-select-list][data-glass-rise='fits']) {
-    animation: glass-select-hold calc(0.24 * var(--glass-popup-open, 0.4s) + 0.64s / var(--glass-popup-pace, 1));
+    animation: glass-select-hold
+      calc(var(--glass-rise-at, 0.24 * var(--glass-popup-open, 0.4s)) + 0.64s / var(--glass-popup-pace, 1));
+  }
+
+  /* Out of its button's glass, a list is 85% open after 307 ms. (A dropdown menu's items come in as a select's options do.) */
+  :where([data-glass-popup][data-glass-grows='stretch']) {
+    --glass-rise-at: calc(0.307s / var(--glass-popup-pace, 1));
+  }
+
+  :where([data-glass-menu][data-glass-rise]) > :where(:not([data-glass-canvas])) {
+    --glass-rise-pace: calc(1s / var(--glass-popup-pace, 1));
+
+    animation: glass-select-rise calc(0.22 * var(--glass-rise-pace)) linear backwards;
+    animation-delay: calc(var(--glass-rise-at, 0s) + min(var(--glass-i, 0), 7) * 0.06 * var(--glass-rise-pace));
   }
 
   @keyframes glass-select-rise {
@@ -2882,7 +2915,8 @@
   @media (prefers-reduced-motion: reduce) {
     :where([data-glass-select-search][data-glass-rise]),
     :where([data-glass-select-list][data-glass-rise]),
-    :where([data-glass-select-list][data-glass-rise]) :where([data-glass-select-option], [data-glass-select-label]) {
+    :where([data-glass-select-list][data-glass-rise]) :where([data-glass-select-option], [data-glass-select-label]),
+    :where([data-glass-menu][data-glass-rise]) > :where(:not([data-glass-canvas])) {
       animation: none;
     }
   }

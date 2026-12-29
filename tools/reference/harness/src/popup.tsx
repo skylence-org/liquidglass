@@ -1,9 +1,17 @@
 import './index.css'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger,
+} from './kit/glass-dropdown-menu'
 import { GlassMenu, GlassMenuContent, GlassMenuItem, GlassMenuTrigger } from './kit/glass-menu'
+import { GlassSelect } from './kit/glass-select'
 
-// Their popups that grow out of their button, over four quadrants of 400 × 300 (the 800 × 600 window). ?kind=menu.
+// Their popups that grow out of their button, over four quadrants of 400 × 300 (the 800 × 600 window). ?kind=menu, dropdown or
+// select (256 × 48 as theirs is, opened by a press alone).
 // ?bg= the page's colour (hex, the quadrants stay): dark glass on a dark one. ?side= and ?align= as the content takes
 // them, ?x= ?y= where the trigger stands (300, 120), ?w= ?h= its size (132 × 48), ?blank=1 rows and a trigger without
 // words, for pictures of the glass alone. `window.__open(true | false)` opens and shuts it with no press.
@@ -23,6 +31,32 @@ declare global {
   }
 }
 
+function Dropdown() {
+  const [open, setOpen] = useState(false)
+  window.__open = setOpen
+  return (
+    <GlassDropdownMenu open={open} onOpenChange={setOpen}>
+      <GlassDropdownMenuTrigger style={size}>{words('Actions')}</GlassDropdownMenuTrigger>
+      <GlassDropdownMenuContent side={side} align={align}>
+        {rows.map((row) => (
+          <GlassDropdownMenuItem key={row}>{words(row)}</GlassDropdownMenuItem>
+        ))}
+      </GlassDropdownMenuContent>
+    </GlassDropdownMenu>
+  )
+}
+
+// (Its label stands 28 px above the button.)
+const Select = () => (
+  <div style={{ marginTop: -28 }}>
+    <GlassSelect
+      label={<span style={{ opacity: 0 }}>Action</span>}
+      placeholder={words('Actions')}
+      options={rows.map((row) => ({ value: row, label: words(row) }))}
+    />
+  </div>
+)
+
 function Popup() {
   const [open, setOpen] = useState(false)
   window.__open = setOpen
@@ -38,6 +72,7 @@ function Popup() {
   )
 }
 
+const Kind = { dropdown: Dropdown, select: Select }[params.get('kind') ?? ''] ?? Popup
 const quadrant = (background: string) => <div style={{ width: 400, height: 300, background }} />
 createRoot(document.getElementById('root')!).render(
   <div style={{ position: 'relative', width: 800, height: 600 }}>
@@ -48,7 +83,7 @@ createRoot(document.getElementById('root')!).render(
       {quadrant('#ffff00')}
     </div>
     <div style={{ position: 'absolute', left: Number(params.get('x') ?? 300), top: Number(params.get('y') ?? 120) }}>
-      <Popup />
+      <Kind />
     </div>
   </div>,
 )

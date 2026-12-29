@@ -17,7 +17,7 @@
 
 import { loopOf, type FrameLoop } from './frames.ts'
 import { hostOn, seat } from './guest.ts'
-import type { Motion } from './popup-motion.ts'
+import type { Motion, Opening } from './popup-motion.ts'
 import type { GlassTempo } from './tempo.ts'
 
 /** How long a picture may take to come before the popup is shown as it is, in seconds. */
@@ -44,9 +44,13 @@ export class Growth {
   readonly #marks: (() => void)[] = []
 
   /** `button`: the element whose glass the popup comes out of. Both have glass already. */
-  constructor(button: HTMLElement, popup: HTMLElement, win: Window, motion: Motion, tempo: () => GlassTempo) {
+  constructor(button: HTMLElement, popup: HTMLElement, win: Window, opening: Opening, tempo: () => GlassTempo) {
     this.#button = button
     this.#popup = popup
+    const motion = opening(button, popup, () => {
+      // (What is in it stays where it is until the frame has laid it out: hidden before that, it would miss the click of this press.)
+      if (this.#open && !this.#moving && !this.#loop.still) this.#follow()
+    })
     this.#motion = motion
     this.#tempo = tempo
     this.#loop = loopOf(win)
@@ -93,6 +97,7 @@ export class Growth {
   /** The popup has gone, or is taken down: its button is as it was. */
   destroy(): void {
     this.#stop(false)
+    this.#motion.destroy?.()
     seat(this.#button, null)
     seat(this.#popup, null)
     for (const unmark of this.#marks) unmark()
@@ -109,10 +114,14 @@ export class Growth {
     }
     // (Opened by no press, it is lit as by one: turned round on its way back it is not.)
     if (open && !this.#moving) hostOn(this.#button)?.light()
+    this.#motion.start(open)
+    this.#popup.dataset['glassGrowing'] = this.#motion.name
+    this.#follow()
+  }
+
+  #follow(): void {
     this.#moving = true
     this.#waited = 0
-    this.#motion.start()
-    this.#popup.dataset['glassGrowing'] = this.#motion.name
     this.#loop.follow(this.#step)
   }
 
@@ -171,6 +180,7 @@ export class Growth {
       this.#end()
       return false
     }
+    if (!Object.hasOwn(this.#popup.dataset, 'glassGrowing')) this.#popup.dataset['glassGrowing'] = this.#motion.name
     this.#motion.lay(button, popup, drawn)
     this.#laid = true
     this.#quiet()

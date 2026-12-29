@@ -39,7 +39,7 @@ export type Frame = {
 /** What the look of a frame needs of it. */
 type Drawn = Pick<Frame, 'button' | 'shape' | 'at' | 'card' | 'end' | 'height' | 'whole'>
 /** The button's body as it is on screen: swollen, and stretched by a pull. */
-type Body = Rounded & { undo: readonly [number, number] }
+export type Body = Rounded & { undo: readonly [number, number] }
 
 export const boxOf = ({ look, left, top }: Seen): Box => ({ left, top, width: look.width, height: look.height })
 
@@ -54,46 +54,56 @@ export function bodyOf({ look, left, top, swell }: Seen): Body {
 /** The button's canvas: its side of the shape, under its label; nothing once the popup's draws it whole. `drawn`: the popup's has drawn. */
 export function buttonPart(own: Seen, frame: Frame, cursor: Cursor, drawn: boolean): Part | null {
   if (frame.whole) return null
-  const { body } = frame
+  const { undo } = frame.body
+  const canvas = buttonCanvas(own, undo)
+  return { ...part(own, canvas, frame, cursor), undo, style: drawn ? clipToButton(own, canvas) : '' }
+}
+
+/** The canvas of a button that a pull may have stretched by `undo`, with room for its shadow. */
+export function buttonCanvas(own: Seen, undo: Body['undo']): Box {
   const { width, height } = own.look
-  const longX = Math.ceil((Math.max(0, body.undo[0] - 1) * width) / 2)
-  const longY = Math.ceil((Math.max(0, body.undo[1] - 1) * height) / 2)
+  const longX = Math.ceil((Math.max(0, undo[0] - 1) * width) / 2)
+  const longY = Math.ceil((Math.max(0, undo[1] - 1) * height) / 2)
   const left = Math.floor(own.left - BUTTON_ROOM - longX)
   const top = Math.floor(own.top - BUTTON_ROOM - longY)
-  const canvas = {
+  return {
     left,
     top,
     width: Math.ceil(width + 2 * (BUTTON_ROOM + longX)) + 1,
     height: Math.ceil(height * 1.8 + 2 * (BUTTON_ROOM + longY)) + 1,
   }
+}
+
+/** The style that keeps the button's canvas to its box. */
+export function clipToButton(own: Seen, { left, top, width, height }: Box): string {
   const seam = seamOf(own)
-  const cut = [
-    seam.top - top,
-    left + canvas.width - seam.right,
-    top + canvas.height - seam.bottom,
-    seam.left - left,
-  ].map((v) => `${v}px`)
-  return {
-    ...part(own, canvas, frame, cursor),
-    undo: body.undo,
-    style: drawn ? `;clip-path:inset(${cut.join(' ')})` : '',
-  }
+  const cut = [seam.top - top, left + width - seam.right, top + height - seam.bottom, seam.left - left]
+  return `;clip-path:inset(${cut.map((v) => `${v}px`).join(' ')})`
 }
 
 /** The popup's canvas: all of the shape but what lies in the button's box until the label has gone, then all of it. */
 export function popupPart(own: Seen, frame: Frame, cursor: Cursor): Part {
+  const canvas = popupCanvas(frame.button, own)
+  const all = part(own, canvas, frame, cursor)
+  return frame.whole ? all : { ...all, style: holeOf(frame.button, canvas) }
+}
+
+/** The popup's canvas while it is on its way: round it and its button. */
+export function popupCanvas(from: Seen, own: Seen): Box {
   const popup = boxOf(own)
-  const button = boxOf(frame.button)
+  const button = boxOf(from)
   const left = Math.floor(Math.min(button.left, popup.left) - ROOM)
   const top = Math.floor(Math.min(button.top, popup.top) - ROOM)
   const right = Math.max(button.left + button.width, popup.left + popup.width) + ROOM
   const bottom = Math.max(button.top + button.height, popup.top + popup.height) + ROOM_BELOW
-  const canvas = { left, top, width: Math.ceil(right - left), height: Math.ceil(bottom - top) }
-  const all = part(own, canvas, frame, cursor)
-  if (frame.whole) return all
-  const seam = seamOf(frame.button)
+  return { left, top, width: Math.ceil(right - left), height: Math.ceil(bottom - top) }
+}
+
+/** The style that leaves the button's box out of the popup's canvas. */
+export function holeOf(button: Seen, { left, top, width, height }: Box): string {
+  const seam = seamOf(button)
   const hole = `M${seam.left - left} ${seam.top - top}H${seam.right - left}V${seam.bottom - top}H${seam.left - left}Z`
-  return { ...all, style: `;clip-path:path(evenodd,"M0 0H${canvas.width}V${canvas.height}H0Z ${hole}")` }
+  return `;clip-path:path(evenodd,"M0 0H${width}V${height}H0Z ${hole}")`
 }
 
 /** Where the two canvases meet: the button's box on whole device pixels. Nothing is drawn twice, or a shadow would show as a square. */
@@ -120,8 +130,18 @@ export function restPart(own: Seen, height: number, cursor: Cursor): Part {
   return part(own, canvas, { button: own, shape, at: 1, card: 1, end: own.look.card, height, whole: true }, cursor)
 }
 
+/** The room `canvas` leaves round the glass `own`. */
+export function roomIn({ look, left, top }: Seen, canvas: Box): Pose['room'] {
+  return {
+    x: left - canvas.left,
+    top: top - canvas.top,
+    right: canvas.left + canvas.width - left - look.width,
+    bottom: canvas.top + canvas.height - top - look.height,
+  }
+}
+
 /** The look of the shape as the glass `own` draws it on `canvas` (both in the page's pixels). */
-function part(own: Seen, canvas: Box, frame: Drawn, cursor: Cursor): Part {
+export function part(own: Seen, canvas: Box, frame: Drawn, cursor: Cursor): Part {
   const { button, shape, at, card, end, whole } = frame
   const { width, height } = own.look
   const x = shape.cx - (own.left + width / 2)
@@ -129,12 +149,7 @@ function part(own: Seen, canvas: Box, frame: Drawn, cursor: Cursor): Part {
   const pose: Pose = {
     half: [shape.hx, shape.hy],
     press: whole ? 0 : (button.look.pose?.press ?? 0),
-    room: {
-      x: own.left - canvas.left,
-      top: own.top - canvas.top,
-      right: canvas.left + canvas.width - own.left - width,
-      bottom: canvas.top + canvas.height - own.top - height,
-    },
+    room: roomIn(own, canvas),
     ...lightsOf(own, frame, cursor),
   }
   const look: LookInput = {
