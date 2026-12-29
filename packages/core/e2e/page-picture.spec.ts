@@ -759,3 +759,34 @@ for (const scale of [1, 2]) {
     })
   })
 }
+
+// Under everything is the page's own colour. The page is empty, so that is all the picture holds.
+for (const snapshot of [false, true]) {
+  test.describe(`the page's own colour${snapshot ? ' (dom-snapshot)' : ''}`, () => {
+    for (const { name, body, root, colour } of [
+      { name: 'black is a colour, not a clear background (#215)', body: '#000', root: '#fff', colour: [0, 0, 0] },
+      { name: 'so is any other with no blue in it', body: '#f00', root: '#fff', colour: RED },
+      { name: "a clear body shows the root's", body: 'rgba(0, 0, 0, 0)', root: '#00f', colour: BLUE },
+      {
+        name: "a body clear in another colour space shows the root's",
+        body: 'color(srgb 1 0 0 / 0)',
+        root: '#00f',
+        colour: BLUE,
+      },
+    ])
+      test(name, async ({ page }) => {
+        await load(page, snapshot)
+        await page.evaluate(
+          ([b, r]) => {
+            for (const element of document.querySelectorAll('body > :not(script)')) element.remove()
+            document.body.style.background = b
+            document.documentElement.style.background = r
+          },
+          [body, root] as const,
+        )
+        await take(page)
+        // (Below the body, which has no height: only the page's own colour is there.)
+        expect(await at(page, 790, 590)).toEqual(colour)
+      })
+  })
+}
