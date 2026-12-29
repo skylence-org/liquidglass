@@ -3911,6 +3911,10 @@
     background: transparent;
   }
 
+  :where([data-glass-tabs][data-glass-traveling]) > :where([role='tab'][aria-selected='true']) {
+    color: var(--glass-tabs-dim);
+  }
+
   /* The flat pill on its way (data-glass-sliding): it is the chosen tab's ::before, under every label. */
   :where([data-glass-tabs][data-glass-sliding]) > :where([role='tab'][aria-selected='true']) {
     background: transparent;
@@ -3926,10 +3930,6 @@
     height: 100%;
     border-radius: inherit;
     background: var(--glass-tabs-highlight);
-  }
-
-  :where([data-glass-tabs][data-glass-traveling]) > :where([role='tab'][aria-selected='true']) {
-    color: var(--glass-tabs-dim);
   }
 
   /* An outline, not a box-shadow: forced colours take every box-shadow away. */
