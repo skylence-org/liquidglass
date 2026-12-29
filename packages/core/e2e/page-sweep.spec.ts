@@ -1066,7 +1066,7 @@ test.describe('a band over a black page', () => {
     { from: 'bottom', x: 1220, strip: { x: 1240, y: 100, width: 40, height: 350 } },
     { from: 'right', x: 60, strip: { x: 0, y: 100, width: 40, height: 750 } },
   ] as const)
-    test(`from ${from}: the edge keeps the old theme until the band comes to it`, async ({ page }) => {
+    test(`from ${from}: the edge keeps the old theme until the band comes to it`, async ({ page, browserName }) => {
       await page.clock.install()
       await mount(page)
       await page.evaluate(() => {
@@ -1101,18 +1101,25 @@ test.describe('a band over a black page', () => {
                 effect instanceof KeyframeEffect && effect.pseudoElement === '::view-transition-old(root)',
             ),
         )
-      // Frame by frame while the page leans in, and on until the band has begun to cross.
-      const seen: { turned: boolean; most: number }[] = []
+      // Frame by frame while the page leans in, and on until the band has begun to cross. (Only Chromium's screenshots
+      // show the cut: Firefox's have the browser's own cross-fade in its place, WebKit's leave the transition out.)
+      const shows = browserName === 'chromium'
+      const seen: number[] = []
+      let turned = false
+      let crossing = 0
       /* oxlint-disable no-await-in-loop */
-      for (let after = 0; seen.length < 40 && after < 3;) {
+      while (seen.length < 40 && crossing < 3) {
         await page.clock.runFor(64)
-        const turned = await cut()
-        if (turned) after++
-        seen.push({ turned, most: await brightest(page, strip) })
+        turned = await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)
+        if (turned && !shows) break
+        if (turned && (await cut())) crossing++
+        seen.push(await brightest(page, strip))
       }
       /* oxlint-enable no-await-in-loop */
-      expect(seen.filter(({ turned }) => turned)).toHaveLength(3)
-      expect(seen.filter(({ most }) => most > 8)).toEqual([])
+      expect(turned).toBe(true)
+      expect(crossing).toBe(shows ? 3 : 0)
+      expect(seen.length).toBeGreaterThan(5)
+      expect(seen.filter((most) => most > 8)).toEqual([])
       await page.evaluate(() => {
         ;(window as unknown as EffectsWindow).fx.endSweep()
       })
