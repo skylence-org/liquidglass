@@ -206,6 +206,43 @@ test('tinted glass, a button group and an action button follow the theme of the 
   await expectFills(page, { t: WHITE, g: WHITE, b: WHITE })
 })
 
+test("a tinted group with no colour is white in the dark too, as Liquid Glass UI's is; one with a colour per theme takes it by --glass-scheme", async ({
+  page,
+}) => {
+  await mount(page, { t: [80, 40, 240, 80] })
+  await css(
+    page,
+    `.scheme-dark { --glass-scheme: dark }
+    @container style(--glass-scheme: dark) { #own { background: #262626 } }
+    [role='toolbar'] { position: absolute; left: 80px; width: 240px; height: 60px }
+    #plain { top: 160px }
+    #own { top: 260px }`,
+  )
+  await theme(page, 'light')
+  await page.evaluate(() => {
+    const { lg } = window as unknown as { lg: typeof import('../src/index.ts') }
+    for (const id of ['plain', 'own']) {
+      const group = document.createElement('div')
+      group.id = id
+      group.ariaLabel = id
+      group.innerHTML = '<button type="button" data-glass-item aria-label="One"></button>'
+      document.body.append(group)
+      lg.createButtonGroup(group, { material: 'tinted' })
+    }
+  })
+  await page.waitForFunction(() => document.querySelectorAll('[data-glass-tier="webgl2"]').length === 2)
+  await glass(page, ['t'], { material: 'tinted' })
+  await run(page, 1000)
+  await expectFills(page, { t: WHITE, plain: WHITE, own: WHITE })
+  await theme(page, 'dark')
+  await run(page, 1000)
+  // (#t has no colour of its own: it is drawn in the material's dark fill, 36% of rgb(30 30 32) on the white page.)
+  await expectFills(page, { t: [174, 174, 175], plain: WHITE, own: DARK })
+  await theme(page, 'light')
+  await run(page, 1000)
+  await expectFills(page, { t: WHITE, plain: WHITE, own: WHITE })
+})
+
 test('tinted glass ends in the colours of the new theme where they fade in', async ({ page }) => {
   // A fill that fades itself, one that is given a colour that fades, and one that lets a panel show that fades.
   await mount(page, { own: [80, 40, 240, 80], given: [80, 160, 240, 80] })

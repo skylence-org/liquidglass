@@ -20,7 +20,8 @@ function heard(entries: Entries): (boolean | null)[] {
   vi.stubGlobal('IntersectionObserver', Observer)
   vi.stubGlobal('MutationObserver', Observer)
   const calls: (boolean | null)[] = []
-  const element = { ownerDocument: { documentElement: {} } } as unknown as Element
+  const defaultView = { matchMedia: () => new EventTarget() }
+  const element = { ownerDocument: { documentElement: {}, body: {}, defaultView } } as unknown as Element
   const stop = watchScreen(element, (visible) => {
     calls.push(visible)
   })

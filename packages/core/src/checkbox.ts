@@ -217,7 +217,8 @@ class CheckboxView implements GlassCheckbox, Lit {
     const moving = cap.stepCheckbox(this.#state, this.#input.checked, dt, loop.still, this.#options)
     if (!this.#visible) return moving
     const { hx, hy } = this.#lens
-    const dark = themeOf(canvas) === 'dark'
+    if (this.#dirty) this.#scheme = themeOf(this.#element)
+    const dark = this.#scheme === 'dark'
     const lit = look.stepLight(
       this.#light,
       this.#block,
@@ -238,7 +239,6 @@ class CheckboxView implements GlassCheckbox, Lit {
   /** Works out the lens and its block, and draws it. `refresh`: what the glass sits on is read again. */
   #render(drawing: Drawing, refresh: boolean): void {
     const { canvas } = drawing
-    this.#scheme = themeOf(canvas)
     const tokens = look.TOKENS[this.#scheme]
     const dpr = look.dprOf(canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1)
     const [width, height] = look.deviceSize(this.#frame, dpr)

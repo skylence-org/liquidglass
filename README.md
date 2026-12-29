@@ -64,7 +64,7 @@ The core has a function for each (`createSwitch`, `createDialog` and so on), exc
 
 ## Design
 
-- **CSS first.** `glass.css` gives any element with `data-glass` the frosted material. It sits in the `components` cascade layer with no specificity, so your own classes and Tailwind's utilities override it. Dark mode, reduced transparency, more contrast and forced colours are states of the material.
+- **CSS first.** `glass.css` gives any element with `data-glass` the frosted material. It sits in the `components` cascade layer with no specificity, so your own classes and Tailwind's utilities override it. Dark mode, reduced transparency, more contrast and forced colours are states of the material. Dark is the system's, or the page's by `class="dark"`, `data-theme="dark"` or, for a class of your own, `.scheme-dark { --glass-scheme: dark }`.
 - **Refraction where it can be drawn.** With WebGL2 and a `backdrop`, or tinted, the glass is drawn by Liquid Glass UI's own shader, and the tests compare it with [pictures of the original](packages/core/e2e/reference). Without them, Chromium still bends the rim of a block or a button through an SVG filter. Safari and Firefox keep the frosted material.
 - **One renderer.** Every glass on a page shares one WebGL context and one frame loop, and the loop stops once nothing moves.
 - **Native elements first.** A switch is a checkbox, a dialog is a `<dialog>` and a select keeps its `<select>`, so focus, the keyboard, labels and forms are the browser's. Where HTML has no such element (tabs, menus, the search field), the keys and roles follow the WAI-ARIA patterns.

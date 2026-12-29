@@ -100,7 +100,33 @@
     }
   }
 
-  /* ...or from the page (Tailwind's `dark` class, or data-theme), which wins over the system. */
+  /* ...or from the page, by `--glass-scheme: dark` (or light) on an element around the glass: for a site that marks its
+     theme in a way of its own. It wins over the system. Every part below that turns dark has these two blocks. */
+  @container style(--glass-scheme: dark) {
+    :where([data-glass]) {
+      --glass-clear: rgb(30 30 32 / 0.36);
+      --glass-solid: rgb(28 28 30 / 0.97);
+      --glass-contrast: rgb(0 0 0 / 0.98);
+      --glass-contrast-edge: rgb(255 255 255 / 0.7);
+      --glass-rim: rgb(255 255 255 / 0.22);
+      --glass-edge: rgb(255 255 255 / 0.1);
+      --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.36);
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass]) {
+      --glass-clear: rgb(255 255 255 / 0.24);
+      --glass-solid: rgb(242 242 247 / 0.97);
+      --glass-contrast: rgb(255 255 255 / 0.98);
+      --glass-contrast-edge: rgb(0 0 0 / 0.6);
+      --glass-rim: rgb(255 255 255 / 0.5);
+      --glass-edge: rgb(255 255 255 / 0.2);
+      --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.12);
+    }
+  }
+
+  /* ...or by Tailwind's `dark` class, or data-theme, which win over both. */
   :where(.dark, [data-theme='dark']) :where([data-glass]) {
     --glass-clear: rgb(30 30 32 / 0.36);
     --glass-solid: rgb(28 28 30 / 0.97);
@@ -227,6 +253,22 @@
       --glass-clear: rgb(255 255 255 / 0.1);
       border-color: rgb(255 255 255 / 0.15);
       color: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-button]) {
+      --glass-clear: rgb(255 255 255 / 0.1);
+      border-color: rgb(255 255 255 / 0.15);
+      color: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-button]) {
+      --glass-clear: rgb(255 255 255 / 0.6);
+      border-color: rgb(0 0 0 / 0.1);
+      color: oklch(20.5% 0 0);
     }
   }
 
@@ -620,6 +662,22 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
+      --glass-clear: rgb(255 255 255 / 0.1);
+      border-color: rgb(255 255 255 / 0.15);
+      color: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
+      --glass-clear: rgb(255 255 255 / 0.6);
+      border-color: rgb(0 0 0 / 0.1);
+      color: oklch(20.5% 0 0);
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass][data-glass-button-group]:not([data-glass-material='tinted'])) {
     --glass-clear: rgb(255 255 255 / 0.1);
     border-color: rgb(255 255 255 / 0.15);
@@ -797,6 +855,22 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-card]) {
+      --glass-clear: rgb(40 40 40 / var(--glass-card-tint-dark));
+      border-color: rgb(255 255 255 / 0.45);
+      color: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-card]) {
+      --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+      border-color: transparent;
+      color: oklch(20.5% 0 0);
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass-card]) {
     --glass-clear: rgb(40 40 40 / var(--glass-card-tint-dark));
     border-color: rgb(255 255 255 / 0.45);
@@ -891,6 +965,22 @@
       --glass-clear: rgb(23 23 23 / 0.7);
       border-color: rgb(255 255 255 / 0.15);
       color: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-field]) {
+      --glass-clear: rgb(23 23 23 / 0.7);
+      border-color: rgb(255 255 255 / 0.15);
+      color: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-field]) {
+      --glass-clear: rgb(255 255 255 / 0.7);
+      border-color: rgb(0 0 0 / 0.1);
+      color: oklch(20.5% 0 0);
     }
   }
 
@@ -1252,9 +1342,28 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-search]) :where([data-glass-fallback]) {
+      border-color: rgb(255 255 255 / 0.15);
+      background: rgb(23 23 23 / 0.7);
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-search]) :where([data-glass-fallback]) {
+      border-color: rgb(0 0 0 / 0.1);
+      background: rgb(255 255 255 / 0.7);
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass-search]) :where([data-glass-fallback]) {
     border-color: rgb(255 255 255 / 0.15);
     background: rgb(23 23 23 / 0.7);
+  }
+
+  :where(.light, [data-theme='light']) :where([data-glass-search]) :where([data-glass-fallback]) {
+    border-color: rgb(0 0 0 / 0.1);
+    background: rgb(255 255 255 / 0.7);
   }
 
   :where([data-glass-field]:not([data-glass-apart]) > [data-glass-drop]) {
@@ -1428,6 +1537,20 @@
     :where([data-glass-toast]) {
       --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
       border-color: rgb(255 255 255 / 0.24);
+    }
+  }
+
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-toast]) {
+      --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+      border-color: rgb(255 255 255 / 0.24);
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-toast]) {
+      --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+      border-color: rgb(0 0 0 / 0.024);
     }
   }
 
@@ -1647,6 +1770,22 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
+      background: rgb(0 0 0 / 0.9);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+      color: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
+      background: rgb(255 255 255 / 0.9);
+      box-shadow: none;
+      color: oklch(20.5% 0 0);
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass-toaster-less], [data-glass-toaster-clear]) {
     background: rgb(0 0 0 / 0.9);
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
@@ -1848,6 +1987,30 @@
       --glass-dialog-destructive: #ff4245;
       --glass-dialog-destructive-fill: rgb(255 255 255 / 0.1);
       --glass-dialog-destructive-fill-hover: rgb(255 255 255 / 0.15);
+    }
+  }
+
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-dialog]) {
+      --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+      --glass-dialog-line: rgb(255 255 255 / 0.24);
+      --glass-dialog-solid: #0091ff;
+      --glass-dialog-solid-hover: brightness(1.1);
+      --glass-dialog-destructive: #ff4245;
+      --glass-dialog-destructive-fill: rgb(255 255 255 / 0.1);
+      --glass-dialog-destructive-fill-hover: rgb(255 255 255 / 0.15);
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-dialog]) {
+      --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+      --glass-dialog-line: rgb(0 0 0 / 0.024);
+      --glass-dialog-solid: #0088ff;
+      --glass-dialog-solid-hover: brightness(0.95);
+      --glass-dialog-destructive: #ff383c;
+      --glass-dialog-destructive-fill: rgb(23 23 23 / 0.1);
+      --glass-dialog-destructive-fill-hover: rgb(23 23 23 / 0.15);
     }
   }
 
@@ -2256,6 +2419,30 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-popup]) {
+      --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
+      --glass-popup-line: rgb(255 255 255 / 0.24);
+      --glass-card-shadow: 0 22px 55px rgb(0 0 0 / 0.34);
+      --glass-popup-solid: #fff;
+      --glass-popup-solid-text: #171717;
+      --glass-popup-solid-hover: #e5e5e5;
+      --glass-popup-danger: #ff6467;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-popup]) {
+      --glass-clear: rgb(255 255 255 / var(--glass-card-tint));
+      --glass-card-shadow: 0 20px 48px rgb(0 0 0 / 0.105), 0 3px 10px rgb(0 0 0 / 0.045);
+      --glass-popup-line: rgb(0 0 0 / 0.024);
+      --glass-popup-solid: #171717;
+      --glass-popup-solid-text: #fff;
+      --glass-popup-solid-hover: #262626;
+      --glass-popup-danger: #e7000b;
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass-popup]),
   :where([data-glass-popup][data-glass-tone='dark']) {
     --glass-clear: rgb(0 0 0 / var(--glass-card-tint-dark));
@@ -2657,6 +2844,18 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-select-name]) {
+      color: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-select-name]) {
+      color: #171717;
+    }
+  }
+
   /* (The page's own theme wins over the system, as it does for the trigger and the other controls.) */
   :where(.dark, [data-theme='dark']) :where([data-glass-select-name]) {
     color: #fff;
@@ -2707,6 +2906,20 @@
     :where([data-glass-select-option]:is(:focus, [data-highlighted])),
     :where([data-glass-select-option]:hover:not([data-disabled], [data-searchable] *)) {
       background: rgb(255 255 255 / 0.12);
+    }
+  }
+
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-select-option]:is(:focus, [data-highlighted])),
+    :where([data-glass-select-option]:hover:not([data-disabled], [data-searchable] *)) {
+      background: rgb(255 255 255 / 0.12);
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-select-option]:is(:focus, [data-highlighted])),
+    :where([data-glass-select-option]:hover:not([data-disabled], [data-searchable] *)) {
+      background: rgb(0 0 0 / 0.08);
     }
   }
 
@@ -2938,8 +3151,16 @@
   /*
    * The colours a switch, a slider and a checkbox have without glass are those of the theme their glass takes (themeOf in
    * switch-input.ts): the nearest data-theme, dark or else light, their own included; else the class of the page. The
-   * nearest one is what an inherited value says and a selector cannot.
+   * nearest one is what an inherited value says and a selector cannot. Without either, `--glass-scheme: dark` around them.
    */
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-switch], [data-glass-slider], [data-glass-checkbox]) {
+      --glass-control-scheme-track: #34353b;
+      --glass-control-scheme-well: rgb(255 255 255 / 0.06);
+      --glass-control-scheme-edge: rgb(255 255 255 / 0.3);
+    }
+  }
+
   :where(html.dark, [data-theme='dark']) {
     --glass-control-track: #34353b;
     --glass-control-well: rgb(255 255 255 / 0.06);
@@ -2960,7 +3181,7 @@
    */
   :where([data-glass-switch]) {
     --glass-switch-height: 28px;
-    --glass-switch-track: var(--glass-control-track, #c6c5c9);
+    --glass-switch-track: var(--glass-control-track, var(--glass-control-scheme-track, #c6c5c9));
     --glass-switch-color: #3291ff;
     --glass-switch-knob: #fff;
     --glass-switch-unit: calc(var(--glass-switch-height) / 60);
@@ -3069,7 +3290,7 @@
    */
   :where([data-glass-slider]) {
     --glass-slider-height: 12px;
-    --glass-slider-track: var(--glass-control-track, #c6c5c9);
+    --glass-slider-track: var(--glass-control-track, var(--glass-control-scheme-track, #c6c5c9));
     --glass-slider-color: #3291ff;
     --glass-slider-thumb: #fff;
     --glass-slider-fill: 0.5;
@@ -3282,6 +3503,22 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-date-reel]) {
+      --glass-date-reel-band: rgb(255 255 255 / 0.1);
+      --glass-date-reel-ink: #fff;
+      --glass-date-reel-faint: #a3a3a3;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-date-reel]) {
+      --glass-date-reel-band: rgb(0 0 0 / 0.05);
+      --glass-date-reel-ink: #171717;
+      --glass-date-reel-faint: #737373;
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass-date-reel]),
   :where([data-glass-date-reel]:is(.dark, [data-theme='dark'])) {
     --glass-date-reel-band: rgb(255 255 255 / 0.1);
@@ -3410,8 +3647,8 @@
      click. */
   :where([data-glass-checkbox]) {
     --glass-checkbox-size: 22px;
-    --glass-checkbox-well: var(--glass-control-well, rgb(0 0 0 / 0.055));
-    --glass-checkbox-edge: var(--glass-control-edge, rgb(0 0 0 / 0.25));
+    --glass-checkbox-well: var(--glass-control-well, var(--glass-control-scheme-well, rgb(0 0 0 / 0.055)));
+    --glass-checkbox-edge: var(--glass-control-edge, var(--glass-control-scheme-edge, rgb(0 0 0 / 0.25)));
     --glass-checkbox-color: #3291ff;
     --glass-checkbox-mark: #fff;
 
@@ -3750,6 +3987,22 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-input]) {
+      --glass-clear: rgb(23 23 23 / 0.7);
+      --glass-field-edge: rgb(255 255 255 / 0.15);
+      --glass-field-ink: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-input]) {
+      --glass-clear: rgb(255 255 255 / 0.7);
+      --glass-field-edge: rgb(0 0 0 / 0.1);
+      --glass-field-ink: #171717;
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass-input]),
   :where([data-glass-input]:is(.dark, [data-theme='dark'])) {
     --glass-clear: rgb(23 23 23 / 0.7);
@@ -3929,6 +4182,20 @@
     }
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-error-pill]) {
+      background: #ff5c6c29;
+      color: #ffa3ac;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-error-pill]) {
+      background: #ce2c3c1f;
+      color: #a12d39;
+    }
+  }
+
   :where(.dark, [data-theme='dark']) :where([data-glass-error-pill]) {
     background: #ff5c6c29;
     color: #ffa3ac;
@@ -4085,6 +4352,15 @@
     pointer-events: none;
   }
 
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-tabs]) {
+      --glass-tabs-track: rgb(255 255 255 / 0.08);
+      --glass-tabs-highlight: #404040;
+      --glass-tabs-ink: #fff;
+      --glass-tabs-dim: #a3a3a3;
+    }
+  }
+
   /* (On the tabs themselves too: their glass takes the nearest data-theme, their own included.) */
   :where(.dark, [data-theme='dark']) :where([data-glass-tabs]),
   :where([data-glass-tabs]:is(.dark, [data-theme='dark'])) {
@@ -4155,7 +4431,9 @@
       --glass-accordion-ink: #fff;
       --glass-accordion-line: rgb(255 255 255 / 0.08);
     }
+  }
 
+  @media (forced-colors: active) {
     :where([data-glass-error-pill]) {
       border: 1px solid CanvasText;
       background: Canvas;
@@ -4166,6 +4444,22 @@
     :where([data-glass-input]) > :where([data-glass-clear]:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: 2px;
+    }
+  }
+
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-accordion]) {
+      --glass-accordion-fill: rgb(0 0 0 / var(--glass-accordion-tint));
+      --glass-accordion-ink: #fff;
+      --glass-accordion-line: rgb(255 255 255 / 0.08);
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-accordion]) {
+      --glass-accordion-fill: rgb(255 255 255 / var(--glass-accordion-tint));
+      --glass-accordion-ink: oklch(20.5% 0 0);
+      --glass-accordion-line: rgb(0 0 0 / 0.08);
     }
   }
 
@@ -4680,6 +4974,28 @@
       --glass-slide-lit: #fff;
       --glass-slide-strong: #fff;
       --glass-slide-bare-ink: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: dark) {
+    :where([data-glass-slide-confirm]) {
+      --glass-slide-bed: rgb(255 255 255 / 0.1);
+      --glass-slide-label: #d4d4d4;
+      --glass-slide-dim: #737373;
+      --glass-slide-lit: #fff;
+      --glass-slide-strong: #fff;
+      --glass-slide-bare-ink: #fff;
+    }
+  }
+
+  @container style(--glass-scheme: light) {
+    :where([data-glass-slide-confirm]) {
+      --glass-slide-bed: rgb(0 0 0 / 0.06);
+      --glass-slide-label: #525252;
+      --glass-slide-dim: #a3a3a3;
+      --glass-slide-lit: #000;
+      --glass-slide-strong: #171717;
+      --glass-slide-bare-ink: #171717;
     }
   }
 
