@@ -8,7 +8,7 @@
 
 /**
  * The glass shader (glass-shader.ts) with a face laid over the lens's own glass (slide-face.ts says which): a
- * program of its own, made when the first glass with a face is drawn, so that every other glass keeps the shader
+ * program of its own, made when the first slide's thumb is drawn, so that every other glass keeps the shader
  * it has. The parts below go in at five places of that shader, which are looked up by their text.
  */
 
@@ -17,6 +17,8 @@ const PARTS = `
 uniform vec4 uFace, uFaceBend, uFaceLight, uFaceCast;
 // How much its light leans to the pointer's side; under 0, the light is the lens's own.
 uniform float uFaceAim;
+// 0: it has no face on this frame, and is the lens's own glass alone.
+uniform float uFaced;
 // How much of the glass is the face, and how far its frost gathers.
 uniform vec3 uFaceMore;
 // The bend at a depth: all of it at the rim, none past the band.
@@ -121,7 +123,7 @@ vec3 faceGlass(vec3 frost, vec2 local, vec2 n, float d) {
 
 /** Its shadow and the dark line around it, in place of as much of the lens's own shadow. */
 const OUTSIDE = `
-  if (!pre && dist > -2.0 * uDevicePx) {
+  if (!pre && uFaced > 0.5 && dist > -2.0 * uDevicePx) {
     float shade = uFaceCast.z * (1.0 - faceEdge(caster(local - vec2(0.0, uFaceCast.x * uCssPx)) / (uFaceCast.y * uCssPx)));
     float d = dist / uCssPx;
     if (d < 2.5 && uFaceLight.z > 0.0) {
@@ -136,7 +138,7 @@ const OUTSIDE = `
 /** The face itself: what lies behind, pulled in at the rim, frosted and toned, and (where its light is its own) lit by a press. */
 const BODY = `
   vec3 faceBody = vec3(0.0);
-  if (!pre) {
+  if (!pre && uFaced > 0.5) {
     float e = 0.5 * uCssPx;
     vec2 n = normalize(vec2(shape(local + vec2(e, 0.0)) - shape(local - vec2(e, 0.0)), shape(local + vec2(0.0, e)) - shape(local - vec2(0.0, e))) + 1e-6);
     float halfMin = min(uHalf.x, uHalf.y);
@@ -152,9 +154,9 @@ const BODY = `
 `
 
 /** On a dark page it goes under the lens's own light, on a light one over it. */
-const UNDER = `  if (uFaceAim < 0.0) glass = mix(glass, faceBody, uFaceMore.x);
+const UNDER = `  if (uFaced > 0.5 && uFaceAim < 0.0) glass = mix(glass, faceBody, uFaceMore.x);
 `
-const OVER = `  if (uFaceAim >= 0.0) glass = mix(glass, faceBody, uFaceMore.x);
+const OVER = `  if (uFaced > 0.5 && uFaceAim >= 0.0) glass = mix(glass, faceBody, uFaceMore.x);
 `
 
 /** Where each goes: after these lines of the glass shader, or (`before`) ahead of them. */

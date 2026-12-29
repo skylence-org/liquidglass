@@ -117,8 +117,9 @@ function openCut(doc: Document): Pick<Wave, 'sheet' | 'cut' | 'leanCut'> {
 /** A rule with nothing in it yet for a picture of the view transition; null in a browser that does not know it. */
 function emptyRule({ sheet }: HTMLStyleElement, picture: string): CSSStyleRule | null {
   try {
-    sheet?.insertRule(`html[data-sweep]::view-transition-${picture} {}`, 0)
-    const rule = sheet?.cssRules[0]
+    if (sheet === null) return null
+    const at = sheet.insertRule(`html[data-sweep]::view-transition-${picture} {}`, sheet.cssRules.length)
+    const rule = sheet.cssRules[at]
     return rule instanceof CSSStyleRule ? rule : null
   } catch {
     return null

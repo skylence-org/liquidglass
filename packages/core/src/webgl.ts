@@ -44,7 +44,7 @@ export class Renderer {
   /** The canvas each lens's front picture is read from: forgotten with the lens. */
   readonly #fronts = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
   #glass: Program | null = null
-  /** The same for glass with a face (face-shader.ts): made when one is first drawn, null where it does not link. */
+  /** The same for a slide's thumb, which has a face (face-shader.ts): made when one is first drawn, null where it does not link. */
   #faced: Program | null | undefined
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
@@ -245,7 +245,7 @@ export class Renderer {
     this.#seen.set(target, glass)
     writeLook(look, glass.put)
     putStep(full, look, glass.put)
-    // (Glass with a face is never a part of its canvas, and leaves what the other program was given.)
+    // (A thumb is never a part of its canvas, and leaves what the other program was given.)
     if (glass === this.#glass) {
       if (part !== undefined || this.#parted) glass.put('uPart', (part?.x ?? 0) * step, (part?.y ?? 0) * step, 0, 0)
       this.#parted = part !== undefined
@@ -265,9 +265,12 @@ export class Renderer {
     return this.copies.handOff(this.#surface, target, width, height, look === full, place)
   }
 
-  /** What draws this look. (Where no face can be drawn, the lens's own glass is there, as clear.) */
+  /**
+   * What draws this look. A slide's thumb keeps the one with a face while it shows none too: the other, first used as the
+   * thumb is pressed, would be compiled there and then. (Where no face can be drawn, the lens's own glass is there, as clear.)
+   */
   #programOf(look: LookInput): Program {
-    if (look.slide?.face === undefined) return this.#glass!
+    if (look.slide === undefined) return this.#glass!
     if (this.#faced === undefined) this.#faced = program(this.#gl, inParts(withFace(FRAGMENT)))
     return this.#faced ?? this.#glass!
   }

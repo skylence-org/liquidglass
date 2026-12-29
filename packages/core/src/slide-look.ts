@@ -88,5 +88,6 @@ export function putSlide(input: LookInput, slide: SlideLook, put: Put): void {
     put('uAroundScale', around.scale * unit)
     put('uReach', around.reach / unit)
   }
+  put('uFaced', face === undefined ? 0 : 1)
   if (face !== undefined) putFace(face, d, unit, input.pose?.lightMix ?? 0, put)
 }

@@ -337,6 +337,29 @@ for (const name of ['drag', 'release', 'key'] as const) {
   })
 }
 
+// A program is compiled as it is first drawn with, and the page waits: one made for the hold froze the thumb as it was pressed.
+test('one program draws the thumb, at rest, held and confirmed', async ({ page: p }) => {
+  await p.addInitScript(() => {
+    const used = new Set<unknown>()
+    ;(window as unknown as { used: Set<unknown> }).used = used
+    const P = WebGL2RenderingContext.prototype
+    // Kept to be called with the context as `this` below.
+    // oxlint-disable-next-line typescript/unbound-method
+    const draw = P.drawArrays
+    P.drawArrays = function (this: WebGL2RenderingContext, ...args) {
+      const now = this.getParameter(this.CURRENT_PROGRAM) as WebGLProgram
+      if (this.getUniformLocation(now, 'uRefract') !== null) used.add(now)
+      draw.apply(this, args)
+    }
+  })
+  await open(p)
+  const used = (): Promise<number> => p.evaluate(() => (window as unknown as { used: Set<unknown> }).used.size)
+  expect(await used()).toBe(1)
+  await play(p, 'success')
+  expect(await p.locator('#s').getAttribute('data-state')).toBe('success')
+  expect(await used()).toBe(1)
+})
+
 test.describe('the tiers', () => {
   test('the thumb is the glass at rest: a canvas the size of the track and its room, the flat disc hidden', async ({
     page: p,

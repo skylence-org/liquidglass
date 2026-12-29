@@ -209,7 +209,7 @@ test.describe('a slide to confirm (#115)', () => {
       }
     })
     await serve(p, `<div style="padding:60px;width:320px">${SLIDE}</div>`)
-    await makeSlide(p, true)
+    await makeSlide(p)
     const state = (): Promise<{ held: number; textures: number }> =>
       p.evaluate(() => {
         const w = window as unknown as W
@@ -219,14 +219,17 @@ test.describe('a slide to confirm (#115)', () => {
           textures: w.textures,
         }
       })
+    const mirror = (on: boolean): Promise<void> =>
+      p.evaluate((to) => {
+        ;(window as unknown as { slide: { set(next: { mirror: boolean }): void } }).slide.set({ mirror: to })
+      }, on)
     const rest = await state()
+    await mirror(true)
     await drag(p, 60)
     const mirrored = await state()
     expect(mirrored.held).toBeGreaterThan(rest.held)
     expect(mirrored.textures).toBeGreaterThan(rest.textures)
-    await p.evaluate(() => {
-      ;(window as unknown as { slide: { set(next: { mirror: boolean }): void } }).slide.set({ mirror: false })
-    })
+    await mirror(false)
     await expect.poll(state).toEqual(rest)
   })
 })
