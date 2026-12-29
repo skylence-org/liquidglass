@@ -181,11 +181,11 @@ test.describe('pullPage', () => {
   })
 })
 
-/** What the slide's own style says of its transform. */
+/** What the slide's own style says of its transform, and the x and y of its origin (Firefox writes a z of 0 too). */
 const style = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const slide = document.querySelector<HTMLElement>('#pull')
-    return [slide?.style.transform ?? '', slide?.style.transformOrigin ?? '']
+    return [slide?.style.transform ?? '', (slide?.style.transformOrigin ?? '').split(' ').slice(0, 2).join(' ')]
   })
 const mountStyled = async (page: Page): Promise<void> => {
   await mountPull(page)
