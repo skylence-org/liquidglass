@@ -289,7 +289,10 @@ function light(input: LookInput, put: Put, unit: number, pressed: number): void 
   const drop = input.pose?.drop
   if (drop === undefined) put('uDrop', 0, 0, 0)
   else put('uDrop', drop.x / unit, drop.r / unit, drop.k / unit)
-  put('uDropCount', 0)
+  // The discs in the neck between the two go in as a row of droplets.
+  const fill = drop?.fill ?? []
+  for (const [i, d] of fill.entries()) put(`uDrops[${i}]`, d.x / unit, 0, d.r / unit, d.k / unit)
+  put('uDropCount', fill.length)
   put('uBlob', 0, 0, 0, 0)
   put('uBlobShape', 0, 0)
   put('uBlobNeck', 0, 0)
