@@ -296,12 +296,13 @@ test.describe('on a dense screen', () => {
       .toBe('webgl2')
     await show(page)
     // (A dozen frames or so send the picture. Unsent for as long as the button drew, the popup was drawn only at rest.)
-    await expect
-      .poll(async () => {
-        await run(page, 16)
-        return (await seen(page)).tier
-      })
-      .toBe('webgl2')
-    expect((await seen(page)).growing).toBe(true)
+    let tier: string | undefined
+    for (let frame = 0; frame < 40 && tier !== 'webgl2'; frame++) {
+      // oxlint-disable-next-line no-await-in-loop -- one frame after the other
+      await run(page, 16)
+      // oxlint-disable-next-line no-await-in-loop
+      tier = (await seen(page)).tier
+    }
+    expect(await seen(page)).toMatchObject({ growing: true, tier: 'webgl2' })
   })
 })
