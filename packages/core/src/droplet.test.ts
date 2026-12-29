@@ -63,6 +63,20 @@ describe('the shape of a droplet', () => {
     expect(shape.drop?.x).toBeCloseTo(96, 9)
     expect(shape.drop?.r).toBeCloseTo(18, 9)
   })
+
+  it('where the two are one shape, discs fill the neck and do not reach its outline', () => {
+    // 0.6 out: the centres are 30 px apart, the bridge is 13.6, and half way between them the neck is at its
+    // narrowest, sqrt((20 + 13.6 / 4)² - 15²) from the middle.
+    const fill = dropletShape({ t: 0.6, closing: 0 }, BOX, AT_REST, STILL).drop?.fill
+    const half = Math.sqrt(23.4 ** 2 - 15 ** 2)
+    // Each disc's radius and softness add up to that, and its centre lies between the two.
+    expect(fill?.map((disc) => (disc.r + disc.k).toFixed(9))).toEqual(Array.from({ length: 4 }, () => half.toFixed(9)))
+    expect(fill?.map((disc) => Math.abs(disc.x - 65) < 15)).toEqual([true, true, true, true])
+  })
+
+  it('there are none while the two are apart', () => {
+    expect(dropletShape({ t: 1, closing: 0 }, BOX, AT_REST, STILL).drop?.fill).toBeUndefined()
+  })
 })
 
 describe('the body of glass with a droplet', () => {
@@ -95,6 +109,10 @@ describe('the body of glass with a droplet', () => {
 })
 describe('the look of glass with a droplet', () => {
   const glass = { width: 200, height: 40, dpr: 1, radius: 9999, surface: [1, 1, 1] } as const
+  const uniforms = (t: number) => {
+    const body = bodyOf(new Motion(), 200, 40, [1, 1], { t, closing: 0 })
+    return lookUniforms({ ...glass, pose: poseOf(new Motion(), body, [1, 1, 1], { dx: 0, dy: 0, mix: 0 }) })
+  }
 
   it("gives the shader the droplet and the body's pulled back centre, in design units (1/120 of the height)", () => {
     const body = bodyOf(new Motion(), 200, 40, [1, 1], { t: 1, closing: 0 })
@@ -104,6 +122,12 @@ describe('the look of glass with a droplet', () => {
     expect(values['uBodyX']).toBeCloseTo(-75, 6)
     expect(values['uDrop']).toEqual([240, 60, 0])
     expect(values['uHalf']).toEqual([225, 60])
+  })
+
+  it("gives the shader the neck's discs, and none once the two are apart", () => {
+    expect(uniforms(0.35)['uDropCount']).toBe(4)
+    expect(uniforms(0.35)['uDrops[3]']).toHaveLength(4)
+    expect(uniforms(1)['uDropCount']).toBe(0)
   })
 
   it('gives it none while the droplet is merged', () => {
