@@ -25,6 +25,21 @@ function run(s: Slide, d: Drive, seconds: number, still = false): ReturnType<typ
 }
 
 describe('slide motion', () => {
+  it('the thumb is clear glass at rest, and white once it is locked at the end', () => {
+    for (const still of [false, true]) {
+      const s = newSlide('idle')
+      run(s, drive(), 0.5, still)
+      expect(s.white.x).toBe(0)
+      s.locked = true
+      run(s, drive({ state: 'pending' }), 1, still)
+      expect(s.white.x).toBe(1)
+      s.locked = false
+      run(s, drive(), 1, still)
+      expect(s.white.x).toBe(0)
+    }
+    expect(newSlide('success').white.x).toBe(1)
+  })
+
   it('a held key glides to the end in HOLD_SECONDS, with motion and with reduced motion alike', () => {
     for (const still of [false, true]) {
       const s = newSlide('idle')

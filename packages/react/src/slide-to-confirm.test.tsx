@@ -130,10 +130,13 @@ describe('GlassSlideToConfirm', () => {
         Slide to send $240
       </GlassSlideToConfirm>,
     )
+    // How far along it is, which pullPage follows, is on the element.
+    expect(slide().dataset['glassValue']).toBe('0')
     const by = onClock()
     try {
       drag(END + 10)
       await by.until(() => slide().dataset['state'] === 'pending')
+      expect(slide().dataset['glassValue']).toBe('100')
       expect(part('live').textContent).toBe('Sending')
       settle[0]?.()
       await by.until(() => slide().dataset['state'] === 'success')

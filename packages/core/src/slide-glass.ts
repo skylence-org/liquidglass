@@ -65,7 +65,7 @@ export class SlideGlass {
   #stale = true
   #last = ''
   #scroller: Scroller | null = null
-  #colors: Colours = { color: [1, 1, 1], fill: [0.2, 0.57, 1], surface: [1, 1, 1] }
+  #colors: Colours = { color: [1, 1, 1], fill: [0.2, 0.57, 1], surface: [1, 1, 1], dark: false }
 
   /** Null where WebGL2 is not there. */
   static create(
@@ -110,11 +110,7 @@ export class SlideGlass {
     })
     this.#wake = wake
     this.#pressable = { element: root, motion: this.#motion, pull: null, wake, surface: true }
-    root.addEventListener('keydown', this.#keys)
     this.#offs = [
-      () => {
-        root.removeEventListener('keydown', this.#keys)
-      },
       interact(this.#pressable, loop),
       watchTheme(root.ownerDocument, win, this.#themed),
       listen(win, 'resize', this.#changed),
@@ -128,13 +124,6 @@ export class SlideGlass {
       },
       () => {},
     )
-  }
-
-  /** Space or Enter on the focused thumb lights the middle of its glass while the key is down. */
-  readonly #keys = (event: KeyboardEvent): void => {
-    if ((event.key !== ' ' && event.key !== 'Enter') || event.repeat || this.#parts.input.disabled) return
-    this.#motion.lightKey()
-    this.#wake()
   }
 
   readonly #themed = (): void => {
@@ -180,6 +169,8 @@ export class SlideGlass {
   read(): void {
     this.#scroller = null
     this.#colors = coloursOf(this.#root, this.#parts.disc, this.#parts.done)
+    // (glass.css: the icon is white on the dark glass of a dark page.)
+    this.#root.dataset['glassTone'] = this.#colors.dark ? 'dark' : 'light'
     this.#stale = true
     this.#around.refresh()
   }
@@ -220,7 +211,8 @@ export class SlideGlass {
     const canvasW = geo.width + room.x + room.right
     const canvasH = geo.height + room.top + room.bottom
     let around: Making['around']
-    if (this.#mirror()) around = this.#around.take(this.#paint.around, g, box, room, canvasW, canvasH)
+    if (this.#mirror())
+      around = this.#around.take(this.#paint.around, g, this.#colors.dark, box, room, canvasW, canvasH)
     else if (this.#around.clear()) {
       this.#renderer.forget(this.#canvas)
       this.#stale = true

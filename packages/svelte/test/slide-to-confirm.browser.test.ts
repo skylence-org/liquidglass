@@ -47,8 +47,11 @@ describe('GlassSlideToConfirm', () => {
     const onConfirm = vi.fn<() => Promise<void>>(() => promise)
     await show({ ...base, onConfirm, pendingLabel: 'Sending', successLabel: 'Sent' })
     expect(input().getAttribute('aria-label')).toBe('Slide to pay')
+    // How far along it is, which pullPage follows, is on the element.
+    expect(slide().dataset['glassValue']).toBe('0')
     drag()
     await expect.poll(state, PATIENT).toBe('pending')
+    expect(slide().dataset['glassValue']).toBe('100')
     expect(part('live').textContent).toBe('Sending')
     resolve()
     await expect.poll(state, PATIENT).toBe('success')

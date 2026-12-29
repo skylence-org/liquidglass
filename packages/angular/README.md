@@ -394,7 +394,7 @@ A track whose thumb is dragged to the end to run one deliberate action. A native
 
 `confirm` is a function you bind, as `action` is: return a promise and the track stays pending until it settles. A rejection springs the thumb back and comes out of `confirmError`. The label is an input, because the glass writes it.
 
-Inputs: `label`, `confirm`, `pendingLabel`, `successLabel`, `errorLabel`, `threshold` (default 0.9), `resetAfter` (ms), `hint`, `shimmer`, `icon` (a template, read once as the slide is made), `size` (`sm`, `md`, `lg`, `xl`: 40 to 96 px high, default `md`), `color`, `ink`, `fill`, `mirror` (the held thumb's rim mirrors the page around the track), `disabled`, `tier`. Output: `confirmError`.
+Inputs: `label`, `confirm`, `pendingLabel`, `successLabel`, `errorLabel`, `threshold` (default 0.9), `resetAfter` (ms), `hint`, `shimmer`, `icon` (a template, read once as the slide is made), `size` (`sm`, `md`, `lg`, `xl`: 40 to 96 px high, default `md`), `color`, `ink`, `fill`, `mirror` (the thumb's rim mirrors the page around the track), `disabled`, `tier`. Output: `confirmError`.
 
 ## Tempo
 

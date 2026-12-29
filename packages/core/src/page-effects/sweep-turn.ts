@@ -8,6 +8,7 @@
 
 import type { Core } from './hook.ts'
 import { KEEP } from './sweep-dom.ts'
+import { GATHER } from './lean-math.ts'
 import { leanPage, type PageLean } from './lean.ts'
 import type { SweepFrom, SweepNumbers } from './sweep-numbers.ts'
 
@@ -24,7 +25,15 @@ export type TurnArgs = {
   S: SweepNumbers
   from: SweepFrom
   colors: readonly string[] | null
+  /** The lean a slide has the page in already (pullPage): the turn goes on from there. */
+  held: Pulled | null
 }
+
+/** The lean a slide has the page in before its sweep: how far in, how soft, and whether it has ended on the way (a scroll). */
+export type Pulled = { lean: PageLean; gather: number; haze: number; ended: () => boolean }
+
+/** The slide's lean of now: `sweepPage` takes it from here. */
+export const pulling: { now: Pulled | null } = { now: null }
 
 /** A computed length in px, as a number. */
 const px = (length: string): number => Number(length.replace('px', ''))
@@ -60,6 +69,36 @@ export function leanAround(
     soft: roomOf(keep),
     ...(above === undefined ? {} : { above }),
   })
+}
+
+/**
+ * What was pressed goes in with the page (`SWEEP.sink`): it is left out of the page's picture, so the lean
+ * cannot draw it in, and it is scaled towards the point instead, by as much as the page at the point is (read
+ * `GATHER.pull` of its distance further out for a lean of 1). Only what the sweep adds to the lean counts:
+ * where a slide's pull left the page (`from`) it is as it was.
+ */
+export type Sunk = { to: (gather: number) => void; end: () => void }
+
+export function sinking(
+  keep: Element | undefined,
+  point: { x: number; y: number },
+  sink: number,
+  from: number,
+): Sunk | null {
+  if (!(sink > 0) || !(keep instanceof HTMLElement)) return null
+  const box = keep.getBoundingClientRect()
+  const { style } = keep
+  const { transform, transformOrigin } = style
+  style.transformOrigin = `${point.x - box.left}px ${point.y - box.top}px`
+  return {
+    to: (gather) => {
+      style.transform = `scale(${(1 / (1 + sink * GATHER.pull * Math.max(0, gather - from))).toFixed(4)})`
+    },
+    end: () => {
+      style.transformOrigin = transformOrigin
+      style.transform = transform
+    },
+  }
 }
 
 /** Calls `step` on the glass's frames until it returns false; returns what stops it at once. */

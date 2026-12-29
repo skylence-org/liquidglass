@@ -95,7 +95,7 @@ class SlideView implements GlassSlideToConfirm {
     this.#restore = mark(element, options)
     this.#runner = new Run(this.#runHost())
     this.#parts = buildParts(element, this.#text, options, this.#shimmers())
-    this.#writer = new SlideWriter(this.#parts)
+    this.#writer = new SlideWriter(element, this.#parts)
     this.#shimmer = new Shimmer(
       () => this.#parts,
       () => this.#shimmers() && this.#visible && !this.#writer.faded && !this.#loop.still,

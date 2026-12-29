@@ -8,6 +8,7 @@
  */
 
 import { Controls } from './control.ts'
+import { withFace } from './face-shader.ts'
 import { FRAGMENT } from './glass-shader.ts'
 import { backSkipOf } from './card-look.ts'
 import { FrostPass } from './frost.ts'
@@ -38,11 +39,13 @@ export class Renderer {
   readonly #surface: Surface
   readonly #gl: WebGL2RenderingContext
   readonly #queue = new Queue()
-  /** The canvases drawn into so far: a glass's first frame sends every uniform it has, changed or not. */
-  #seen = new WeakSet<HTMLCanvasElement>()
+  /** The program each canvas was last drawn with: a glass's first frame with one sends every uniform it has, changed or not. */
+  #seen = new WeakMap<HTMLCanvasElement, Program>()
   /** The canvas each lens's front picture is read from: forgotten with the lens. */
   readonly #fronts = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
   #glass: Program | null = null
+  /** The same for glass with a face (face-shader.ts): made when one is first drawn, null where it does not link. */
+  #faced: Program | null | undefined
   #quad: WebGLVertexArrayObject | null = null
   #blank: WebGLTexture | null = null
   readonly #frost: FrostPass
@@ -237,14 +240,17 @@ export class Renderer {
     const height = part === undefined ? deviceHeight(look) : Math.round(part.height * step)
     this.copies.fit(this.#surface, width, height)
     this.#gl.bindVertexArray(this.#quad)
-    const glass = this.#use(this.#glass!)
-    if (!this.#seen.has(target)) glass.resend()
-    this.#seen.add(target)
+    const glass = this.#use(this.#programOf(look))
+    if (this.#seen.get(target) !== glass) glass.resend()
+    this.#seen.set(target, glass)
     writeLook(look, glass.put)
     putStep(full, look, glass.put)
-    if (part !== undefined || this.#parted) glass.put('uPart', (part?.x ?? 0) * step, (part?.y ?? 0) * step, 0, 0)
-    this.#parted = part !== undefined
-    if (this.#parted) this.cold = false
+    // (Glass with a face is never a part of its canvas, and leaves what the other program was given.)
+    if (glass === this.#glass) {
+      if (part !== undefined || this.#parted) glass.put('uPart', (part?.x ?? 0) * step, (part?.y ?? 0) * step, 0, 0)
+      this.#parted = part !== undefined
+      if (this.#parted) this.cold = false
+    }
     if (back !== null) this.#bind(0, back)
     const covered = front ?? this.#blank
     if (covered !== null) this.#bind(1, covered)
@@ -257,6 +263,13 @@ export class Renderer {
     this.#pass(null, width, height)
     const place = look === full ? placeOf(full) : undefined
     return this.copies.handOff(this.#surface, target, width, height, look === full, place)
+  }
+
+  /** What draws this look. (Where no face can be drawn, the lens's own glass is there, as clear.) */
+  #programOf(look: LookInput): Program {
+    if (look.slide?.face === undefined) return this.#glass!
+    if (this.#faced === undefined) this.#faced = program(this.#gl, inParts(withFace(FRAGMENT)))
+    return this.#faced ?? this.#glass!
   }
 
   /**
@@ -303,6 +316,7 @@ export class Renderer {
     const gl = this.#gl
     this.#pictures.reset()
     this.#glass = program(gl, inParts(FRAGMENT))
+    this.#faced = undefined
     this.#parted = false
     // (The context's objects went with it: nothing to delete.)
     this.#kept.reset()

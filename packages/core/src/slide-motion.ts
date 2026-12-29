@@ -38,6 +38,8 @@ const REFORM = 0.75
 export const REOPEN = 0.09
 const POP_KICK_X = 29
 const POP_KICK_Y = 18.7
+/** Confirmed, the thumb's clear glass turns white (and back again) on this spring. */
+const WHITEN = { omega: 24, zeta: 1 }
 /** The track counts as drawn in around the thumb from here on (0-1 of the way): a success shows only then. */
 const DRAWN = 0.99
 /** The track draws into the thumb, and opens out of it again, in one glide that does not rebound. */
@@ -61,6 +63,8 @@ export type Slide = {
   tail: Spring
   swell: Spring
   press: Spring
+  /** What the thumb rests as: 0 = clear glass (idle), 1 = white (the action is running or done). */
+  white: Spring
   collapse: Spring
   spin: Spring
   dissolve: Spring
@@ -92,6 +96,7 @@ export function newSlide(state: SlideState): Slide {
     tail: spring(),
     swell: spring(),
     press: spring(),
+    white: spring(done ? 1 : 0),
     collapse: spring(done ? 1 : 0),
     spin: spring(),
     dissolve: spring(),
@@ -165,7 +170,8 @@ function goalOf(s: Slide, g: Geometry, drive: Drive, dt: number): number {
 function stepThumb(s: Slide, g: Geometry, drive: Drive, goal: number, dt: number, still: boolean): boolean {
   if (still) {
     s.x.x = s.tail.x = goal
-    s.x.v = s.tail.v = s.swell.x = s.swell.v = 0
+    s.x.v = s.tail.v = s.swell.x = s.swell.v = s.white.v = 0
+    s.white.x = s.locked ? 1 : 0
     return false
   }
   const following = drive.input === 'drag' || drive.input === 'hold'
@@ -178,7 +184,8 @@ function stepThumb(s: Slide, g: Geometry, drive: Drive, goal: number, dt: number
   const b = drive.lensOn && stepSpring(s.press, open ? 1 : 0, PRESS, dt)
   const c = stepSpring(s.tail, s.x.x, TAIL, dt)
   const e = stepSpring(s.swell, following ? 1 : 0, MEMBRANE, dt)
-  return a || b || c || e
+  const f = stepSpring(s.white, s.locked ? 1 : 0, WHITEN, dt)
+  return a || b || c || e || f
 }
 
 /** One step of the marks: the spinner, the disc dissolving, chevron to check, the pop. */

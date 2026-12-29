@@ -48,7 +48,7 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   here by the one renderer of the glass, from page-picture's picture, instead of by a context of
   its own.
 - packages/core/src/page-effects/sweep.ts, sweep-band.ts, sweep-dom.ts, sweep-numbers.ts, sweep-shader.ts,
-  sweep-turn.ts, sweep-wave.ts and sweep-theme.ts: its glass-sweep.ts (src/components/liquid-glass/): the
+  sweep-turn.ts, sweep-wave.ts, sweep-pull.ts and sweep-theme.ts: its glass-sweep.ts (src/components/liquid-glass/): the
   turn of a page behind a wave or a band, its numbers (SWEEP), its timeline, its band shader and its
   view-transition handling, and the theme turn of its site (src/site/theme.ts, after glimm's "Toggle the
   theme" demo, glimm.dev, Noman Ijaz, MIT).
@@ -103,14 +103,16 @@ commit ce60ac1563d41a28db965233eeb793e6608b7774):
   behaviour library that is not included.
   packages/core/src/toast-gather.ts takes the page lean for an arriving toast from the same file: the
   48 ms lead before the page leans, the toast waiting half of the lean's time, and the 40 px ring of haze.
-- packages/core/src/slide.ts, slide-motion.ts, slide-shape.ts, slide-options.ts, slide-input.ts, slide-write.ts, slide-shimmer.ts, slide-mark.ts, slide-glass.ts, slide-look.ts, slide-lookof.ts, slide-flash.ts, slide-picture.ts, slide-run.ts, the slide to confirm section of
+- packages/core/src/slide.ts, slide-motion.ts, slide-shape.ts, slide-options.ts, slide-input.ts, slide-write.ts, slide-shimmer.ts, slide-mark.ts, slide-glass.ts, slide-look.ts, slide-lookof.ts, slide-flash.ts, slide-picture.ts, slide-run.ts, slide-face.ts, face-shader.ts, the slide to confirm section of
   packages/core/glass.css and packages/react/src/slide-to-confirm.tsx: its GlassSlideToConfirm
   (src/components/liquid-glass/glass-slide-to-confirm.tsx): its thumb's springs, drag, flick,
   held-key glide and squash, the track's bell and the fill's bridge, the marks that turn the
   chevron into a spinner and a check, the label's shimmer (motion-primitives' Text Shimmer at its
   defaults), its sizes, and the thumb's lens: the uniforms their component gives the engine's shader
   while the thumb rests, is held, is dragged and confirms, the room its canvas has, the light of a
-  success and the picture of the track it refracts.
+  success and the picture of the track it refracts. slide-face.ts and face-shader.ts are the glass it rests in, as
+  of its commit 64e8148: the numbers of its `hybrid` surface (glass-surface.tsx) and the FACE parts of its
+  engine's shader (engine.ts) that a thumb uses, which take their material from moerat's Liquid Glass (below).
 - packages/core/src/action-button.ts, action-markup.ts, action-sweep.ts, droplet.ts and pulse.ts,
   the action button section of packages/core/glass.css and packages/react/src/action-button.tsx: its GlassActionButton
   (src/components/liquid-glass/glass-action-button.tsx) and
@@ -189,6 +191,15 @@ button (PULL) and its numbers, and the shape of a menu that grows out of its but
 Glass HQ's liquid-glass 0.0.2 (https://github.com/Glass-HQ/liquid-glass), MIT License, under the same terms.
 glass-gather.ts is, by Liquid Glass UI's account, itself ported from GlimmScope, the page effect of
 glimm (https://glimm.dev), MIT License, Copyright (c) Noman Ijaz, under the same terms.
+
+The glass a slide's thumb rests in (packages/core/src/slide-face.ts and face-shader.ts) is, by Liquid Glass UI's
+account, the regular material of moerat's Liquid Glass (https://github.com/unzoid/liquid-glass, core/material.ts and
+its shaders at 918891d), MIT License, under the same terms:
+Copyright (c) 2026 Glass HQ
+Copyright (c) 2026 unzoid
+Copyright (c) 2026 ktiays (UiUi)
+Copyright (c) 2025-2026 ktiays (IPR)
+Copyright (c) 2024-Present ktiays (Respring)
 
 Distortion Waves 0.1.0 (https://github.com/Jakubantalik/Libraries.dev, packages/distortion-waves, libraries.dev/waves), MIT License, Copyright (c) 2026 Jakub Antalik, whose model and renderer are in packages/core/src/page-effects/wave-model.ts and wave-renderer.ts (with the same notice at the head of both files), under these terms:
 

@@ -50,7 +50,7 @@ down on the thumb for 1.2 s (`press`), `slider-dragged-*.png` dragged 60 px and 
 Lens block of every frame of their `release` (a drag let go) and `key` (Page Up) traces. `slider.spec.ts` compares ours with
 both.
 
-Their GlassSlideToConfirm, the harness's `/slide.html` (md: a 48 px track 320 px long, its thumb 40 px, `shimmer` and `hint` off,
+Their GlassSlideToConfirm at 64e8148 (since 4.0.0 its thumb rests as clear glass), the harness's `/slide.html` (md: a 48 px track 320 px long, its thumb 40 px, `shimmer` and `hint` off,
 labels `Slide to send $240`, `Sending`, `Sent`, the page's top left 420 × 160 px with the track at 40, 40), taken with
 `tools/reference/slide.mjs theirs` on Playwright's clock with the CSS animations off (`[data-glass-in]` and
 `[data-glass-spin]`) and 500 ms of real time before the picture, because the thumb's colour is a CSS transition: `slide-rest-*.png`,
