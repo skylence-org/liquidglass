@@ -121,7 +121,8 @@ const makeSlide = async (p: Page, mirror = false): Promise<void> => {
       onConfirm: () => {},
     })
   }, mirror)
-  await expect(p.locator('#s')).toHaveAttribute('data-glass-tier', 'webgl2')
+  // (The first slide of a run has its shader compiled, which takes CI's software GL over 5 s.)
+  await expect(p.locator('#s')).toHaveAttribute('data-glass-tier', 'webgl2', { timeout: 15_000 })
 }
 /** Picks the thumb up and drags it by `dx` px. */
 const drag = async (p: Page, dx: number): Promise<void> => {

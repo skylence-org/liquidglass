@@ -105,7 +105,9 @@ test.describe('pullPage', () => {
       await page.evaluate(() => {
         document.querySelector('canvas[data-page-lean]')?.setAttribute('id', 'pulled')
       })
-      expect(await sweep(page, { ...QUICK, look })).toBe(true)
+      // (Let go slowly: on CI, WebKit's frames were over 300 ms apart here, and one has to fall in it.)
+      const slow = { run: 3000, release: 3000, letGo: 3000, wave: { travel: 3 } }
+      expect(await sweep(page, { ...QUICK, ...slow, look })).toBe(true)
       // The page goes on leaning in while the work runs, up to SWEEP.hold.
       await expect.poll(() => last(page), { timeout: 15_000 }).toBeCloseTo(1.35, 6)
       // One field throughout: the slide's own.
