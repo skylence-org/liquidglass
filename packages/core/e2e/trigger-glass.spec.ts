@@ -188,7 +188,31 @@ test('a trigger in a panel that grows as it opens has its glass at its own size,
     )
   await serve(p, panel)
   await ready()
+  const twoFrames = (): Promise<unknown> =>
+    p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(resolve)
+          })
+        }),
+    )
+  /** The glass made anew, with the panel's animation as given. */
+  const remade = async (animation: string): Promise<{ box: number[]; pixels: number[] }[]> => {
+    await p.evaluate((value) => {
+      const w = window as unknown as PanelWindow
+      w.unmake()
+      ;(document.querySelector('#panel') as HTMLElement).style.animation = value
+      w.unmake = w.make()
+    }, animation)
+    await ready()
+    await twoFrames()
+    return glassOf(p)
+  }
   const small = await glassOf(p)
+  // What glass made at rest in the same place shows.
+  const fresh = await remade('none')
+  await remade('grow 0.2s both paused')
   await p.evaluate(
     () =>
       new Promise((resolve) => {
@@ -197,29 +221,17 @@ test('a trigger in a panel that grows as it opens has its glass at its own size,
         grows.style.animationPlayState = 'running'
       }),
   )
-  // What glass made at rest in the same place shows.
-  const settled = async (): Promise<{ box: number[]; pixels: number[] }[]> => {
-    await p.evaluate(
-      () =>
-        new Promise((resolve) => {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(resolve)
-          })
-        }),
-    )
-    return glassOf(p)
-  }
-  const grown = await settled()
-  await p.evaluate(() => {
-    const w = window as unknown as PanelWindow
-    w.unmake()
-    w.unmake = w.make()
-  })
-  await ready()
-  const fresh = await settled()
   expect(small.map(({ box }) => box)).toEqual(fresh.map(({ box }) => box))
-  const furthest = grown.map(({ pixels }, i) =>
-    pixels.reduce((most, value, at) => Math.max(most, Math.abs(value - (fresh[i]?.pixels[at] ?? 0))), 0),
-  )
-  for (const most of furthest) expect(most).toBeLessThanOrEqual(2)
+  // The furthest any byte of a trigger's glass is from that. Its last drawing may come more than a frame or two after the
+  // animation on a slow runner; WebKit draws one byte of one pixel 3 off (4 runs in 60, also without any popup).
+  const furthest = async (): Promise<number> => {
+    await twoFrames()
+    const grown = await glassOf(p)
+    return Math.max(
+      ...grown.map(({ pixels }, i) =>
+        pixels.reduce((most, value, at) => Math.max(most, Math.abs(value - (fresh[i]?.pixels[at] ?? 0))), 0),
+      ),
+    )
+  }
+  await expect.poll(furthest).toBeLessThanOrEqual(3)
 })
