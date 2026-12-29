@@ -1039,3 +1039,89 @@ test.describe('where the wave cannot play', () => {
     expect(await changes(page)).toEqual([true])
   })
 })
+
+/** The brightest channel along a strip of the screen. */
+const brightest = async (page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<number> =>
+  page.evaluate(
+    async (bytes) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      if (ctx === null) throw new Error('no 2d context')
+      ctx.drawImage(image, 0, 0)
+      const { data } = ctx.getImageData(0, 0, image.width, image.height)
+      return data.reduce((most, value, i) => (i % 4 === 3 ? most : Math.max(most, value)), 0)
+    },
+    [...(await page.screenshot({ clip }))],
+  )
+
+// The lean draws its picture of the page over the edge it leans away from: what the picture holds there is what shows,
+// from the click until the band has passed (#215). The page is plain black here, so anything else at the edge is a gap.
+test.describe('a band over a black page', () => {
+  test.use({ viewport: { width: 1280, height: 850 } })
+
+  // The point is a button in a top corner, and the strip is the edge beside it, where the band comes to last.
+  for (const { from, x, strip } of [
+    { from: 'top', x: 1220, strip: { x: 1240, y: 500, width: 40, height: 350 } },
+    { from: 'left', x: 1220, strip: { x: 1240, y: 100, width: 40, height: 750 } },
+    { from: 'bottom', x: 1220, strip: { x: 1240, y: 100, width: 40, height: 350 } },
+    { from: 'right', x: 60, strip: { x: 0, y: 100, width: 40, height: 750 } },
+  ] as const)
+    test(`from ${from}: the edge keeps the old theme until the band comes to it`, async ({ page, browserName }) => {
+      await page.clock.install()
+      await mount(page)
+      await page.evaluate(() => {
+        for (const element of document.querySelectorAll('#dark, #scene, #glass')) element.remove()
+        document.body.style.background = '#000'
+      })
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+      const plays = await page.evaluate(
+        ([side, left]) => {
+          const { fx } = window as unknown as SweepWindow
+          return fx.sweepPage({
+            at: { x: left, y: 32 },
+            from: side,
+            // (No colour of the band's own: its glow reaches ahead of it.)
+            tune: { ...fx.THEME_TURN, alpha: 0 },
+            work: Promise.resolve(),
+            change: () => {
+              document.body.style.background = '#fff'
+            },
+          })
+        },
+        [from, x] as const,
+      )
+      expect(plays).toBe(true)
+      await page.waitForSelector('canvas[data-page-lean]', { state: 'attached', timeout: 15_000 })
+      const cut = (): Promise<boolean> =>
+        page.evaluate(() =>
+          document
+            .getAnimations()
+            .some(
+              ({ effect }) =>
+                effect instanceof KeyframeEffect && effect.pseudoElement === '::view-transition-old(root)',
+            ),
+        )
+      // Frame by frame while the page leans in, and on until the band has begun to cross. (Only Chromium's screenshots
+      // show the cut: Firefox's have the browser's own cross-fade in its place, WebKit's leave the transition out.)
+      const shows = browserName === 'chromium'
+      const seen: number[] = []
+      let turned = false
+      let crossing = 0
+      /* oxlint-disable no-await-in-loop */
+      while (seen.length < 40 && crossing < 3) {
+        await page.clock.runFor(64)
+        turned = await page.evaluate(() => document.documentElement.dataset['sweep'] !== undefined)
+        if (turned && !shows) break
+        if (turned && (await cut())) crossing++
+        seen.push(await brightest(page, strip))
+      }
+      /* oxlint-enable no-await-in-loop */
+      expect(turned).toBe(true)
+      expect(crossing).toBe(shows ? 3 : 0)
+      expect(seen.length).toBeGreaterThan(5)
+      expect(seen.filter((most) => most > 8)).toEqual([])
+      await page.evaluate(() => {
+        ;(window as unknown as EffectsWindow).fx.endSweep()
+      })
+    })
+})

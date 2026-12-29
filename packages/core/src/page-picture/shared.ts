@@ -53,11 +53,14 @@ export function fit(canvas: HTMLCanvasElement, win: Window, scale: number): void
   canvas.style.height = `${win.innerHeight}px`
 }
 
+/** Whether a computed colour has no alpha at all. (An opaque one may end in a 0 too: `rgb(0, 0, 0)`.) */
+const clear = (colour: string): boolean => /^rgba\(.*,\s*0\)$|\/\s*0\)$/u.test(colour)
+
 /** The page's own colour, under everything: the body's background, else the root's, else white. */
 export function pageColour(doc: Document, win: Window): string {
   for (const element of [doc.body, doc.documentElement]) {
     const colour = win.getComputedStyle(element).backgroundColor
-    if (colour !== '' && colour !== 'transparent' && !/,\s*0\)$/u.test(colour)) return colour
+    if (colour !== '' && colour !== 'transparent' && !clear(colour)) return colour
   }
   return '#fff'
 }
