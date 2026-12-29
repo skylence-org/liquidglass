@@ -1,6 +1,6 @@
 {
   "name": "@skylence-ai/liquidglass-solid",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Solid binding for liquidglass: a Glass element over an optional backdrop.",
   "keywords": [
     "glass",
@@ -50,7 +50,7 @@
     "build": "vp pack"
   },
   "dependencies": {
-    "@skylence-ai/liquidglass": "0.6.2"
+    "@skylence-ai/liquidglass": "0.6.3"
   },
   "devDependencies": {
     "@babel/core": "7.29.20",
