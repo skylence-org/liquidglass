@@ -170,7 +170,7 @@ test('two such glasses side by side come to rest: nothing is painted while the p
   })
   await expect.poll(() => middle(page)).toBe('green')
   await countPaints(page)
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10_000))
   /** What is painted while the clock runs `ms`. */
   const painted = async (ms: number): Promise<number> => {
     const before = await paints(page)
@@ -253,9 +253,12 @@ test('a selector backdrop is not painted while its glass is off screen, and is o
   expect(await paints(page)).toBeGreaterThan(before)
 })
 
-/** Stops the page's clock and runs it until every glass rests: drawn into its new buffer, its pictures given back (4 s at most). */
+/**
+ * Stops the page's clock and runs it until every glass rests: drawn into its new buffer, its pictures given back (4 s at
+ * most). (Stopped 10 s on: the clock runs in real time until then, and WebKit on CI can take over a second to answer.)
+ */
 async function rest(page: Page): Promise<void> {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10_000))
   await page.clock.runFor(5000)
 }
 
