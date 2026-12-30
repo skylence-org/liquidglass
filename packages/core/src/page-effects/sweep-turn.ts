@@ -8,7 +8,7 @@
 
 import type { Core } from './hook.ts'
 import { KEEP } from './sweep-dom.ts'
-import { GATHER } from './lean-math.ts'
+import { clamp, GATHER } from './lean-math.ts'
 import { leanPage, type PageLean } from './lean.ts'
 import type { SweepFrom, SweepNumbers } from './sweep-numbers.ts'
 
@@ -29,11 +29,18 @@ export type TurnArgs = {
   held: Pulled | null
 }
 
-/** The lean a slide has the page in before its sweep: how far in, how soft, and whether it has ended on the way (a scroll). */
+/** The lean a slide or a press has the page in before its sweep: how far in, how soft, and whether it has ended on the way (a scroll). */
 export type Pulled = { lean: PageLean; gather: number; haze: number; ended: () => boolean }
 
-/** The slide's lean of now: `sweepPage` takes it from here. */
+/** The slide's or the press's lean of now: `sweepPage` takes it from here. */
 export const pulling: { now: Pulled | null } = { now: null }
+
+/**
+ * How soft the ring is `since` ms into a turn, for a lean that came with `haze`: a slide has it all the way by the end
+ * of its track, a press that was let go sooner gets there in the time that a held one takes.
+ */
+export const softened = (haze: number, { dragHaze, dragCurve }: SweepNumbers, since: number): number =>
+  Math.max(haze, dragHaze * clamp(since / GATHER.in) ** Math.max(0.05, dragCurve))
 
 /** A computed length in px, as a number. */
 const px = (length: string): number => Number(length.replace('px', ''))

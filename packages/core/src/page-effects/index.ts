@@ -20,6 +20,8 @@ export {
   type SweepOptions,
   type SweepWave,
 } from './sweep.ts'
+export { LANDING_TURN } from './sweep-numbers.ts'
+export { pressPage } from './sweep-press.ts'
 export { pullPage } from './sweep-pull.ts'
 export { THEME_PALETTE, THEME_TURN, turnTheme, type ThemeName } from './sweep-theme.ts'
 

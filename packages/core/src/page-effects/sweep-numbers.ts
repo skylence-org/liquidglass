@@ -125,6 +125,19 @@ export const SWEEP: SweepNumbers = {
   },
 }
 
+/**
+ * The turn of the original's landing page (its src/site/landing-turn.ts, 64e8148), over `SWEEP`: a ring out of what was
+ * pressed, which goes in with the page (`sink`), a beat before the blow, and for a band an edge of its own.
+ */
+export const LANDING_TURN: Partial<SweepNumbers> & { from: SweepFrom } = {
+  from: 'center',
+  edge: 30,
+  tones: 0.15,
+  linger: 0.3,
+  sink: 1,
+  beat: 380,
+}
+
 export const ease = (t: number): number => t * t * (3 - 2 * t)
 /** A blow: fastest as it starts, slowing as it lands. */
 export const land = (t: number): number => 1 - (1 - t) ** 3

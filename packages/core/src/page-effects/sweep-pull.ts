@@ -20,8 +20,8 @@ const alongOf = (slide: Element): number =>
     ) / 100 || 0,
   )
 
-/** The page leaned in for this slide, flat; null where nothing was started. */
-function leanFor(slide: Element, from: SweepFrom): Pulled | null {
+/** The page leaned in for this slide (or what else is pressed), flat; null where nothing was started. */
+export function leanFor(slide: Element, from: SweepFrom): Pulled | null {
   const { at, keep, span, above } = sweepFrom(slide, from)
   const lean = leanAround(at, span, keep, above)
   if (lean === null) return null

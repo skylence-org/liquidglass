@@ -20,6 +20,8 @@ type SweepGiven = {
 const effects = vi.hoisted(() => ({
   sweepFrom: vi.fn<(el: Element, from?: string) => Record<string, unknown>>(),
   sweepPage: vi.fn<(options: SweepGiven) => boolean>(),
+  pressPage: vi.fn<(control: Element, turn: { from: string; tune: unknown }) => () => void>(() => () => {}),
+  LANDING_TURN: { from: 'center', beat: 380 },
 }))
 vi.mock('../../core/src/page-effects/index.ts', () => effects)
 
@@ -465,6 +467,7 @@ describe('sweep', () => {
     }))
     effects.sweepPage.mockReset()
     effects.sweepPage.mockReturnValue(true)
+    effects.pressPage.mockClear()
   })
 
   it('turns the page behind a band: the action is its work, and the success lands in its change', async () => {
@@ -473,7 +476,10 @@ describe('sweep', () => {
     await render(make({ onAction: run.work, ...labels, sweep: { change } }))
     await userEvent.click(button())
     expect(effects.sweepPage).toHaveBeenCalledTimes(1)
-    expect(effects.sweepFrom).toHaveBeenCalledWith(button(), undefined)
+    // The original landing's turn: a ring, from the press on.
+    expect(effects.sweepFrom).toHaveBeenCalledWith(button(), 'center')
+    expect(effects.pressPage.mock.calls[0]).toEqual([button(), { from: 'center', tune: { from: 'center', beat: 380 } }])
+    expect(turned().tune).toEqual({ from: 'center', beat: 380 })
     run.resolve()
     await frames()
     // The page has not turned yet: the success is behind the band, not ahead of it.
@@ -492,13 +498,14 @@ describe('sweep', () => {
     await render(
       make({
         onAction: run.work,
-        sweep: { from: 'center', colors: ['#111111', '#222222', '#333333', '#444444'], tune: { gather: 2 } },
+        sweep: { from: 'left', colors: ['#111111', '#222222', '#333333', '#444444'], tune: { gather: 2 } },
       }),
     )
     await userEvent.click(button())
-    expect(effects.sweepFrom).toHaveBeenCalledWith(button(), 'center')
+    expect(effects.sweepFrom).toHaveBeenCalledWith(button(), 'left')
     expect(turned().colors).toEqual(['#111111', '#222222', '#333333', '#444444'])
-    expect(turned().tune).toEqual({ gather: 2 })
+    // Over the original landing's.
+    expect(turned().tune).toEqual({ from: 'center', beat: 380, gather: 2 })
     unmount()
     effects.sweepPage.mockClear()
     await render(make({ onAction: pending().work, sweep: true }))
@@ -584,5 +591,6 @@ describe('sweep', () => {
     run.resolve()
     await expect.poll(() => button().dataset['state']).toBe('success')
     expect(effects.sweepPage).not.toHaveBeenCalled()
+    expect(effects.pressPage).not.toHaveBeenCalled()
   })
 })

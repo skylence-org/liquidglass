@@ -318,6 +318,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
   ])
   expect(effects).toEqual([
     'GATHER',
+    'LANDING_TURN',
     'SWEEP',
     'SWEEP_CSS',
     'THEME_PALETTE',
@@ -327,6 +328,7 @@ test('the entries show the API and nothing else', async ({ page }) => {
     'endSweep',
     'gatherPage',
     'leanPage',
+    'pressPage',
     'pullPage',
     'sweepFrom',
     'sweepPage',

@@ -34,7 +34,7 @@ import {
 } from './sweep-dom.ts'
 import { ease, FROM, land, rgb, wait } from './sweep-numbers.ts'
 import { FRAGMENT, VERTEX } from './sweep-shader.ts'
-import { drive, leanAround, sinking, type Sunk, type TurnArgs } from './sweep-turn.ts'
+import { drive, leanAround, sinking, softened, type Sunk, type TurnArgs } from './sweep-turn.ts'
 
 type Uniforms = Record<string, WebGLUniformLocation | null>
 
@@ -205,7 +205,7 @@ export class BandTurn {
   readonly #sunk: Sunk | null
   /** How far in a slide has the page already (pullPage), and how soft: 0 without one. */
   readonly #leanFrom: number
-  readonly #hazeFrom: number
+  #hazeFrom: number
   #phase: Phase = 'waiting'
   #readyAt = 0
   #snapFrom = 0
@@ -609,6 +609,7 @@ export class BandTurn {
       const pull = clamp((time - this.#began) / (S.gather + S.beat))
       // The page goes on leaning in, from flat or from where a slide left it, up to hold, faster as it goes.
       gather = this.#leanFrom + Math.max(0, S.hold - this.#leanFrom) * ease(pull) * pull
+      if (this.#a.held !== null) this.#hazeFrom = softened(this.#hazeFrom, S, time - this.#began)
       haze = this.#whole ? Math.max(this.#hazeFrom, Math.min(1, gather)) : this.#hazeFrom
       strength = (this.#whole ? 1 : 0.55) * ease(pull)
       progress = S.peek * ease(pull)

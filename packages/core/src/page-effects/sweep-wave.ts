@@ -28,6 +28,7 @@ import { createPagePicture, type PagePicture, type PagePictures } from '../page-
 import { pageColour } from '../page-picture/shared.ts'
 import { clamp } from './lean-math.ts'
 import type { PageLean } from './lean.ts'
+import { lingering, TIMES } from './rim-linger.ts'
 import {
   bringBack,
   bringCss,
@@ -47,7 +48,7 @@ import {
   KEPT,
 } from './sweep-dom.ts'
 import { ease, land, onLight, paletteOf, wait, type SweepWave } from './sweep-numbers.ts'
-import { drive, sinking, type Pulled, type Sunk, type TurnArgs } from './sweep-turn.ts'
+import { drive, sinking, softened, type Pulled, type Sunk, type TurnArgs } from './sweep-turn.ts'
 import {
   COVER_ZONE,
   defaultStyle,
@@ -136,7 +137,7 @@ function closeWave(wave: Wave): void {
   for (const picture of wave.pictures) picture.remove()
 }
 
-type Phase = 'waiting' | 'snap' | 'turn' | 'run'
+type Phase = 'waiting' | 'back' | 'snap' | 'turn' | 'run'
 
 export class WaveTurn {
   readonly #a: TurnArgs
@@ -258,6 +259,9 @@ export class WaveTurn {
       css = { x: (W - long) / 2, y: H - 20 * k, w: long, h: 40 * k }
     }
     this.#src = { x: css.x / k, y: css.y / k, w: css.w / k, h: css.h / k }
+    // The colour a ring leaves on the edges stays by where it leaves from, unless the caller has times of its own for it.
+    if (ring && TIMES.every((name) => S.wave[name] === undefined))
+      this.#style = lingering(this.#style, this.#src, this.#vw, this.#vh)
     // The pictures the lens reads: the viewport, as the page is in it now.
     this.#bs = Math.min(2, devicePixelRatio || 1, Math.sqrt(MOST / (W * H)))
     this.#pw = Math.max(1, Math.round(W * this.#bs))
@@ -280,10 +284,11 @@ export class WaveTurn {
           if (held === null) await this.#turn()
           else this.#strike()
         },
-        // The work failed: nothing turns.
+        // The work failed: nothing turns, and a page that has leaned in leans back.
         () => {
           this.#failed = true
-          this.end()
+          if (held === null || this.#ended) this.end()
+          else this.#leanBack()
         },
       )
   }
@@ -293,6 +298,14 @@ export class WaveTurn {
     this.#readyAt = performance.now()
     this.#snapFrom = this.#now.gather
     this.#phase = 'snap'
+  }
+
+  /** The work failed: the page leans back, and what was pressed can be pressed again. */
+  #leanBack(): void {
+    this.#readyAt = performance.now()
+    this.#snapFrom = this.#now.gather
+    this.#phase = 'back'
+    this.#pressed.giveBack()
   }
 
   /** The sweep ends at once, with the page as it is. */
@@ -581,7 +594,12 @@ export class WaveTurn {
     if (this.#phase === 'waiting') {
       // (Over the beat as well: the page must not stand still while the blow waits.)
       const pull = clamp((time - this.#began) / (S.gather + S.beat))
+      from.haze = softened(from.haze, S, time - this.#began)
       this.#now = { gather: from.gather + Math.max(0, S.hold - from.gather) * ease(pull) * pull, haze: from.haze }
+    } else if (this.#phase === 'back') {
+      const go = Math.max(0, 1 - (time - this.#readyAt) / Math.max(1, S.letGo)) ** 2
+      this.#now = { gather: this.#snapFrom * go, haze: from.haze * go }
+      if (go <= 0) this.end()
     } else if (this.#phase === 'snap') {
       const top = Math.max(S.strike, this.#snapFrom)
       const length = top > 0 ? S.snap * (1 - this.#snapFrom / top) : 0
@@ -610,6 +628,7 @@ export class WaveTurn {
     if (this.#ended || !state.playing) return false
     if (this.#held !== null && this.#phase !== 'run') {
       this.#leanIn(this.#held)
+      if (this.#ended) return false
       this.#drawLean()
       return true
     }
