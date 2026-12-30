@@ -283,36 +283,54 @@ test.describe('a wave', () => {
   })
 
   // As it is, and with no lean and no beat: then the page is pictured as the action is done, and not two seconds after.
-  const turns = { '': true, ', with no lean before it': { tune: { drag: 0, beat: 0 } } }
-  for (const [how, turn] of Object.entries(turns))
+  // (The letters of a long label come in for longer than the spinner does: the page waits for them, not for it alone.)
+  const bare = { tune: { drag: 0, beat: 0 } }
+  for (const [how, turn, pending] of [
+    ['', true, 'working'],
+    [', with no lean before it', bare, 'working'],
+    [', with no lean before it and a long label', bare, 'working on it, this may take a while'],
+  ] as const)
     test(`an action button's pending label has come in when the page is pictured, also for an action done at once (#230)${how}`, async ({
       page,
     }) => {
       await mount(page)
-      await page.evaluate((sweeps) => {
-        const w = window as unknown as SweepWindow & { last?: string }
-        const button = document.createElement('button')
-        button.id = 'action'
-        button.textContent = 'read the docs'
-        document.body.append(button)
-        w.lg.createActionButton(button, { tier: 'css', pendingLabel: 'working', onAction: () => null, sweep: sweeps })
-        // The picture's canvas is sized as the picture is taken: how far its last letter has come in by then. The wave's is
-        // the last one before the turn begins (the lean has pictures of its own before it).
-        let last = 'no picture'
-        const watch = new MutationObserver((records) => {
-          if (!records.some(({ target }) => target instanceof Element && target.matches('canvas[data-page-picture]')))
-            return
-          const letter = button.querySelector('[data-glass-letter]:last-child')
-          last = letter === null ? 'no letters' : getComputedStyle(letter).opacity
-        })
-        watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['width', 'height'] })
-        const begins = new MutationObserver(() => {
-          watch.disconnect()
-          begins.disconnect()
-          w.last = last
-        })
-        begins.observe(document.documentElement, { attributeFilter: ['data-sweep'] })
-      }, turn)
+      await page.evaluate(
+        ([sweeps, pendingLabel]) => {
+          const w = window as unknown as SweepWindow & { last?: string }
+          const button = document.createElement('button')
+          button.id = 'action'
+          button.textContent = 'read the docs'
+          document.body.append(button)
+          w.lg.createActionButton(button, { tier: 'css', pendingLabel, onAction: () => null, sweep: sweeps })
+          // The picture's canvas is sized as the picture is taken: how far its last letter has come in by then. The wave's is
+          // the last one before the turn begins (the lean has pictures of its own before it). The letters go once the last of
+          // them stands, and the label itself is there: that is all the way in, if they have played.
+          let last = 'no picture'
+          let seen = false
+          const watch = new MutationObserver((records) => {
+            const letters = button.querySelector('glass-letters')
+            seen ||= letters !== null
+            if (!records.some(({ target }) => target instanceof Element && target.matches('canvas[data-page-picture]')))
+              return
+            const letter = letters?.shadowRoot?.lastElementChild ?? null
+            const gone = seen ? '1' : 'no letters'
+            last = letter === null ? gone : getComputedStyle(letter).opacity
+          })
+          watch.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['width', 'height'],
+          })
+          const begins = new MutationObserver(() => {
+            watch.disconnect()
+            begins.disconnect()
+            w.last = last
+          })
+          begins.observe(document.documentElement, { attributeFilter: ['data-sweep'] })
+        },
+        [turn, pending] as const,
+      )
       // (The button loads the page effects; the page has them already.)
       await frames(page, 4)
       await page.focus('#action')
@@ -340,7 +358,10 @@ test.describe('a wave', () => {
       const button = document.querySelector<HTMLElement>('body > #action')
       button?.click()
       // Held where it is, as on a hidden page: it never ends.
-      for (const animation of button?.getAnimations({ subtree: true }) ?? []) animation.pause()
+      const letters = [...(button?.querySelector('glass-letters')?.shadowRoot?.children ?? [])]
+      if (letters.length === 0) throw new Error('no letters')
+      const coming = [button, ...letters].flatMap((part) => part?.getAnimations({ subtree: true }) ?? [])
+      for (const animation of coming) animation.pause()
     })
     await frames(page, 4)
     await expect(page.locator('body > #action')).toHaveAttribute('data-state', 'pending')

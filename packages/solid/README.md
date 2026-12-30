@@ -170,6 +170,18 @@ A label that flows through the badge, a `count` or a `dot`. Its text is in the p
 
 Props: `variant`, `label`, `count`, `max` (default 99: over it, "99+"), `hideZero` (hides it at 0), `speed`, `tint`, `dotColor`, `color`, `announce` (makes it a live region), `tier`.
 
+### GlassSwap
+
+A label of your own inside glass that changes as a glass button's does: new text comes in letter by letter out of a blur, and an icon that becomes another rises in as one piece. `GlassButton` and the items of a `GlassButtonGroup` do this by themselves.
+
+```tsx
+<GlassCard backdrop={image}>
+  <GlassSwap>{saved() ? 'Saved' : 'Saving'}</GlassSwap>
+</GlassCard>
+```
+
+It renders a `<span>` and everything you give it goes there. Nothing plays for what it holds at first, nor under reduced motion. A screen reader has the new text at once and whole. The nearest `data-glass-tempo`, else the page's [tempo](#tempo), sets the pace.
+
 ## Composites
 
 As with the form controls, give the state and its callback (`value` with `onValueChange`, `open` with `onOpenChange`), or leave the component its own with a `default…` prop. The callback hears a change either way.

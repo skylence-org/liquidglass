@@ -7,6 +7,7 @@
 
 import type * as Effects from './page-effects/index.ts'
 import type { SweepFrom, SweepNumbers } from './page-effects/sweep.ts'
+import { HOST } from './swap-letters.ts'
 
 /** The page's turn on a success: `sweepPage`'s own options, with the action as its work. */
 export type GlassActionSweep = {
@@ -69,7 +70,9 @@ export function leanIn(button: HTMLElement, turn: GlassActionSweep): (() => void
  * where no animation ends. (Not after a time: a slow machine may not have drawn the first of it by then.)
  */
 function shown(button: HTMLElement): Promise<unknown> {
-  const coming = [...button.querySelectorAll('[data-glass-letter], [data-glass-spinner]')]
+  // (The letters are in a shadow tree of their own: swap-letters.ts.)
+  const letters = [...button.querySelectorAll(HOST)].flatMap((host) => Array.from(host.shadowRoot?.children ?? []))
+  const coming = [...letters, ...button.querySelectorAll('[data-glass-spinner]')]
     .flatMap((part) => part.getAnimations())
     // One that a page's own CSS holds, or runs for ever, never ends.
     .filter(({ playState, effect }) => playState === 'running' && effect?.getComputedTiming().endTime !== Infinity)

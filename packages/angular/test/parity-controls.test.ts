@@ -191,6 +191,13 @@ for (const props of [
     `<span lgGlassCounter ${bind(props)} class="x"></span>`,
   )
 
+same(
+  'GlassSwap',
+  {},
+  () => createElement(react.GlassSwap, { id: 's', className: 'x' }, 'Share'),
+  '<span lgGlassSwap id="s" class="x">Share</span>',
+)
+
 for (const props of [
   {},
   { label: 'New', color: '#ff0000', id: 'b' },
@@ -219,6 +226,7 @@ alike(cases, [
   angular.GlassInput,
   angular.GlassInputError,
   angular.GlassSlider,
+  angular.GlassSwap,
   angular.GlassSwitch,
   angular.GlassTabPanel,
   angular.GlassTabs,

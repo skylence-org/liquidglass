@@ -161,6 +161,18 @@ A `label` that flows through the badge, a `count` or a `dot`. Its text is in the
 
 Inputs: `variant`, `label`, `count`, `max` (default 99: over it, "99+"), `hideZero` (hides it at 0), `speed`, `tint`, `dotColor`, `announce` (a new count is read out), `aria-label`, `color`, `tier`.
 
+### GlassSwap
+
+A label of your own inside glass that changes as a glass button's does: new text comes in letter by letter out of a blur, and an icon that becomes another rises in as one piece. `lgGlassButton` and the items of a button group do this by themselves.
+
+```html
+<div lgGlassCard [backdrop]="image">
+  <span lgGlassSwap>{{ saved() ? 'Saved' : 'Saving' }}</span>
+</div>
+```
+
+It goes on a `<span>` of your own. Nothing plays for what it holds at first, nor under reduced motion. A screen reader has the new text at once and whole. The nearest `data-glass-tempo`, else the page's [tempo](#tempo), sets the pace.
+
 ## Composites
 
 These are made of parts. The root holds the state and each part goes on a plain element inside it, the element React's part would render. A root with no element of its own (a dialog, the toaster) goes on an `<ng-container>`. The state is yours with a two-way binding (`[(value)]`, `[(open)]`, `[(expanded)]`), or the root's own with a `default…` input.
