@@ -1,6 +1,6 @@
 {
   "name": "@skylence-ai/liquidglass-vue",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Vue binding for liquidglass: a Glass element over an optional backdrop.",
   "keywords": [
     "glass",
@@ -46,7 +46,7 @@
     "build": "vp pack --unbundle"
   },
   "dependencies": {
-    "@skylence-ai/liquidglass": "0.8.1"
+    "@skylence-ai/liquidglass": "0.9.0"
   },
   "devDependencies": {
     "@skylence-ai/liquidglass-react": "*",
