@@ -46,12 +46,27 @@ export function turnOf(sweep: boolean | GlassActionSweep | undefined): GlassActi
   return sweep === false || sweep === undefined ? null : sweep
 }
 
+/** What comes in on a pressed button is waited for this long at most (ms): on a page that is hidden meanwhile no animation ends. */
+const COMING_IN = 1000
+
+/** Settles once the pending label, letter by letter, and the spinner have come in on `button`. */
+function shown(button: HTMLElement): Promise<unknown> {
+  const parts = [...button.querySelectorAll('[data-glass-letter], [data-glass-spinner]')]
+  return Promise.race([
+    Promise.allSettled(parts.flatMap((part) => part.getAnimations().map((animation) => animation.finished))),
+    new Promise((resolve) => {
+      setTimeout(resolve, COMING_IN)
+    }),
+  ])
+}
+
 /**
  * Turns the page behind a wave while `work` runs, and lands `change` (the success, and the caller's own change)
  * behind it. False where nothing can play (the effects are not in, no view transitions, a hidden page, a sweep on
  * the screen): then `change` is not called, and the caller lands it itself. `clear` glass shows the page, so the
  * ring crosses it as it crosses the page: kept clear of the ring, as a filled button is, it would be a hole of the
- * page's colour in the band.
+ * page's colour in the band. An action done at once turns the page when its pending label is there: the wave carries a
+ * picture of the page as it was, and would carry the label half blurred.
  */
 function sweepFor(
   button: HTMLElement,
@@ -62,12 +77,15 @@ function sweepFor(
 ): boolean {
   if (effects === null) return false
   const from = effects.sweepFrom(button, turn.from)
+  const ready = Promise.all([work, shown(button)]).then(() => work)
+  // (A sweep that does not play hears nothing of it: the caller has the work's own failure.)
+  ready.catch(() => null)
   return effects.sweepPage({
     ...from,
     ...(clear ? { under: null } : {}),
     colors: turn.colors,
     tune: turn.tune,
-    work,
+    work: ready,
     change,
   })
 }
