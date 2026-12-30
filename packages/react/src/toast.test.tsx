@@ -461,6 +461,11 @@ describe('the stack', () => {
     expect(region().querySelector('[data-glass-toaster-title]')?.textContent).toBe('Inbox')
     const clear = region().querySelector<HTMLElement>('[data-glass-toaster-clear]')
     expect(clear?.textContent).toBe('Alles weg')
+    expect(clear?.getAttribute('aria-label')).toBe('Alles weg')
+    await userEvent.hover(front())
+    await expect.poll(() => clear?.offsetWidth).toBe(32)
+    await userEvent.hover(clear!)
+    await expect.poll(() => clear?.offsetWidth).toBeGreaterThan(50)
     await press(clear)
     await vi.waitFor(() => {
       expect(toasts()).toHaveLength(0)
