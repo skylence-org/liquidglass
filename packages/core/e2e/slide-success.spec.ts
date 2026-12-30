@@ -15,6 +15,15 @@ const thumbOf = (p: Page): Promise<{ x: number; y: number }> =>
     return { x: (r?.left ?? 0) + (r?.width ?? 0) / 2, y: (r?.top ?? 0) + (r?.height ?? 0) / 2 }
   })
 
+/** Steps the page's stopped clock by `count` frames of 32 ms. */
+async function frames(p: Page, count: number): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    // One frame after the other, in order.
+    // oxlint-disable-next-line no-await-in-loop
+    await p.clock.fastForward(32)
+  }
+}
+
 /** The colour of the pixel at `x`, `y` of the page. */
 async function pixel(p: Page, x: number, y: number): Promise<number[]> {
   const shot = await p.screenshot({ clip: { x, y, width: 1, height: 1 } })
@@ -69,11 +78,9 @@ test("the success takes the colour of the page's custom property, and follows th
   await p.mouse.move(thumb.x + 150, thumb.y, { steps: 6 })
   await p.mouse.move(thumb.x + 400, thumb.y, { steps: 6 })
   await p.mouse.up()
-  for (let i = 0; i < 200; i++) {
-    // One frame after the other, in order.
-    // oxlint-disable-next-line no-await-in-loop
-    await p.clock.runFor(16)
-  }
+  // (Frames of 32 ms, the longest step the thumb's motion takes: a big canvas is drawn on each, and a slow CI machine took
+  // over two minutes for 200 of 16 ms. The colour is there after some 50.)
+  await frames(p, 60)
   expect(await p.evaluate(() => (window as unknown as Probe).slideUnderTest.state)).toBe('success')
   // The thumb has flown to the end and is the success colour: a pixel in its lower half, clear of the check.
   const end = await thumbOf(p)
@@ -81,10 +88,7 @@ test("the success takes the colour of the page's custom property, and follows th
   await p.evaluate(() => {
     document.documentElement.classList.add('dark')
   })
-  for (let i = 0; i < 60; i++) {
-    // oxlint-disable-next-line no-await-in-loop
-    await p.clock.runFor(16)
-  }
+  await frames(p, 6)
   const dark = await pixel(p, Math.round(end.x), Math.round(end.y + 30))
   expect(light.every((c) => c < 60)).toBe(true)
   expect(dark.every((c) => c > 200)).toBe(true)

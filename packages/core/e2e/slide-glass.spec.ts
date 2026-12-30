@@ -160,9 +160,12 @@ const thumbOf = (p: Page): Promise<{ x: number; y: number }> =>
     return { x: (r?.left ?? 0) + (r?.width ?? 0) / 2, y: (r?.top ?? 0) + (r?.height ?? 0) / 2 }
   })
 
-type Sequence = 'rest' | 'hover' | 'focus' | 'press' | 'drag' | 'release' | 'success' | 'key'
+type Sequence = 'rest' | 'hover' | 'focus' | 'press' | 'drag' | 'release' | 'success' | 'confirm' | 'key'
 
-/** A sequence of the recorder's (tools/reference/slide.mjs), step by step: the frames of each stage. */
+/**
+ * A sequence of the recorder's (tools/reference/slide.mjs), step by step: the frames of each stage. (`confirm` is ours: a
+ * success up to where it has confirmed, without the 2 s in which its light fades, which are slow to draw on CI.)
+ */
 async function play(p: Page, sequence: Sequence): Promise<(Draw | null)[]> {
   const thumb = await thumbOf(p)
   const frames: (Draw | null)[] = []
@@ -190,7 +193,7 @@ async function play(p: Page, sequence: Sequence): Promise<(Draw | null)[]> {
     await p.keyboard.down('Enter')
     await add(3200)
   }
-  if (['press', 'drag', 'release', 'success'].includes(sequence)) {
+  if (['press', 'drag', 'release', 'success', 'confirm'].includes(sequence)) {
     await p.mouse.move(thumb.x, thumb.y)
     await add(16)
     await p.mouse.down()
@@ -204,9 +207,9 @@ async function play(p: Page, sequence: Sequence): Promise<(Draw | null)[]> {
       await add(1000)
     }
   }
-  if (sequence === 'success') {
+  if (sequence === 'success' || sequence === 'confirm') {
     await drag(400)
-    await add(3200)
+    await add(sequence === 'success' ? 3200 : 1200)
   }
   return frames
 }
@@ -355,7 +358,7 @@ test('one program draws the thumb, at rest, held and confirmed', async ({ page: 
   await open(p)
   const used = (): Promise<number> => p.evaluate(() => (window as unknown as { used: Set<unknown> }).used.size)
   expect(await used()).toBe(1)
-  await play(p, 'success')
+  await play(p, 'confirm')
   expect(await p.locator('#s').getAttribute('data-state')).toBe('success')
   expect(await used()).toBe(1)
 })
@@ -382,7 +385,7 @@ test.describe('the tiers', () => {
 
   test('the canvas has room to spill while the slide is not idle, and gives it back', async ({ page: p }) => {
     await open(p)
-    await play(p, 'success')
+    await play(p, 'confirm')
     const size = (): Promise<number[]> =>
       p.evaluate(() => {
         const canvas = document.querySelector<HTMLCanvasElement>('#s canvas[data-glass-canvas]')
