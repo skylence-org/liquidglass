@@ -146,30 +146,34 @@ for (const scale of [1, 2]) {
       expect(r - g).toBeGreaterThan(25)
     })
 
-    test("a take leaves the page's radios and custom elements alone", async ({ page }) => {
-      await load(page)
-      const state = await page.evaluate(async () => {
-        const w = window as unknown as PictureWindow
-        document.body.insertAdjacentHTML(
-          'beforeend',
-          '<input type="Radio" name="pick" id="one" checked><x-counted></x-counted>',
-        )
-        let connected = 0
-        customElements.define(
-          'x-counted',
-          class extends HTMLElement {
-            connectedCallback(): void {
-              connected++
-            }
-          },
-        )
-        const pictures = w.pp.createPagePicture()
-        await pictures.take()
-        pictures.dispose()
-        return { checked: document.querySelector<HTMLInputElement>('#one')?.checked, connected }
+    for (const skipped of [false, true]) {
+      test(`a take leaves the page's radios and custom elements alone${skipped ? ', skipped' : ''}`, async ({
+        page,
+      }) => {
+        await load(page)
+        const state = await page.evaluate(async (skips) => {
+          const w = window as unknown as PictureWindow
+          document.body.insertAdjacentHTML(
+            'beforeend',
+            '<input type="Radio" name="pick" id="one" checked><x-counted></x-counted>',
+          )
+          let connected = 0
+          customElements.define(
+            'x-counted',
+            class extends HTMLElement {
+              connectedCallback(): void {
+                connected++
+              }
+            },
+          )
+          const pictures = w.pp.createPagePicture({ skip: (el) => skips && el.matches('#one, x-counted') })
+          await pictures.take()
+          pictures.dispose()
+          return { checked: document.querySelector<HTMLInputElement>('#one')?.checked, connected }
+        }, skipped)
+        expect(state).toEqual({ checked: true, connected: 1 })
       })
-      expect(state).toEqual({ checked: true, connected: 1 })
-    })
+    }
 
     for (const snapshot of [false, true]) {
       test(`a take after the body was swapped pictures the page that came${snapshot ? ' (dom-snapshot)' : ''}`, async ({
@@ -788,5 +792,79 @@ for (const snapshot of [false, true]) {
         // (Below the body, which has no height: only the page's own colour is there.)
         expect(await at(page, 790, 590)).toEqual(colour)
       })
+  })
+}
+
+// What is skipped is out of the picture, not out of the layout: what is around it stays where it is on the page (#228).
+// The column centres the red heading and the box under it: without the box the heading would be 50 px lower.
+const SKIPPED = `<body style="margin:0;background:#fff">
+  <div style="display:flex;flex-direction:column;justify-content:center;width:300px;height:400px">
+    <div id="heading" style="height:100px;background:#f00"></div>
+    <div id="keep" style="height:100px;background:#00f">
+      <div style="visibility:visible;width:100px;height:100px;background:#0f0"></div>
+      <canvas id="dots" width="100" height="100" style="position:absolute;left:150px;top:200px"></canvas>
+    </div>
+  </div>
+  <script type="module">
+    import * as pp from '/page-picture.mjs'
+    const ctx = document.getElementById('dots').getContext('2d')
+    ctx.fillStyle = '#0f0'
+    ctx.fillRect(0, 0, 100, 100)
+    const pictures = pp.createPagePicture({ skip: (el) => el.id === 'keep' })
+    Object.assign(window, { pp, pictures })
+    document.body.dataset.ready = ''
+  </script>
+</body>`
+
+for (const snapshot of [false, true]) {
+  test.describe(`what is skipped${snapshot ? ' (dom-snapshot)' : ''}`, () => {
+    test('leaves the page around it where it is, in a take and in a retake', async ({ page }) => {
+      await load(page, snapshot, SKIPPED)
+      const live = await page.locator('#heading').boundingBox()
+      expect(live).toEqual({ x: 0, y: 100, width: 300, height: 100 })
+      // Down the middle of the heading and of the box under it: just inside each edge of the heading, and past it.
+      const seen = (): Promise<number[][]> => Promise.all([95, 105, 195, 205, 245].map((y) => at(page, 125, y)))
+      await take(page)
+      expect(await seen()).toEqual([WHITE, RED, RED, WHITE, WHITE])
+      // Nor is anything in it drawn: not what is visible in its own right, nor a canvas.
+      expect(await Promise.all([at(page, 50, 250), at(page, 200, 250), at(page, 280, 250)])).toEqual([
+        WHITE,
+        WHITE,
+        WHITE,
+      ])
+      await page.evaluate(async () => {
+        const w = window as unknown as PictureWindow
+        const heading = document.querySelector<HTMLElement>('#heading')
+        if (heading === null || w.pictures === undefined) throw new Error('missing')
+        heading.style.background = '#00f'
+        await w.pictures.retake(new DOMRect(0, 0, 300, 400))
+      })
+      expect(await seen()).toEqual([WHITE, BLUE, BLUE, WHITE, WHITE])
+    })
+
+    test('is not loaded again where it is a frame, and leaves its name to a view transition', async ({ page }) => {
+      await load(page, snapshot, SKIPPED)
+      const state = await page.evaluate(async () => {
+        const w = window as unknown as PictureWindow
+        const keep = document.querySelector<HTMLElement>('#keep')
+        if (keep === null || w.pictures === undefined) throw new Error('missing')
+        keep.insertAdjacentHTML('beforeend', '<iframe srcdoc="in"></iframe>')
+        keep.style.setProperty('view-transition-name', 'kept')
+        // The frames put in the page for the picture, with a document to load.
+        const loading: Element[] = []
+        const observer = new MutationObserver((records) => {
+          for (const node of records.flatMap((record) => [...record.addedNodes]))
+            if (node instanceof Element) loading.push(...node.querySelectorAll('iframe[src], iframe[srcdoc]'))
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+        const taking = w.pictures.take()
+        // The page turns while the picture waits for its paint: a name that is there twice would end the transition.
+        const turned = document.startViewTransition(() => null).ready.then(() => 'turned', String)
+        await taking
+        observer.disconnect()
+        return { loading: loading.length, turned: await turned }
+      })
+      expect(state).toEqual({ loading: 0, turned: 'turned' })
+    })
   })
 }
