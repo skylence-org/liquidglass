@@ -204,6 +204,21 @@ test.describe('a press on an action button with sweep', () => {
     await clean(page)
   })
 
+  test('a pointer press that takes the focus from another field leans the page in all the same', async ({ page }) => {
+    await mountButton(page)
+    await page.evaluate(() => {
+      const input = document.createElement('input')
+      input.style.cssText = 'position:absolute;left:500px;top:40px'
+      document.body.append(input)
+      input.focus()
+    })
+    await mouseDown(page)
+    await expect.poll(() => last(page), { timeout: 15_000 }).toBeCloseTo(0.2, 6)
+    await page.mouse.move(500, 100)
+    await page.mouse.up()
+    await clean(page)
+  })
+
   test('Space let go once the focus has left the button leans back', async ({ page }) => {
     await mountButton(page)
     await presses.Space.down(page)

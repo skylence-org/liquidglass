@@ -34,8 +34,9 @@ class Press {
     for (const type of LIFTS)
       addEventListener(
         type,
-        () => {
-          this.#down = false
+        ({ target }) => {
+          // (The window's own blur alone: a press blurs the field that had the focus.)
+          if (type !== 'blur' || target === window) this.#down = false
         },
         { capture: true, signal },
       )

@@ -42,8 +42,9 @@ export type GlassActionLive = {
   /**
    * Turns the page on a success: the page leans in towards the button from the press on and while the action runs (a
    * press that comes to nothing lets it go), then a ring of colour opens out of the button and the success lands behind
-   * it, with whatever `change` did to the page. `true` is the turn alone. Where no sweep can play (reduced motion, no WebGL, no view transitions) the button behaves as it does
-   * without it, and `change` is still called. One per app, not one per button.
+   * it, with whatever `change` did to the page. `true` is the turn alone. Where no sweep can play (reduced motion, no
+   * WebGL, no view transitions) the button behaves as it does without it, and `change` is still called. One per app,
+   * not one per button.
    */
   sweep?: boolean | GlassActionSweep | undefined
 }

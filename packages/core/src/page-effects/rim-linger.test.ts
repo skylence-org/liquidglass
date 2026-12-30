@@ -17,19 +17,20 @@ const at = (x: number, y: number, w = 130, h = 40): Rect => ({
 const ring = (own: Partial<WaveStyle> = {}): WaveStyle => ({ ...defaultStyle('center'), anticipation: 0, ...own })
 const timesOf = (style: WaveStyle): number[] => TIMES.map((name) => style[name])
 
-/** How long after the ring has come to the last edge the glow of the nearest one is half gone, and its line (s). */
+/** How long after the ring has come to the last edge nine tenths of the nearest one's glow is gone, and of its line (s). */
 function outlasts(style: WaveStyle, src: Rect): { rim: number; line: number } {
   const [x, y] = [src.x + src.w / 2, src.y + src.h / 2]
   const edges = [x, y, W - x, H - y]
   const [near, far] = [Math.min(...edges), Math.max(...edges)]
+  const cleared = near + 0.6 * style.rimSoftness
   const total = duration(style)
   const front = newFront()
   let [reached, rim, line] = [0, 0, 0]
   for (let t = 0; t < total; t += 0.002) {
     waveFront(t / total, src, W, H, style, null, front)
     if (front.radius < far) reached = t
-    if (front.clearRadius < near) rim = t
-    if (front.hairClearRadius < near) line = t
+    if (front.clearRadius < cleared) rim = t
+    if (front.hairClearRadius < cleared) line = t
   }
   return { rim: rim - reached, line: line - reached }
 }
@@ -59,12 +60,14 @@ describe('lingering', () => {
       expect(now.line).toBeCloseTo(landing.line, 1)
     })
 
-  it('comes to what was fitted by hand for a button at the left (#231)', () => {
-    const [linger = 0, rimFade = 0, hairlineLinger = 0, hairlineFade = 0] = timesOf(lingering(ring(), near.left, W, H))
-    expect(Math.abs(linger - 0.3)).toBeLessThan(0.15)
-    expect(Math.abs(rimFade - 1.9)).toBeLessThan(0.15)
-    expect(Math.abs(hairlineLinger - 1)).toBeLessThan(0.15)
-    expect(Math.abs(hairlineFade - 2.4)).toBeLessThan(0.25)
+  // (The fit was for one place, and its nearest edge was still dark 117 ms sooner than the original's.)
+  it('begins no sooner than what was fitted by hand for a button at the left, and ends with it (#231)', () => {
+    const { linger, rimFade, hairlineLinger, hairlineFade } = lingering(ring(), near.left, W, H)
+    expect(linger).toBeGreaterThan(0.3)
+    expect(linger).toBeLessThan(0.6)
+    expect(hairlineLinger).toBeCloseTo(1, 0)
+    expect(Math.abs(linger + rimFade - 2.2)).toBeLessThan(0.1)
+    expect(Math.abs(linger + hairlineLinger + hairlineFade - 3.7)).toBeLessThan(0.1)
   })
 
   it('lingers longer the nearer the source is to an edge, and the wave is over no later', () => {

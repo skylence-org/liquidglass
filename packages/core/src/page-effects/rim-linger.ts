@@ -8,11 +8,13 @@
 
 import { bezierEase, COVER_ZONE, type Rect, type WaveStyle } from './wave-model.ts'
 
+/** An edge has lost nine tenths of its glow once the clearing is this share of `rimSoftness` past it. */
+const GONE = 0.6
 /**
- * How long after the ring has come to the last edge the nearest one has lost half its glow, and half its bright
- * line (s): read off the wave model with the end of the original landing's slide as the source (1026, 620 of 1728 × 1000).
+ * How long after the ring has come to the last edge that is so of the nearest one's glow, and of its bright line (s):
+ * read off the wave model with the end of the original landing's slide as the source (1026, 620 of 1728 × 1000).
  */
-const AFTER = { rim: 0.09, line: 1.26 }
+const AFTER = { rim: 0.28, line: 1.49 }
 /** The least of its own time a fade is left with, however late it begins. */
 const LEAST = 0.4
 
@@ -37,7 +39,7 @@ export function lingering(style: WaveStyle, src: Rect, width: number, height: nu
   const { easeX1 = 0.22, easeY1 = 1, easeX2 = 0.36, easeY2 = 1, swell, rimSoftness, travel } = style
   const frontAt = bezierEase(easeY1, easeX1, easeY2, easeX2)
   const reached = travel * frontAt((Math.max(...edges) - start) / (reach + swell + RUNS_ON - start))
-  const passed = rimAt((near - start + rimSoftness) / (reach + swell + 2 * rimSoftness - start))
+  const passed = rimAt((near - start + (1 + GONE) * rimSoftness) / (reach + swell + 2 * rimSoftness - start))
   /** When a fade of `fade` s from `from` on has to begin, to end when it did and be at the nearest edge `after` the ring is at the last. */
   const begin = (from: number, fade: number, after: number): number => {
     const end = from + fade
