@@ -181,28 +181,34 @@ export class HtmlInCanvas implements Producer {
   }
 
   /**
-   * Makes `copy` safe to put in the page and takes out what is skipped: a radio keeps out of the
-   * page's radio groups (no name, no form), and a custom element becomes a plain element of the
-   * same display, so that the page's own does not run again (its shadow content is not pictured).
+   * Makes `copy` safe to put in the page and hides what is skipped: a radio keeps out of the page's
+   * radio groups (no name, no form), and a custom element becomes a plain element of the same
+   * display, so that the page's own does not run again (its shadow content is not pictured).
    * Returns each canvas with its clone, to copy once the clone is in the page.
    */
   #prepare(original: Element, copy: Element): [HTMLCanvasElement, HTMLCanvasElement][] {
     const originals = [original, ...original.querySelectorAll('*')]
     const copies = [copy, ...copy.querySelectorAll('*')]
-    const skipped: Element[] = []
+    const fixed: Element[] = []
     const custom: [Element, Element][] = []
     const canvases: [HTMLCanvasElement, HTMLCanvasElement][] = []
     for (const [i, from] of originals.entries()) {
       const to = copies[i]
       if (to === undefined) continue
-      if (this.#skip(from)) skipped.push(to)
-      else if (from instanceof HTMLCanvasElement && to instanceof HTMLCanvasElement) canvases.push([from, to])
-      else if (to instanceof HTMLInputElement && to.type === 'radio') {
+      const skipped = this.#skip(from)
+      if (skipped) {
+        if (this.#win.getComputedStyle(from).position === 'fixed') fixed.push(to)
+        else hide(to)
+      }
+      if (from instanceof HTMLCanvasElement && to instanceof HTMLCanvasElement) {
+        if (!skipped) canvases.push([from, to])
+      } else if (to instanceof HTMLInputElement && to.type === 'radio') {
         to.removeAttribute('name')
         to.removeAttribute('form')
       } else if (this.#win.customElements.get(from.localName) !== undefined) custom.push([from, to])
     }
-    for (const element of skipped) element.remove()
+    // A fixed box (an effect's own layers) takes no room among the others: it need not be on the page twice.
+    for (const element of fixed) element.remove()
     for (const [from, to] of custom) {
       const plain = this.#inert.createElement('div')
       for (const { name, value } of to.attributes) plain.setAttribute(name, value)
@@ -212,6 +218,24 @@ export class HtmlInCanvas implements Producer {
     }
     return canvases
   }
+}
+
+/**
+ * Takes `copy` out of the picture and leaves its box in the layout, so that what is around it stays
+ * where it is on the page (#228).
+ */
+function hide(copy: Element): void {
+  // What it frames is not loaded a second time: a frame's box does not depend on it.
+  for (const frame of copy.matches('iframe') ? [copy] : copy.querySelectorAll('iframe')) {
+    frame.removeAttribute('src')
+    frame.removeAttribute('srcdoc')
+  }
+  if (!(copy instanceof HTMLElement || copy instanceof SVGElement)) return
+  // Opacity too: something in it may be visible in its own right.
+  copy.style.setProperty('visibility', 'hidden', 'important')
+  copy.style.setProperty('opacity', '0', 'important')
+  // It may be named in a view transition (what a sweep keeps is), where a name may be there once.
+  copy.style.setProperty('view-transition-name', 'none', 'important')
 }
 
 function copyCanvas(from: HTMLCanvasElement, to: HTMLCanvasElement): void {
