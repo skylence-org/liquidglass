@@ -125,7 +125,7 @@ const lookOf = (look: PopupLook): Omit<PopupLook, 'backdrop'> & { backdrop: Back
 })
 
 /** What only some popups take. */
-type Kind = { over?: 'edge' | 'center' | undefined; loop?: boolean | undefined }
+type Kind = { over?: 'edge' | 'center' | undefined; from?: 'top' | 'bottom' | undefined; loop?: boolean | undefined }
 type Setup = ReturnType<typeof lookOf> & Kind
 type Pane = { show: () => void; close: () => void; destroy: () => void }
 
@@ -143,8 +143,8 @@ export function usePane(
   const made = useMade(
     () => (popup.trigger() === undefined ? undefined : element()),
     () => {
-      const { over, loop, ...look } = setup()
-      return { ...lookOf(look), over, loop }
+      const { over, from, loop, ...look } = setup()
+      return { ...lookOf(look), over, from, loop }
     },
     (node, options) => {
       const trigger = popup.trigger()

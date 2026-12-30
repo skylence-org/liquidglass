@@ -11,11 +11,13 @@ import { PopupContent } from './popup-content.ts'
  */
 @Directive({
   selector: 'div[lgGlassPopoverContent]',
-  host: { 'data-glass-popup': 'popover', role: 'dialog', '[attr.over]': 'null' },
+  host: { 'data-glass-popup': 'popover', role: 'dialog', '[attr.over]': 'null', '[attr.from]': 'null' },
 })
 export class GlassPopoverContent extends PopupContent {
   /** Lies over the trigger instead of beside it: `edge` or `center`. */
   readonly over = input<'edge' | 'center'>()
+  /** Which way it comes into place: up from below (`bottom`, the default) or down from above (`top`). */
+  readonly from = input<'top' | 'bottom'>()
 
   protected readonly popup = inject(GlassPopover)
 
@@ -23,7 +25,7 @@ export class GlassPopoverContent extends PopupContent {
     super()
     const { popup } = this
     this.hold(
-      () => ({ over: this.over() }),
+      () => ({ over: this.over(), from: this.from() }),
       (node, options, trigger) =>
         createPopover(node, {
           ...options,

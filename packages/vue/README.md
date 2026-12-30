@@ -305,7 +305,7 @@ An item emits `select` and the menu closes; `event.preventDefault()` keeps it op
 
 ### GlassDropdownMenu
 
-The same menu, centred on its button and 12 px clear of it. `over="edge"` or `over="center"` on `GlassDropdownMenu` lays it over the button.
+The same menu, centred on its button and 12 px clear of it. `over="edge"` or `over="center"` on `GlassDropdownMenu` lays it over the button; it then comes down from above, or up from below with `from="bottom"`. A popover comes up from below, or down from above with `from="top"` on its content.
 
 ```vue
 <GlassDropdownMenu>

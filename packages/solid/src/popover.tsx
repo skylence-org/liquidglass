@@ -52,6 +52,8 @@ export function GlassPopoverTrigger(props: GlassPopoverTriggerProps): JSX.Elemen
 export type GlassPopoverContentProps = PopupContentProps & {
   /** Lies over the trigger instead of beside it: `edge` or `center`. */
   over?: 'edge' | 'center' | undefined
+  /** Which way it comes into place: up from below (`bottom`, the default) or down from above (`top`). */
+  from?: 'top' | 'bottom' | undefined
 }
 
 /**
@@ -60,7 +62,7 @@ export type GlassPopoverContentProps = PopupContentProps & {
  * rendered shut and shown by the browser (the top layer) when the popover opens.
  */
 export function GlassPopoverContent(props: GlassPopoverContentProps): JSX.Element {
-  const [look, local, rest] = splitProps(props, [...lookKeys, 'over'], ['ref'])
+  const [look, local, rest] = splitProps(props, [...lookKeys, 'over', 'from'], ['ref'])
   const popover = usePopover()
   let element: HTMLDivElement | undefined
   usePane(

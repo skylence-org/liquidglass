@@ -32,8 +32,8 @@ export type Host = {
   quiet(): void
   /** The glass swells once, as under a hover, and lets go. */
   nod(): void
-  /** The light of a press at its middle, unless it is lit already. */
-  light(): void
+  /** The light of a press at its middle, unless it is lit already; or what is `left` of one (1: a press), going out. */
+  light(left?: number): void
 }
 
 const hosts = new WeakMap<Element, Host>()

@@ -19,7 +19,7 @@ export abstract class MenuSurface extends PopupContent {
     // The item that had focus as the menu was taken off while open: made again for a new look, it gives focus back to it.
     let kept: HTMLElement | null = null
     this.hold(
-      () => ({ loop: this.loop(), over: popup.over(), ...place() }),
+      () => ({ loop: this.loop(), over: popup.over(), from: popup.from(), ...place() }),
       (node, options, trigger) => {
         const menu = create(node, {
           ...options,

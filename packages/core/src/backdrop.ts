@@ -119,9 +119,10 @@ class BackdropGlass {
       this.#pressable?.motion.playNod()
       this.#wake()
     },
-    light: () => {
+    light: (left) => {
       // (Under a press, or just after one, it is lit already.)
-      if (this.#pressable !== null && this.#pressable.motion.flash.glow.x < 0.08) lightMiddle(this.#pressable)
+      if (this.#pressable !== null && this.#pressable.motion.flash.glow.x < 0.08) lightMiddle(this.#pressable, left)
+      this.#wake()
     },
   }
 
