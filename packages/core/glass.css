@@ -317,7 +317,7 @@
    * a spinner while it runs, a check that draws itself once it is done. What a swap shows
    * (`data-glass-touched`, from the first press) rises from a soft blur, and a label changes letter by
    * letter, at the quick tempo (250 ms on a strong ease-out). The droplet itself is drawn by the glass
-   * (webgl2 tier); where nothing draws it, a thin divider marks where it is.
+   * (webgl2 tier); where nothing draws it, a thin divider in the spacer marks where it is.
    */
   :where([data-glass-action-button]) {
     --glass-drop: 2.5rem;
@@ -384,8 +384,11 @@
   /* Apart, the body keeps 1.625 times the droplet's height free at its end (droplet and gap);
      merged, just the icon's slot. The difference is this spacer, which springs closed. */
   :where([data-glass-action-button]) :where([data-glass-spacer]) {
+    position: relative;
     flex-shrink: 0;
+    align-self: stretch;
     width: calc(var(--glass-apart) - var(--glass-merged));
+    overflow: hidden;
     transition: width 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
@@ -445,14 +448,15 @@
     display: flex;
   }
 
-  /* Where nothing draws the droplet (the css tier, or before the glass is on the button): a thin divider where it is. */
-  :where([data-glass-action-button][data-glass-droplet='apart']:not([data-glass-tier='webgl2']))::after,
-  :where([data-glass-action-button]:not([data-state]):not([data-glass-tier='webgl2']))::after {
+  /* Where nothing draws the droplet (the css tier, or before the glass is on the button): a thin divider where it is.
+     It is the spacer's, and cut to it: no line crosses the label of a button that has no spacer yet, or one still closed. */
+  :where([data-glass-action-button][data-glass-droplet='apart']:not([data-glass-tier='webgl2']))
+    :where([data-glass-spacer])::after {
     content: '';
     position: absolute;
     top: 0.5rem;
     bottom: 0.5rem;
-    right: var(--glass-drop);
+    right: calc(var(--glass-drop) - var(--glass-merged));
     width: 1px;
     background: currentcolor;
     opacity: 0.2;

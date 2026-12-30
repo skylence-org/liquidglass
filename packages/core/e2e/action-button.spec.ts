@@ -263,11 +263,11 @@ const plan = (page: Page): Promise<{ width: number; height: number }> =>
     return { width: b?.offsetWidth ?? 0, height: b?.offsetHeight ?? 0 }
   })
 
-/** The `content` of the button's `::after`: glass.css's divider where the droplet is apart and nothing draws it. */
+/** The `content` of the spacer's `::after`: glass.css's divider where the droplet is apart and nothing draws it. */
 const divider = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const b = document.querySelector('#b')
-    return b === null ? '' : getComputedStyle(b, '::after').content
+    const spacer = document.querySelector('#b [data-glass-spacer]')
+    return spacer === null ? '' : getComputedStyle(spacer, '::after').content
   })
 
 test('the droplet: apart at rest it is drawn beside the body, as tall as the button, with the body pulled back for it', async ({
@@ -385,3 +385,109 @@ test('with no WebGL2 the droplet stays the one glass.css draws', async ({ page }
   expect(await uniform(page, 'uDrop')).toEqual([])
   expect(await divider(page)).toBe('""')
 })
+
+/** Makes the button's markup that of a server (its label is all it holds), clear of the scene's seams, its label unseen: what shows on it is the divider. */
+async function bare(page: Page, size: string, droplet?: string): Promise<void> {
+  await page.evaluate(
+    ([s, d]) => {
+      const b = document.querySelector<HTMLElement>('#b')
+      const form = document.querySelector<HTMLElement>('#f')
+      if (b === null || form === null) throw new Error('setup')
+      form.style.cssText = 'position:absolute;left:10px;top:20px'
+      for (const name of ['glass', 'glassButton', 'glassActionButton']) b.dataset[name] = ''
+      b.dataset['glassSize'] = s
+      if (d !== undefined) b.dataset['glassDroplet'] = d
+      b.textContent = 'read it'
+      b.style.setProperty('-webkit-text-fill-color', 'transparent')
+    },
+    [size, droplet] as const,
+  )
+}
+
+/** Where a line 1 px wide stands on the button, from its right edge, and where its label ends, from there too. */
+async function lines(page: Page): Promise<{ at: number[]; label: number }> {
+  const { box, label } = await page.evaluate(() => {
+    const b = document.querySelector('#b')
+    const text = b?.querySelector('[data-glass-text]') ?? b
+    if (b === null || text === null || text === undefined) throw new Error('setup')
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    const { x, y, width, right } = b.getBoundingClientRect()
+    return { box: { x, y, width }, label: right - range.getBoundingClientRect().right }
+  })
+  // A row over the arrow, between the round ends.
+  const clip = { x: Math.ceil(box.x) + 14, y: box.y + 10, width: Math.floor(box.width) - 28, height: 1 }
+  const shot = await page.screenshot({ clip, scale: 'css' })
+  const row = await page.evaluate(
+    async (bytes) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      const ctx = canvas.getContext('2d')
+      ctx?.drawImage(image, 0, 0)
+      const data = ctx?.getImageData(0, 0, image.width, 1).data ?? new Uint8ClampedArray()
+      return Array.from({ length: image.width }, (_, i) => (data[i * 4] ?? 0) + (data[i * 4 + 1] ?? 0))
+    },
+    [...shot],
+  )
+  const dark = (i: number): boolean =>
+    [i - 2, i + 2].every((j) => row[j] !== undefined && (row[j] ?? 0) - (row[i] ?? 0) > 20)
+  const right = box.x + box.width
+  return { at: row.flatMap((_, i) => (dark(i) ? [Math.round(right - (clip.x + i))] : [])), label }
+}
+
+for (const [size, drop] of [
+  ['sm', 32],
+  ['md', 40],
+  ['lg', 48],
+] as const) {
+  test(`${size}: no divider crosses the label before the button is made, on either tier that shows one (#230)`, async ({
+    page,
+  }) => {
+    await mount(page, { webgl2: false })
+    await bare(page, size)
+    expect((await lines(page)).at, 'as the server put it').toEqual([])
+    await bare(page, size, 'apart')
+    expect((await lines(page)).at, 'said to be apart').toEqual([])
+    await page.evaluate(() => {
+      const b = document.querySelector<HTMLElement>('#b')
+      if (b !== null) (window as unknown as TestWindow).lg.createGlass(b, { tier: 'svg' })
+    })
+    expect((await lines(page)).at, 'under a glass').toEqual([])
+  })
+
+  test(`${size}: made, the divider stands where the droplet begins, once there is room beside the label (#230)`, async ({
+    page,
+  }) => {
+    await mount(page, { webgl2: false })
+    await bare(page, size)
+    // The room beside the label springs open: held where it begins, and then where it ends.
+    const at = (end: boolean): Promise<void> =>
+      page.evaluate((over) => {
+        const spacer = document.querySelector('#b [data-glass-spacer]')
+        for (const animation of spacer?.getAnimations() ?? []) {
+          animation.pause()
+          if (over) animation.finish()
+          else animation.currentTime = 0
+        }
+      }, end)
+    await page.evaluate((s) => {
+      const b = document.querySelector<HTMLButtonElement>('#b')
+      if (b === null) throw new Error('setup')
+      ;(window as unknown as TestWindow).lg.createActionButton(b, { size: s, tier: 'css', onAction: () => null })
+      const spacer = b.querySelector<HTMLElement>('[data-glass-spacer]')
+      // From merged to apart, as after a reset.
+      b.dataset['glassDroplet'] = 'merged'
+      for (const animation of spacer?.getAnimations() ?? []) animation.finish()
+      spacer?.getBoundingClientRect()
+      b.dataset['glassDroplet'] = 'apart'
+    }, size)
+    await at(false)
+    expect((await lines(page)).at, 'no room yet').toEqual([])
+    await at(true)
+    const { at: seen, label } = await lines(page)
+    // (The button's border is 1 px, and so is the line.)
+    expect(seen).toEqual([drop + 2])
+    expect(label).toBeGreaterThan(drop + 2)
+  })
+}

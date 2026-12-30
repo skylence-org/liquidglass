@@ -282,6 +282,63 @@ test.describe('a wave', () => {
     expect((await page.screenshot({ clip })).equals(still)).toBe(true)
   })
 
+  test("an action button's pending label has come in when the page is pictured, also for an action done at once (#230)", async ({
+    page,
+  }) => {
+    await mount(page)
+    await page.evaluate(() => {
+      const w = window as unknown as SweepWindow & { last?: string }
+      const button = document.createElement('button')
+      button.id = 'action'
+      button.textContent = 'read the docs'
+      document.body.append(button)
+      w.lg.createActionButton(button, { tier: 'css', pendingLabel: 'working', onAction: () => null, sweep: true })
+      // The picture's canvas is sized as the picture is taken: how far its last letter has come in by then.
+      const watch = new MutationObserver((records) => {
+        if (!records.some(({ target }) => target instanceof Element && target.matches('canvas[data-page-picture]')))
+          return
+        watch.disconnect()
+        const letter = button.querySelector('[data-glass-letter]:last-child')
+        w.last = letter === null ? 'no letters' : getComputedStyle(letter).opacity
+      })
+      watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['width', 'height'] })
+    })
+    // (The button loads the page effects; the page has them already.)
+    await frames(page, 4)
+    await page.focus('#action')
+    await page.keyboard.press('Enter')
+    const last = await page.waitForFunction(() => (window as unknown as { last?: string }).last)
+    expect(Number(await last.jsonValue())).toBeGreaterThan(0.98)
+    // (The page's own: while a picture is taken the page has a copy of the button too.)
+    await expect(page.locator('body > #action')).toHaveAttribute('data-state', 'success')
+  })
+
+  test('an action button on a page that hides while its pending label comes in lands its success all the same (#230)', async ({
+    page,
+  }) => {
+    await mount(page)
+    await page.evaluate(() => {
+      const button = document.createElement('button')
+      button.id = 'action'
+      button.textContent = 'read the docs'
+      document.body.append(button)
+      const { lg } = window as unknown as SweepWindow
+      lg.createActionButton(button, { tier: 'css', pendingLabel: 'working', onAction: () => null, sweep: true })
+    })
+    await frames(page, 4)
+    await page.evaluate(() => {
+      const button = document.querySelector<HTMLElement>('body > #action')
+      button?.click()
+      // Held where it is, as on a hidden page: it never ends.
+      for (const animation of button?.getAnimations({ subtree: true }) ?? []) animation.pause()
+    })
+    await frames(page, 4)
+    await expect(page.locator('body > #action')).toHaveAttribute('data-state', 'pending')
+    await hide(page)
+    await expect(page.locator('body > #action')).toHaveAttribute('data-state', 'success')
+    expect(await waves(page)).toBe(0)
+  })
+
   test('waits for the work, and nothing turns when the work fails', async ({ page }) => {
     await mount(page)
     expect(await sweep(page, { work: 'held' })).toBe(true)
