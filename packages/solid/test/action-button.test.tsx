@@ -10,6 +10,8 @@ type SweepGiven = { work: Promise<unknown>; change: () => unknown }
 const effects = vi.hoisted(() => ({
   sweepFrom: vi.fn<(el: Element, from?: string) => Record<string, unknown>>(),
   sweepPage: vi.fn<(options: SweepGiven) => boolean>(),
+  pressPage: vi.fn<(control: Element, turn: { from: string; tune: unknown }) => () => void>(() => () => {}),
+  LANDING_TURN: { from: 'center', beat: 380 },
 }))
 vi.mock('../../core/src/page-effects/index.ts', () => effects)
 

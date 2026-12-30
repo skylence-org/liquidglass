@@ -292,7 +292,9 @@ test.describe('a wave', () => {
       button.id = 'action'
       button.textContent = 'read the docs'
       document.body.append(button)
-      w.lg.createActionButton(button, { tier: 'css', pendingLabel: 'working', onAction: () => null, sweep: true })
+      // (No lean and no beat: the page is pictured as the action is done, and not two seconds after.)
+      const atOnce = { tune: { drag: 0, beat: 0 } }
+      w.lg.createActionButton(button, { tier: 'css', pendingLabel: 'working', onAction: () => null, sweep: atOnce })
       // The picture's canvas is sized as the picture is taken: how far its last letter has come in by then.
       const watch = new MutationObserver((records) => {
         if (!records.some(({ target }) => target instanceof Element && target.matches('canvas[data-page-picture]')))

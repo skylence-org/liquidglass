@@ -5,7 +5,7 @@
  */
 
 import { adopt, remember, type ActionParts } from './action-markup.ts'
-import { loadSweep, settle, turnOf, type GlassActionSweep } from './action-sweep.ts'
+import { leanIn, loadSweep, settle, turnOf, type GlassActionSweep } from './action-sweep.ts'
 import { createGlass, type Glass, type GlassOptions } from './glass.ts'
 
 /** Where the action is: at rest, running, or done. */
@@ -40,9 +40,9 @@ export type GlassActionLive = {
   /** Milliseconds after a success before the button goes back to idle. 0 (default) stays. */
   resetAfter?: number | undefined
   /**
-   * Turns the page on a success: the page leans in towards the button while the action runs, then a band of colour
-   * crosses the screen and the success lands behind it, with whatever `change` did to the page. `true` is the band
-   * alone. Where no sweep can play (reduced motion, no WebGL, no view transitions) the button behaves as it does
+   * Turns the page on a success: the page leans in towards the button from the press on and while the action runs (a
+   * press that comes to nothing lets it go), then a ring of colour opens out of the button and the success lands behind
+   * it, with whatever `change` did to the page. `true` is the turn alone. Where no sweep can play (reduced motion, no WebGL, no view transitions) the button behaves as it does
    * without it, and `change` is still called. One per app, not one per button.
    */
   sweep?: boolean | GlassActionSweep | undefined
@@ -107,6 +107,8 @@ class ActionView implements GlassActionButton {
   #run = 0
   #alive = true
   #timer = 0
+  /** Lets go of the page that a press has leaned in (`sweep`). */
+  #letGo: (() => void) | null = null
 
   constructor(element: HTMLButtonElement, options: GlassActionButtonOptions) {
     this.#element = element
@@ -123,6 +125,8 @@ class ActionView implements GlassActionButton {
     this.#sized = this.#win === null ? null : new ResizeObserver(this.#measure)
     this.#sized?.observe(parts.sizer)
     element.addEventListener('click', this.#press)
+    element.addEventListener('pointerdown', this.#held)
+    element.addEventListener('keydown', this.#held)
     this.#write(false)
     this.#measure()
   }
@@ -138,6 +142,7 @@ class ActionView implements GlassActionButton {
   set(next: Partial<GlassActionLive>): void {
     Object.assign(this.#live, next)
     if (turnOf(next.sweep) !== null) void loadSweep()
+    if (turnOf(this.#live.sweep) === null) this.#letGo?.()
     const name = this.#element.querySelector('[data-glass-name]')
     if (name !== null) name.textContent = this.#idle()
     this.#write(this.#touched)
@@ -154,6 +159,9 @@ class ActionView implements GlassActionButton {
     this.#alive = false
     this.#win?.clearTimeout(this.#timer)
     this.#element.removeEventListener('click', this.#press)
+    this.#element.removeEventListener('pointerdown', this.#held)
+    this.#element.removeEventListener('keydown', this.#held)
+    this.#letGo?.()
     this.#sized?.disconnect()
     this.glass.destroy()
     this.#parts.label.style.removeProperty('width')
@@ -250,6 +258,14 @@ class ActionView implements GlassActionButton {
       ],
       { duration: total * 1000, easing: 'ease-out' },
     )
+  }
+
+  /** A press begins, with the main button or a key that clicks: the page leans in for the turn it may start. */
+  readonly #held = (event: PointerEvent | KeyboardEvent): void => {
+    const presses = 'key' in event ? !event.repeat && [' ', 'Enter'].includes(event.key) : event.button === 0
+    const turn = turnOf(this.#live.sweep)
+    if (!presses || turn === null || this.#state !== 'idle' || this.#element.matches(':disabled')) return
+    this.#letGo = leanIn(this.#element, turn)
   }
 
   readonly #press = (event: MouseEvent): void => {

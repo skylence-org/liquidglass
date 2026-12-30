@@ -16,11 +16,15 @@ export type GlassActionSweep = {
    * and the button's success is what has changed.
    */
   change?: (() => unknown) | undefined
-  /** Where the band comes from: a side of the screen, or `center`, a ring out of the button. Default: `SWEEP.from`. */
+  /** Where the band comes from: a side of the screen, or `center`, a ring out of the button (the default). */
   from?: SweepFrom | undefined
   /** Four colours of your own (hex), from the back of the band's wake to its front; `null` is the kit's palette. Default: `SWEEP.colors`. */
   colors?: readonly string[] | null | undefined
-  /** Numbers of `SWEEP` for this button's turn alone (a palette of its own, say), as `sweepPage` takes them. `from` and `colors` win over it. */
+  /**
+   * Numbers of `SWEEP` for this button's turn alone (a palette of its own, say), as `sweepPage` takes them, over those of
+   * `LANDING_TURN`. `from` and `colors` win over it. With `drag: 0` the page does not lean in: the wave leaves once
+   * the action is done (and `beat` ms later).
+   */
   tune?: Partial<SweepNumbers> | undefined
 }
 
@@ -44,6 +48,20 @@ export function loadSweep(): Promise<void> {
 export function turnOf(sweep: boolean | GlassActionSweep | undefined): GlassActionSweep | null {
   if (sweep === true) return {}
   return sweep === false || sweep === undefined ? null : sweep
+}
+
+/** The numbers of a button's turn, and where it comes from: the original landing's (`LANDING_TURN`), with the button's own over them. */
+function numbersOf(
+  { LANDING_TURN }: typeof Effects,
+  { from, tune }: GlassActionSweep,
+): { from: SweepFrom; tune: Partial<SweepNumbers> } {
+  const numbers = { ...LANDING_TURN, ...tune }
+  return { from: from ?? numbers.from, tune: numbers }
+}
+
+/** The page leans in under a press on `button`, before its turn. Returns what lets it go at once; null where the effects are not in. */
+export function leanIn(button: HTMLElement, turn: GlassActionSweep): (() => void) | null {
+  return effects === null ? null : effects.pressPage(button, numbersOf(effects, turn))
 }
 
 /**
@@ -81,15 +99,17 @@ function sweepFor(
   change: () => unknown,
 ): boolean {
   if (effects === null) return false
-  const from = effects.sweepFrom(button, turn.from)
+  const { from, tune } = numbersOf(effects, turn)
+  // The lean the press has the page in is the sweep's from here on; a click with no press before it (a script, a screen reader) leans it in now.
+  effects.pressPage(button, { from, tune })
   const ready = Promise.all([work, shown(button)]).then(() => work)
   // (A sweep that does not play hears nothing of it: the caller has the work's own failure.)
   ready.catch(() => null)
   return effects.sweepPage({
-    ...from,
+    ...effects.sweepFrom(button, from),
     ...(clear ? { under: null } : {}),
     colors: turn.colors,
-    tune: turn.tune,
+    tune,
     work: ready,
     change,
   })
