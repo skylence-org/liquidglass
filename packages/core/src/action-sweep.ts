@@ -46,18 +46,23 @@ export function turnOf(sweep: boolean | GlassActionSweep | undefined): GlassActi
   return sweep === false || sweep === undefined ? null : sweep
 }
 
-/** What comes in on a pressed button is waited for this long at most (ms): on a page that is hidden meanwhile no animation ends. */
-const COMING_IN = 1000
-
-/** Settles once the pending label, letter by letter, and the spinner have come in on `button`. */
+/**
+ * Settles once the pending label, letter by letter, and the spinner have come in on `button`, or the page is hidden,
+ * where no animation ends. (Not after a time: a slow machine may not have drawn the first of it by then.)
+ */
 function shown(button: HTMLElement): Promise<unknown> {
-  const parts = [...button.querySelectorAll('[data-glass-letter], [data-glass-spinner]')]
-  return Promise.race([
-    Promise.allSettled(parts.flatMap((part) => part.getAnimations().map((animation) => animation.finished))),
-    new Promise((resolve) => {
-      setTimeout(resolve, COMING_IN)
-    }),
-  ])
+  const coming = [...button.querySelectorAll('[data-glass-letter], [data-glass-spinner]')]
+    .flatMap((part) => part.getAnimations())
+    // One that a page's own CSS holds, or runs for ever, never ends.
+    .filter(({ playState, effect }) => playState === 'running' && effect?.getComputedTiming().endTime !== Infinity)
+  const listening = new AbortController()
+  const { signal } = listening
+  const hidden = new Promise((resolve) => {
+    button.ownerDocument.addEventListener('visibilitychange', resolve, { signal })
+  })
+  return Promise.race([Promise.allSettled(coming.map((animation) => animation.finished)), hidden]).finally(() => {
+    listening.abort()
+  })
 }
 
 /**

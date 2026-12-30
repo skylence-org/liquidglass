@@ -309,7 +309,34 @@ test.describe('a wave', () => {
     await page.keyboard.press('Enter')
     const last = await page.waitForFunction(() => (window as unknown as { last?: string }).last)
     expect(Number(await last.jsonValue())).toBeGreaterThan(0.98)
-    await expect(page.locator('#action')).toHaveAttribute('data-state', 'success')
+    // (The page's own: while a picture is taken the page has a copy of the button too.)
+    await expect(page.locator('body > #action')).toHaveAttribute('data-state', 'success')
+  })
+
+  test('an action button on a page that hides while its pending label comes in lands its success all the same (#230)', async ({
+    page,
+  }) => {
+    await mount(page)
+    await page.evaluate(() => {
+      const button = document.createElement('button')
+      button.id = 'action'
+      button.textContent = 'read the docs'
+      document.body.append(button)
+      const { lg } = window as unknown as SweepWindow
+      lg.createActionButton(button, { tier: 'css', pendingLabel: 'working', onAction: () => null, sweep: true })
+    })
+    await frames(page, 4)
+    await page.evaluate(() => {
+      const button = document.querySelector<HTMLElement>('body > #action')
+      button?.click()
+      // Held where it is, as on a hidden page: it never ends.
+      for (const animation of button?.getAnimations({ subtree: true }) ?? []) animation.pause()
+    })
+    await frames(page, 4)
+    await expect(page.locator('body > #action')).toHaveAttribute('data-state', 'pending')
+    await hide(page)
+    await expect(page.locator('body > #action')).toHaveAttribute('data-state', 'success')
+    expect(await waves(page)).toBe(0)
   })
 
   test('waits for the work, and nothing turns when the work fails', async ({ page }) => {
